@@ -138,9 +138,9 @@ marked "(user)"; everything else was decided while implementing and may be revis
 
 ### Dependencies and packaging
 
-- **PdfPig `0.1.17-alpha-202611292238-b740a`, the latest nightly on nuget.org, is the only new dependency.** It is
-  Apache-2.0, managed and AOT-safe in the paths used; the last stable release (0.1.x) lacks the token writer and
-  incremental update support this package builds on.
+- **PdfPig `0.1.17-alpha-202611292238-b740a`, the latest version on nuget.org (a nightly), is the only new
+  dependency.** It is Apache-2.0 and managed; the package uses its parser and its public token writer, and the AOT
+  sample publishes with them without warnings.
 - **`Rechnungswerk.Pdf` is versioned with the suffix `alpha` while PdfPig is a nightly.** `dotnet pack` without
   the suffix fails with NU5104 (a stable package must not depend on a prerelease) because warnings are errors; with
   it, the package packs cleanly.
@@ -164,7 +164,7 @@ marked "(user)"; everything else was decided while implementing and may be revis
   the update body.** ISO 32000 says the first half identifies the document and the second changes with each
   version; hashing the inputs makes the same input give the same bytes and any change give a new ID. A carrier
   without `/ID` gets two equal halves, as a new document would.
-- **The timestamp (ModDate, MetadataDate, the attachment's ModDate) is injectable through
+- **The timestamp (the attachment's `/ModDate`, and `xmp:MetadataDate` when the XMP is new) is injectable through
   `HybridPdfOptions.Timestamp`, defaulting to now.** Determinism is opt-in rather than a fixed date, so that real
   documents carry a real date.
 - **The XML is embedded Flate-compressed (`ZLibStream`), with `/Params` Size, ModDate and an MD5 `/CheckSum`.**
@@ -192,8 +192,8 @@ marked "(user)"; everything else was decided while implementing and may be revis
 - **The result always claims PDF/A-3B**, even when the carrier was PDF/A-2 or PDF/A-3A/U: an update cannot prove
   the A/U requirements (tagging, Unicode mapping) still hold.
 - **A new XMP mirrors the Info dictionary** (Title, Author, Subject, Keywords, Creator, Producer, creation and
-  modification dates), because PDF/A requires the two to agree; the Info dictionary itself is left unchanged, and
-  the timestamp goes into `xmp:MetadataDate` only.
+  modification dates), so that the two stay consistent (PDF/A-1 requires it, and readers compare them); the Info
+  dictionary itself is left unchanged. A merged XMP keeps the carrier's dates.
 
 ### Profile data
 

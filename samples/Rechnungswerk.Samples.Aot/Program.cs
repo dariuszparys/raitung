@@ -94,7 +94,8 @@ if (pdfPath is not null)
         return 1;
     }
 
-    // A fixed timestamp makes the output reproducible: the same carrier and invoice give the same bytes.
+    // A fixed timestamp makes the output reproducible: the same carrier and invoice give the same bytes. (The
+    // generated carrier itself is not reproducible: PdfPig gives every new document a random /ID.)
     var hybrid = HybridPdf.Create(carrier, xml, new HybridPdfOptions { Timestamp = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero) });
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(pdfPath))!);
     File.WriteAllBytes(pdfPath, hybrid);
