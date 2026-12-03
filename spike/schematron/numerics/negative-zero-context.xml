@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Context for numerics/negative-zero-cases.txt: negative zero, positive zero, an integer zero and a small negative value. -->
+<t xmlns:xs="http://www.w3.org/2001/XMLSchema"><nz>-0.00</nz><pz>0.00</pz><z>0</z><m>-0.001</m></t>

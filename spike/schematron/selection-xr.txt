@@ -1,0 +1,10 @@
+# Selected XRechnung rules (CII, xrechnung-schematron 2.6.0).
+# One rule ID per line; everything after # is a comment.
+PEPPOL-EN16931-R040   # u:slack(): allowance amount = basis × percent, with tolerance (xsl:function)
+PEPPOL-EN16931-R120   # u:slack(): line net = quantity × price ± charges/allowances (xsl:function, six let)
+PEPPOL-EN16931-R046   # u:decimalOrZero(): gross price − allowance = net price (xsl:function)
+BR-DE-19              # xr:checkIBAN(): check digit via character code points and mod 97 (xsl:function)
+BR-DE-20              # xr:checkIBAN() for direct debit
+BR-DE-1               # simple mandatory-field rules for comparison
+BR-DE-15
+BR-DE-21              # global variable from common.sch, loaded via include

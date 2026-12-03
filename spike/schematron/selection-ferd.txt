@@ -1,0 +1,12 @@
+# Selected FeRD rules (Factur-X/ZUGFeRD 1.09.2, profile EN16931, as Mustang 2.26.0 runs them).
+# One rule ID per line; everything after # is a comment.
+FX-SCH-A-000555       # let + document(): document type against code list 2 in FACTUR-X_EN16931_codedb.xml
+FX-SCH-A-000580       # let + document(): country of the seller against code list 7
+FX-SCH-A-000613       # let + document(): unit of measure (attribute as context value) against code list 8
+PEPPOL-EN16931-R008   # test="false": a child element step, not a boolean; fires on every empty element
+BR-CO-10              # total rules in the FeRD version (same IDs as CEN, own rule text)
+BR-CO-13
+BR-CO-15
+BR-CO-17
+BR-S-08
+BR-DEC-23

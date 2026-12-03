@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Throwaway code for M0. No NuGet dependencies: lexer, parser and evaluator are hand-written. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SchematronSpike</RootNamespace>
+    <AssemblyName>schematron-spike</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

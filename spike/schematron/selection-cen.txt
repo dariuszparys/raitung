@@ -1,0 +1,16 @@
+# Selected CEN rules (EN 16931, CII) for the comparison table. The whole rule file is always executed.
+BR-CO-10   # sum of the lines, sum() over untyped values, cast to xs:decimal, round()
+BR-CO-11   # sum of the allowances, computed purely in binary (no cast)
+BR-CO-13   # tax basis, four variants over empty sequences
+BR-CO-14   # tax total, comparison of untyped against xs:double
+BR-CO-15   # grand total, every … satisfies with a variable in the predicate
+BR-CO-16   # amount due
+BR-CO-17   # tax amount per rate, abs(), tolerance ±1, .[…]/xs:decimal(…)
+BR-DEC-12  # decimal places via string-length(substring-after(…))
+BR-DEC-19
+BR-DEC-23
+BR-S-08    # every … satisfies, sums per tax rate, function call as a path step
+BR-S-09
+BR-CL-01   # code list document type, the context is a relative pattern
+BR-CL-14   # code list country
+BR-CL-23   # code list unit of measure, the context is a union

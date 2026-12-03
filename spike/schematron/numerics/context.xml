@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<t xmlns:xs="http://www.w3.org/2001/XMLSchema"><a>1.005</a><b>0.005</b><c>-2.5</c><d>2.5</d><e>100</e><f>10.00</f><g>10.0</g><n><v>0.1</v><v>0.2</v><v>0.3</v></n><neg><v>-1.005</v><v>-0.12</v></neg><multi><x>1</x><x>2</x></multi><empty/><bool>true</bool><bad>abc</bad><s>  Hello   World </s><u>straße</u><amt currencyID="EUR">1234.56</amt><big>21474836.485</big><codes><c id="4">x</c><c id="04">y</c></codes></t>

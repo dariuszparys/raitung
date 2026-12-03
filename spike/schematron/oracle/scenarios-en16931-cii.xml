@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Scenario for the KoSIT validator 1.6.3, for this spike only: every CII invoice is validated against the CII schema
+  and the CEN rules EN 16931 (release 1.3.16) from the XRechnung configuration 2026-08-31. The official
+  scenarios.xml only applies to XRechnung identifiers and then also runs the XRechnung rules;
+  here the CEN rules alone matter. The resources are in the unpacked bundle (option -r).
+-->
+<scenarios xmlns="http://www.xoev.de/de/validator/framework/1/scenarios" frameworkVersion="1.0.0">
+  <name>Rechnungswerk spike: EN 16931 (CII) without CIUS</name>
+  <author>Rechnungswerk</author>
+  <date>2026-12-03</date>
+  <description>
+    <p>CEN Schematron 1.3.16 for CII, without XRechnung rules and without adjusted severities.</p>
+  </description>
+  <scenario>
+    <name>EN16931 (CII)</name>
+    <description>
+      <p>CII D16B, XML Schema and CEN Schematron.</p>
+    </description>
+    <namespace prefix="rsm">urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100</namespace>
+    <namespace prefix="rep">http://www.xoev.de/de/validator/varl/1</namespace>
+    <match>exists(/rsm:CrossIndustryInvoice)</match>
+    <validateWithXmlSchema>
+      <resource>
+        <name>XML Schema for UN/CEFACT XML (SCRDM - CII uncoupled)</name>
+        <location>resources/cii/16b/xsd/CrossIndustryInvoice_100pD16B.xsd</location>
+      </resource>
+    </validateWithXmlSchema>
+    <validateWithSchematron>
+      <resource>
+        <name>Schematron rules for EN16931 (CII)</name>
+        <location>resources/cii/16b/xsl/EN16931-CII-validation.xsl</location>
+      </resource>
+    </validateWithSchematron>
+    <createReport>
+      <resource>
+        <name>Default Report</name>
+        <location>resources/default-report.xsl</location>
+      </resource>
+    </createReport>
+  </scenario>
+  <noScenarioReport>
+    <resource>
+      <name>Default Report</name>
+      <location>resources/default-report.xsl</location>
+    </resource>
+  </noScenarioReport>
+</scenarios>
