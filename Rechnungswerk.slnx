@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Rechnungswerk.Samples.Aot/Rechnungswerk.Samples.Aot.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Rechnungswerk/Rechnungswerk.csproj" />
   </Folder>
