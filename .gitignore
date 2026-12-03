@@ -1,0 +1,15 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+.DS_Store
+TestResults/
+artifacts/
+
+# Spike output and downloaded validator tools
+spike/**/out/
+spike/**/.tools/
+
+# Official specification packages are downloaded by hand and never committed
+specs/
