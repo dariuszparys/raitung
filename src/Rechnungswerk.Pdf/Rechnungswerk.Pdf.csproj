@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Factur-X / ZUGFeRD hybrid invoices for .NET: embeds EN 16931 CII XML into an existing PDF as PDF/A-3b by an appended incremental update, and extracts it again.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;facturx;zugferd;xrechnung;pdfa</PackageTags>
+    <!-- A prerelease as long as its PdfPig dependency is a nightly (NuGet warning NU5104 otherwise). -->
+    <VersionSuffix>alpha</VersionSuffix>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rechnungswerk/Rechnungswerk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/sRGB-v2-micro.icc" LogicalName="Rechnungswerk.Pdf/sRGB-v2-micro.icc" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rechnungswerk.Pdf.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>

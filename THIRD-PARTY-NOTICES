@@ -27,3 +27,16 @@ Changes:  the code values were extracted into one text file per list by eng/extr
 
 The code lists themselves are maintained by their owners (UN/CEFACT, ISO, the CEF eInvoicing
 programme of the European Commission and others).
+
+================================================================================
+sRGB ICC profile (sRGB-v2-micro)
+================================================================================
+
+Files:    src/Rechnungswerk.Pdf/Resources/sRGB-v2-micro.icc (embedded in the Rechnungswerk.Pdf assembly
+          and written into hybrid invoices whose carrier has no output intent)
+Origin:   Compact ICC Profiles by Clinton Ingram (saucecontrol),
+          https://github.com/saucecontrol/Compact-ICC-Profiles, profile sRGB-v2-micro.icc
+          (456 bytes, SHA-256 0a8a33aea66a6f154a5642ebe168ef287e73265d9f7b51c42a45e6eedbacda7a)
+Licence:  CC0 1.0 Universal (public domain dedication),
+          https://creativecommons.org/publicdomain/zero/1.0/; the profile's copyright tag reads "CC0"
+Changes:  none
