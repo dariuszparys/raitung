@@ -132,4 +132,139 @@ marked "(user)"; everything else was decided while implementing and may be revis
   XSD and the FeRD/CEN Schematron rules without the EUPL rule files being in this repository.
 - **The PEPPOL-EN16931-R008 warning ("empty element") on invoices without delivery data is accepted.** It is caused
   by `ApplicableHeaderTradeDelivery`, which the XSD requires even when empty; Mustang still reports the invoices as
-  valid, and XRechnung (M3) will decide whether to fill it.
+  valid, and XRechnung (M3) will decide whether to fill it. *Superseded in M2, see "R008" below.*
+
+## M2: PDF package (`Rechnungswerk.Pdf`)
+
+### Dependencies and packaging
+
+- **PdfPig `0.1.17-alpha-202611292238-b740a`, the latest nightly on nuget.org, is the only new dependency.** It is
+  Apache-2.0, managed and AOT-safe in the paths used; the last stable release (0.1.x) lacks the token writer and
+  incremental update support this package builds on.
+- **`Rechnungswerk.Pdf` is versioned with the suffix `alpha` while PdfPig is a nightly.** `dotnet pack` without
+  the suffix fails with NU5104 (a stable package must not depend on a prerelease) because warnings are errors; with
+  it, the package packs cleanly.
+- **QuestPDF and PdfPig's own writer are test tooling only**: they generate the difficult carriers. QuestPDF is
+  proprietary (Community licence) and never a library dependency; PDFsharp is not used at all.
+- **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add
+  3 KB to every hybrid without a benefit for validation. Listed in THIRD-PARTY-NOTICES.
+
+### Writing the update
+
+- **An own incremental-update writer on PdfPig's public `TokenWriter`, not PdfPig's `PdfIncrementalUpdateBuilder`
+  plus a byte patch.** The builder writes a random `/ID` from a private method; patching bytes after the fact (the
+  M0 spike) is fragile. Our writer controls the trailer, so the output is deterministic by construction.
+- **The update's cross-reference section has the type of the carrier's last one**: a classic table after a table,
+  an unfiltered cross-reference stream after a stream. Mixing them confuses some readers; an unfiltered stream needs
+  no compressor and is a few hundred bytes.
+- **The last section is found by parsing the final `startxref` and matching PdfPig's parsed sections by offset.**
+  A carrier whose `startxref` does not point at a readable section (PdfPig had to search the file) is rejected as
+  `Damaged`; appending to it would produce a file that is broken in a different way.
+- **`/ID`: the carrier's first half is kept, the second half is the first 16 bytes of SHA-256 over the carrier and
+  the update body.** ISO 32000 says the first half identifies the document and the second changes with each
+  version; hashing the inputs makes the same input give the same bytes and any change give a new ID. A carrier
+  without `/ID` gets two equal halves, as a new document would.
+- **The timestamp (ModDate, MetadataDate, the attachment's ModDate) is injectable through
+  `HybridPdfOptions.Timestamp`, defaulting to now.** Determinism is opt-in rather than a fixed date, so that real
+  documents carry a real date.
+- **The XML is embedded Flate-compressed (`ZLibStream`), with `/Params` Size, ModDate and an MD5 `/CheckSum`.**
+  The checksum is what PDF 1.7 specifies; MD5 is used for that format field only (CA5351 suppressed there).
+- **The embedded files name tree is rewritten flat and sorted by key bytes; its old intermediate and leaf nodes are
+  replaced by `null`.** A flat tree is always valid; veraPDF inspects unreachable objects too, so an orphaned node
+  holding a non-conforming file specification would still fail 6.8.
+- **The carrier's own attachments are made PDF/A-3 conforming by metadata only**: a missing `/AFRelationship`
+  becomes `/Unspecified`, a missing MIME type `application/octet-stream`, direct file specifications in the tree
+  become indirect objects, and every attachment is added to the catalog's `/AF`. The embedded file bytes are copied
+  unchanged.
+- **An existing `GTS_PDFA1` output intent is kept; otherwise the profile of another output intent (e.g. PDF/X) is
+  reused with `/S /GTS_PDFA1`; otherwise the bundled sRGB profile is added.** Reusing the carrier's profile keeps
+  its colour intent; sRGB is the safe default for RGB and gray content.
+
+### XMP
+
+- **XMP is built and merged with `System.Xml.Linq`**, which is AOT-safe, and wrapped in an `xpacket` header and
+  trailer. The metadata stream is unfiltered, so that it stays readable without a PDF parser.
+- **Merging keeps every property of the carrier's XMP and replaces only the PDF/A identification and the invoice
+  block**: all `pdfaid:*`, all Factur-X (`urn:factur-x:...`), ZUGFeRD 2.0 and ZUGFeRD 1.0 properties, in element and
+  attribute form, and their extension schema entries are removed; then `pdfaid:part=3`, `conformance=B`, the `fx`
+  properties and the Factur-X extension schema are added (to an existing `pdfaExtension:schemas` bag if there is
+  one).
+- **The result always claims PDF/A-3B**, even when the carrier was PDF/A-2 or PDF/A-3A/U: an update cannot prove
+  the A/U requirements (tagging, Unicode mapping) still hold.
+- **A new XMP mirrors the Info dictionary** (Title, Author, Subject, Keywords, Creator, Producer, creation and
+  modification dates), because PDF/A requires the two to agree; the Info dictionary itself is left unchanged, and
+  the timestamp goes into `xmp:MetadataDate` only.
+
+### Profile data
+
+- **The XMP and attachment values are profile data in `InvoiceProfile`**: `FacturXDocumentType` "INVOICE",
+  `FacturXVersion` "1.0", `FacturXConformanceLevel`, `FacturXFileName`, `FacturXRelationship`.
+- **`/AFRelationship` defaults to `Data` for MINIMUM and BASIC WL and to `Alternative` for the others**, as Mustang
+  2.26 writes it: those two profiles are not complete invoices, so the XML is not an alternative representation of
+  the PDF. The value is configurable.
+- **XRECHNUNG uses ConformanceLevel "XRECHNUNG", the file name `xrechnung.xml` and `fx:Version` "1.0"**, as Mustang
+  writes it. These values were checked against Mustang's source rather than the ZUGFeRD 2.5 specification, which is
+  behind a download form that is not to be submitted.
+
+### Pre-flight check
+
+The update adds metadata, an output intent and an attachment; it does not change content. The pre-flight check
+rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each one prevents is in brackets.
+
+- **File level**: a header other than `%PDF-1.0` to `%PDF-1.7` plus a binary comment (6.1.2-1); encryption
+  (6.1.3-2 and others, `Encrypted`); a damaged last cross-reference section (`Damaged`); a file PdfPig cannot open
+  (`Unreadable`).
+- **An existing invoice attachment under any of the four historical names** (`AlreadyHybridInvoice`): a second
+  invoice would make the document ambiguous; the caller must start from the original PDF.
+- **Fonts that are used (selected with `Tf` in a content stream) and not embedded** (6.2.11.4.1-1,
+  `FontNotEmbedded`). Fonts that sit in resources but are never used are not judged, as veraPDF does not either.
+- **Device colours the output intent does not cover**: DeviceCMYK under an RGB intent and DeviceRGB under a CMYK
+  intent, in content, images, inline images, shadings and patterns (6.2.4.3-3, `DeviceColourNotCovered`).
+  DeviceGray is covered by any intent.
+- **Content PDF/A forbids**: `/Interpolate true`, alternate images, OPI, PostScript and reference XObjects (6.2.8-3,
+  `ForbiddenXObject`); LZW and external streams (6.1.7.2-1, `ForbiddenFilter`); non-standard blend modes and
+  transfer functions (6.2.10-1, `ForbiddenGraphicsState`); JavaScript, Launch and other forbidden actions, `/AA` and
+  non-standard named actions (6.5.1-1, `ForbiddenAction`); forbidden annotation types, annotations without the print
+  flag or with the hidden, invisible or no-view flags, and annotations without the appearance PDF/A requires
+  (6.3.2-1, `ForbiddenAnnotation`); `NeedAppearances true` and XFA (`ForbiddenFormSetting`).
+- **XMP that cannot be merged** (`InvalidMetadata`) **or that has properties in a namespace no extension schema
+  describes** (6.6.2.3.1-1/2, `UndefinedMetadataProperty`).
+- **Embedded file specifications held as direct dictionaries outside the name tree and `/AF`**
+  (`UnsupportedAttachment`): fixing them would mean rewriting the objects that hold them.
+- **Cos-level rules are checked over every object in the file, not only the reachable ones.** That
+  over-approximates (an unused object can cause a rejection) but matches veraPDF, which also reports unreachable
+  objects.
+- **Content streams that cannot be tokenized are not judged**; the check is a pre-flight, not a validator, and the
+  documentation says to run veraPDF where it matters. Font programs, ICC profiles and image data are not inspected.
+- **Errors are typed**: `HybridPdfException` with the list of `PdfProblem`s for the carrier, `ArgumentException`
+  for XML that is not a CII invoice or whose profile is unknown. `HybridPdf.Check` returns the problems without
+  throwing.
+
+### Extraction
+
+- **Extraction looks in the embedded files name tree and in the catalog's `/AF`**, matches the tree key, `/UF` and
+  `/F` against `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) and `xrechnung.xml`
+  ignoring case, and prefers that order, then associated files. It returns the bytes; `ReadInvoice()` parses them
+  with the CII reader on demand.
+
+### Conformance gate
+
+- **`eng/conformance-gate.sh` (`just conformance`) checks every hybrid with veraPDF `--flavour 3b` and Mustang
+  `--action validate`**, both in Docker, and fails on any mismatch with a manifest written by the export test. A
+  valid file must pass both and have no Mustang warning; an invalid file must fail at least one.
+- **Negative probes**: a PDF without XML (fails both), an invoice with a wrong total (passes veraPDF, fails Mustang
+  with BR-CO-15), and every carrier the pre-flight check rejects for a PDF/A reason, embedded with the check
+  switched off. The manifest names the ISO 19005-3 clause for each of those, and the gate requires veraPDF to fail
+  a rule of that clause. This shows that the gate detects failures and that each rejection has the stated reason.
+- **The gate downloads the Mustang jar itself** into the git-ignored `eng/.tools`, so it works from a fresh clone.
+
+### R008
+
+- **The CII writer never writes an empty element.** Elements are opened lazily and written only when they get
+  content; text that is empty or only white space counts as absent, so an optional group whose children are all
+  absent leaves no trace. PEPPOL-EN16931-R008 counts whitespace-only elements as empty.
+- **The one exception is `ram:ApplicableHeaderTradeDelivery`**, which the XSD requires even when the invoice has no
+  delivery information; an invoice without BG-13, BT-72 and the advice references still gets the R008 warning from
+  Mustang (and stays valid). Inventing delivery data is not an option.
+- **The `multi-rate` and `credit-note` samples now have an actual delivery date (BT-72)**, so that all M1 samples
+  pass Mustang without any warning; `CiiEmptyElementTests` covers the case without delivery data.

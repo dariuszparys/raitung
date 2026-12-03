@@ -2,9 +2,16 @@ using Rechnungswerk;
 using Rechnungswerk.Calculation;
 using Rechnungswerk.Cii;
 using Rechnungswerk.CodeLists;
+using Rechnungswerk.Pdf;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Writer;
 
-// Usage: Rechnungswerk.Samples.Aot [output.xml]
+// Usage: Rechnungswerk.Samples.Aot [invoice.xml] [hybrid.pdf] [carrier.pdf]
+// Writes the invoice as CII XML and, when a PDF path is given, as a PDF/A-3b hybrid invoice: embedded into the carrier
+// PDF if one is given, otherwise into a generated one, and extracted again.
 var path = args.Length > 0 ? args[0] : "invoice.xml";
+var pdfPath = args.Length > 1 ? args[1] : null;
+var carrierPath = args.Length > 2 ? args[2] : null;
 
 var invoice = InvoiceCalculator.Calculate(new Invoice
 {
@@ -72,4 +79,48 @@ foreach (var issue in report.Issues.Concat(totals))
     Console.WriteLine($"  {issue}");
 }
 
-return report.IsValid && totals.Count == 0 && roundTrip ? 0 : 1;
+var hybridOk = true;
+if (pdfPath is not null)
+{
+    var carrier = carrierPath is null ? GenerateCarrier() : File.ReadAllBytes(carrierPath);
+    var problems = HybridPdf.Check(carrier);
+    foreach (var problem in problems)
+    {
+        Console.WriteLine($"  carrier: {problem.Kind}: {problem.Message}");
+    }
+
+    if (problems.Count > 0)
+    {
+        return 1;
+    }
+
+    // A fixed timestamp makes the output reproducible: the same carrier and invoice give the same bytes.
+    var hybrid = HybridPdf.Create(carrier, xml, new HybridPdfOptions { Timestamp = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero) });
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(pdfPath))!);
+    File.WriteAllBytes(pdfPath, hybrid);
+
+    var extracted = HybridPdf.Extract(hybrid);
+    hybridOk = extracted is not null && extracted.Xml.Span.SequenceEqual(xml) && extracted.ReadInvoice() == invoice;
+    Console.WriteLine($"wrote {pdfPath} ({hybrid.Length} bytes, carrier {carrier.Length} bytes), extracted {extracted?.FileName}: {(hybridOk ? "equal" : "DIFFERENT")}");
+}
+
+return report.IsValid && totals.Count == 0 && roundTrip && hybridOk ? 0 : 1;
+
+// A one-page carrier drawn with vector graphics only. Text needs an embedded font (PDF/A forbids relying on the
+// standard 14 fonts), and this sample ships none; real carriers come from a report engine.
+static byte[] GenerateCarrier()
+{
+    var builder = new PdfDocumentBuilder();
+    var page = builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+    page.SetStrokeColor(40, 70, 120);
+    page.SetTextAndFillColor(40, 70, 120);
+    page.DrawRectangle(new PdfPoint(50, 760), 495, 40, lineWidth: 1, fill: true);
+    page.ResetColor();
+    for (var row = 0; row < 3; row++)
+    {
+        page.DrawLine(new PdfPoint(50, 640 - (row * 24)), new PdfPoint(545, 640 - (row * 24)), lineWidth: 0.5);
+    }
+
+    page.DrawRectangle(new PdfPoint(395, 520), 150, 40, lineWidth: 1);
+    return builder.Build();
+}

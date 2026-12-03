@@ -6,7 +6,7 @@ European e-invoices (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as X
 
 ## Status
 
-**M1, the core package, is done.** `src/Rechnungswerk` holds:
+**M1, the core package, and M2, the PDF package, are done.** `src/Rechnungswerk` holds:
 
 - the EN 16931 semantic model as immutable records (parties, payment instructions, allowances and
   charges, lines, VAT breakdown, totals), for invoices (380) and credit notes (381);
@@ -17,8 +17,24 @@ European e-invoices (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as X
 
 The package is trimming- and Native AOT-compatible and has no dependencies.
 
-Not done yet: PDF/A-3 embedding (M2), the EN 16931 and XRechnung business rules (M3), UBL (M4) and
-the profiles other than EN 16931. The feasibility spikes for M2 and M3 are under `spike/`; they are
+`src/Rechnungswerk.Pdf` (a prerelease while its PdfPig dependency is a nightly) turns an existing PDF
+into a PDF/A-3b hybrid invoice (Factur-X / ZUGFeRD 2.x / XRechnung in CII) and extracts the XML
+again:
+
+- the invoice XML is added by an appended incremental update, so the original PDF's bytes stay
+  unchanged; the update adds XMP metadata (merged into existing XMP), an sRGB output intent when
+  the PDF has none, and the XML as an embedded, associated file;
+- the output is deterministic: with a fixed timestamp, the same input gives the same bytes;
+- a pre-flight check rejects, with typed errors, PDFs that an update cannot make PDF/A-3b (for
+  example encrypted PDFs, fonts that are not embedded, CMYK content without a CMYK output intent,
+  JavaScript) and PDFs that already carry an invoice;
+- extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
+  `xrechnung.xml`, in any case, in the embedded files or the associated files.
+
+It is Native AOT-compatible and depends on the core package and PdfPig.
+
+Not done yet: the EN 16931 and XRechnung business rules (M3), UBL (M4) and validation of the
+profiles other than EN 16931. The feasibility spikes for M2 and M3 are under `spike/`; they are
 throwaway code. Design decisions are in [docs/decisions.md](docs/decisions.md).
 
 ## Usage
@@ -70,6 +86,26 @@ Invoice read = CiiReader.Read(xml);                         // read == invoice
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
 
+### Hybrid PDF
+
+```csharp
+using Rechnungswerk.Pdf;
+
+byte[] carrier = File.ReadAllBytes("invoice.pdf");          // the PDF that shows the invoice
+byte[] hybrid = HybridPdf.Create(carrier, invoice);          // PDF/A-3b with factur-x.xml embedded
+
+EmbeddedInvoice? embedded = HybridPdf.Extract(hybrid);       // null when there is no invoice XML
+Invoice fromPdf = embedded!.ReadInvoice();                    // fromPdf == invoice
+```
+
+`HybridPdf.Create` also takes the XML as bytes or streams. `HybridPdfOptions` sets the profile
+(otherwise taken from BT-24 in the XML), the attachment's file name and `/AFRelationship` (per
+profile by default: `factur-x.xml` or `xrechnung.xml`; `Alternative`, or `Data` for MINIMUM and
+BASIC WL) and the timestamp. A carrier the pre-flight check rejects raises a `HybridPdfException`
+whose `Problems` say why; `HybridPdf.Check` returns them without creating anything. The check is
+not a PDF/A validator: run veraPDF on your own carriers once, as the conformance gate below does
+for the test carriers.
+
 A complete example that publishes with Native AOT is in
 [samples/Rechnungswerk.Samples.Aot](samples/Rechnungswerk.Samples.Aot/Program.cs).
 
@@ -101,7 +137,16 @@ To check the generated sample invoices with the Mustang validator in Docker:
 just mustang
 ```
 
+To run the conformance gate for hybrid PDFs: every hybrid invoice made from the generated test
+carriers (and from the AOT sample, if published) must pass veraPDF (PDF/A-3b) and Mustang, and
+every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
+the first run.
+
+```bash
+just conformance
+```
+
 ## License
 
-MIT. See [LICENSE](LICENSE). The bundled Factur-X XSDs and the code list data are Apache-2.0; see
-[THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+MIT. See [LICENSE](LICENSE). The bundled Factur-X XSDs and the code list data are Apache-2.0, the
+bundled sRGB ICC profile is CC0; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
