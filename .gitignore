@@ -13,3 +13,7 @@ spike/**/.tools/
 
 # Official specification packages are downloaded by hand and never committed
 specs/
+
+# Validator tools and output of eng/ scripts
+eng/.tools/
+eng/out/

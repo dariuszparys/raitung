@@ -1,0 +1,150 @@
+namespace Rechnungswerk;
+
+/// <summary>BG-16 Payment instructions.</summary>
+public sealed record PaymentInstructions
+{
+    /// <summary>
+    /// BT-81 Payment means type code (UNTDID 4461), for example 58 (SEPA credit transfer) or 59 (SEPA direct debit).
+    /// Empty only when a read document carries payment details (BT-83, BT-89, BT-90) without any payment means.
+    /// </summary>
+    public string? TypeCode { get; init; }
+
+    /// <summary>BT-82 Payment means text.</summary>
+    public string? TypeText { get; init; }
+
+    /// <summary>BT-83 Remittance information.</summary>
+    public string? RemittanceInformation { get; init; }
+
+    /// <summary>BG-17 Credit transfers. In CII each account is a payment means of its own.</summary>
+    public ValueList<CreditTransfer> CreditTransfers { get; init; } = [];
+
+    /// <summary>BG-18 Payment card information.</summary>
+    public PaymentCard? Card { get; init; }
+
+    /// <summary>BG-19 Direct debit.</summary>
+    public DirectDebit? DirectDebit { get; init; }
+}
+
+/// <summary>BG-17 Credit transfer.</summary>
+/// <remarks>BT-84 is either an IBAN or a proprietary account identifier; CII has a separate element for each.</remarks>
+public sealed record CreditTransfer
+{
+    /// <summary>BT-84 Payment account identifier, as an IBAN.</summary>
+    public string? Iban { get; init; }
+
+    /// <summary>BT-84 Payment account identifier, when it is not an IBAN.</summary>
+    public string? ProprietaryId { get; init; }
+
+    /// <summary>BT-85 Payment account name.</summary>
+    public string? AccountName { get; init; }
+
+    /// <summary>BT-86 Payment service provider identifier (BIC).</summary>
+    public string? ServiceProviderIdentifier { get; init; }
+}
+
+/// <summary>BG-18 Payment card information.</summary>
+public sealed record PaymentCard
+{
+    /// <summary>BT-87 Payment card primary account number (usually only the last digits).</summary>
+    public required string PrimaryAccountNumber { get; init; }
+
+    /// <summary>BT-88 Payment card holder name.</summary>
+    public string? HolderName { get; init; }
+}
+
+/// <summary>BG-19 Direct debit.</summary>
+public sealed record DirectDebit
+{
+    /// <summary>BT-89 Mandate reference identifier.</summary>
+    public string? MandateReference { get; init; }
+
+    /// <summary>BT-90 Bank assigned creditor identifier.</summary>
+    public string? CreditorIdentifier { get; init; }
+
+    /// <summary>BT-91 Debited account identifier.</summary>
+    public string? DebitedAccountIdentifier { get; init; }
+}
+
+/// <summary>A document level allowance (BG-20) or charge (BG-21).</summary>
+public sealed record DocumentAllowanceCharge
+{
+    /// <summary>
+    /// BT-92 / BT-99 amount. Computed by <see cref="Calculation.InvoiceCalculator"/> when
+    /// <see cref="BaseAmount"/> and <see cref="Percentage"/> are given.
+    /// </summary>
+    public decimal Amount { get; init; }
+
+    /// <summary>BT-93 / BT-100 base amount.</summary>
+    public decimal? BaseAmount { get; init; }
+
+    /// <summary>BT-94 / BT-101 percentage.</summary>
+    public decimal? Percentage { get; init; }
+
+    /// <summary>BT-95 / BT-102 VAT category code (UNTDID 5305).</summary>
+    public string? VatCategoryCode { get; init; }
+
+    /// <summary>BT-96 / BT-103 VAT rate.</summary>
+    public decimal? VatRate { get; init; }
+
+    /// <summary>BT-97 / BT-104 reason.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>BT-98 (UNTDID 5189) / BT-105 (UNTDID 7161) reason code.</summary>
+    public string? ReasonCode { get; init; }
+}
+
+/// <summary>BG-22 Document totals.</summary>
+public sealed record DocumentTotals
+{
+    /// <summary>BT-106 Sum of invoice line net amounts.</summary>
+    public decimal LineNetTotal { get; init; }
+
+    /// <summary>BT-107 Sum of allowances on document level.</summary>
+    public decimal? AllowanceTotal { get; init; }
+
+    /// <summary>BT-108 Sum of charges on document level.</summary>
+    public decimal? ChargeTotal { get; init; }
+
+    /// <summary>BT-109 Invoice total amount without VAT.</summary>
+    public decimal TaxExclusiveTotal { get; init; }
+
+    /// <summary>BT-110 Invoice total VAT amount.</summary>
+    public decimal? VatTotal { get; init; }
+
+    /// <summary>BT-111 Invoice total VAT amount in accounting currency (BT-6).</summary>
+    public decimal? VatTotalInAccountingCurrency { get; init; }
+
+    /// <summary>BT-112 Invoice total amount with VAT.</summary>
+    public decimal TaxInclusiveTotal { get; init; }
+
+    /// <summary>BT-113 Paid amount.</summary>
+    public decimal? PrepaidAmount { get; init; }
+
+    /// <summary>BT-114 Rounding amount.</summary>
+    public decimal? RoundingAmount { get; init; }
+
+    /// <summary>BT-115 Amount due for payment.</summary>
+    public decimal AmountDue { get; init; }
+}
+
+/// <summary>BG-23 VAT breakdown, one per VAT category and rate.</summary>
+public sealed record VatBreakdown
+{
+    /// <summary>BT-116 VAT category taxable amount.</summary>
+    public decimal? TaxableAmount { get; init; }
+
+    /// <summary>BT-117 VAT category tax amount.</summary>
+    public decimal? TaxAmount { get; init; }
+
+    /// <summary>BT-118 VAT category code (UNTDID 5305).</summary>
+    public required string CategoryCode { get; init; }
+
+    /// <summary>BT-119 VAT category rate.</summary>
+    public decimal? Rate { get; init; }
+
+    /// <summary>BT-120 VAT exemption reason text.</summary>
+    public string? ExemptionReason { get; init; }
+
+    /// <summary>BT-121 VAT exemption reason code (VATEX).</summary>
+    public string? ExemptionReasonCode { get; init; }
+}

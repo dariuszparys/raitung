@@ -1,0 +1,9 @@
+# Attachment MIME code (BT-125)
+# Source: Factur-X 1.09.2, EN 16931 code list database (FeRD, Apache-2.0)
+# Mustang commit 63db372a59227776615bbaaeb675bbd800e3fe59, list 21
+application/pdf
+application/vnd.oasis.opendocument.spreadsheet
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+image/jpeg
+image/png
+text/csv

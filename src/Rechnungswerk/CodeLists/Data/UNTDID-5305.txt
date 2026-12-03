@@ -1,0 +1,12 @@
+# VAT category (BT-95, BT-102, BT-118, BT-151)
+# Source: Factur-X 1.09.2, EN 16931 code list database (FeRD, Apache-2.0)
+# Mustang commit 63db372a59227776615bbaaeb675bbd800e3fe59, list 10
+AE
+E
+G
+K
+L
+M
+O
+S
+Z

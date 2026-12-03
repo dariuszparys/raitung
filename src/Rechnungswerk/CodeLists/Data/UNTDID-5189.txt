@@ -1,0 +1,22 @@
+# Allowance reason (BT-98, BT-140)
+# Source: Factur-X 1.09.2, EN 16931 code list database (FeRD, Apache-2.0)
+# Mustang commit 63db372a59227776615bbaaeb675bbd800e3fe59, list 11
+41
+42
+60
+62
+63
+64
+65
+66
+67
+68
+70
+71
+88
+95
+100
+102
+103
+104
+105

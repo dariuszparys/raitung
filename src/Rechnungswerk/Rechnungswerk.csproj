@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>EN 16931 e-invoices for .NET: semantic model, totals calculation, CII (Factur-X / ZUGFeRD) writer and reader, XSD validation.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;facturx;xrechnung</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Logical names use forward slashes on every platform; the resolver looks them up by these names. -->
+    <EmbeddedResource Include="Schemas/**/*.xsd" LogicalName="Rechnungswerk/Schemas/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="CodeLists/Data/*.txt" LogicalName="Rechnungswerk/CodeLists/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rechnungswerk.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>
