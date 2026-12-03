@@ -3,7 +3,7 @@
 #
 # 1. Writes every generated test invoice and the hand-written full fixture to eng/out/mustang/xml.
 # 2. Writes the invoice of the AOT sample app, if it has been published (just publish-sample).
-# 3. Runs `Mustang-CLI --action validate` in Docker on each file and fails if one is not valid.
+# 3. Runs `Mustang-CLI --action validate` in Docker on each file and fails if one is not valid or has a warning.
 #
 # Needs: .NET SDK 10 and Docker. Mustang runs in eclipse-temurin:21-jre; no local Java is needed.
 set -euo pipefail

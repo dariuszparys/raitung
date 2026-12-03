@@ -1,4 +1,4 @@
-"""Prints one line per Mustang report and exits with 1 if any report is not valid."""
+"""Prints one line per Mustang report and exits with 1 if any report is not valid or has a warning."""
 import pathlib
 import sys
 import xml.etree.ElementTree as ET
@@ -17,10 +17,11 @@ def check(path: pathlib.Path) -> bool:
     root = ET.fromstring(text[start:text.rfind("</validation>") + len("</validation>")])
     summaries = [e for e in root.iter() if local(e.tag) == "summary"]
     status = summaries[-1].get("status") if summaries else "?"
-    print(f"  {path.stem:28s} {str(status).upper()}")
+    warnings = [e for e in root.iter() if local(e.tag) == "warning"]
+    print(f"  {path.stem:28s} {str(status).upper()}{' WITH WARNINGS' if warnings else ''}")
     for message in (e for e in root.iter() if local(e.tag) in ("error", "warning", "notice")):
         print(f"      {local(message.tag)}: {' '.join((message.text or '').split())[:160]}")
-    return status == "valid"
+    return status == "valid" and not warnings
 
 
 def main() -> int:
@@ -29,7 +30,7 @@ def main() -> int:
         print("no reports")
         return 1
     results = [check(report) for report in reports]
-    print(f"{sum(results)} of {len(results)} valid")
+    print(f"{sum(results)} of {len(results)} valid without warnings")
     return 0 if all(results) else 1
 
 
