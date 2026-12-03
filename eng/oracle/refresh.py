@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+"""Runs the oracles over the test corpora and writes one expectation file per corpus.
+
+Called by eng/oracle/refresh.sh; see there for usage. Standard library only.
+
+Oracles (all in Docker, image eclipse-temurin:21-jre; no local Java needed):
+  - Saxon-HE 12.8 from the KoSIT validator jar runs the Schematron XSLTs (rule sets cen-cii, ferd-*, xr-cii,
+    cen-ubl, xr-ubl) through eng/oracle/run-rules.xsl: one JVM per rule set for all selected corpora.
+  - The KoSIT validator 1.6.3 with the official XRechnung configuration (rule set kosit): one JVM for all documents.
+  - Mustang-CLI 2.26.0 --action validate over the CII documents of the committed corpora, as a cross-check of the
+    rule set ferd-en16931. Its result is printed, not written to the expectation files.
+
+Expectation file format (UTF-8, LF): comment lines start with '#', then tab-separated lines
+  <file name> <rule set> <kind> <id> <flag> <location>
+kind run (id = number of hits), hit (id, flag, normalised location), abort (id = error code or ?), and for the
+rule set kosit: kind kosit, id accept|reject|no-scenario|error, flag = scenario name, location xsd-valid|xsd-invalid.
+Lines are sorted; duplicates stay. Only IDs, flags and locations are written, never message texts.
+"""
+
+import argparse
+import collections
+import concurrent.futures
+import datetime
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+
+REPO = Path(__file__).resolve().parents[2]
+WORK = REPO / ".tools" / "oracle" / "work"
+IMAGE = "eclipse-temurin:21-jre"
+CONTAINER_REPO = PurePosixPath("/w")
+CONTAINER_WORK = PurePosixPath("/work")
+
+KOSIT_JAR = ".tools/oracle/kosit/validator-1.6.3-standalone.jar"
+KOSIT_CONFIG = ".tools/oracle/kosit/config"
+KOSIT_SCENARIOS = KOSIT_CONFIG + "/scenarios.xml"
+MUSTANG_JAR = ".tools/oracle/mustang/Mustang-CLI-2.26.0.jar"
+FERD = ".tools/oracle/mustang/res/xslt/ZF_250"
+DRIVER = "eng/oracle/run-rules.xsl"
+
+CII, UBL = "cii", "ubl"
+
+# Rule set name -> (syntax, stylesheet relative to the repository, origin)
+RULESETS = {
+    "cen-cii": (CII, KOSIT_CONFIG + "/resources/cii/16b/xsl/EN16931-CII-validation.xsl",
+                "CEN EN 16931 1.3.16, KoSIT configuration XRechnung 3.0.2 (2026-08-31)"),
+    "ferd-minimum": (CII, FERD + "/FACTUR-X_MINIMUM.xslt", "FeRD/Factur-X 1.09.2 MINIMUM, Mustang-CLI 2.26.0"),
+    "ferd-basic-wl": (CII, FERD + "/FACTUR-X_BASIC-WL.xslt", "FeRD/Factur-X 1.09.2 BASIC WL, Mustang-CLI 2.26.0"),
+    "ferd-basic": (CII, FERD + "/FACTUR-X_BASIC.xslt", "FeRD/Factur-X 1.09.2 BASIC, Mustang-CLI 2.26.0"),
+    "ferd-en16931": (CII, FERD + "/FACTUR-X_EN16931.xslt", "FeRD/Factur-X 1.09.2 EN 16931, Mustang-CLI 2.26.0"),
+    "ferd-extended": (CII, FERD + "/FACTUR-X_EXTENDED.xslt", "FeRD/Factur-X 1.09.2 EXTENDED, Mustang-CLI 2.26.0"),
+    "xr-cii": (CII, KOSIT_CONFIG + "/resources/xrechnung/3.0.2/xsl/XRechnung-CII-validation.xsl",
+               "XRechnung 3.0.2 Schematron 2.6.0, KoSIT configuration XRechnung 3.0.2 (2026-08-31)"),
+    "cen-ubl": (UBL, KOSIT_CONFIG + "/resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl",
+                "CEN EN 16931 1.3.16, KoSIT configuration XRechnung 3.0.2 (2026-08-31)"),
+    "xr-ubl": (UBL, KOSIT_CONFIG + "/resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl",
+               "XRechnung 3.0.2 Schematron 2.6.0, KoSIT configuration XRechnung 3.0.2 (2026-08-31)"),
+}
+
+ROOTS = {
+    "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice": CII,
+    "{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice": UBL,
+    "{urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2}CreditNote": UBL,
+}
+
+COMMITTED_EXPECTED = "tests/oracle/expected"
+PRIVATE_EXPECTED = ".tools/oracle/expected"  # EUPL-licensed inputs: their expectations are never committed
+
+
+@dataclass
+class Corpus:
+    name: str
+    inputs: str
+    expected: str
+    committed: bool  # inputs are checked in (Mustang cross-check runs over these)
+    documents: list = field(default_factory=list)  # [(file name, syntax, path)]
+
+
+CORPORA = [
+    Corpus("cii-testdata", "tests/oracle/corpora/cii-testdata", COMMITTED_EXPECTED, True),
+    Corpus("cii-random", "tests/oracle/corpora/cii-random", COMMITTED_EXPECTED, True),
+    Corpus("ubl-testdata", "tests/oracle/corpora/ubl-testdata", COMMITTED_EXPECTED, True),
+    Corpus("ubl-random", "tests/oracle/corpora/ubl-random", COMMITTED_EXPECTED, True),
+    Corpus("cii-xr-testsuite", ".tools/corpora/cii-xr-testsuite", COMMITTED_EXPECTED, False),
+    Corpus("ubl-xr-testsuite", ".tools/corpora/ubl-xr-testsuite", COMMITTED_EXPECTED, False),
+    Corpus("cii-xr-mutants", ".tools/corpora/cii-xr-mutants", COMMITTED_EXPECTED, False),
+    Corpus("ubl-xr-mutants", ".tools/corpora/ubl-xr-mutants", COMMITTED_EXPECTED, False),
+    Corpus("cii-cen-examples", ".tools/corpora/cii-cen-examples", PRIVATE_EXPECTED, False),
+    Corpus("ubl-cen-examples", ".tools/corpora/ubl-cen-examples", PRIVATE_EXPECTED, False),
+]
+
+# Error codes that point at the set-up, not at the document: static errors, unreadable resources, fn:transform itself.
+INFRASTRUCTURE_ERRORS = ("XTSE", "XPST", "XQST", "FODC", "FOXT", "SXXP", "SXRD", "NODOC", "no-svrl")
+
+LOCATION = re.compile(
+    r"^/$|^(/[^/\[\]@()\s]+\[[1-9][0-9]*\])+"
+    r"(/(@[^/\[\]@()\s]+|text\(\)\[[1-9][0-9]*\]|comment\(\)\[[1-9][0-9]*\]))?$")
+BRACED_NAMESPACE = re.compile(r"Q\{[^}]*\}")
+ISO_STEP = re.compile(r"\*:([^\[/]+)\[namespace-uri\(\)='[^']*'\]")
+ISO_ATTRIBUTE = re.compile(r"@\*\[local-name\(\)='([^']+)' and namespace-uri\(\)='[^']*'\]")
+MUSTANG_ID = re.compile(r"\[ID ([^\]]+)\] from /xslt/")
+KOSIT_ROW = re.compile(r"^\|\S*?(\d{5})\.xml\s*\|\s*([YN]?)\s*\|\s*([YN]?)\s*\|\s*([A-Z]+)\s*\|")
+
+REP = "{http://www.xoev.de/de/validator/varl/1}"
+SCN = "{http://www.xoev.de/de/validator/framework/1/scenarios}"
+
+
+class InfrastructureError(Exception):
+    pass
+
+
+def normalize_location(location):
+    """SchXslt writes Q{ns}Name[n], the ISO skeleton *:Name[namespace-uri()='ns'][n] and
+    @*[local-name()='x' and namespace-uri()='']; all become /Name[n]/@x."""
+    location = BRACED_NAMESPACE.sub("", location)
+    location = ISO_STEP.sub(r"\1", location)
+    return ISO_ATTRIBUTE.sub(r"@\1", location)
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def root_syntax(path):
+    for _, element in ET.iterparse(path, events=("start",)):
+        return ROOTS.get(element.tag)
+    return None
+
+
+def container_uri(relative):
+    return (CONTAINER_REPO / relative).as_uri()
+
+
+def list_documents(corpus):
+    directory = REPO / corpus.inputs
+    files = sorted((p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == ".xml"),
+                   key=lambda p: p.name)
+    documents = []
+    for path in files:
+        syntax = root_syntax(path)
+        if syntax is None:
+            raise InfrastructureError(f"{path}: unknown root element")
+        documents.append((path.name, syntax, path))
+    return documents
+
+
+def docker(arguments, log):
+    command = ["docker", "run", "--rm", "-v", f"{REPO}:{CONTAINER_REPO}:ro", "-v", f"{WORK}:{CONTAINER_WORK}",
+               "-w", str(CONTAINER_WORK), IMAGE] + arguments
+    with open(log, "w", encoding="utf-8") as out:
+        return subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, check=False).returncode
+
+
+# --- Saxon over the rule sets ---
+
+def saxon_task(ruleset, corpora):
+    syntax, stylesheet, _ = RULESETS[ruleset]
+    jobs = []
+    for corpus in corpora:
+        for name, doc_syntax, path in corpus.documents:
+            if doc_syntax == syntax:
+                relative = path.relative_to(REPO).as_posix()
+                jobs.append("\t".join([corpus.name, ruleset, container_uri(stylesheet), container_uri(relative), name]))
+    if not jobs:
+        return None
+    job_file = WORK / "saxon" / f"{ruleset}.jobs.tsv"
+    job_file.write_text("\n".join(jobs) + "\n", encoding="utf-8")
+
+    def run():
+        code = docker(["java", "-Xmx2g", "-cp", str(CONTAINER_REPO / KOSIT_JAR), "net.sf.saxon.Transform",
+                       f"-xsl:{CONTAINER_REPO / DRIVER}", "-it", f"-o:{CONTAINER_WORK}/saxon/{ruleset}.xml",
+                       f"jobs={CONTAINER_WORK}/saxon/{ruleset}.jobs.tsv"],
+                      WORK / "saxon" / f"{ruleset}.log")
+        if code != 0 or not (WORK / "saxon" / f"{ruleset}.xml").exists():
+            raise InfrastructureError(f"Saxon run for {ruleset} failed (exit {code}), see {WORK}/saxon/{ruleset}.log")
+        return len(jobs)
+    return run
+
+
+def read_saxon(ruleset, rows, problems):
+    """rows: dict (corpus, file) -> list of tuples. Returns per-corpus run/abort counters."""
+    tree = ET.parse(WORK / "saxon" / f"{ruleset}.xml")
+    aborts_per_corpus = collections.Counter()
+    runs_per_corpus = collections.Counter()
+    for run in tree.getroot():
+        corpus, file = run.get("corpus"), run.get("file")
+        runs_per_corpus[corpus] += 1
+        abort = run.get("abort")
+        target = rows.setdefault((corpus, file), [])
+        if abort is not None:
+            aborts_per_corpus[corpus] += 1
+            if abort.startswith(INFRASTRUCTURE_ERRORS):
+                problems.append(f"{ruleset} on {corpus}/{file}: {abort} {run.get('description', '')[:300]}")
+            target.append((file, ruleset, "abort", abort or "?", "", ""))
+            continue
+        hits = list(run)
+        target.append((file, ruleset, "run", str(len(hits)), "", ""))
+        for hit in hits:
+            location = normalize_location(hit.get("location", ""))
+            if not LOCATION.match(location):
+                problems.append(f"{ruleset} on {corpus}/{file}: unexpected location {hit.get('location')!r}")
+            target.append((file, ruleset, "hit", hit.get("id") or "(no id)", hit.get("flag", ""), location))
+    for corpus, count in runs_per_corpus.items():
+        if count > 1 and aborts_per_corpus[corpus] == count:
+            problems.append(f"{ruleset} aborted on every document of {corpus}")
+
+
+# --- KoSIT validator ---
+
+def stage(documents, directory):
+    """Copies the documents to short, unique names (NNNNN.xml). Returns {staged name: (corpus, file)}."""
+    directory.mkdir(parents=True)
+    mapping = {}
+    for index, (corpus, name, path) in enumerate(documents, start=1):
+        staged = f"{index:05d}"
+        shutil.copyfile(path, directory / f"{staged}.xml")
+        mapping[staged] = (corpus, name)
+    return mapping
+
+
+def kosit_task(corpora):
+    documents = [(c.name, name, path) for c in corpora for name, _, path in c.documents]
+    mapping = stage(documents, WORK / "kosit" / "in")
+    (WORK / "kosit" / "out").mkdir(parents=True)
+
+    def run():
+        files = sorted(f"{staged}.xml" for staged in mapping)
+        # The table on stdout lists every file with its own outcome; UNDEFINED marks a processing error.
+        code = docker(["sh", "-c", 'cd kosit/in && exec java -Xmx3g -jar "$@"', "kosit",
+                       str(CONTAINER_REPO / KOSIT_JAR), "-s", str(CONTAINER_REPO / KOSIT_SCENARIOS),
+                       "-r", str(CONTAINER_REPO / KOSIT_CONFIG), "-o", f"{CONTAINER_WORK}/kosit/out"] + files,
+                      WORK / "kosit" / "log.txt")
+        reports = list((WORK / "kosit" / "out").glob("*-report.xml"))
+        if len(reports) != len(mapping):
+            raise InfrastructureError(f"KoSIT validator wrote {len(reports)} reports for {len(mapping)} documents "
+                                      f"(exit {code}), see {WORK}/kosit/log.txt")
+        return len(mapping)
+    return run, mapping
+
+
+def read_kosit(mapping, rows, problems):
+    table = {}
+    for line in (WORK / "kosit" / "log.txt").read_text(encoding="utf-8", errors="replace").splitlines():
+        match = KOSIT_ROW.match(line)
+        if match:
+            table[match.group(1)] = match.group(4)
+    for staged, (corpus, file) in mapping.items():
+        report_file = WORK / "kosit" / "out" / f"{staged}-report.xml"
+        if not report_file.exists():
+            problems.append(f"KoSIT: no report for {corpus}/{file}")
+            continue
+        report = ET.parse(report_file).getroot()
+        acceptance = table.get(staged)
+        if acceptance is None:
+            problems.append(f"KoSIT: no result row for {corpus}/{file}")
+            continue
+        matched = report.find(f"{REP}scenarioMatched")
+        if matched is None:
+            if report.find(f"{REP}noScenarioMatched") is None:
+                problems.append(f"KoSIT: report for {corpus}/{file} has neither a scenario nor noScenarioMatched")
+            row = (file, "kosit", "kosit", "no-scenario", "", "")
+        else:
+            scenario = matched.findtext(f"{SCN}scenario/{SCN}name", "").strip()
+            xsd = "xsd-invalid"
+            for step in matched.iter(f"{REP}validationStepResult"):
+                if step.get("id") == "val-xsd" and step.get("valid") == "true":
+                    xsd = "xsd-valid"
+            assessment = report.find(f"{REP}assessment")
+            accepted = assessment is not None and assessment.find(f"{REP}accept") is not None
+            if acceptance == "UNDEFINED":
+                outcome = "error"
+            else:
+                outcome = "accept" if accepted else "reject"
+                if (acceptance == "ACCEPTABLE") != accepted:
+                    problems.append(f"KoSIT: {corpus}/{file}: table says {acceptance}, report says {outcome}")
+            row = (file, "kosit", "kosit", outcome, scenario, xsd)
+        rows.setdefault((corpus, file), []).append(row)
+
+
+# --- Mustang cross-check ---
+
+def mustang_task(corpora):
+    documents = [(c.name, name, path) for c in corpora if c.committed
+                 for name, syntax, path in c.documents if syntax == CII]
+    if not documents:
+        return None, {}
+    mapping = stage(documents, WORK / "mustang" / "in")
+    (WORK / "mustang" / "out").mkdir(parents=True)
+    script = ('cd mustang/in && ls | xargs -P "$1" -I{} sh -c '
+              '\'java -Xmx1g -jar "$0" --action validate --no-notices --source "{}" '
+              '> "../out/{}" 2> "../out/{}.err"; echo "$?" > "../out/{}.exit"\' "$2"')
+
+    def run():
+        workers = str(max(2, min(8, (os.cpu_count() or 4) // 2)))
+        docker(["sh", "-c", script, "mustang", workers, str(CONTAINER_REPO / MUSTANG_JAR)],
+               WORK / "mustang" / "log.txt")
+        outputs = list((WORK / "mustang" / "out").glob("*.xml"))
+        if len(outputs) != len(mapping):
+            raise InfrastructureError(f"Mustang wrote {len(outputs)} results for {len(mapping)} documents")
+        return len(mapping)
+    return run, mapping
+
+
+def read_mustang(mapping, rows, problems):
+    """Compares Mustang's Schematron messages (type 4) with the ferd-en16931 hits. Returns per-corpus counters."""
+    result = collections.defaultdict(collections.Counter)
+    for staged, (corpus, file) in sorted(mapping.items()):
+        counter = result[corpus]
+        try:
+            root = ET.parse(WORK / "mustang" / "out" / f"{staged}.xml").getroot()
+        except ET.ParseError as error:
+            problems.append(f"Mustang: unreadable result for {corpus}/{file}: {error}")
+            continue
+        messages = list(root.find("xml/messages")) if root.find("xml/messages") is not None else []
+        if any(m.get("type") == "18" for m in messages):
+            counter["schema error"] += 1
+            continue
+        if root.findtext("xml/info/profile", "").strip() != "urn:cen.eu:en16931:2017":
+            counter["other profile"] += 1
+            continue
+        mustang = collections.Counter()
+        for message in messages:
+            if message.get("type") == "4":
+                match = MUSTANG_ID.search(message.text or "")
+                mustang[(match.group(1) if match else "(no id)", normalize_location(message.get("location", "")))] += 1
+        ferd = rows.get((corpus, file), [])
+        if any(r[1] == "ferd-en16931" and r[2] == "abort" for r in ferd):
+            counter["disagree"] += 1
+            print(f"  Mustang vs ferd-en16931: {corpus}/{file}: the XSLT aborted, Mustang did not")
+            continue
+        oracle = collections.Counter((r[3], r[5]) for r in ferd if r[1] == "ferd-en16931" and r[2] == "hit")
+        if mustang == oracle:
+            counter["agree"] += 1
+        else:
+            counter["disagree"] += 1
+            print(f"  Mustang vs ferd-en16931: {corpus}/{file}: only Mustang {dict(mustang - oracle)}, "
+                  f"only XSLT {dict(oracle - mustang)}")
+    return result
+
+
+# --- Expectation files ---
+
+def corpus_digest(corpus):
+    digest = hashlib.sha256()
+    for name, _, path in corpus.documents:
+        digest.update(name.encode("utf-8") + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def header(corpus, generated):
+    syntaxes = sorted({syntax for _, syntax, _ in corpus.documents})
+    lines = [
+        f"# Oracle expectations for the corpus {corpus.name}: {len(corpus.documents)} documents in {corpus.inputs}/",
+        f"# Input digest (sha256 over file names and contents): {corpus_digest(corpus)}",
+        "# Generated by eng/oracle/refresh.sh. Do not edit. Only rule IDs, flags and locations are recorded.",
+        f"# Saxon-HE 12.8 from {KOSIT_JAR} via {DRIVER}, Docker image {IMAGE}.",
+    ]
+    for name, (syntax, stylesheet, origin) in RULESETS.items():
+        if syntax in syntaxes:
+            lines.append(f"# Rule set {name}: {stylesheet} (sha256 {sha256(REPO / stylesheet)}; {origin})")
+    lines.append(f"# Rule set kosit: KoSIT validator 1.6.3, -s {KOSIT_SCENARIOS} (sha256 "
+                 f"{sha256(REPO / KOSIT_SCENARIOS)}) -r {KOSIT_CONFIG}; id = recommendation, flag = scenario, "
+                 "location = result of the XSD step")
+    lines.append("# Kinds: run (id = number of hits), hit, abort (id = error code), kosit.")
+    lines.append(f"# Generated: {generated}")
+    lines.append("# " + "\t".join(["file", "ruleset", "kind", "id", "flag", "location"]))
+    return lines
+
+
+def write_expectations(corpus, rows):
+    body = sorted(row for (name, _), entries in rows.items() if name == corpus.name for row in entries)
+    for row in body:
+        if any("\t" in value or "\n" in value for value in row):
+            raise InfrastructureError(f"{corpus.name}: a value contains a tab or line break: {row!r}")
+    target = REPO / corpus.expected / f"{corpus.name}.tsv"
+    today = datetime.date.today().isoformat()
+    lines = header(corpus, today) + ["\t".join(row) for row in body]
+    text = "\n".join(lines) + "\n"
+    if target.exists():
+        old = target.read_text(encoding="utf-8")
+        strip = lambda t: [l for l in t.splitlines() if not l.startswith("# Generated: ")]  # noqa: E731
+        if strip(old) == strip(text):
+            return target, False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(text.encode("utf-8"))
+    return target, True
+
+
+def summarize(corpus, rows, mustang):
+    entries = [row for (name, _), items in rows.items() if name == corpus.name for row in items]
+    kinds = collections.Counter(row[2] for row in entries)
+    kosit = collections.Counter(row[3] for row in entries if row[2] == "kosit")
+    rulesets = sorted({row[1] for row in entries if row[1] != "kosit"})
+    parts = [f"{len(corpus.documents)} files", f"{len(rulesets)} rule sets", f"{kinds['run']} runs",
+             f"{kinds['hit']} hits", f"{kinds['abort']} aborts",
+             "KoSIT " + ", ".join(f"{key} {kosit[key]}" for key in ("accept", "reject", "no-scenario", "error")
+                                  if kosit[key] or key in ("accept", "reject"))]
+    if corpus.name in mustang:
+        counter = mustang[corpus.name]
+        comparable = counter["agree"] + counter["disagree"]
+        parts.append(f"Mustang agrees {counter['agree']}/{comparable}"
+                     + "".join(f", {key} {counter[key]}" for key in ("other profile", "schema error") if counter[key]))
+    return f"{corpus.name}: " + ", ".join(parts)
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="refresh.sh", description=__doc__.split("\n")[0])
+    parser.add_argument("corpus", nargs="*", help="corpora to refresh (default: all whose inputs exist)")
+    parser.add_argument("--jobs", type=int, default=max(2, min(10, os.cpu_count() or 4)),
+                        help="parallel Docker containers")
+    parser.add_argument("--no-mustang", action="store_true", help="skip the Mustang cross-check")
+    args = parser.parse_args(argv)
+
+    known = {c.name: c for c in CORPORA}
+    unknown = [name for name in args.corpus if name not in known]
+    if unknown:
+        parser.error(f"unknown corpus {', '.join(unknown)}; known: {', '.join(known)}")
+    selected = [known[name] for name in args.corpus] if args.corpus else \
+        [c for c in CORPORA if (REPO / c.inputs).is_dir() and any((REPO / c.inputs).iterdir())]
+    missing = [c.name for c in selected if not (REPO / c.inputs).is_dir()]
+    if missing:
+        print(f"refresh: inputs missing for {', '.join(missing)} (run eng/fetch-test-inputs.sh)", file=sys.stderr)
+        return 2
+    for tool in (KOSIT_JAR, KOSIT_SCENARIOS, MUSTANG_JAR, DRIVER) + tuple(r[1] for r in RULESETS.values()):
+        if not (REPO / tool).exists():
+            print(f"refresh: {tool} is missing (run eng/oracle/fetch-oracles.sh)", file=sys.stderr)
+            return 2
+    if shutil.which("docker") is None:
+        print("refresh: docker is not on the PATH", file=sys.stderr)
+        return 2
+
+    started = time.monotonic()
+    try:
+        for corpus in selected:
+            corpus.documents = list_documents(corpus)
+        print("Corpora: " + ", ".join(f"{c.name} ({len(c.documents)})" for c in selected))
+        if WORK.exists():
+            shutil.rmtree(WORK)
+        (WORK / "saxon").mkdir(parents=True)
+
+        tasks = {}
+        for ruleset in RULESETS:
+            task = saxon_task(ruleset, selected)
+            if task:
+                tasks[ruleset] = task
+        kosit_run, kosit_mapping = kosit_task(selected)
+        tasks["kosit"] = kosit_run
+        mustang_mapping = {}
+        if not args.no_mustang:
+            mustang_run, mustang_mapping = mustang_task(selected)
+            if mustang_run:
+                tasks["mustang"] = mustang_run
+
+        failures = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            futures = {pool.submit(task): name for name, task in tasks.items()}
+            for future in concurrent.futures.as_completed(futures):
+                name = futures[future]
+                try:
+                    count = future.result()
+                    print(f"  {name}: {count} documents, {time.monotonic() - started:.0f} s")
+                except InfrastructureError as error:
+                    failures.append(str(error))
+        if failures:
+            raise InfrastructureError("; ".join(failures))
+
+        rows, problems = {}, []
+        for ruleset in RULESETS:
+            if ruleset in tasks:
+                read_saxon(ruleset, rows, problems)
+        read_kosit(kosit_mapping, rows, problems)
+        mustang = read_mustang(mustang_mapping, rows, problems) if mustang_mapping else {}
+        if problems:
+            for problem in problems:
+                print("refresh: " + problem, file=sys.stderr)
+            raise InfrastructureError(f"{len(problems)} problems, no expectation file written")
+
+        for corpus in selected:
+            target, changed = write_expectations(corpus, rows)
+            print(summarize(corpus, rows, mustang))
+            print(f"  {'wrote' if changed else 'unchanged'} {target.relative_to(REPO)}")
+    except InfrastructureError as error:
+        print(f"refresh: infrastructure failure: {error}", file=sys.stderr)
+        return 1
+    print(f"Done in {time.monotonic() - started:.0f} s.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
