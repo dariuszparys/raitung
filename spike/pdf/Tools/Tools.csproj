@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Helpers around the spike, kept apart from PdfSpike so that its dependency list stays
+    "PdfPig only": carrier PDFs from QuestPDF and MigraDoc, and Balsoft.Hive.EInvoice.Pdf as
+    the baseline to compare against.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tools</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <!-- 6.2.4 is the last MIT release of PDFsharp/MigraDoc; 6.5.0 and later are AGPL. -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+    <PackageReference Include="Balsoft.Hive.EInvoice.Pdf" Version="1.2.2" />
+  </ItemGroup>
+
+</Project>

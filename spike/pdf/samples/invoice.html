@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rechnung RE-2026-0001</title>
+<style>
+  @page { size: A4; margin: 20mm; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color: #111; }
+  h1 { font-size: 18pt; margin: 0 0 8mm; }
+  .parties { display: flex; justify-content: space-between; margin-bottom: 10mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 2mm 1mm; text-align: left; border-bottom: 0.3pt solid #999; }
+  td.num, th.num { text-align: right; }
+  .totals { margin-top: 6mm; width: 45%; margin-left: 55%; }
+  .totals td { border: 0; }
+  .totals tr.grand td { font-weight: bold; border-top: 0.6pt solid #111; }
+  footer { margin-top: 14mm; font-size: 8pt; color: #555; }
+</style>
+</head>
+<body>
+  <h1>Rechnung RE-2026-0001</h1>
+  <div class="parties">
+    <div>
+      <strong>Beispiel AG</strong><br>
+      Beispielweg 2<br>
+      80331 München
+    </div>
+    <div>
+      <strong>Muster Software GmbH</strong><br>
+      Musterstraße 1<br>
+      10115 Berlin<br>
+      USt-IdNr. DE123456789
+    </div>
+  </div>
+  <p>Rechnungsdatum: 03.12.2026 · Leistungsdatum: 30.11.2026 · Fällig am: 02.01.2027</p>
+  <table>
+    <thead>
+      <tr><th>Pos.</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Betrag</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>Beratung Softwarearchitektur</td><td class="num">10 Std.</td><td class="num">100,00 €</td><td class="num">1.000,00 €</td></tr>
+    </tbody>
+  </table>
+  <table class="totals">
+    <tr><td>Nettobetrag</td><td class="num">1.000,00 €</td></tr>
+    <tr><td>Umsatzsteuer 19 %</td><td class="num">190,00 €</td></tr>
+    <tr class="grand"><td>Rechnungsbetrag</td><td class="num">1.190,00 €</td></tr>
+  </table>
+  <footer>
+    Zahlbar per Überweisung auf IBAN DE02 1203 0000 0000 2020 51.
+    Diese Rechnung ist ein Testdokument mit erfundenen Angaben.
+  </footer>
+</body>
+</html>

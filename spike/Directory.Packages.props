@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- Shadows the repository-wide file: spikes pin package versions in their own project files. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+</Project>
