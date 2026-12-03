@@ -1,0 +1,100 @@
+using System.Text;
+using Rechnungswerk.Cii;
+using Rechnungswerk.CodeLists;
+
+namespace Rechnungswerk.Tests;
+
+public sealed class CiiSchemaValidatorTests
+{
+    [Fact]
+    public void The_pdf_spike_sample_is_valid()
+    {
+        var report = CiiSchemaValidator.Validate(File.ReadAllBytes(TestInvoices.FixturePath("spike-factur-x.xml")));
+
+        Assert.True(report.IsValid, string.Join(Environment.NewLine, report.Issues));
+    }
+
+    [Fact]
+    public void A_malformed_document_is_a_format_error_with_line_and_position()
+    {
+        var xml = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(CiiWriter.ToBytes(TestInvoices.Simple()))
+            .Replace("</ram:Name>", "</ram:Nme>", StringComparison.Ordinal));
+
+        var report = CiiSchemaValidator.Validate(xml, InvoiceProfiles.En16931);
+
+        Assert.False(report.IsValid);
+        var issue = Assert.Single(report.Issues);
+        Assert.Equal(IssueKind.Format, issue.Kind);
+        Assert.Equal(IssueSeverity.Error, issue.Severity);
+        Assert.NotNull(issue.LineNumber);
+        Assert.NotNull(issue.LinePosition);
+        Assert.Empty(report.BusinessRuleIssues);
+    }
+
+    [Fact]
+    public void A_schema_violation_is_a_format_error_with_line_and_position()
+    {
+        var text = Encoding.UTF8.GetString(CiiWriter.ToBytes(TestInvoices.Simple()))
+            .Replace("<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>380</ram:TypeCode><ram:Unknown>x</ram:Unknown>", StringComparison.Ordinal);
+
+        var report = CiiSchemaValidator.Validate(Encoding.UTF8.GetBytes(text));
+
+        var issue = Assert.Single(report.FormatIssues);
+        Assert.Contains("Unknown", issue.Message, StringComparison.Ordinal);
+        Assert.Equal(text[..text.IndexOf("<ram:Unknown>", StringComparison.Ordinal)].Count(c => c == '\n') + 1, issue.LineNumber);
+    }
+
+    [Fact]
+    public void An_invalid_amount_is_a_format_error()
+    {
+        var text = Encoding.UTF8.GetString(CiiWriter.ToBytes(TestInvoices.Simple()))
+            .Replace("<ram:GrandTotalAmount>1190.00<", "<ram:GrandTotalAmount>1.190,00<", StringComparison.Ordinal);
+
+        var report = CiiSchemaValidator.Validate(Encoding.UTF8.GetBytes(text));
+
+        Assert.Contains(report.Issues, issue => issue.Message.Contains("GrandTotalAmount", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("<foo/>")]
+    [InlineData("<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"><ID>1</ID></Invoice>")]
+    public void A_root_that_is_not_a_cii_invoice_is_a_format_error(string xml)
+    {
+        var report = CiiSchemaValidator.Validate(Encoding.UTF8.GetBytes(xml), InvoiceProfiles.En16931);
+
+        Assert.False(report.IsValid);
+        Assert.Contains(report.Issues, issue => issue.Message.Contains("not a CII invoice", StringComparison.Ordinal));
+        Assert.All(report.Issues, issue => Assert.Equal(IssueKind.Format, issue.Kind));
+    }
+
+    [Fact]
+    public void An_unknown_specification_identifier_is_reported()
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple() with { SpecificationIdentifier = "urn:example:unknown" });
+
+        var report = CiiSchemaValidator.Validate(xml);
+
+        Assert.Contains("urn:example:unknown", Assert.Single(report.Issues).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_profile_without_bundled_schema_is_reported()
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple() with { SpecificationIdentifier = InvoiceProfiles.Basic.SpecificationIdentifier });
+
+        var report = CiiSchemaValidator.Validate(xml);
+
+        Assert.Contains("BASIC", Assert.Single(report.Issues).Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => CiiSchemaValidator.Validate(xml, InvoiceProfiles.Basic));
+    }
+
+    [Fact]
+    public void Validation_can_run_in_parallel()
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Full());
+
+        var results = Enumerable.Range(0, 32).AsParallel().Select(_ => CiiSchemaValidator.Validate(xml).IsValid).ToList();
+
+        Assert.All(results, Assert.True);
+    }
+}

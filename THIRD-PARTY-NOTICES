@@ -1,0 +1,29 @@
+Rechnungswerk bundles the following third-party files. Their licences apply to those files only;
+everything else in this repository is licensed under the MIT licence (see LICENSE).
+
+================================================================================
+Factur-X 1.09.2 XML schemas, EN 16931 profile
+================================================================================
+
+Files:    src/Rechnungswerk/Schemas/FacturX/EN16931/*.xsd (embedded in the Rechnungswerk assembly)
+Origin:   FeRD (Forum elektronische Rechnung Deutschland) and FNFE-MPE, Factur-X / ZUGFeRD 2.5,
+          taken from the Mustang project, https://github.com/ZUGFeRD/mustangproject,
+          path validator/src/main/resources/schema/ZF_250/EN16931,
+          commit 56dc21c9c62fbb0c2bf035116b33a1caa1155290
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  none
+
+================================================================================
+Factur-X 1.09.2 code list database, EN 16931 profile
+================================================================================
+
+Files:    src/Rechnungswerk/CodeLists/Data/*.txt (embedded in the Rechnungswerk assembly)
+Origin:   FeRD and FNFE-MPE, Factur-X 1.09.2 code list database (FACTUR-X_EN16931_codedb.xml),
+          taken from the Mustang project, https://github.com/ZUGFeRD/mustangproject,
+          path validator/src/main/resources/schematron/ZF_250, commit 63db372a59227776615bbaaeb675bbd800e3fe59
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  the code values were extracted into one text file per list by eng/extract-codelists.py; a
+          comment header naming the list and its source was added.
+
+The code lists themselves are maintained by their owners (UN/CEFACT, ISO, the CEF eInvoicing
+programme of the European Commission and others).
