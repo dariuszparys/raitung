@@ -24,6 +24,19 @@ public sealed record InvoiceProfile
     /// <summary>The file name of the XML attachment in a hybrid PDF.</summary>
     public required string FacturXFileName { get; init; }
 
+    /// <summary>The document type written into the XMP metadata of a hybrid PDF (<c>fx:DocumentType</c>).</summary>
+    public string FacturXDocumentType { get; init; } = "INVOICE";
+
+    /// <summary>The version of the Factur-X XMP schema written into a hybrid PDF (<c>fx:Version</c>).</summary>
+    public string FacturXVersion { get; init; } = "1.0";
+
+    /// <summary>
+    /// The default relationship of the XML attachment to the PDF (the PDF name of <c>/AFRelationship</c> without the
+    /// slash): <c>Alternative</c> when the XML is an equivalent form of the invoice, <c>Data</c> for the profiles that
+    /// are not a complete invoice (MINIMUM and BASIC WL).
+    /// </summary>
+    public string FacturXRelationship { get; init; } = "Alternative";
+
     /// <summary>
     /// The embedded resource name of the main CII XSD for this profile, or <see langword="null"/> when this version of
     /// the library does not bundle one.
@@ -69,6 +82,7 @@ public static class InvoiceProfiles
         AlternativeIdentifiers = ["urn:zugferd.de:2p0:minimum"],
         FacturXConformanceLevel = "MINIMUM",
         FacturXFileName = "factur-x.xml",
+        FacturXRelationship = "Data",
     };
 
     /// <summary>Factur-X / ZUGFeRD BASIC WL. Not an EN 16931 invoice; data only.</summary>
@@ -79,6 +93,7 @@ public static class InvoiceProfiles
         AlternativeIdentifiers = ["urn:zugferd.de:2p0:basicwl"],
         FacturXConformanceLevel = "BASIC WL",
         FacturXFileName = "factur-x.xml",
+        FacturXRelationship = "Data",
     };
 
     /// <summary>Factur-X / ZUGFeRD BASIC. Data only.</summary>

@@ -63,6 +63,7 @@ internal static class TestInvoices
         PaymentTerms = "Payable within 14 days.",
         Seller = Seller,
         Buyer = Buyer,
+        Delivery = new Delivery { ActualDeliveryDate = new DateOnly(2026, 12, 1) },
         PaymentInstructions = SepaTransfer,
         Lines =
         [
@@ -109,6 +110,7 @@ internal static class TestInvoices
         Seller = Seller,
         Buyer = Buyer,
         PrecedingInvoices = [new PrecedingInvoiceReference { Number = "RE-2026-0001", IssueDate = new DateOnly(2026, 12, 1) }],
+        Delivery = new Delivery { ActualDeliveryDate = new DateOnly(2026, 11, 30) },
         Lines =
         [
             Line("1", -1m, 0.125m, VatCategoryCodes.StandardRate, 19m),

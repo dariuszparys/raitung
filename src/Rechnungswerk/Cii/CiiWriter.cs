@@ -12,6 +12,12 @@ namespace Rechnungswerk.Cii;
 /// The writer writes the model as it is and does not recalculate; call
 /// <see cref="Calculation.InvoiceCalculator.Calculate"/> first. The output is deterministic: UTF-8 without byte order
 /// mark, <c>\n</c> line ends, two spaces of indentation, fixed namespace prefixes, invariant number formatting.
+/// <para>
+/// The writer never writes an empty element: text that is empty or only white space counts as absent, and an
+/// optional group whose children are all absent is left out (EN 16931 rule PEPPOL-EN16931-R008). The one exception is
+/// <c>ram:ApplicableHeaderTradeDelivery</c>, which the schema requires even when the invoice has no delivery
+/// information (BG-13, BT-16, BT-15).
+/// </para>
 /// </remarks>
 public static class CiiWriter
 {
@@ -55,6 +61,8 @@ public static class CiiWriter
         private const string Udt = CiiNamespaces.Udt;
         private const string Qdt = CiiNamespaces.Qdt;
 
+        private readonly List<Element> _open = [];
+
         public void WriteInvoice(Invoice invoice)
         {
             w.WriteStartDocument();
@@ -64,7 +72,7 @@ public static class CiiWriter
             w.WriteAttributeString("xmlns", "ram", null, Ram);
             w.WriteAttributeString("xmlns", "udt", null, Udt);
 
-            w.WriteStartElement("rsm", "ExchangedDocumentContext", Rsm);
+            Start("rsm", "ExchangedDocumentContext", Rsm);
             if (invoice.BusinessProcessType is { } process)
             {
                 Start("BusinessProcessSpecifiedDocumentContextParameter");
@@ -75,9 +83,9 @@ public static class CiiWriter
             Start("GuidelineSpecifiedDocumentContextParameter");
             Text("ID", invoice.SpecificationIdentifier);
             End();
-            w.WriteEndElement();
+            End();
 
-            w.WriteStartElement("rsm", "ExchangedDocument", Rsm);
+            Start("rsm", "ExchangedDocument", Rsm);
             Text("ID", invoice.Number);
             Text("TypeCode", invoice.TypeCode);
             DateTime("IssueDateTime", invoice.IssueDate);
@@ -89,9 +97,9 @@ public static class CiiWriter
                 End();
             }
 
-            w.WriteEndElement();
+            End();
 
-            w.WriteStartElement("rsm", "SupplyChainTradeTransaction", Rsm);
+            Start("rsm", "SupplyChainTradeTransaction", Rsm, required: true);
             foreach (var line in invoice.Lines)
             {
                 WriteLine(line);
@@ -100,7 +108,7 @@ public static class CiiWriter
             WriteAgreement(invoice);
             WriteDelivery(invoice);
             WriteSettlement(invoice);
-            w.WriteEndElement();
+            End();
 
             w.WriteEndElement();
             w.WriteEndDocument();
@@ -144,7 +152,7 @@ public static class CiiWriter
                     Start("ClassCode");
                     Attribute("listID", classification.ListId);
                     Attribute("listVersionID", classification.ListVersionId);
-                    w.WriteString(code);
+                    Content(code);
                     End();
                 }
 
@@ -263,9 +271,9 @@ public static class CiiWriter
                 if (document.Attachment is { } attachment)
                 {
                     Start("AttachmentBinaryObject");
-                    w.WriteAttributeString("mimeCode", attachment.MimeCode);
-                    w.WriteAttributeString("filename", attachment.FileName);
-                    w.WriteString(Convert.ToBase64String(attachment.Content.Span));
+                    Attribute("mimeCode", attachment.MimeCode);
+                    Attribute("filename", attachment.FileName);
+                    Content(Convert.ToBase64String(attachment.Content.Span));
                     End();
                 }
 
@@ -302,7 +310,7 @@ public static class CiiWriter
 
         private void WriteDelivery(Invoice invoice)
         {
-            Start("ApplicableHeaderTradeDelivery");
+            Start("ram", "ApplicableHeaderTradeDelivery", Ram, required: true);
             if (invoice.Delivery is { } delivery)
             {
                 if (delivery.Name is not null || delivery.LocationIdentifier is not null || delivery.Address is not null)
@@ -369,10 +377,10 @@ public static class CiiWriter
                 if (invoice.VatPointDate is { } taxPoint)
                 {
                     Start("TaxPointDate");
-                    w.WriteStartElement("udt", "DateString", Udt);
-                    w.WriteAttributeString("format", CiiFormat.DateFormatCode);
-                    w.WriteString(CiiFormat.Date(taxPoint));
-                    w.WriteEndElement();
+                    Start("udt", "DateString", Udt);
+                    Attribute("format", CiiFormat.DateFormatCode);
+                    Content(CiiFormat.Date(taxPoint));
+                    End();
                     End();
                 }
 
@@ -414,8 +422,8 @@ public static class CiiWriter
             if (totals.VatTotal is { } vatTotal)
             {
                 Start("TaxTotalAmount");
-                w.WriteAttributeString("currencyID", invoice.CurrencyCode);
-                w.WriteString(CiiFormat.Amount(vatTotal));
+                Attribute("currencyID", invoice.CurrencyCode);
+                Content(CiiFormat.Amount(vatTotal));
                 End();
             }
 
@@ -424,8 +432,8 @@ public static class CiiWriter
                 var currency = invoice.VatAccountingCurrencyCode ?? throw new InvalidOperationException(
                     "The VAT total in accounting currency (BT-111) needs the VAT accounting currency code (BT-6).");
                 Start("TaxTotalAmount");
-                w.WriteAttributeString("currencyID", currency);
-                w.WriteString(CiiFormat.Amount(accountingVat));
+                Attribute("currencyID", currency);
+                Content(CiiFormat.Amount(accountingVat));
                 End();
             }
 
@@ -442,10 +450,10 @@ public static class CiiWriter
                 if (preceding.IssueDate is { } issued)
                 {
                     Start("FormattedIssueDateTime");
-                    w.WriteStartElement("qdt", "DateTimeString", Qdt);
-                    w.WriteAttributeString("format", CiiFormat.DateFormatCode);
-                    w.WriteString(CiiFormat.Date(issued));
-                    w.WriteEndElement();
+                    Start("qdt", "DateTimeString", Qdt);
+                    Attribute("format", CiiFormat.DateFormatCode);
+                    Content(CiiFormat.Date(issued));
+                    End();
                     End();
                 }
 
@@ -727,17 +735,19 @@ public static class CiiWriter
         private void DateTime(string name, DateOnly date)
         {
             Start(name);
-            w.WriteStartElement("udt", "DateTimeString", Udt);
-            w.WriteAttributeString("format", CiiFormat.DateFormatCode);
-            w.WriteString(CiiFormat.Date(date));
-            w.WriteEndElement();
+            Start("udt", "DateTimeString", Udt);
+            Attribute("format", CiiFormat.DateFormatCode);
+            Content(CiiFormat.Date(date));
+            End();
             End();
         }
 
         private void Indicator(string name, bool value)
         {
             Start(name);
-            w.WriteElementString("udt", "Indicator", Udt, value ? "true" : "false");
+            Start("udt", "Indicator", Udt);
+            Content(value ? "true" : "false");
+            End();
             End();
         }
 
@@ -745,7 +755,7 @@ public static class CiiWriter
         {
             Start(name);
             Attribute("unitCode", unitCode);
-            w.WriteString(CiiFormat.Decimal(value));
+            Content(CiiFormat.Decimal(value));
             End();
         }
 
@@ -753,7 +763,7 @@ public static class CiiWriter
         {
             if (value is { } amount)
             {
-                w.WriteElementString("ram", name, Ram, CiiFormat.Amount(amount));
+                Text(name, CiiFormat.Amount(amount));
             }
         }
 
@@ -761,7 +771,7 @@ public static class CiiWriter
         {
             if (value is { } number)
             {
-                w.WriteElementString("ram", name, Ram, CiiFormat.Decimal(number));
+                Text(name, CiiFormat.Decimal(number));
             }
         }
 
@@ -774,28 +784,92 @@ public static class CiiWriter
 
             Start(name);
             Attribute("schemeID", identifier.SchemeId);
-            w.WriteString(identifier.Value);
+            Content(identifier.Value);
             End();
         }
 
         private void Text(string name, string? value)
         {
-            if (value is not null)
-            {
-                w.WriteElementString("ram", name, Ram, value);
-            }
+            Start(name);
+            Content(value);
+            End();
         }
 
         private void Attribute(string name, string? value)
         {
-            if (value is not null)
+            if (!string.IsNullOrWhiteSpace(value))
             {
-                w.WriteAttributeString(name, value);
+                _open[^1].Attributes.Add((name, value));
+                if (_open[^1].Written)
+                {
+                    w.WriteAttributeString(name, value);
+                }
             }
         }
 
-        private void Start(string name) => w.WriteStartElement("ram", name, Ram);
+        private void Content(string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                Flush();
+                w.WriteString(value);
+            }
+        }
 
-        private void End() => w.WriteEndElement();
+        private void Start(string name) => Start("ram", name, Ram);
+
+        /// <summary>
+        /// Opens an element. It is written only once it gets content, so that an element whose children are all absent
+        /// leaves no trace; a <paramref name="required"/> element is written at once.
+        /// </summary>
+        private void Start(string prefix, string name, string ns, bool required = false)
+        {
+            _open.Add(new Element(prefix, name, ns));
+            if (required)
+            {
+                Flush();
+            }
+        }
+
+        private void End()
+        {
+            var element = _open[^1];
+            _open.RemoveAt(_open.Count - 1);
+            if (element.Written)
+            {
+                w.WriteEndElement();
+            }
+        }
+
+        /// <summary>Writes the open elements that have not been written yet, outermost first.</summary>
+        private void Flush()
+        {
+            foreach (var element in _open)
+            {
+                if (!element.Written)
+                {
+                    w.WriteStartElement(element.Prefix, element.Name, element.Namespace);
+                    foreach (var (name, value) in element.Attributes)
+                    {
+                        w.WriteAttributeString(name, value);
+                    }
+
+                    element.Written = true;
+                }
+            }
+        }
+
+        private sealed class Element(string prefix, string name, string ns)
+        {
+            public string Prefix { get; } = prefix;
+
+            public string Name { get; } = name;
+
+            public string Namespace { get; } = ns;
+
+            public List<(string Name, string Value)> Attributes { get; } = [];
+
+            public bool Written { get; set; }
+        }
     }
 }
