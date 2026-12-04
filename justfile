@@ -44,6 +44,11 @@ fetch-oracles:
 oracle-refresh *corpora:
     sh eng/oracle/refresh.sh {{corpora}}
 
+# Rewrite the corpora of written samples (tests/oracle/corpora/*-generated) after a writer change; then refresh their
+# expectations with: just oracle-refresh cii-generated ubl-generated
+update-generated-corpora:
+    RECHNUNGSWERK_UPDATE_CORPORA=1 dotnet run --project tests/Rechnungswerk.Ubl.Tests -- -class Rechnungswerk.Ubl.Tests.GeneratedCorpusTests
+
 # Regenerate the bundled code lists from the Factur-X code list database
 codelists:
     python3 -I eng/extract-codelists.py

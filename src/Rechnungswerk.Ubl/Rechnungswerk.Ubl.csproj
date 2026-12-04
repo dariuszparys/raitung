@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>EN 16931 e-invoices for .NET in OASIS UBL 2.1: writer and reader for Invoice and CreditNote from and to the Rechnungswerk model, following the CEN EN 16931 UBL syntax binding, including XRechnung 3.0 (German CIUS).</Description>
+    <Description>EN 16931 e-invoices for .NET in OASIS UBL 2.1: writer and reader for Invoice and CreditNote from and to the Rechnungswerk model, following the CEN EN 16931 UBL syntax binding; writes and reads XRechnung 3.0 in UBL.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>einvoice;en16931;ubl;xrechnung;peppol</PackageTags>

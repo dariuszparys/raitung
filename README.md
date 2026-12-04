@@ -6,8 +6,8 @@ European e-invoices (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as X
 
 ## Status
 
-**M1, the core package, M2, the PDF package, and M3, the Schematron engine and the validation
-package, are done.** `src/Rechnungswerk` holds:
+**M1, the core package, M2, the PDF package, M3, the Schematron engine and the validation package,
+and M4, UBL and XRechnung, are done.** `src/Rechnungswerk` holds:
 
 - the EN 16931 semantic model as immutable records (parties, payment instructions, allowances and
   charges, lines, VAT breakdown, totals), for invoices (380) and credit notes (381);
@@ -15,9 +15,20 @@ package, are done.** `src/Rechnungswerk` holds:
 - a CII (UN/CEFACT D22B, Factur-X 1.09.2) writer and reader;
 - XSD validation against the bundled schema of the profile (the FeRD schemas of the Factur-X
   profiles, UN/CEFACT D16B for XRechnung), with line and position for each error;
-- profiles (BT-24) and code lists as data.
+- profiles (BT-24) and code lists as data;
+- XRechnung 3.0 support: `XRechnungInvoice.Prepare` sets the XRechnung specification identifier and
+  business process, `XRechnungInvoice.Check` reports the data the BR-DE rules demand (with their
+  rule IDs and severities) before anything is written, and `LeitwegId` checks and builds Leitweg-IDs
+  (form and MOD 97-10 check digits, KoSIT format specification 2.0.2).
 
 The package is trimming- and Native AOT-compatible and has no dependencies.
+
+`src/Rechnungswerk.Ubl` writes and reads OASIS UBL 2.1 `Invoice` and `CreditNote` documents with the
+CEN EN 16931 UBL binding: credit note type codes (381 and the others of BR-CL-01) become a
+`CreditNote`, every other type an `Invoice`. The writer is deterministic and never writes an empty
+element; the reader is tolerant (extensions and unknown elements are skipped). The few terms UBL
+cannot hold as the model does are listed in [docs/decisions.md](docs/decisions.md) (M4). It is
+Native AOT-compatible and depends on the core package only.
 
 `src/Rechnungswerk.Pdf` (a prerelease while its PdfPig dependency is a nightly) turns an existing PDF
 into a PDF/A-3b hybrid invoice (Factur-X / ZUGFeRD 2.x / XRechnung in CII) and extracts the XML
@@ -60,8 +71,9 @@ With `ValidationScenarios.KoSit` it gives the KoSIT validator's verdict on every
 test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bundled; see
 [CEN rules](#cen-rules).
 
-Not done yet: UBL reading and writing (M4) and Peppol BIS rules. The feasibility spikes for M2 and
-M3 are under `spike/`; they are throwaway code. Design decisions are in
+Not done yet: the Peppol BIS rules, and writing the terms of the XRechnung extension (documents that
+use it are read, without those terms). The feasibility spikes for M2 and M3 are under `spike/`; they
+are throwaway code. Design decisions are in
 [docs/decisions.md](docs/decisions.md).
 
 ## Usage
@@ -133,6 +145,49 @@ whose `Problems` say why; `HybridPdf.Check` returns them without creating anythi
 not a PDF/A validator: run veraPDF on your own carriers once, as the conformance gate below does
 for the test carriers.
 
+### UBL and XRechnung
+
+```csharp
+using Rechnungswerk.Ubl;
+using Rechnungswerk.XRechnung;
+
+var xrechnung = XRechnungInvoice.Prepare(invoice with          // BT-24 and BT-23 of XRechnung 3.0
+{
+    BuyerReference = LeitwegId.Create("04011000", "12345"),    // the Leitweg-ID 04011000-12345-03
+    Seller = invoice.Seller with
+    {
+        ElectronicAddress = new Identifier("rechnung@muster.example", "EM"),
+        Address = new PostalAddress { City = "Berlin", PostCode = "10115", CountryCode = "DE" },
+        Contact = new Contact { Name = "Erika Mustermann", Telephone = "+49 30 1234567", Email = "erika@muster.example" },
+    },
+    Buyer = invoice.Buyer with
+    {
+        ElectronicAddress = new Identifier("einkauf@beispiel.example", "EM"),
+        Address = new PostalAddress { City = "München", PostCode = "80331", CountryCode = "DE" },
+    },
+    Delivery = new Delivery { ActualDeliveryDate = new DateOnly(2026, 11, 30) },
+    PaymentInstructions = new PaymentInstructions
+    {
+        TypeCode = PaymentMeansCodes.SepaCreditTransfer,
+        CreditTransfers = [new CreditTransfer { Iban = "DE02120300000000202051" }],
+    },
+});
+ValueList<ValidationIssue> missing = XRechnungInvoice.Check(xrechnung); // BR-DE data; empty here
+
+byte[] ubl = UblWriter.ToBytes(xrechnung);                     // UBL 2.1 Invoice
+Invoice fromUbl = UblReader.Read(ubl);                          // fromUbl == xrechnung
+byte[] cii = CiiWriter.ToBytes(xrechnung);                      // the same XRechnung in CII
+```
+
+`XRechnungInvoice.Check` is a check of the data, not a validation: it reports what XRechnung
+requires beyond EN 16931 (buyer reference, seller contact, payment means that match the payment
+data, cash discount lines, and so on), and warns when a buyer reference looks like a Leitweg-ID
+but has wrong check digits. The verdict comes from the validator below, which needs the CEN rules
+for XRechnung. `LeitwegId.IsValid` and `LeitwegId.Check` test a Leitweg-ID on its own.
+
+An XRechnung in CII can also be embedded in a PDF: `HybridPdf.Create` takes the profile from BT-24
+and names the attachment `xrechnung.xml`.
+
 ### Validation
 
 ```csharp
@@ -199,7 +254,8 @@ just build
 just test
 ```
 
-To publish the sample with Native AOT and run it:
+To publish the sample with Native AOT and run it (it also writes and validates an XRechnung in UBL,
+with the CEN rules if `just fetch-cen-rules` has put them into `.tools/`):
 
 ```bash
 just publish-sample
@@ -212,7 +268,8 @@ just mustang
 ```
 
 To run the conformance gate for hybrid PDFs: every hybrid invoice made from the generated test
-carriers (and from the AOT sample, if published) must pass veraPDF (PDF/A-3b) and Mustang, and
+carriers (Factur-X and XRechnung in CII, and the AOT sample's, if published) must pass veraPDF
+(PDF/A-3b) and Mustang, and
 every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
 the first run.
 
@@ -243,6 +300,16 @@ after a corpus or a rule version changes:
 ```bash
 just fetch-oracles
 just oracle-refresh       # or: just oracle-refresh cii-cen-examples ubl-cen-examples
+```
+
+The library's own output is one of the corpora: the sample invoices written as CII and as UBL,
+EN 16931 and XRechnung (`tests/oracle/corpora/*-generated`), all of which the KoSIT validator
+accepts. A test fails when the writers' output drifts from them; after a deliberate change to a
+writer, rewrite them and refresh their expectations:
+
+```bash
+just update-generated-corpora
+just oracle-refresh cii-generated ubl-generated
 ```
 
 ## License
