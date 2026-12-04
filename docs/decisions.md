@@ -486,6 +486,13 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   test**: they differ in content (swapped buyer names, data present in one only, city and post code exchanged), so
   equality is not a property of the suite; every difference was traced to the files, none to the binding.
 
+### AOT sample
+
+- **The AOT sample writes its invoice also as an XRechnung in UBL (`<name>-xrechnung-ubl.xml`), checks it with
+  `XRechnungInvoice.Check`, reads it back and validates it; the CEN rules come from `RECHNUNGSWERK_CEN_RULES`, which
+  `just publish-sample` sets when `.tools/rules/cen-1.3.16` exists**: with the rules it must be valid; without them
+  "not checkable (rules not supplied)" with no error or warning is accepted, since the rules cannot be bundled.
+
 ### Fixes in earlier milestones found by M4
 
 - **The CII writer writes the VAT point date (BT-7) on the first VAT breakdown only**: CII-SR-461 (fatal) allows one

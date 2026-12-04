@@ -10,10 +10,11 @@ build:
 test:
     dotnet test --solution Rechnungswerk.slnx
 
-# Publish the sample app with Native AOT and run it: writes the XML and a hybrid PDF (fails on any AOT or trimming warning)
+# Publish the sample app with Native AOT and run it: writes the XML, a hybrid PDF and an XRechnung in UBL (fails on any
+# AOT or trimming warning); with the CEN rules in .tools (just fetch-cen-rules) the XRechnung must be valid
 publish-sample:
     dotnet publish samples/Rechnungswerk.Samples.Aot -c Release -o samples/Rechnungswerk.Samples.Aot/bin/publish -p:TreatWarningsAsErrors=true
-    ./samples/Rechnungswerk.Samples.Aot/bin/publish/Rechnungswerk.Samples.Aot eng/out/aot-sample.xml eng/out/aot-sample.pdf
+    RECHNUNGSWERK_CEN_RULES="$([ -d .tools/rules/cen-1.3.16 ] && echo .tools/rules/cen-1.3.16)" ./samples/Rechnungswerk.Samples.Aot/bin/publish/Rechnungswerk.Samples.Aot eng/out/aot-sample.xml eng/out/aot-sample.pdf
 
 # Validate the generated sample invoices with Mustang in Docker (run publish-sample first to include the AOT sample)
 mustang:

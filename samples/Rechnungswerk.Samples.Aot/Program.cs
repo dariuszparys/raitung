@@ -3,13 +3,17 @@ using Rechnungswerk.Calculation;
 using Rechnungswerk.Cii;
 using Rechnungswerk.CodeLists;
 using Rechnungswerk.Pdf;
+using Rechnungswerk.Ubl;
 using Rechnungswerk.Validation;
+using Rechnungswerk.XRechnung;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Writer;
 
 // Usage: Rechnungswerk.Samples.Aot [invoice.xml] [hybrid.pdf] [carrier.pdf]
 // Writes the invoice as CII XML and, when a PDF path is given, as a PDF/A-3b hybrid invoice: embedded into the carrier
-// PDF if one is given, otherwise into a generated one, and extracted again.
+// PDF if one is given, otherwise into a generated one, and extracted again. Writes the same invoice as an XRechnung in
+// UBL next to the XML (invoice-xrechnung-ubl.xml); with RECHNUNGSWERK_CEN_RULES set to the directory of the CEN rules
+// (EUPL-1.2, not bundled) the XRechnung must be valid, without them the CEN part cannot be checked.
 var path = args.Length > 0 ? args[0] : "invoice.xml";
 var pdfPath = args.Length > 1 ? args[1] : null;
 var carrierPath = args.Length > 2 ? args[2] : null;
@@ -89,6 +93,35 @@ foreach (var finding in validation.Findings.Where(f => f.Severity != IssueSeveri
     Console.WriteLine($"  {finding}");
 }
 
+// The same invoice as an XRechnung in UBL: the Leitweg-ID as buyer reference, BT-24 and BT-23 set by Prepare, the
+// BR-DE data checked before writing.
+var xrechnung = XRechnungInvoice.Prepare(invoice with { BuyerReference = LeitwegId.Create("04011000", "12345") });
+var xrechnungIssues = XRechnungInvoice.Check(xrechnung);
+var ubl = UblWriter.ToBytes(xrechnung);
+var ublPath = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Path.GetFileNameWithoutExtension(path) + "-xrechnung-ubl.xml");
+File.WriteAllBytes(ublPath, ubl);
+var ublRoundTrip = UblReader.Read(ubl) == xrechnung;
+var cenDirectory = Environment.GetEnvironmentVariable("RECHNUNGSWERK_CEN_RULES");
+var cenValidator = string.IsNullOrEmpty(cenDirectory)
+    ? validator
+    : new InvoiceValidator(new InvoiceValidatorOptions { CenRules = CenRules.FromDirectory(cenDirectory) });
+var ublValidation = cenValidator.Validate(ubl);
+Console.WriteLine($"wrote {ublPath} ({ubl.Length} bytes), Leitweg-ID {xrechnung.BuyerReference}, XRechnung check: {xrechnungIssues.Count} issues, round trip: {(ublRoundTrip ? "equal" : "DIFFERENT")}");
+Console.WriteLine($"XRechnung UBL validation: {ublValidation}");
+foreach (var issue in xrechnungIssues)
+{
+    Console.WriteLine($"  {issue}");
+}
+
+foreach (var finding in ublValidation.Findings.Where(f => f.Severity != IssueSeverity.Information))
+{
+    Console.WriteLine($"  {finding}");
+}
+
+// Without the CEN rules the verdict is "not checkable"; the XSD and the XRechnung rules must still find nothing.
+var ublOk = xrechnungIssues.Count == 0 && ublRoundTrip && ublValidation.Findings.All(f => f.Severity == IssueSeverity.Information)
+    && (ublValidation.IsValid || (string.IsNullOrEmpty(cenDirectory) && ublValidation.NotCheckableReason == NotCheckableReason.RulesNotSupplied));
+
 var hybridOk = true;
 if (pdfPath is not null)
 {
@@ -121,7 +154,7 @@ if (pdfPath is not null)
 
 // A warning-free sample: findings of any severity but information fail the run.
 var validationOk = validation.IsValid && validation.Findings.All(f => f.Severity == IssueSeverity.Information);
-return report.IsValid && totals.Count == 0 && roundTrip && validationOk && hybridOk ? 0 : 1;
+return report.IsValid && totals.Count == 0 && roundTrip && validationOk && ublOk && hybridOk ? 0 : 1;
 
 // A one-page carrier drawn with vector graphics only. Text needs an embedded font (PDF/A forbids relying on the
 // standard 14 fonts), and this sample ships none; real carriers come from a report engine.
