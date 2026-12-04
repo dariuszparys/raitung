@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Validation of EN 16931 e-invoices for .NET: XSD plus the official Schematron rules (Factur-X / ZUGFeRD profiles by FeRD, XRechnung by KoSIT, and the CEN EN 16931 rules supplied at run time) for CII and UBL, also from hybrid PDFs, with a classified report whose verdicts match the KoSIT validator.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;validation;schematron</PackageTags>
+    <!-- Depends on Rechnungswerk.Pdf (prerelease while PdfPig is a nightly); a stable package would fail with NU5104. -->
+    <VersionSuffix>alpha</VersionSuffix>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rechnungswerk/Rechnungswerk.csproj" />
+    <ProjectReference Include="../Rechnungswerk.Pdf/Rechnungswerk.Pdf.csproj" />
+    <ProjectReference Include="../Rechnungswerk.Schematron/Rechnungswerk.Schematron.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Logical names use forward slashes on every platform; the rule and schema loaders look them up by these names. -->
+    <EmbeddedResource Include="Rules/**/*.sch;Rules/**/*.xml" LogicalName="Rechnungswerk.Validation/Rules/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Schemas/**/*.xsd" LogicalName="Rechnungswerk.Validation/Schemas/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rechnungswerk.Validation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>
