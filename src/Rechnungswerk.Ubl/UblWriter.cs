@@ -538,7 +538,7 @@ public static class UblWriter
         {
             var totals = invoice.Totals;
             Start("LegalMonetaryTotal", required: true);
-            Amount("LineExtensionAmount", totals.LineNetTotal);
+            Amount("LineExtensionAmount", totals.LineNetTotal ?? throw new InvalidOperationException("UBL requires the sum of invoice line net amounts (BT-106)."));
             Amount("TaxExclusiveAmount", totals.TaxExclusiveTotal);
             Amount("TaxInclusiveAmount", totals.TaxInclusiveTotal);
             Amount("AllowanceTotalAmount", totals.AllowanceTotal);

@@ -27,10 +27,14 @@ public static class TotalsVerifier
         ArgumentNullException.ThrowIfNull(invoice);
         var issues = new List<ValidationIssue>();
         var totals = invoice.Totals;
+        var minimum = CodeLists.InvoiceProfiles.Minimum.Matches(invoice.SpecificationIdentifier);
 
         // BR-CO-10: Sum of Invoice line net amount (BT-106) = Σ Invoice line net amount (BT-131).
-        var lineSum = Amounts.RoundAsSchematron(invoice.Lines.Sum(line => line.NetAmount));
-        Check(issues, "BR-CO-10", totals.LineNetTotal == lineSum, "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);
+        if (!minimum)
+        {
+            var lineSum = Amounts.RoundAsSchematron(invoice.Lines.Sum(line => line.NetAmount));
+            Check(issues, "BR-CO-10", totals.LineNetTotal == lineSum, "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);
+        }
 
         // BR-CO-11: Sum of allowances on document level (BT-107) = Σ Document level allowance amount (BT-92).
         CheckSum(issues, "BR-CO-11", "Sum of allowances on document level (BT-107)", totals.AllowanceTotal, invoice.Allowances);
@@ -39,12 +43,14 @@ public static class TotalsVerifier
         CheckSum(issues, "BR-CO-12", "Sum of charges on document level (BT-108)", totals.ChargeTotal, invoice.Charges);
 
         // BR-CO-13: Invoice total amount without VAT (BT-109) = BT-106 - BT-107 + BT-108.
-        var taxExclusive = Amounts.RoundAsSchematron(
-            totals.LineNetTotal - (totals.AllowanceTotal ?? 0m) + (totals.ChargeTotal ?? 0m));
-        Check(issues, "BR-CO-13", totals.TaxExclusiveTotal == taxExclusive, "Invoice total amount without VAT (BT-109)", taxExclusive, totals.TaxExclusiveTotal);
+        if (totals.LineNetTotal is { } lineNetTotal && !minimum)
+        {
+            var taxExclusive = Amounts.RoundAsSchematron(lineNetTotal - (totals.AllowanceTotal ?? 0m) + (totals.ChargeTotal ?? 0m));
+            Check(issues, "BR-CO-13", totals.TaxExclusiveTotal == taxExclusive, "Invoice total amount without VAT (BT-109)", taxExclusive, totals.TaxExclusiveTotal);
+        }
 
         // BR-CO-14: Invoice total VAT amount (BT-110) = Σ VAT category tax amount (BT-117).
-        if (totals.VatTotal is { } vatTotal)
+        if (!minimum && totals.VatTotal is { } vatTotal)
         {
             var vatSum = Amounts.RoundAsSchematron(invoice.VatBreakdown.Sum(entry => entry.TaxAmount ?? 0m));
             Check(issues, "BR-CO-14", vatTotal == vatSum, "Invoice total VAT amount (BT-110)", vatSum, vatTotal);

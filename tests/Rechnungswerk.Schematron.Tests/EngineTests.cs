@@ -136,6 +136,22 @@ public sealed class EngineTests
         Assert.Equal("Not positive: -5", result.Findings[0].Message);
     }
 
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("template")]
+    public void Active_reference_must_select_a_concrete_pattern(string reference)
+    {
+        var schema = Schema($"""
+            <phase id="check"><active pattern="{reference}"/></phase>
+            <pattern abstract="true" id="template"><rule context="inv:Line"><assert test="false()">invalid</assert></rule></pattern>
+            <pattern id="lines" is-a="template"/>
+            """, """defaultPhase="check" """);
+
+        var error = Assert.Throws<SchematronLoadException>(() => Load(schema));
+        Assert.Contains(reference, error.Message, StringComparison.Ordinal);
+        Assert.Throws<SchematronLoadException>(() => Load(schema, options: new SchematronOptions { Phase = "#ALL" }));
+    }
+
     [Fact]
     public void Phases_select_patterns()
     {

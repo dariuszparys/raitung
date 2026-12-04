@@ -419,7 +419,11 @@ public static class CiiWriter
 
             var totals = invoice.Totals;
             Start("SpecifiedTradeSettlementHeaderMonetarySummation");
-            Amount("LineTotalAmount", totals.LineNetTotal);
+            if (!InvoiceProfiles.Minimum.Matches(invoice.SpecificationIdentifier))
+            {
+                Amount("LineTotalAmount", totals.LineNetTotal ?? throw new InvalidOperationException("BT-106 is required outside Factur-X MINIMUM."));
+            }
+
             Amount("ChargeTotalAmount", totals.ChargeTotal);
             Amount("AllowanceTotalAmount", totals.AllowanceTotal);
             Amount("TaxBasisTotalAmount", totals.TaxExclusiveTotal);

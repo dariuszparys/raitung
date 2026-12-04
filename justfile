@@ -8,6 +8,7 @@ build:
 
 # Run the tests
 test:
+    python3 -I eng/test_conformance_summary.py
     dotnet test --solution Rechnungswerk.slnx
 
 # Publish the sample app with Native AOT and run it: writes the XML, a hybrid PDF and an XRechnung in UBL (fails on any
@@ -27,6 +28,7 @@ conformance:
 # Pack the NuGet packages into artifacts/packages
 pack:
     dotnet pack Rechnungswerk.slnx -c Release -o artifacts/packages
+    python3 -I eng/test_packages.py artifacts/packages
 
 # Download the CEN EN 16931 rules 1.3.16 (EUPL-1.2) into .tools/rules/cen-1.3.16; they must never be committed
 fetch-cen-rules:

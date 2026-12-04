@@ -1,13 +1,14 @@
 using System.Xml;
+using System.Xml.Linq;
 using Rechnungswerk.Cii;
 
 namespace Rechnungswerk.Pdf.Internal;
 
-/// <summary>Reads the specification identifier (BT-24) of a CII invoice without reading the whole invoice.</summary>
+/// <summary>Reads the specification identifier (BT-24) of a CII invoice and checks well-formedness through the end of the document.</summary>
 internal static class InvoiceXml
 {
-    /// <exception cref="ArgumentException">The XML is not well-formed, not a CII invoice, or has no BT-24.</exception>
-    public static string SpecificationIdentifier(byte[] xml)
+    /// <exception cref="ArgumentException">The XML is not well-formed, or not a CII invoice.</exception>
+    public static string? SpecificationIdentifier(byte[] xml)
     {
         var settings = new XmlReaderSettings
         {
@@ -30,28 +31,24 @@ internal static class InvoiceXml
                     nameof(xml));
             }
 
+            string? identifier = null;
             while (reader.Read())
             {
-                if (reader.NodeType == XmlNodeType.Element
-                    && reader.LocalName == "GuidelineSpecifiedDocumentContextParameter"
-                    && reader.NamespaceURI == CiiNamespaces.Ram)
+                if (identifier is null && reader.Depth == 1 && reader.NodeType == XmlNodeType.Element
+                    && reader.LocalName == "ExchangedDocumentContext" && reader.NamespaceURI == CiiNamespaces.Rsm)
                 {
-                    using var parameter = reader.ReadSubtree();
-                    while (parameter.Read())
-                    {
-                        if (parameter.NodeType == XmlNodeType.Element && parameter.LocalName == "ID" && parameter.NamespaceURI == CiiNamespaces.Ram)
-                        {
-                            return parameter.ReadElementContentAsString().Trim();
-                        }
-                    }
+                    using var context = reader.ReadSubtree();
+                    var header = XElement.Load(context);
+                    XNamespace ram = CiiNamespaces.Ram;
+                    identifier = header.Element(ram + "GuidelineSpecifiedDocumentContextParameter")?.Element(ram + "ID")?.Value.Trim();
                 }
             }
+
+            return identifier;
         }
         catch (XmlException exception)
         {
             throw new ArgumentException($"The invoice XML is not well-formed: {exception.Message}", nameof(xml), exception);
         }
-
-        throw new ArgumentException("The invoice XML has no specification identifier (BT-24, GuidelineSpecifiedDocumentContextParameter/ID).", nameof(xml));
     }
 }

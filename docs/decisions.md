@@ -6,7 +6,7 @@ marked "(user)"; everything else was decided while implementing and may be revis
 ## Before M1 (user)
 
 - Build a new library instead of extending an existing one. (user)
-- MIT licence; single target `net10.0`; the core package has no dependencies. (user)
+- Apache-2.0 licence; single target `net10.0`; the core package has no dependencies. (user)
 - Immutable records for the model; hand-written `XmlWriter`/`XmlReader`, no `XmlSerializer`, no reflection, so
   the package is trimming- and AOT-compatible. (user)
 - Profiles, URNs and code lists are data; output is deterministic; format errors (XSD/syntax) are reported apart
@@ -141,9 +141,7 @@ marked "(user)"; everything else was decided while implementing and may be revis
 - **PdfPig `0.1.17-alpha-202611292238-b740a`, the latest version on nuget.org (a nightly), is the only new
   dependency.** It is Apache-2.0 and managed; the package uses its parser and its public token writer, and the AOT
   sample publishes with them without warnings.
-- **`Rechnungswerk.Pdf` is versioned with the suffix `alpha` while PdfPig is a nightly.** `dotnet pack` without
-  the suffix fails with NU5104 (a stable package must not depend on a prerelease) because warnings are errors; with
-  it, the package packs cleanly.
+- **All five packages share the prerelease version in `Directory.Build.props`.** The PDF package depends on a PdfPig nightly.
 - **QuestPDF and PdfPig's own writer are test tooling only**: they generate the difficult carriers. QuestPDF is
   proprietary (Community licence) and never a library dependency; PDFsharp is not used at all.
 - **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add
@@ -367,8 +365,6 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   path costs nothing extra.
 - **`ValidatePdf` validates the embedded XML only** and reports a PDF that cannot be read or carries no invoice as a
   format finding; PDF/A conformance is veraPDF's job (see M2).
-- **The validation package is a prerelease (`alpha`)** because it depends on `Rechnungswerk.Pdf`, itself a
-  prerelease while PdfPig is a nightly; NuGet does not allow a stable package to depend on a prerelease (NU5104).
 - **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
   the writer, the engine or AOT compatibility breaks `just publish-sample`.
 

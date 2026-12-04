@@ -159,6 +159,11 @@ public static class CiiReader
                 ? totals.TaxTotals.FirstOrDefault(t => t.Currency == _taxCurrency)?.Amount
                 : null;
 
+            if (totals.LineTotal is null && !InvoiceProfiles.Minimum.Matches(_specificationIdentifier))
+            {
+                throw Error("LineTotalAmount (BT-106) is missing.", totals.Position);
+            }
+
             return new Invoice
             {
                 Number = _number ?? throw Error("ExchangedDocument/ID (BT-1) is missing.", root),
@@ -196,7 +201,7 @@ public static class CiiReader
                 Charges = _charges.ToValueList(),
                 Totals = new DocumentTotals
                 {
-                    LineNetTotal = totals.LineTotal ?? throw Error("LineTotalAmount (BT-106) is missing.", totals.Position),
+                    LineNetTotal = totals.LineTotal,
                     ChargeTotal = totals.ChargeTotal,
                     AllowanceTotal = totals.AllowanceTotal,
                     TaxExclusiveTotal = totals.TaxBasisTotal ?? throw Error("TaxBasisTotalAmount (BT-109) is missing.", totals.Position),

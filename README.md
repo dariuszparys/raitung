@@ -6,8 +6,12 @@ European e-invoices (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as X
 
 ## Status
 
-**M1, the core package, M2, the PDF package, M3, the Schematron engine and the validation package,
-and M4, UBL and XRechnung, are done.** `src/Rechnungswerk` holds:
+The five NuGet packages target .NET 10 and share prerelease version `1.0.0-alpha.1`.
+Install `Rechnungswerk` for the CII model, `Rechnungswerk.Ubl` for UBL, `Rechnungswerk.Pdf` for
+hybrid PDFs, or `Rechnungswerk.Validation` for invoice validation. `Rechnungswerk.Schematron`
+can also be used independently.
+
+The core package includes:
 
 - the EN 16931 semantic model as immutable records (parties, payment instructions, allowances and
   charges, lines, VAT breakdown, totals), for invoices (380) and credit notes (381);
@@ -122,6 +126,10 @@ Invoice read = CiiReader.Read(xml);                         // read == invoice
 ```
 
 `InvoiceCalculator.Calculate` fills in line net amounts, the VAT breakdown and the document totals.
+For a Factur-X MINIMUM invoice, supply its header data and stored totals directly. The profile
+excludes lines and their net total (BT-106). The reader returns `null` for that total and the
+writer omits it. Setting BT-24 alone does not convert a detailed invoice to the MINIMUM profile.
+
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
 
@@ -314,7 +322,7 @@ just oracle-refresh cii-generated ubl-generated
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
+Apache-2.0. See [LICENSE](LICENSE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
 and the code list data are Apache-2.0; the UN/CEFACT and OASIS UBL schemas are redistributed under
 their owners' notices; the bundled sRGB ICC profile is CC0; see
 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.

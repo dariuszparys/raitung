@@ -96,8 +96,8 @@ public sealed record DocumentAllowanceCharge
 /// <summary>BG-22 Document totals.</summary>
 public sealed record DocumentTotals
 {
-    /// <summary>BT-106 Sum of invoice line net amounts.</summary>
-    public decimal LineNetTotal { get; init; }
+    /// <summary>BT-106 Sum of invoice line net amounts. Absent in Factur-X MINIMUM.</summary>
+    public decimal? LineNetTotal { get; init; } = 0m;
 
     /// <summary>BT-107 Sum of allowances on document level.</summary>
     public decimal? AllowanceTotal { get; init; }

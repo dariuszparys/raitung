@@ -31,6 +31,20 @@ public sealed class InvoiceValidatorTests
     }
 
     [Fact]
+    public void Minimum_totals_round_trip_without_a_line_net_total()
+    {
+        var minimum = TestInvoices.Minimum();
+        var xml = CiiWriter.ToBytes(minimum);
+        var report = Validator.Validate(xml);
+        Assert.True(report.IsValid, Describe(report));
+        var read = CiiReader.Read(xml);
+        Assert.Null(read.Totals.LineNetTotal);
+        Assert.Equal(minimum.Totals with { LineNetTotal = null }, read.Totals);
+        Assert.Equal(xml, CiiWriter.ToBytes(read));
+        Assert.Empty(Calculation.TotalsVerifier.Verify(read));
+    }
+
+    [Fact]
     public void The_full_fixture_is_valid()
     {
         var report = Validator.Validate(File.ReadAllBytes(TestInputs.FixturePath("full-en16931.xml")));
