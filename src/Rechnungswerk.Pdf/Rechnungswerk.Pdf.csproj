@@ -5,8 +5,6 @@
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>einvoice;en16931;cii;facturx;zugferd;xrechnung;pdfa</PackageTags>
-    <!-- A prerelease as long as its PdfPig dependency is a nightly (NuGet warning NU5104 otherwise). -->
-    <VersionSuffix>alpha</VersionSuffix>
   </PropertyGroup>
 
   <ItemGroup>

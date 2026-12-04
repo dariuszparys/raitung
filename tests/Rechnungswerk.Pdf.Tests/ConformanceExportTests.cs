@@ -45,6 +45,8 @@ public sealed class ConformanceExportTests
             Write($"{carrier.Name}.pdf", HybridPdf.Create(carrier.Create(), invoice, options), "valid");
         }
 
+        Write("factur-x-minimum.pdf", HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Minimum(), options), "valid");
+
         // XRechnung in CII (attachment xrechnung.xml, conformance level XRECHNUNG): Mustang applies the XRechnung rules.
         foreach (var (name, invoice) in XRechnungInvoices.Generated)
         {
@@ -57,6 +59,11 @@ public sealed class ConformanceExportTests
             ? simple with { Totals = simple.Totals with { TaxInclusiveTotal = simple.Totals.TaxInclusiveTotal + 10m, AmountDue = simple.Totals.AmountDue + 10m } }
             : throw new InvalidOperationException();
         Write("probe-wrong-total.pdf", HybridPdf.Create(CarrierFactory.Simple(), CiiWriter.ToBytes(wrongTotal), options), "invalid");
+
+        // Encrypt the finished hybrid so that every indirect object uses the same encryption dictionary.
+        // Appending plaintext objects to an encrypted carrier would also corrupt its attachment and metadata.
+        var encrypted = CarrierFactory.Encrypt(HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), options), string.Empty);
+        Write("probe-encrypted.pdf", encrypted, "invalid", "6.1.3");
 
         // The rejected carriers, embedded without the pre-flight check: each must fail the gate, which shows that the
         // check rejects them for a reason.
@@ -77,7 +84,6 @@ public sealed class ConformanceExportTests
     private static readonly Dictionary<PdfProblemKind, string> s_clauses = new()
     {
         [PdfProblemKind.UnsupportedHeader] = "6.1.2",
-        [PdfProblemKind.Encrypted] = "6.1.3",
         [PdfProblemKind.ForbiddenFilter] = "6.1.7.2",
         [PdfProblemKind.DeviceColourNotCovered] = "6.2.4.3",
         [PdfProblemKind.ForbiddenXObject] = "6.2.8",

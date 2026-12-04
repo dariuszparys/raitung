@@ -6,7 +6,7 @@
 # 2. Adds the hybrid invoice of the AOT sample app, if it has been published (just publish-sample).
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
 # 4. Fails unless every "valid" file passes both validators without a Mustang warning and every "invalid" file
-#    (a negative probe) fails at least one of them; a probe made from a carrier the pre-flight check rejects must
+#    (a negative probe) gets the expected rejection: Mustang for an invoice probe, while a rejected carrier must
 #    fail veraPDF on the clause the check names.
 #
 # Needs: .NET SDK 10 and Docker. veraPDF runs as verapdf/cli, Mustang in eclipse-temurin:21-jre; no local Java is

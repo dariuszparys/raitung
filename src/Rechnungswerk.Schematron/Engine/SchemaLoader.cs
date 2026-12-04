@@ -273,6 +273,20 @@ internal sealed class SchemaLoader
         }
 
         var phases = children.Where(c => c.Is(Sch, "phase")).ToList();
+        var concretePatternIds = patterns.Where(p => (string?)p.Element.Attribute("abstract") != "true")
+            .Select(p => (string?)p.Element.Attribute("id")).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        foreach (var declaration in phases)
+        {
+            foreach (var reference in declaration.Children.Where(c => c.Is(Sch, "active")))
+            {
+                var id = (string?)reference.Element.Attribute("pattern");
+                if (string.IsNullOrEmpty(id) || !concretePatternIds.Contains(id))
+                {
+                    Fail(reference, "active", id ?? string.Empty, $"The phase '{declaration.Element.Attribute("id")?.Value}' references an unknown or abstract pattern '{id}'.", null);
+                }
+            }
+        }
+
         var phaseIds = phases.Select(p => (string?)p.Element.Attribute("id") ?? string.Empty).ToList();
         var phase = options.Phase ?? (string?)rootElement.Attribute("defaultPhase") ?? "#ALL";
         if (phase == "#DEFAULT")

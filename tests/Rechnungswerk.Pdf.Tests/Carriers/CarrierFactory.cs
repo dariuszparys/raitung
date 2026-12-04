@@ -179,14 +179,16 @@ internal static partial class CarrierFactory
     public static byte[] Encrypted() => Encrypted(userPassword: string.Empty);
 
     /// <summary>Encrypted with AES-256 and the given user password.</summary>
-    public static byte[] Encrypted(string userPassword)
+    public static byte[] Encrypted(string userPassword) => Encrypt(Simple(), userPassword);
+
+    internal static byte[] Encrypt(byte[] pdf, string userPassword)
     {
         var folder = Directory.CreateTempSubdirectory("rechnungswerk-carrier-");
         try
         {
             var source = Path.Combine(folder.FullName, "source.pdf");
             var target = Path.Combine(folder.FullName, "encrypted.pdf");
-            File.WriteAllBytes(source, Simple());
+            File.WriteAllBytes(source, pdf);
             DocumentOperation.LoadFile(source)
                 .Encrypt(new DocumentOperation.Encryption256Bit { OwnerPassword = "owner", UserPassword = userPassword })
                 .Save(target);

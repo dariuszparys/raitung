@@ -5,8 +5,6 @@
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;validation;schematron</PackageTags>
-    <!-- Depends on Rechnungswerk.Pdf (prerelease while PdfPig is a nightly); a stable package would fail with NU5104. -->
-    <VersionSuffix>alpha</VersionSuffix>
   </PropertyGroup>
 
   <ItemGroup>

@@ -28,6 +28,17 @@ internal static class TestInvoices
         CreditTransfers = [new CreditTransfer { Iban = "DE02120300000000202051" }],
     };
 
+    public static Invoice Minimum() => new()
+    {
+        Number = "MIN-1",
+        IssueDate = new DateOnly(2026, 12, 1),
+        CurrencyCode = "EUR",
+        SpecificationIdentifier = InvoiceProfiles.Minimum.SpecificationIdentifier,
+        Seller = new Party { Name = "Seller", VatIdentifier = "DE123456789", Address = new PostalAddress { CountryCode = "DE" } },
+        Buyer = new Party { Name = "Buyer" },
+        Totals = new DocumentTotals { TaxExclusiveTotal = 100m, VatTotal = 19m, TaxInclusiveTotal = 119m, AmountDue = 119m },
+    };
+
     /// <summary>One line, 19 %: the invoice of the M0 PDF spike, computed by the calculator.</summary>
     public static Invoice Simple() => InvoiceCalculator.Calculate(new Invoice
     {

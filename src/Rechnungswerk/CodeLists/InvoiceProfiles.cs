@@ -72,7 +72,7 @@ public sealed record InvoiceProfile
     }
 }
 
-/// <summary>The known invoice profiles. Only <see cref="En16931"/> is implemented in this version.</summary>
+/// <summary>Known invoice profiles and their syntax, validation and attachment metadata.</summary>
 public static class InvoiceProfiles
 {
     /// <summary>Factur-X / ZUGFeRD MINIMUM. Not an EN 16931 invoice; data only.</summary>

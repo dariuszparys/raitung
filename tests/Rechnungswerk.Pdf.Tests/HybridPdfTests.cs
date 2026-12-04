@@ -196,6 +196,22 @@ public sealed class HybridPdfTests
         Assert.NotEmpty(HybridPdf.Create(carrier, unknown, s_options with { Profile = InvoiceProfiles.En16931 }));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Invalid_xml_is_rejected_before_writing_with_or_without_a_profile(bool overrideProfile)
+    {
+        var options = overrideProfile ? s_options with { Profile = InvoiceProfiles.Basic } : s_options;
+        var carrier = CarrierFactory.Simple();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        foreach (var invalid in new[] { xml[..^5], "<other/>"u8.ToArray() })
+        {
+            using var output = new MemoryStream();
+            Assert.Throws<ArgumentException>(() => HybridPdf.Create(new MemoryStream(carrier), new MemoryStream(invalid), output, options));
+            Assert.Equal(0, output.Length);
+        }
+    }
+
     [Fact]
     public void A_pdf_without_invoice_has_nothing_to_extract()
     {

@@ -152,10 +152,15 @@ public static class HybridPdf
         ArgumentNullException.ThrowIfNull(invoiceXml);
         options ??= new HybridPdfOptions();
 
+        var identifier = InvoiceXml.SpecificationIdentifier(invoiceXml);
         var profile = options.Profile;
         if (profile is null)
         {
-            var identifier = InvoiceXml.SpecificationIdentifier(invoiceXml);
+            if (string.IsNullOrEmpty(identifier))
+            {
+                throw new ArgumentException("The invoice XML has no specification identifier (BT-24).", nameof(invoiceXml));
+            }
+
             profile = InvoiceProfiles.Find(identifier)
                 ?? throw new ArgumentException(
                     $"The specification identifier (BT-24) '{identifier}' is not a known profile; set {nameof(HybridPdfOptions)}.{nameof(HybridPdfOptions.Profile)}.",
