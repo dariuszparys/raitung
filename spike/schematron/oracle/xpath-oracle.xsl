@@ -7,7 +7,7 @@
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                 xmlns:xs="http://www.w3.org/2001/XMLSchema"
                 xmlns:err="http://www.w3.org/2005/xqt-errors"
-                xmlns:f="urn:rechnungswerk:spike"
+                xmlns:f="urn:raitung:spike"
                 exclude-result-prefixes="#all">
   <xsl:output method="text" encoding="UTF-8"/>
   <xsl:param name="cases" as="xs:string"/>

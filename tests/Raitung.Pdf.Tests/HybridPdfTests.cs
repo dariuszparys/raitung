@@ -1,0 +1,272 @@
+using System.Text;
+using System.Xml.Linq;
+using Raitung.Cii;
+using Raitung.CodeLists;
+using Raitung.Pdf.Tests.Carriers;
+using Raitung.Tests;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Tokens;
+
+namespace Raitung.Pdf.Tests;
+
+public sealed class HybridPdfTests
+{
+    private static readonly DateTimeOffset s_timestamp = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+    private static readonly HybridPdfOptions s_options = new() { Timestamp = s_timestamp };
+
+    private static readonly XNamespace s_rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    private static readonly XNamespace s_pdfaid = "http://www.aiim.org/pdfa/ns/id/";
+    private static readonly XNamespace s_fx = "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#";
+
+    [Theory]
+    [MemberData(nameof(CarrierFactory.AcceptedNames), MemberType = typeof(CarrierFactory))]
+    public void Embedded_invoice_is_extracted_unchanged(string name)
+    {
+        var carrier = CarrierFactory.Get(name).Create();
+        var invoice = TestInvoices.Full();
+
+        var hybrid = HybridPdf.Create(carrier, invoice, s_options);
+        var extracted = HybridPdf.Extract(hybrid);
+
+        Assert.NotNull(extracted);
+        Assert.Equal("factur-x.xml", extracted.FileName);
+        Assert.Equal(AttachmentRelationship.Alternative, extracted.Relationship);
+        Assert.True(extracted.IsAssociatedFile);
+        Assert.Equal(CiiWriter.ToBytes(invoice), extracted.Xml.ToArray());
+        Assert.Equal(invoice, extracted.ReadInvoice());
+    }
+
+    [Theory]
+    [MemberData(nameof(CarrierFactory.AcceptedNames), MemberType = typeof(CarrierFactory))]
+    public void Carrier_bytes_stay_unchanged_in_front_of_the_update(string name)
+    {
+        var carrier = CarrierFactory.Get(name).Create();
+
+        var hybrid = HybridPdf.Create(carrier, TestInvoices.Simple(), s_options);
+
+        Assert.True(hybrid.Length > carrier.Length);
+        Assert.True(hybrid.AsSpan(0, carrier.Length).SequenceEqual(carrier));
+    }
+
+    [Theory]
+    [MemberData(nameof(CarrierFactory.AcceptedNames), MemberType = typeof(CarrierFactory))]
+    public void A_hybrid_invoice_is_rejected_as_carrier_of_another_invoice(string name)
+    {
+        var hybrid = HybridPdf.Create(CarrierFactory.Get(name).Create(), TestInvoices.Simple(), s_options);
+
+        Assert.Equal(PdfProblemKind.AlreadyHybridInvoice, Assert.Single(HybridPdf.Check(hybrid)).Kind);
+    }
+
+    [Theory]
+    [MemberData(nameof(CarrierFactory.AcceptedNames), MemberType = typeof(CarrierFactory))]
+    public void Same_input_gives_byte_identical_output(string name)
+    {
+        var carrier = CarrierFactory.Get(name).Create();
+        var xml = CiiWriter.ToBytes(TestInvoices.MultiRate());
+
+        var first = HybridPdf.Create(carrier, xml, s_options);
+        var second = HybridPdf.Create(carrier.ToArray(), xml.ToArray(), s_options with { });
+
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Timestamp_and_invoice_change_the_output_and_its_file_identifier()
+    {
+        var carrier = CarrierFactory.Simple();
+
+        var original = HybridPdf.Create(carrier, TestInvoices.Simple(), s_options);
+        var later = HybridPdf.Create(carrier, TestInvoices.Simple(), s_options with { Timestamp = s_timestamp.AddSeconds(1) });
+        var otherInvoice = HybridPdf.Create(carrier, TestInvoices.MultiRate(), s_options);
+
+        Assert.NotEqual(original, later);
+        Assert.NotEqual(original, otherInvoice);
+        var second = Identifier(original)!.Value.Second;
+        Assert.NotEqual(second, Identifier(later)!.Value.Second);
+        Assert.NotEqual(second, Identifier(otherInvoice)!.Value.Second);
+    }
+
+    [Fact]
+    public void File_identifier_keeps_the_carriers_first_half()
+    {
+        var withIdentifier = CarrierFactory.Get("object-streams").Create();
+        var withoutIdentifier = CarrierFactory.Simple();
+
+        var (carrierFirst, carrierSecond) = Identifier(withIdentifier)!.Value;
+        var (first, second) = Identifier(HybridPdf.Create(withIdentifier, TestInvoices.Simple(), s_options))!.Value;
+        Assert.Equal(carrierFirst, first);
+        Assert.NotEqual(carrierSecond, second);
+
+        // A carrier without /ID gets one whose halves are equal, as for a new document.
+        Assert.Null(Identifier(withoutIdentifier));
+        var (newFirst, newSecond) = Identifier(HybridPdf.Create(withoutIdentifier, TestInvoices.Simple(), s_options))!.Value;
+        Assert.Equal(newFirst, newSecond);
+    }
+
+    [Fact]
+    public void Metadata_identifies_pdf_a_3b_and_the_factur_x_attachment()
+    {
+        var hybrid = HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), s_options);
+
+        var xmp = Metadata(hybrid);
+
+        Assert.Equal("3", Property(xmp, s_pdfaid + "part"));
+        Assert.Equal("B", Property(xmp, s_pdfaid + "conformance"));
+        Assert.Equal("INVOICE", Property(xmp, s_fx + "DocumentType"));
+        Assert.Equal("factur-x.xml", Property(xmp, s_fx + "DocumentFileName"));
+        Assert.Equal("1.0", Property(xmp, s_fx + "Version"));
+        Assert.Equal("EN 16931", Property(xmp, s_fx + "ConformanceLevel"));
+        Assert.Equal("2026-12-03T12:00:00+00:00", Property(xmp, XNamespace.Get("http://ns.adobe.com/xap/1.0/") + "MetadataDate"));
+    }
+
+    [Fact]
+    public void Existing_metadata_is_merged()
+    {
+        var hybrid = HybridPdf.Create(CarrierFactory.ExistingXmp(), TestInvoices.Simple(), s_options);
+
+        var xmp = Metadata(hybrid);
+        var text = xmp.ToString();
+
+        // The carrier's own properties stay, including the custom one and its extension schema.
+        Assert.Contains("Rechnung RE-2026-1000", text, StringComparison.Ordinal);
+        Assert.Contains("https://example.org/ns/archive/", text, StringComparison.Ordinal);
+        // The PDF/A identification is replaced, the stale ZUGFeRD block is gone, the Factur-X block is added once.
+        Assert.Equal("3", Property(xmp, s_pdfaid + "part"));
+        Assert.Single(xmp.Descendants().Attributes().Concat<XObject>(xmp.Descendants()), x => Name(x) == s_pdfaid + "part");
+        Assert.DoesNotContain("urn:ferd:pdfa:CrossIndustryDocument:invoice:1p0#", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#", text, StringComparison.Ordinal);
+        Assert.Equal("factur-x.xml", Property(xmp, s_fx + "DocumentFileName"));
+    }
+
+    [Fact]
+    public void Profiles_choose_file_name_relationship_and_conformance_level()
+    {
+        var carrier = CarrierFactory.Simple();
+        var simple = TestInvoices.Simple();
+
+        var xrechnung = HybridPdf.Create(carrier, simple with { SpecificationIdentifier = InvoiceProfiles.XRechnung.SpecificationIdentifier }, s_options);
+        var minimum = HybridPdf.Create(carrier, simple with { SpecificationIdentifier = InvoiceProfiles.Minimum.SpecificationIdentifier }, s_options);
+        var basicWl = HybridPdf.Create(carrier, simple with { SpecificationIdentifier = InvoiceProfiles.BasicWl.SpecificationIdentifier }, s_options);
+        var extended = HybridPdf.Create(carrier, simple with { SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier }, s_options);
+
+        AssertAttachment(xrechnung, "xrechnung.xml", AttachmentRelationship.Alternative, "XRECHNUNG");
+        AssertAttachment(minimum, "factur-x.xml", AttachmentRelationship.Data, "MINIMUM");
+        AssertAttachment(basicWl, "factur-x.xml", AttachmentRelationship.Data, "BASIC WL");
+        AssertAttachment(extended, "factur-x.xml", AttachmentRelationship.Alternative, "EXTENDED");
+    }
+
+    [Fact]
+    public void Options_override_profile_file_name_and_relationship()
+    {
+        var options = s_options with
+        {
+            Profile = InvoiceProfiles.Basic,
+            FileName = "zugferd-invoice.xml",
+            Relationship = AttachmentRelationship.Source,
+        };
+
+        var hybrid = HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), options);
+
+        AssertAttachment(hybrid, "zugferd-invoice.xml", AttachmentRelationship.Source, "BASIC");
+    }
+
+    [Fact]
+    public void Stream_overloads_give_the_same_result()
+    {
+        var carrier = CarrierFactory.Simple();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        using var output = new MemoryStream();
+
+        HybridPdf.Create(new MemoryStream(carrier), new MemoryStream(xml), output, s_options);
+
+        Assert.Equal(HybridPdf.Create(carrier, xml, s_options), output.ToArray());
+        output.Position = 0;
+        Assert.Equal(xml, HybridPdf.Extract(output)!.Xml.ToArray());
+    }
+
+    [Fact]
+    public void Xml_that_is_not_a_cii_invoice_is_rejected()
+    {
+        var carrier = CarrierFactory.Simple();
+
+        Assert.Throws<ArgumentException>(() => HybridPdf.Create(carrier, "not xml"u8.ToArray(), s_options));
+        Assert.Throws<ArgumentException>(() => HybridPdf.Create(carrier, "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>"u8.ToArray(), s_options));
+        var unknown = CiiWriter.ToBytes(TestInvoices.Simple() with { SpecificationIdentifier = "urn:example:unknown" });
+        Assert.Throws<ArgumentException>(() => HybridPdf.Create(carrier, unknown, s_options));
+        Assert.NotEmpty(HybridPdf.Create(carrier, unknown, s_options with { Profile = InvoiceProfiles.En16931 }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Invalid_xml_is_rejected_before_writing_with_or_without_a_profile(bool overrideProfile)
+    {
+        var options = overrideProfile ? s_options with { Profile = InvoiceProfiles.Basic } : s_options;
+        var carrier = CarrierFactory.Simple();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        foreach (var invalid in new[] { xml[..^5], "<other/>"u8.ToArray() })
+        {
+            using var output = new MemoryStream();
+            Assert.Throws<ArgumentException>(() => HybridPdf.Create(new MemoryStream(carrier), new MemoryStream(invalid), output, options));
+            Assert.Equal(0, output.Length);
+        }
+    }
+
+    [Fact]
+    public void A_pdf_without_invoice_has_nothing_to_extract()
+    {
+        Assert.Null(HybridPdf.Extract(CarrierFactory.Simple()));
+        Assert.Null(HybridPdf.Extract(CarrierFactory.ExistingAttachment()));
+    }
+
+    private static void AssertAttachment(byte[] hybrid, string fileName, AttachmentRelationship relationship, string conformanceLevel)
+    {
+        var extracted = HybridPdf.Extract(hybrid);
+        Assert.NotNull(extracted);
+        Assert.Equal(fileName, extracted.FileName);
+        Assert.Equal(relationship, extracted.Relationship);
+        var xmp = Metadata(hybrid);
+        Assert.Equal(fileName, Property(xmp, s_fx + "DocumentFileName"));
+        Assert.Equal(conformanceLevel, Property(xmp, s_fx + "ConformanceLevel"));
+    }
+
+    private static XDocument Metadata(byte[] pdf)
+    {
+        using var document = PdfDocument.Open(pdf);
+        Assert.True(document.TryGetXmpMetadata(out var metadata));
+        return metadata.GetXDocument();
+    }
+
+    /// <summary>A simple XMP property, in element or attribute form.</summary>
+    private static string? Property(XDocument xmp, XName name) =>
+        xmp.Descendants(s_rdf + "Description").Elements(name).Select(x => x.Value)
+            .Concat(xmp.Descendants(s_rdf + "Description").Attributes(name).Select(x => x.Value))
+            .SingleOrDefault();
+
+    private static XName? Name(XObject node) => node switch
+    {
+        XElement element => element.Name,
+        XAttribute attribute => attribute.Name,
+        _ => null,
+    };
+
+    private static (string First, string Second)? Identifier(byte[] pdf)
+    {
+        using var document = PdfDocument.Open(pdf);
+        var identifier = document.Structure.Trailer.Identifier;
+        if (identifier.Count == 0)
+        {
+            return null;
+        }
+
+        Assert.Equal(2, identifier.Count);
+        return (Hex(identifier[0]), Hex(identifier[1]));
+    }
+
+    private static string Hex(IToken token) => token switch
+    {
+        HexToken hex => Convert.ToHexString([.. hex.Bytes]),
+        StringToken text => Convert.ToHexString(Encoding.Latin1.GetBytes(text.Data)),
+        _ => token.ToString() ?? string.Empty,
+    };
+}

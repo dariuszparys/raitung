@@ -13,11 +13,11 @@ body:
       label: Package
       multiple: true
       options:
-        - Rechnungswerk
-        - Rechnungswerk.Ubl
-        - Rechnungswerk.Pdf
-        - Rechnungswerk.Schematron
-        - Rechnungswerk.Validation
+        - Raitung
+        - Raitung.Ubl
+        - Raitung.Pdf
+        - Raitung.Schematron
+        - Raitung.Validation
     validations:
       required: true
   - type: input

@@ -1,7 +1,7 @@
 # Publishes the five packages to nuget.org when a tag like v1.0.0-alpha.1 is pushed, after the CI workflow has
 # passed on Linux and Windows for that tag. The packages are the ones CI packed on Linux.
 # Uses nuget.org Trusted Publishing: no API key is stored. Setup (once):
-#   - nuget.org: username menu > Trusted Publishing > policy for owner dariuszparys, repository rechnungswerk,
+#   - nuget.org: username menu > Trusted Publishing > policy for owner dariuszparys, repository raitung,
 #     workflow file release.yml, environment release
 #   - GitHub: environment "release" (Settings > Environments, ideally with a required reviewer) and the repository
 #     secret NUGET_USER holding the nuget.org profile name (not the email address)
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   version:
-    if: github.repository == 'dariuszparys/rechnungswerk'
+    if: github.repository == 'dariuszparys/raitung'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,7 +27,7 @@ jobs:
 
       - name: Check that the tag matches the version
         run: |
-          version=$(dotnet msbuild src/Rechnungswerk/Rechnungswerk.csproj -getProperty:Version)
+          version=$(dotnet msbuild src/Raitung/Raitung.csproj -getProperty:Version)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match the version $version in Directory.Build.props"
             exit 1

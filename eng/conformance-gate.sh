@@ -2,7 +2,7 @@
 # Conformance gate for hybrid invoices (PDF/A-3b with embedded CII XML).
 #
 # 1. Writes the hybrid invoices made from the generated carrier set, plus negative probes, to eng/out/pdf/files
-#    (tests/Rechnungswerk.Pdf.Tests, ConformanceExportTests), with a manifest of what each file must do.
+#    (tests/Raitung.Pdf.Tests, ConformanceExportTests), with a manifest of what each file must do.
 # 2. Adds the hybrid invoice of the AOT sample app, if it has been published (just publish-sample).
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
 # 4. Fails unless every "valid" file passes both validators without a Mustang warning and every "invalid" file
@@ -26,15 +26,15 @@ rm -rf "$out"
 mkdir -p "$files" "$reports/mustang" "$tools"
 
 echo "== export hybrid invoices and probes"
-RECHNUNGSWERK_PDF_EXPORT_DIR="$files" dotnet run --project "$root/tests/Rechnungswerk.Pdf.Tests" -c Release -- \
-  -class Rechnungswerk.Pdf.Tests.ConformanceExportTests > "$out/export.log" 2>&1 || { cat "$out/export.log"; exit 1; }
+RAITUNG_PDF_EXPORT_DIR="$files" dotnet run --project "$root/tests/Raitung.Pdf.Tests" -c Release -- \
+  -class Raitung.Pdf.Tests.ConformanceExportTests > "$out/export.log" 2>&1 || { cat "$out/export.log"; exit 1; }
 if [ ! -s "$files/manifest.tsv" ]; then
   cat "$out/export.log"
   echo "the export wrote no manifest"
   exit 1
 fi
 
-sample="$root/samples/Rechnungswerk.Samples.Aot/bin/publish/Rechnungswerk.Samples.Aot"
+sample="$root/samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot"
 if [ -x "$sample" ]; then
   "$sample" "$out/aot-sample.xml" "$files/aot-sample.pdf" > /dev/null
   printf 'aot-sample.pdf\tvalid\t\n' >> "$files/manifest.tsv"

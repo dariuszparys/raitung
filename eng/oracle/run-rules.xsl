@@ -36,7 +36,7 @@
         <xsl:variable name="stylesheet" select="$field[3]"/>
         <xsl:variable name="document" select="$field[4]"/>
         <xsl:if test="not(doc-available($document))">
-          <xsl:message terminate="yes" error-code="Q{{urn:rechnungswerk:oracle}}NODOC">Cannot read <xsl:value-of select="$document"/></xsl:message>
+          <xsl:message terminate="yes" error-code="Q{{urn:raitung:oracle}}NODOC">Cannot read <xsl:value-of select="$document"/></xsl:message>
         </xsl:if>
         <xsl:variable name="source" select="doc($document)"/>
         <run corpus="{$field[1]}" ruleset="{$field[2]}" file="{$field[5]}">

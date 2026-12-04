@@ -30,8 +30,8 @@ helper=(dotnet "$here/Tools/bin/Release/net10.0/Tools.dll")
 echo "== carriers"
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --no-pdf-header-footer \
   --print-to-pdf="$out/carriers/chrome.pdf" "file://$html" >/dev/null 2>&1 || echo "chrome: failed"
-docker build -q -t rechnungswerk-spike-weasyprint "$here/weasyprint" >/dev/null
-weasyprint=(docker run --rm -v "$here/samples:/samples:ro" -v "$out/carriers:/out" rechnungswerk-spike-weasyprint)
+docker build -q -t raitung-spike-weasyprint "$here/weasyprint" >/dev/null
+weasyprint=(docker run --rm -v "$here/samples:/samples:ro" -v "$out/carriers:/out" raitung-spike-weasyprint)
 "${weasyprint[@]}" /samples/invoice.html /out/weasyprint.pdf || echo "weasyprint: failed"
 # The same page written as PDF/A-3b by WeasyPrint itself: a carrier that already has XMP and an output intent.
 "${weasyprint[@]}" --pdf-variant pdf/a-3b /samples/invoice.html /out/weasyprint-pdfa3b.pdf || echo "weasyprint-pdfa3b: failed"

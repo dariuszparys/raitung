@@ -23,7 +23,7 @@ namespaces = dict(re.findall(r'<ns\s+prefix="([^"]+)"\s+uri="([^"]+)"', sch, fla
 namespaces.update({p: u for u, p in re.findall(r'<ns\s+uri="([^"]+)"\s+prefix="([^"]+)"', sch, flags=re.S)})
 harness = pathlib.Path('oracle/xpath-oracle.xsl').read_text(encoding='utf-8')
 declarations = ' '.join(f'xmlns:{p}={quoteattr(u)}' for p, u in sorted(namespaces.items()))
-harness = harness.replace('xmlns:f="urn:rechnungswerk:spike"', 'xmlns:f="urn:rechnungswerk:spike" ' + declarations, 1)
+harness = harness.replace('xmlns:f="urn:raitung:spike"', 'xmlns:f="urn:raitung:spike" ' + declarations, 1)
 extra = '\n'.join(f'<xsl:variable name="{n}" select="{v}"/>' for n, v in variables) + '\n' + body
 harness = harness.replace('</xsl:stylesheet>', extra + '\n</xsl:stylesheet>')
 pathlib.Path('out/functions-oracle.xsl').write_text(harness, encoding='utf-8')

@@ -1,0 +1,228 @@
+using System.Text;
+using System.Xml.Linq;
+using Raitung.Cii;
+
+namespace Raitung.Tests;
+
+public sealed class CiiReaderTests
+{
+    /// <summary>
+    /// Elements of the Factur-X EN 16931 XSD that the fixture leaves out on purpose, because no EN 16931 business term
+    /// lives there. The reader skips them, so a document carrying them loses them.
+    /// </summary>
+    public static readonly string[] UnmappedElements =
+    [
+        "IncludedNote/SubjectCode on a line (no business term on line level)",
+        "NetPriceProductTradePrice/AppliedTradeAllowanceCharge (only the gross price carries BT-147)",
+        "AppliedTradeAllowanceCharge children other than ChargeIndicator and ActualAmount",
+        "ApplicableTradeTax children on a line other than TypeCode, CategoryCode and RateApplicablePercent",
+        "ReferencedDocument children that have no business term at their position (for example TypeCode in InvoiceReferencedDocument)",
+        "TaxPointDate together with DueDateTypeCode (BR-CO-03 makes them exclusive; each is covered by its own test)",
+    ];
+
+    private static byte[] Fixture => File.ReadAllBytes(TestInvoices.FixturePath("full-en16931.xml"));
+
+    [Fact]
+    public void The_full_fixture_reads_into_the_expected_model()
+    {
+        var invoice = CiiReader.Read(Fixture);
+
+        Assert.Equal(TestInvoices.Full(), invoice);
+    }
+
+    [Fact]
+    public void The_full_fixture_is_valid_against_the_xsd()
+    {
+        var report = CiiSchemaValidator.Validate(Fixture);
+
+        Assert.True(report.IsValid, string.Join(Environment.NewLine, report.Issues));
+    }
+
+    [Fact]
+    public void Xml_to_model_to_xml_reproduces_every_element_of_the_full_fixture()
+    {
+        var expected = XmlCanonical.Lines(Fixture);
+
+        var actual = XmlCanonical.Lines(CiiWriter.ToBytes(CiiReader.Read(Fixture)));
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void The_pdf_spike_sample_can_be_read()
+    {
+        var invoice = CiiReader.Read(File.ReadAllBytes(TestInvoices.FixturePath("spike-factur-x.xml")));
+
+        Assert.Equal("RE-2026-0001", invoice.Number);
+        Assert.Equal(new DateOnly(2026, 12, 3), invoice.IssueDate);
+        Assert.Equal("Muster Software GmbH", invoice.Seller.Name);
+        Assert.Equal("München", invoice.Buyer.Address!.City);
+        Assert.Equal("DE02120300000000202051", invoice.PaymentInstructions!.CreditTransfers[0].Iban);
+        Assert.Equal(1190.00m, invoice.Totals.AmountDue);
+        Assert.Equal(190.00m, invoice.Totals.VatTotal);
+        Assert.Equal(TestInvoices.Simple() with { Lines = invoice.Lines, PaymentInstructions = invoice.PaymentInstructions, Seller = invoice.Seller, Buyer = invoice.Buyer }, invoice);
+    }
+
+    [Fact]
+    public void Element_order_does_not_matter()
+    {
+        var document = XDocument.Load(new MemoryStream(Fixture));
+        foreach (var element in document.Descendants().Where(e => e.HasElements).ToList())
+        {
+            // Reverse the order of differently named children; repeated elements keep their relative order.
+            var children = element.Elements().ToList();
+            var reordered = children
+                .Select((child, index) => (child, index))
+                .OrderByDescending(pair => pair.child.Name.LocalName, StringComparer.Ordinal)
+                .ThenBy(pair => pair.index)
+                .Select(pair => pair.child)
+                .ToList();
+            element.ReplaceNodes(reordered);
+        }
+
+        var invoice = CiiReader.Read(ToBytes(document));
+
+        Assert.Equal(TestInvoices.Full(), invoice);
+    }
+
+    [Fact]
+    public void Unknown_elements_are_skipped()
+    {
+        var document = XDocument.Load(new MemoryStream(Fixture));
+        XNamespace ram = CiiNamespaces.Ram;
+        XNamespace other = "urn:example:extension";
+        foreach (var element in document.Descendants().Where(e => e.HasElements).ToList())
+        {
+            element.AddFirst(new XElement(ram + "UnknownElement", new XElement(ram + "ID", "x")));
+            element.Add(new XElement(other + "Extension", "y"));
+        }
+
+        var invoice = CiiReader.Read(ToBytes(document));
+
+        Assert.Equal(TestInvoices.Full(), invoice);
+    }
+
+    [Fact]
+    public void Absent_optional_elements_give_empty_terms()
+    {
+        const string xml = """
+            <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+                xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+                xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocumentContext>
+                <ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter>
+              </rsm:ExchangedDocumentContext>
+              <rsm:ExchangedDocument>
+                <ram:ID>1</ram:ID><ram:TypeCode>380</ram:TypeCode>
+                <ram:IssueDateTime><udt:DateTimeString format="102">20261203</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+              <rsm:SupplyChainTradeTransaction>
+                <ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty/><ram:BuyerTradeParty/></ram:ApplicableHeaderTradeAgreement>
+                <ram:ApplicableHeaderTradeDelivery/>
+                <ram:ApplicableHeaderTradeSettlement>
+                  <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+                  <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                    <ram:LineTotalAmount>0</ram:LineTotalAmount><ram:TaxBasisTotalAmount>0</ram:TaxBasisTotalAmount>
+                    <ram:GrandTotalAmount>0</ram:GrandTotalAmount><ram:DuePayableAmount>0</ram:DuePayableAmount>
+                  </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                </ram:ApplicableHeaderTradeSettlement>
+              </rsm:SupplyChainTradeTransaction>
+            </rsm:CrossIndustryInvoice>
+            """;
+
+        var invoice = CiiReader.Read(Encoding.UTF8.GetBytes(xml));
+
+        Assert.Equal(new Party(), invoice.Seller);
+        Assert.Null(invoice.Buyer.Name);
+        Assert.Empty(invoice.Lines);
+        Assert.Null(invoice.PaymentInstructions);
+        Assert.Null(invoice.Delivery);
+        Assert.Null(invoice.Totals.VatTotal);
+    }
+
+    [Fact]
+    public void Malformed_xml_is_a_format_error_with_line_and_position()
+    {
+        var xml = Encoding.UTF8.GetBytes("<rsm:CrossIndustryInvoice xmlns:rsm=\"urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100\">\n  <oops>\n</rsm:CrossIndustryInvoice>");
+
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(xml));
+
+        var issue = Assert.Single(exception.Issues);
+        Assert.Equal(IssueKind.Format, issue.Kind);
+        Assert.Equal(3, issue.LineNumber);
+        Assert.NotNull(issue.LinePosition);
+    }
+
+    [Theory]
+    [InlineData("<foo/>")]
+    [InlineData("<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>")]
+    public void A_root_that_is_not_a_cii_invoice_is_a_format_error(string xml)
+    {
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
+
+        Assert.Equal(IssueKind.Format, Assert.Single(exception.Issues).Kind);
+        Assert.Contains("not a CII invoice", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_missing_required_element_is_a_format_error()
+    {
+        var xml = Encoding.UTF8.GetString(Fixture).Replace("<ram:ID>RE-2026-0042</ram:ID>", string.Empty, StringComparison.Ordinal);
+
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
+
+        Assert.Contains("BT-1", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unparseable_amount_is_a_format_error_with_its_line()
+    {
+        var xml = Encoding.UTF8.GetString(Fixture).Replace("<ram:LineTotalAmount>905.00<", "<ram:LineTotalAmount>9,05<", StringComparison.Ordinal);
+
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
+
+        var issue = Assert.Single(exception.Issues);
+        Assert.Contains("'9,05'", issue.Message, StringComparison.Ordinal);
+        Assert.Equal(LineOf(xml, "9,05"), issue.LineNumber);
+    }
+
+    [Fact]
+    public void A_date_in_another_format_than_102_is_a_format_error()
+    {
+        var xml = Encoding.UTF8.GetString(Fixture).Replace(
+            "<udt:DateTimeString format=\"102\">20261203</udt:DateTimeString>",
+            "<udt:DateTimeString format=\"610\">202612</udt:DateTimeString>",
+            StringComparison.Ordinal);
+
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
+
+        Assert.Contains("format '610'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Document_type_definitions_are_refused()
+    {
+        const string xml = """
+            <?xml version="1.0"?>
+            <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+            <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100">&xxe;</rsm:CrossIndustryInvoice>
+            """;
+
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
+
+        Assert.Equal(IssueKind.Format, Assert.Single(exception.Issues).Kind);
+    }
+
+    private static byte[] ToBytes(XDocument document)
+    {
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
+    }
+
+    private static int LineOf(string text, string value)
+    {
+        var index = text.IndexOf(value, StringComparison.Ordinal);
+        return text[..index].Count(c => c == '\n') + 1;
+    }
+}

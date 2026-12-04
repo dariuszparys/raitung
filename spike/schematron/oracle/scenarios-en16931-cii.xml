@@ -6,8 +6,8 @@
   here the CEN rules alone matter. The resources are in the unpacked bundle (option -r).
 -->
 <scenarios xmlns="http://www.xoev.de/de/validator/framework/1/scenarios" frameworkVersion="1.0.0">
-  <name>Rechnungswerk spike: EN 16931 (CII) without CIUS</name>
-  <author>Rechnungswerk</author>
+  <name>Raitung spike: EN 16931 (CII) without CIUS</name>
+  <author>Raitung</author>
   <date>2026-12-03</date>
   <description>
     <p>CEN Schematron 1.3.16 for CII, without XRechnung rules and without adjusted severities.</p>
