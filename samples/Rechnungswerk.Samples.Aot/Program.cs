@@ -3,6 +3,7 @@ using Rechnungswerk.Calculation;
 using Rechnungswerk.Cii;
 using Rechnungswerk.CodeLists;
 using Rechnungswerk.Pdf;
+using Rechnungswerk.Validation;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Writer;
 
@@ -79,6 +80,15 @@ foreach (var issue in report.Issues.Concat(totals))
     Console.WriteLine($"  {issue}");
 }
 
+// XSD plus the Schematron rules of the profile (the FeRD rules of Factur-X EN 16931, embedded in the package).
+var validator = new InvoiceValidator();
+var validation = validator.Validate(xml);
+Console.WriteLine($"validation: {validation}");
+foreach (var finding in validation.Findings.Where(f => f.Severity != IssueSeverity.Information))
+{
+    Console.WriteLine($"  {finding}");
+}
+
 var hybridOk = true;
 if (pdfPath is not null)
 {
@@ -103,9 +113,15 @@ if (pdfPath is not null)
     var extracted = HybridPdf.Extract(hybrid);
     hybridOk = extracted is not null && extracted.Xml.Span.SequenceEqual(xml) && extracted.ReadInvoice() == invoice;
     Console.WriteLine($"wrote {pdfPath} ({hybrid.Length} bytes, carrier {carrier.Length} bytes), extracted {extracted?.FileName}: {(hybridOk ? "equal" : "DIFFERENT")}");
+
+    var hybridValidation = validator.ValidatePdf(hybrid);
+    Console.WriteLine($"hybrid validation ({hybridValidation.AttachmentName}): {hybridValidation}");
+    hybridOk &= hybridValidation.IsValid;
 }
 
-return report.IsValid && totals.Count == 0 && roundTrip && hybridOk ? 0 : 1;
+// A warning-free sample: findings of any severity but information fail the run.
+var validationOk = validation.IsValid && validation.Findings.All(f => f.Severity == IssueSeverity.Information);
+return report.IsValid && totals.Count == 0 && roundTrip && validationOk && hybridOk ? 0 : 1;
 
 // A one-page carrier drawn with vector graphics only. Text needs an embedded font (PDF/A forbids relying on the
 // standard 14 fonts), and this sample ships none; real carriers come from a report engine.

@@ -9,8 +9,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Rechnungswerk.Schematron.Tests" />
+    <!-- The validation package evaluates the KoSIT scenario match expressions with the engine's XPath. -->
     <InternalsVisibleTo Include="Rechnungswerk.Validation" />
-    <InternalsVisibleTo Include="Rechnungswerk.Validation.Tests" />
   </ItemGroup>
 
 </Project>

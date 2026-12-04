@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Writes, validates and reads back one invoice, embeds it into a PDF/A-3b hybrid invoice and extracts it again;
-    published with Native AOT to prove both packages are AOT-safe.
+    Writes, validates (XSD and Schematron) and reads back one invoice, embeds it into a PDF/A-3b hybrid invoice,
+    extracts and validates it again; published with Native AOT to prove the packages are AOT-safe.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Rechnungswerk/Rechnungswerk.csproj" />
     <ProjectReference Include="../../src/Rechnungswerk.Pdf/Rechnungswerk.Pdf.csproj" />
+    <ProjectReference Include="../../src/Rechnungswerk.Validation/Rechnungswerk.Validation.csproj" />
   </ItemGroup>
 
 </Project>
