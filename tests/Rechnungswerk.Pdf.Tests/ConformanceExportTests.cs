@@ -60,6 +60,11 @@ public sealed class ConformanceExportTests
             : throw new InvalidOperationException();
         Write("probe-wrong-total.pdf", HybridPdf.Create(CarrierFactory.Simple(), CiiWriter.ToBytes(wrongTotal), options), "invalid");
 
+        // Encrypt the finished hybrid so that every indirect object uses the same encryption dictionary.
+        // Appending plaintext objects to an encrypted carrier would also corrupt its attachment and metadata.
+        var encrypted = CarrierFactory.Encrypt(HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), options), string.Empty);
+        Write("probe-encrypted.pdf", encrypted, "invalid", "6.1.3");
+
         // The rejected carriers, embedded without the pre-flight check: each must fail the gate, which shows that the
         // check rejects them for a reason.
         foreach (var carrier in CarrierFactory.Rejected.Where(x => x.Expected.Any(s_clauses.ContainsKey)))
@@ -79,7 +84,6 @@ public sealed class ConformanceExportTests
     private static readonly Dictionary<PdfProblemKind, string> s_clauses = new()
     {
         [PdfProblemKind.UnsupportedHeader] = "6.1.2",
-        [PdfProblemKind.Encrypted] = "6.1.3",
         [PdfProblemKind.ForbiddenFilter] = "6.1.7.2",
         [PdfProblemKind.DeviceColourNotCovered] = "6.2.4.3",
         [PdfProblemKind.ForbiddenXObject] = "6.2.8",
