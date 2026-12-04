@@ -35,9 +35,14 @@ public sealed class OracleTests
     {
         var directory = Oracle.CorpusDirectory(corpus);
         var expectationFile = Oracle.ExpectationFile(corpus);
-        if (directory is null || expectationFile is null)
+        if (directory is null)
         {
-            Assert.Skip($"The corpus {corpus} is not available; run eng/fetch-test-inputs.sh (just fetch-test-inputs) and eng/oracle/corpora.py fetched.");
+            Assert.Skip($"The corpus {corpus} is not available; run eng/fetch-test-inputs.sh (just fetch-test-inputs).");
+        }
+
+        if (expectationFile is null)
+        {
+            Assert.Skip($"The oracle expectations for {corpus} are not checked in (they name EUPL-1.2 files); generate them in .tools/oracle/expected with just fetch-oracles and just oracle-refresh {corpus} (Docker).");
         }
 
         var schema = Oracle.RuleSet(ruleSet);

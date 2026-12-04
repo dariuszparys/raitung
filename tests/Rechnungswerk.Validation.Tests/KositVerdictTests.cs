@@ -15,7 +15,8 @@ public sealed class KositVerdictTests
     {
         var directory = TestInputs.CorpusDirectory(corpus);
         var expectations = TestInputs.ExpectationFile(corpus);
-        Assert.SkipWhen(directory is null || expectations is null, $"The corpus {corpus} is not available; run eng/fetch-test-inputs.sh (just fetch-test-inputs).");
+        Assert.SkipWhen(directory is null, $"The corpus {corpus} is not available; run eng/fetch-test-inputs.sh (just fetch-test-inputs).");
+        Assert.SkipWhen(expectations is null, $"The oracle expectations for {corpus} are not checked in (they name EUPL-1.2 files); generate them in .tools/oracle/expected with just fetch-oracles and just oracle-refresh {corpus} (Docker).");
         Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
 
         var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = TestInputs.Cen, Scenarios = ValidationScenarios.KoSit });

@@ -227,19 +227,22 @@ implementations: Saxon-HE 12.8 in the KoSIT validator 1.6.3 (the CEN, FeRD and X
 and the KoSIT validator's own verdicts. Their results are checked in as expectations under
 `tests/oracle/expected/`, so the tests need neither Docker nor Java. Some inputs are not checked
 in: the CEN rules and examples (EUPL-1.2) and the XRechnung test suite. Without them the tests that
-need them are skipped with a message; to run everything:
+need them are skipped with a message saying what to fetch:
 
 ```bash
 just fetch-test-inputs    # CEN rules 1.3.16, XRechnung test suite, fetched corpora (into .tools/)
 just test
 ```
 
-To regenerate the expectations with the oracles in Docker (after changing a corpus or a rule
-version):
+That runs everything except two groups. The comparison with the KoSIT `scenarios.xml` needs the
+KoSIT configuration (`just fetch-oracles`). The expectations for the CEN example invoices name
+EUPL-1.2 files, so they are not checked in either: generate them locally (into
+`.tools/oracle/expected/`) with the oracles in Docker. The same recipes regenerate all expectations
+after a corpus or a rule version changes:
 
 ```bash
 just fetch-oracles
-just oracle-refresh       # or: just oracle-refresh cii-testdata ubl-testdata
+just oracle-refresh       # or: just oracle-refresh cii-cen-examples ubl-cen-examples
 ```
 
 ## License
