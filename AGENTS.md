@@ -1,0 +1,96 @@
+# Instructions for coding agents
+
+This file tells coding agents (and people) how to work in this repository. `CLAUDE.md` imports it, so keep the
+content here. [CONTRIBUTING.md](CONTRIBUTING.md) is the guide for contributors; this file adds the rules an agent
+would otherwise get wrong.
+
+## Project
+
+Raitung is a C# library for German and EU e-invoices following EN 16931: it writes and reads CII and UBL, embeds the
+XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices with its own Schematron engine.
+
+| Path | Contents |
+| --- | --- |
+| `src/Raitung` | Model, calculation, code lists, CII reader and writer, XSD validation |
+| `src/Raitung.Ubl` | UBL reader and writer |
+| `src/Raitung.Pdf` | Hybrid PDF: turns an existing PDF into PDF/A-3b with the invoice XML, and extracts it |
+| `src/Raitung.Schematron` | Schematron and XPath 2.0 engine |
+| `src/Raitung.Validation` | Validation with the CEN, FeRD and XRechnung rules |
+| `tests/Raitung*.Tests` | One test project per package |
+| `tests/oracle` | Corpora and the reference validators' expected verdicts |
+| `samples/Raitung.Samples.Aot` | Sample app published with Native AOT |
+| `eng/` | Scripts for downloads, the oracle, the conformance gate and package checks |
+| `spike/` | Throwaway feasibility spikes; not part of the solution, don't change them |
+| `docs/decisions.md` | Design decisions with their reasons |
+
+## Commands
+
+Run the recipes in `justfile`; it lists the exact commands if `just` isn't installed.
+
+```bash
+just fetch-test-inputs   # once: CEN rules and XRechnung test suite into .tools/ (without them some tests skip)
+just build               # warnings are errors
+just test
+```
+
+Run the tests of one class:
+
+```bash
+dotnet run --project tests/Raitung.Tests -- -class Raitung.Tests.ReadmeExampleTests
+```
+
+Run before you finish:
+
+- `just build` and `just test` for every change.
+- `just pack` if you changed a `.csproj`, `Directory.Build.props`, `Directory.Packages.props` or a package's files.
+- `just publish-sample` if you changed code that the AOT sample uses; it fails on any trimming or AOT warning.
+- `just conformance` (Docker) if you changed the hybrid PDF code.
+
+The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.Test.Sdk` or a VSTest adapter.
+
+## Rules
+
+- Fix warnings; don't suppress them. The build treats warnings as errors and enforces the code style and the
+  recommended analyzers. A suppression needs a reason in a comment and, if it is a design choice, an entry in
+  `docs/decisions.md`.
+- Output is deterministic: the same input gives the same bytes. Don't add timestamps, random IDs or
+  culture-dependent formatting. Use `CultureInfo.InvariantCulture`.
+- The packages are trimming- and Native AOT-compatible. Don't add reflection, `dynamic` or reflection-based
+  serialization.
+- Package versions live in `Directory.Packages.props` (central package management). Ask before adding a
+  dependency.
+- The model follows the EN 16931 semantic model, not the XML tree. Each property documents its BT or BG number.
+  Use records with `init` properties, `ValueList<T>` for collections, strings with named constants for codes,
+  `decimal` for amounts and `DateOnly` for dates. Nullability follows the XSD, not the business rules.
+- Write code, comments, commit messages and documentation in English.
+- Record a design decision with a one-line reason in `docs/decisions.md`.
+- Public types and members need XML documentation comments (the build fails without them), and public API
+  changes need tests.
+- Links in `README.md` are absolute GitHub URLs, because the README is shipped inside the packages.
+
+## Tests and expectations
+
+- Don't edit the files in `tests/oracle/expected/` by hand. They record what the reference validators (Saxon in the
+  KoSIT validator, and Mustang) say, and they carry a digest of their inputs. Regenerate them with
+  `just fetch-oracles` and `just oracle-refresh` (Docker); if you can't run Docker, say so in the pull request.
+- Don't change the corpora under `tests/oracle/corpora/` to make a test pass. After a deliberate change to a writer,
+  rewrite the generated corpora with `just update-generated-corpora`, then run
+  `just oracle-refresh cii-generated ubl-generated`.
+- Don't change fixed test bytes or expected strings to make a test pass unless the change in output is intended.
+  Explain the intended change in the pull request.
+
+## Files you must not change or commit
+
+- Third-party rules and schemas under `src/Raitung/Schemas/`, `src/Raitung.Validation/Schemas/` and
+  `src/Raitung.Validation/Rules/` are kept byte for byte as published. Update them only to a new upstream version,
+  and record the version in `THIRD-PARTY-NOTICES`.
+- Never commit the CEN EN 16931 rules or examples (EUPL-1.2), anything under `.tools/`, or official specification
+  packages (`specs/`).
+- Never commit real invoices or personal data. Test documents use invented names, addresses, tax and bank
+  identifiers.
+
+## Pull requests
+
+- One topic per pull request, with tests for the change.
+- Fill in the pull request template, including whether and how you used AI tools. A person must have reviewed and
+  run the change before it is submitted.

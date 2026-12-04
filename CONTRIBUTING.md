@@ -52,6 +52,18 @@ tests and how to refresh their expectations after a writer or rule change.
 - Record design decisions with a one-line reason in
   [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md).
 
+## AI-assisted contributions
+
+You may use AI tools. [AGENTS.md](https://github.com/dariuszparys/raitung/blob/main/AGENTS.md) holds the
+instructions for coding agents; most agents read it on their own, and `CLAUDE.md` imports it.
+
+- Say in the pull request which tools you used and for what. The pull request template asks for it.
+- You are the author: read and understand every line before you submit it, and be ready to explain it in review.
+- Run the tests yourself. A pull request whose tests weren't run, or that edits expectations to make tests pass,
+  isn't merged.
+- Don't paste AI-generated text into issues or reviews without checking it. A bug report needs an input that
+  reproduces the problem.
+
 ## What must not be committed
 
 - The CEN EN 16931 rules and examples: they are licensed under EUPL-1.2. The scripts in `eng/` download them into
