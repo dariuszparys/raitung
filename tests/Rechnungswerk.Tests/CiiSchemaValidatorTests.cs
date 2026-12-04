@@ -68,6 +68,20 @@ public sealed class CiiSchemaValidatorTests
     }
 
     [Fact]
+    public void Each_profile_selects_its_own_schema()
+    {
+        var invoice = TestInvoices.Simple();
+
+        // XRechnung uses the UN/CEFACT D16B schema, a superset of the Factur-X EN 16931 schema.
+        var xrechnung = CiiWriter.ToBytes(invoice with { SpecificationIdentifier = InvoiceProfiles.XRechnung.SpecificationIdentifier });
+        Assert.True(CiiSchemaValidator.Validate(xrechnung).IsValid);
+
+        // MINIMUM allows no invoice lines, so the same content violates the MINIMUM schema.
+        var minimum = CiiWriter.ToBytes(invoice with { SpecificationIdentifier = InvoiceProfiles.Minimum.SpecificationIdentifier });
+        Assert.False(CiiSchemaValidator.Validate(minimum).IsValid);
+    }
+
+    [Fact]
     public void An_unknown_specification_identifier_is_reported()
     {
         var xml = CiiWriter.ToBytes(TestInvoices.Simple() with { SpecificationIdentifier = "urn:example:unknown" });
@@ -75,17 +89,6 @@ public sealed class CiiSchemaValidatorTests
         var report = CiiSchemaValidator.Validate(xml);
 
         Assert.Contains("urn:example:unknown", Assert.Single(report.Issues).Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_profile_without_bundled_schema_is_reported()
-    {
-        var xml = CiiWriter.ToBytes(TestInvoices.Simple() with { SpecificationIdentifier = InvoiceProfiles.Basic.SpecificationIdentifier });
-
-        var report = CiiSchemaValidator.Validate(xml);
-
-        Assert.Contains("BASIC", Assert.Single(report.Issues).Message, StringComparison.Ordinal);
-        Assert.Throws<ArgumentException>(() => CiiSchemaValidator.Validate(xml, InvoiceProfiles.Basic));
     }
 
     [Fact]

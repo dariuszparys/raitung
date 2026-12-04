@@ -14,6 +14,32 @@ Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2
 Changes:  none
 
 ================================================================================
+Factur-X 1.09.2 XML schemas, profiles MINIMUM, BASIC WL, BASIC and EXTENDED
+================================================================================
+
+Files:    src/Rechnungswerk/Schemas/FacturX/{MINIMUM,BASIC-WL,BASIC,EXTENDED}/*.xsd (embedded in the
+          Rechnungswerk assembly)
+Origin:   FeRD and FNFE-MPE, Factur-X / ZUGFeRD 2.5, as shipped in Mustang-CLI 2.26.0
+          (https://github.com/ZUGFeRD/mustangproject, release core-2.26.0, Mustang-CLI-2.26.0.jar,
+          SHA-256 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736), path schema/ZF_250 in the jar
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  line endings normalized to LF
+
+================================================================================
+UN/CEFACT Cross Industry Invoice XML schema D16B
+================================================================================
+
+Files:    src/Rechnungswerk/Schemas/UNCEFACT/D16B/*.xsd (embedded in the Rechnungswerk assembly)
+Origin:   UN/CEFACT, CrossIndustryInvoice 100.D16B (decoupled code list schema modules), as shipped in the
+          KoSIT validator configuration for XRechnung 3.0.2, release 2026-08-31
+          (https://github.com/itplr-kosit/validator-configuration-xrechnung, file
+          xrechnung-3.0.2-validator-configuration-2026-08-31.zip, SHA-256
+          2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8), directory resources/cii/16b/xsd
+Licence:  Copyright (C) UN/CEFACT (2016). All Rights Reserved. The copyright notice in each file permits copying
+          and distribution without modification, provided the notice is kept.
+Changes:  none
+
+================================================================================
 Factur-X 1.09.2 code list database, EN 16931 profile
 ================================================================================
 

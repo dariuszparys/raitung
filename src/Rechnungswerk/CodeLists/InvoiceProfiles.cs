@@ -39,7 +39,8 @@ public sealed record InvoiceProfile
 
     /// <summary>
     /// The embedded resource name of the main CII XSD for this profile, or <see langword="null"/> when this version of
-    /// the library does not bundle one.
+    /// the library does not bundle one. The Factur-X profiles use the FeRD schema of the profile (as Mustang does);
+    /// XRechnung uses the UN/CEFACT CII D16B schema (as the KoSIT validator does).
     /// </summary>
     public string? CiiSchemaResource { get; init; }
 
@@ -83,6 +84,7 @@ public static class InvoiceProfiles
         FacturXConformanceLevel = "MINIMUM",
         FacturXFileName = "factur-x.xml",
         FacturXRelationship = "Data",
+        CiiSchemaResource = "Rechnungswerk/Schemas/FacturX/MINIMUM/FACTUR-X_MINIMUM.xsd",
     };
 
     /// <summary>Factur-X / ZUGFeRD BASIC WL. Not an EN 16931 invoice; data only.</summary>
@@ -94,6 +96,7 @@ public static class InvoiceProfiles
         FacturXConformanceLevel = "BASIC WL",
         FacturXFileName = "factur-x.xml",
         FacturXRelationship = "Data",
+        CiiSchemaResource = "Rechnungswerk/Schemas/FacturX/BASIC-WL/FACTUR-X_BASICWL.xsd",
     };
 
     /// <summary>Factur-X / ZUGFeRD BASIC. Data only.</summary>
@@ -104,6 +107,7 @@ public static class InvoiceProfiles
         AlternativeIdentifiers = ["urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"],
         FacturXConformanceLevel = "BASIC",
         FacturXFileName = "factur-x.xml",
+        CiiSchemaResource = "Rechnungswerk/Schemas/FacturX/BASIC/FACTUR-X_BASIC.xsd",
     };
 
     /// <summary>EN 16931 (Factur-X / ZUGFeRD profile EN 16931, formerly COMFORT).</summary>
@@ -124,6 +128,7 @@ public static class InvoiceProfiles
         AlternativeIdentifiers = ["urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"],
         FacturXConformanceLevel = "EXTENDED",
         FacturXFileName = "factur-x.xml",
+        CiiSchemaResource = "Rechnungswerk/Schemas/FacturX/EXTENDED/FACTUR-X_EXTENDED.xsd",
     };
 
     /// <summary>XRechnung 3.0 (German CIUS of EN 16931). Data only.</summary>
@@ -134,6 +139,7 @@ public static class InvoiceProfiles
         BusinessProcessType = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
         FacturXConformanceLevel = "XRECHNUNG",
         FacturXFileName = "xrechnung.xml",
+        CiiSchemaResource = "Rechnungswerk/Schemas/UNCEFACT/D16B/CrossIndustryInvoice_100pD16B.xsd",
     };
 
     /// <summary>All known profiles, from the smallest to the largest.</summary>

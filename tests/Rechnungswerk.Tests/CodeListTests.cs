@@ -80,8 +80,9 @@ public sealed class CodeListTests
     }
 
     [Fact]
-    public void Only_en16931_bundles_a_schema_in_this_version()
+    public void Every_profile_bundles_a_schema()
     {
-        Assert.Equal(["EN 16931"], InvoiceProfiles.All.Where(p => p.CiiSchemaResource is not null).Select(p => p.Name));
+        Assert.All(InvoiceProfiles.All, p => Assert.NotNull(p.CiiSchemaResource));
+        Assert.EndsWith("CrossIndustryInvoice_100pD16B.xsd", InvoiceProfiles.XRechnung.CiiSchemaResource, StringComparison.Ordinal);
     }
 }

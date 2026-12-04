@@ -1,2 +1,4 @@
 # Third-party rule files are kept byte for byte as published (some use CRLF).
 src/Rechnungswerk.Validation/Rules/** -text
+# UN/CEFACT schemas may not be modified; keep them byte for byte.
+src/Rechnungswerk/Schemas/UNCEFACT/** -text
