@@ -82,13 +82,14 @@ public sealed class CiiRoundTripTests
     }
 
     [Fact]
-    public void Vat_point_date_and_code_are_written_on_every_vat_breakdown()
+    public void Vat_point_date_is_written_on_the_first_vat_breakdown_only()
     {
+        // CII-SR-461 (fatal): at most one TaxPointDate among the header ApplicableTradeTax elements.
         var invoice = TestInvoices.MultiRate() with { VatPointDate = new DateOnly(2026, 11, 30) };
 
         var text = Encoding.UTF8.GetString(CiiWriter.ToBytes(invoice));
 
-        Assert.Equal(3, CountOf(text, "<udt:DateString format=\"102\">20261130</udt:DateString>"));
+        Assert.Equal(1, CountOf(text, "<udt:DateString format=\"102\">20261130</udt:DateString>"));
         Assert.Equal(invoice, CiiReader.Read(Encoding.UTF8.GetBytes(text)));
         Assert.True(CiiSchemaValidator.Validate(Encoding.UTF8.GetBytes(text)).IsValid);
     }

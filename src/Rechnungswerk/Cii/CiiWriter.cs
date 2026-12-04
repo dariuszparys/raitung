@@ -365,6 +365,7 @@ public static class CiiWriter
                 PaymentMeans(payment);
             }
 
+            var firstEntry = true;
             foreach (var entry in invoice.VatBreakdown)
             {
                 Start("ApplicableTradeTax");
@@ -374,7 +375,9 @@ public static class CiiWriter
                 Amount("BasisAmount", entry.TaxableAmount);
                 Text("CategoryCode", entry.CategoryCode);
                 Text("ExemptionReasonCode", entry.ExemptionReasonCode);
-                if (invoice.VatPointDate is { } taxPoint)
+
+                // CII-SR-461: BT-7 at most once, so only in the first breakdown; BT-8 may repeat with the same value.
+                if (firstEntry && invoice.VatPointDate is { } taxPoint)
                 {
                     Start("TaxPointDate");
                     Start("udt", "DateString", Udt);
@@ -387,6 +390,7 @@ public static class CiiWriter
                 Text("DueDateTypeCode", invoice.VatPointDateCode);
                 Decimal("RateApplicablePercent", entry.Rate);
                 End();
+                firstEntry = false;
             }
 
             Period("BillingSpecifiedPeriod", invoice.InvoicingPeriod);

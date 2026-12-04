@@ -347,6 +347,18 @@ internal static class TestInvoices
         ],
     };
 
+    /// <summary>
+    /// <see cref="Full"/> as a credit note (381) with a VAT point date (BT-7) instead of its code: in UBL a credit note
+    /// carries the due date (BT-9), the project reference (BT-11) and the tax point date elsewhere than an invoice.
+    /// </summary>
+    public static Invoice FullCreditNote() => Full() with
+    {
+        Number = "GS-2026-0042",
+        TypeCode = InvoiceTypeCodes.CreditNote,
+        VatPointDate = new DateOnly(2026, 11, 30),
+        VatPointDateCode = null,
+    };
+
     /// <summary>Every generated sample, by name. These are the invoices checked with the XSD and with Mustang.</summary>
     public static IReadOnlyDictionary<string, Func<Invoice>> Generated { get; } = new Dictionary<string, Func<Invoice>>
     {

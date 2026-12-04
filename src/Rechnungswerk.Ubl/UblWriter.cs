@@ -1,0 +1,910 @@
+using System.Text;
+using System.Xml;
+using Rechnungswerk.CodeLists;
+using Rechnungswerk.Ubl.Internal;
+
+namespace Rechnungswerk.Ubl;
+
+/// <summary>
+/// Writes an <see cref="Invoice"/> as an OASIS UBL 2.1 <c>Invoice</c> or <c>CreditNote</c>, following the CEN
+/// EN 16931 UBL syntax binding.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The document is a <c>CreditNote</c> when the invoice type code (BT-3) is a credit note code
+/// (<see cref="UblDocumentTypes.IsCreditNote"/>), otherwise an <c>Invoice</c>. Amounts are written with the sign they
+/// have in the model; EN 16931 gives them the same meaning in both documents and both syntaxes.
+/// </para>
+/// <para>
+/// The writer writes the model as it is and does not recalculate. The output is deterministic: UTF-8 without byte order
+/// mark, <c>\n</c> line ends, two spaces of indentation, the UBL namespace as default namespace and the fixed prefixes
+/// <c>cac</c> and <c>cbc</c>, invariant number formatting. It never writes an empty element: text that is empty or only
+/// white space counts as absent, and a group whose children are all absent is left out.
+/// </para>
+/// <para>
+/// Where the model holds data that UBL cannot carry, or lacks an element the UBL schema requires, the writer throws an
+/// <see cref="InvalidOperationException"/> naming the business term.
+/// </para>
+/// </remarks>
+public static class UblWriter
+{
+    /// <summary>
+    /// The value written into <c>cbc:NetworkID</c> of a payment card (BG-18). The UBL schema requires the element;
+    /// EN 16931 has no business term for it.
+    /// </summary>
+    public const string UnknownCardNetwork = "NA";
+
+    /// <summary>
+    /// The value written into <c>cac:OrderReference/cbc:ID</c> when the invoice has a sales order reference (BT-14) but
+    /// no purchase order reference (BT-13): the UBL schema requires the element, and the CEN binding uses "NA" for it.
+    /// </summary>
+    public const string NoPurchaseOrder = "NA";
+
+    private static readonly XmlWriterSettings s_settings = new()
+    {
+        Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+        Indent = true,
+        IndentChars = "  ",
+        NewLineChars = "\n",
+        NewLineHandling = NewLineHandling.Replace,
+        CloseOutput = false,
+    };
+
+    /// <summary>Writes the invoice to a stream.</summary>
+    /// <param name="invoice">The invoice.</param>
+    /// <param name="output">The stream; it stays open.</param>
+    /// <exception cref="InvalidOperationException">The invoice holds data UBL cannot carry.</exception>
+    public static void Write(Invoice invoice, Stream output)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(output);
+
+        // Write into a buffer first, so that an invoice UBL cannot carry leaves no partial document in the stream.
+        var bytes = ToBytes(invoice);
+        output.Write(bytes);
+    }
+
+    /// <summary>Writes the invoice to a byte array.</summary>
+    /// <param name="invoice">The invoice.</param>
+    /// <returns>The UTF-8 encoded XML.</returns>
+    /// <exception cref="InvalidOperationException">The invoice holds data UBL cannot carry.</exception>
+    public static byte[] ToBytes(Invoice invoice)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        using var stream = new MemoryStream();
+        using (var writer = XmlWriter.Create(stream, s_settings))
+        {
+            new Writer(writer, invoice).WriteDocument();
+        }
+
+        return stream.ToArray();
+    }
+
+    private sealed class Writer(XmlWriter w, Invoice invoice)
+    {
+        private const string Cac = UblNamespaces.Cac;
+        private const string Cbc = UblNamespaces.Cbc;
+        private const string Vat = "VAT";
+
+        private readonly bool _creditNote = UblDocumentTypes.IsCreditNote(invoice.TypeCode);
+        private readonly List<Element> _open = [];
+
+        public void WriteDocument()
+        {
+            var root = _creditNote ? "CreditNote" : "Invoice";
+            w.WriteStartDocument();
+            var rootNamespace = _creditNote ? UblNamespaces.CreditNote : UblNamespaces.Invoice;
+            w.WriteStartElement(root, rootNamespace);
+            w.WriteAttributeString("xmlns", rootNamespace);
+            w.WriteAttributeString("xmlns", "cac", null, Cac);
+            w.WriteAttributeString("xmlns", "cbc", null, Cbc);
+
+            Text("CustomizationID", invoice.SpecificationIdentifier);
+            Text("ProfileID", invoice.BusinessProcessType);
+            Text("ID", invoice.Number);
+            Date("IssueDate", invoice.IssueDate);
+            if (_creditNote)
+            {
+                Date("TaxPointDate", invoice.VatPointDate);
+                Text("CreditNoteTypeCode", invoice.TypeCode);
+            }
+            else
+            {
+                Date("DueDate", invoice.PaymentDueDate);
+                Text("InvoiceTypeCode", invoice.TypeCode);
+            }
+
+            foreach (var note in invoice.Notes)
+            {
+                Text("Note", UblFormat.JoinNote(note));
+            }
+
+            if (!_creditNote)
+            {
+                Date("TaxPointDate", invoice.VatPointDate);
+            }
+
+            Text("DocumentCurrencyCode", invoice.CurrencyCode);
+            Text("TaxCurrencyCode", invoice.VatAccountingCurrencyCode);
+            Text("AccountingCost", invoice.BuyerAccountingReference);
+            Text("BuyerReference", invoice.BuyerReference);
+            InvoicePeriod();
+            OrderReference();
+            foreach (var preceding in invoice.PrecedingInvoices)
+            {
+                Start("BillingReference");
+                Start("InvoiceDocumentReference");
+                Text("ID", preceding.Number ?? throw new InvalidOperationException(
+                    "A preceding invoice reference (BG-3) needs the preceding invoice number (BT-25); UBL requires it."));
+                Date("IssueDate", preceding.IssueDate);
+                End();
+                End();
+            }
+
+            DocumentReference("DespatchDocumentReference", invoice.DespatchAdviceReference);
+            DocumentReference("ReceiptDocumentReference", invoice.ReceivingAdviceReference);
+            if (_creditNote)
+            {
+                DocumentReference("ContractDocumentReference", invoice.ContractReference);
+                AdditionalDocumentReferences();
+                DocumentReference("OriginatorDocumentReference", invoice.TenderOrLotReference);
+            }
+            else
+            {
+                DocumentReference("OriginatorDocumentReference", invoice.TenderOrLotReference);
+                DocumentReference("ContractDocumentReference", invoice.ContractReference);
+                AdditionalDocumentReferences();
+                if (invoice.Project is { } project)
+                {
+                    Start("ProjectReference");
+                    Text("ID", project.Id);
+                    End();
+                }
+            }
+
+            var payment = invoice.PaymentInstructions;
+            var creditor = payment?.DirectDebit?.CreditorIdentifier;
+            Start("AccountingSupplierParty", required: true);
+            Party(invoice.Seller, invoice.Payee is null ? creditor : null);
+            End();
+            Start("AccountingCustomerParty", required: true);
+            Party(invoice.Buyer, sepaCreditor: null);
+            End();
+            Payee(invoice.Payee, creditor);
+            TaxRepresentative(invoice.TaxRepresentative);
+            Delivery(invoice.Delivery);
+            PaymentMeans(payment);
+            if (invoice.PaymentTerms is { } terms)
+            {
+                Start("PaymentTerms");
+                Text("Note", terms);
+                End();
+            }
+
+            foreach (var allowance in invoice.Allowances)
+            {
+                DocumentAllowanceCharge(allowance, isCharge: false);
+            }
+
+            foreach (var charge in invoice.Charges)
+            {
+                DocumentAllowanceCharge(charge, isCharge: true);
+            }
+
+            TaxTotals();
+            MonetaryTotal();
+            foreach (var line in invoice.Lines)
+            {
+                Line(line);
+            }
+
+            w.WriteEndElement();
+            w.WriteEndDocument();
+        }
+
+        private void InvoicePeriod()
+        {
+            var period = invoice.InvoicingPeriod;
+            Start("InvoicePeriod");
+            Date("StartDate", period?.Start);
+            Date("EndDate", period?.End);
+            Text("DescriptionCode", invoice.VatPointDateCode is { } code ? UblFormat.VatPointDateCodeToUbl(code) : null);
+            End();
+        }
+
+        private void OrderReference()
+        {
+            if (invoice.PurchaseOrderReference is null && invoice.SalesOrderReference is null)
+            {
+                return;
+            }
+
+            Start("OrderReference");
+            Text("ID", string.IsNullOrWhiteSpace(invoice.PurchaseOrderReference) ? NoPurchaseOrder : invoice.PurchaseOrderReference);
+            Text("SalesOrderID", invoice.SalesOrderReference);
+            End();
+        }
+
+        private void AdditionalDocumentReferences()
+        {
+            foreach (var document in invoice.SupportingDocuments)
+            {
+                Start("AdditionalDocumentReference");
+                Text("ID", document.Reference ?? throw new InvalidOperationException(
+                    "A supporting document (BG-24) needs a supporting document reference (BT-122); UBL requires it."));
+                Text("DocumentDescription", document.Description);
+                Start("Attachment");
+                if (document.Attachment is { } attachment)
+                {
+                    Start("EmbeddedDocumentBinaryObject", Cbc);
+                    Attribute("mimeCode", attachment.MimeCode);
+                    Attribute("filename", attachment.FileName);
+                    Content(Convert.ToBase64String(attachment.Content.Span));
+                    End();
+                }
+
+                if (document.ExternalLocation is { } location)
+                {
+                    Start("ExternalReference");
+                    Text("URI", location);
+                    End();
+                }
+
+                End();
+                End();
+            }
+
+            if (invoice.InvoicedObjectIdentifier is { } objectId)
+            {
+                Start("AdditionalDocumentReference");
+                Id("ID", objectId);
+                Text("DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject);
+                End();
+            }
+
+            // A UBL 2.1 CreditNote has no ProjectReference; the CEN binding carries BT-11 as a document reference of type 50.
+            if (_creditNote && invoice.Project is { } project)
+            {
+                Start("AdditionalDocumentReference");
+                Text("ID", project.Id);
+                Text("DocumentTypeCode", UblProjectDocumentTypeCode);
+                End();
+            }
+        }
+
+        private void Party(Party party, string? sepaCreditor)
+        {
+            Start("Party");
+            Id("EndpointID", party.ElectronicAddress);
+            foreach (var identifier in party.Identifiers)
+            {
+                Start("PartyIdentification");
+                Id("ID", identifier);
+                End();
+            }
+
+            SepaIdentification(sepaCreditor);
+            PartyName(party.TradingName);
+            Address("PostalAddress", party.Address);
+            TaxScheme(party.VatIdentifier, Vat);
+            TaxScheme(party.TaxRegistrationIdentifier, TaxRegistrationScheme);
+            Start("PartyLegalEntity");
+            Text("RegistrationName", party.Name);
+            Id("CompanyID", party.LegalRegistrationIdentifier);
+            Text("CompanyLegalForm", party.AdditionalLegalInformation);
+            End();
+            if (party.Contact is { } contact)
+            {
+                Start("Contact");
+
+                // UBL has one element for BT-41; the department name (CII only) stands in when there is no contact name.
+                Text("Name", string.IsNullOrWhiteSpace(contact.Name) ? contact.DepartmentName : contact.Name);
+                Text("Telephone", contact.Telephone);
+                Text("ElectronicMail", contact.Email);
+                End();
+            }
+
+            End();
+        }
+
+        private void Payee(Payee? payee, string? sepaCreditor)
+        {
+            if (payee is null)
+            {
+                return;
+            }
+
+            Start("PayeeParty");
+            if (payee.Identifier is { } identifier)
+            {
+                Start("PartyIdentification");
+                Id("ID", identifier);
+                End();
+            }
+
+            SepaIdentification(sepaCreditor);
+            PartyName(payee.Name);
+            Start("PartyLegalEntity");
+            Id("CompanyID", payee.LegalRegistrationIdentifier);
+            End();
+            End();
+        }
+
+        private void TaxRepresentative(TaxRepresentative? representative)
+        {
+            if (representative is null)
+            {
+                return;
+            }
+
+            Start("TaxRepresentativeParty");
+            PartyName(representative.Name);
+            Address("PostalAddress", representative.Address);
+            TaxScheme(representative.VatIdentifier, Vat);
+            End();
+        }
+
+        private void Delivery(Delivery? delivery)
+        {
+            if (delivery is null)
+            {
+                return;
+            }
+
+            Start("Delivery");
+            Date("ActualDeliveryDate", delivery.ActualDeliveryDate);
+            Start("DeliveryLocation");
+            Id("ID", delivery.LocationIdentifier);
+            Address("Address", delivery.Address);
+            End();
+            if (delivery.Name is { } name)
+            {
+                Start("DeliveryParty");
+                PartyName(name);
+                End();
+            }
+
+            End();
+        }
+
+        private void PaymentMeans(PaymentInstructions? payment)
+        {
+            var dueDate = _creditNote ? invoice.PaymentDueDate : null;
+            var mandate = payment?.DirectDebit?.MandateReference;
+            var debitedAccount = payment?.DirectDebit?.DebitedAccountIdentifier;
+            if (payment?.TypeCode is not { } typeCode)
+            {
+                if (payment is not null && (payment.CreditTransfers.Count > 0 || payment.Card is not null || mandate is not null
+                    || debitedAccount is not null || payment.RemittanceInformation is not null || payment.TypeText is not null))
+                {
+                    throw new InvalidOperationException(
+                        "Payment instructions with accounts, a card, a mandate, a debited account, a remittance information or a payment means text need a payment means type code (BT-81); UBL carries them in cac:PaymentMeans.");
+                }
+
+                if (dueDate is not null)
+                {
+                    throw new InvalidOperationException(
+                        "A credit note with a payment due date (BT-9) needs payment instructions with a payment means type code (BT-81); a UBL credit note carries BT-9 in cac:PaymentMeans.");
+                }
+
+                return;
+            }
+
+            // UBL has one payee account per payment means: each credit transfer (BG-17) gets a payment means of its own,
+            // which repeats BT-81 and BT-83. The text (BT-82), the due date of a credit note (BT-9), the card (BG-18)
+            // and the mandate (BG-19) may occur once in the document (UBL-SR-45, -46, -54, -55) and go into the first.
+            var count = Math.Max(1, payment.CreditTransfers.Count);
+            for (var i = 0; i < count; i++)
+            {
+                Start("PaymentMeans");
+                Start("PaymentMeansCode", Cbc);
+                if (i == 0)
+                {
+                    Attribute("name", payment.TypeText);
+                }
+
+                Content(typeCode);
+                End();
+                if (i == 0)
+                {
+                    Date("PaymentDueDate", dueDate);
+                }
+
+                Text("PaymentID", payment.RemittanceInformation);
+                if (i == 0 && payment.Card is { } card)
+                {
+                    Start("CardAccount");
+                    Text("PrimaryAccountNumberID", card.PrimaryAccountNumber);
+                    Text("NetworkID", UnknownCardNetwork);
+                    Text("HolderName", card.HolderName);
+                    End();
+                }
+
+                if (i < payment.CreditTransfers.Count)
+                {
+                    var transfer = payment.CreditTransfers[i];
+                    if (transfer.Iban is not null && transfer.ProprietaryId is not null)
+                    {
+                        throw new InvalidOperationException(
+                            "A credit transfer (BG-17) has both an IBAN and a proprietary payment account identifier (BT-84); UBL carries one.");
+                    }
+
+                    Start("PayeeFinancialAccount");
+                    Text("ID", transfer.Iban ?? transfer.ProprietaryId);
+                    Text("Name", transfer.AccountName);
+                    if (transfer.ServiceProviderIdentifier is { } bic)
+                    {
+                        Start("FinancialInstitutionBranch");
+                        Text("ID", bic);
+                        End();
+                    }
+
+                    End();
+                }
+
+                if (i == 0 && (mandate is not null || debitedAccount is not null))
+                {
+                    Start("PaymentMandate");
+                    Text("ID", mandate);
+                    if (debitedAccount is not null)
+                    {
+                        Start("PayerFinancialAccount");
+                        Text("ID", debitedAccount);
+                        End();
+                    }
+
+                    End();
+                }
+
+                End();
+            }
+        }
+
+        private void DocumentAllowanceCharge(DocumentAllowanceCharge item, bool isCharge)
+        {
+            Start("AllowanceCharge");
+            Text("ChargeIndicator", isCharge ? "true" : "false");
+            Text("AllowanceChargeReasonCode", item.ReasonCode);
+            Text("AllowanceChargeReason", item.Reason);
+            Decimal("MultiplierFactorNumeric", item.Percentage);
+            Amount("Amount", item.Amount);
+            Amount("BaseAmount", item.BaseAmount);
+            if (item.VatCategoryCode is not null || item.VatRate is not null)
+            {
+                Start("TaxCategory");
+                Text("ID", item.VatCategoryCode);
+                Decimal("Percent", item.VatRate);
+                VatScheme();
+                End();
+            }
+
+            End();
+        }
+
+        private void LineAllowanceCharge(LineAllowanceCharge item, bool isCharge)
+        {
+            Start("AllowanceCharge");
+            Text("ChargeIndicator", isCharge ? "true" : "false");
+            Text("AllowanceChargeReasonCode", item.ReasonCode);
+            Text("AllowanceChargeReason", item.Reason);
+            Decimal("MultiplierFactorNumeric", item.Percentage);
+            Amount("Amount", item.Amount);
+            Amount("BaseAmount", item.BaseAmount);
+            End();
+        }
+
+        private void TaxTotals()
+        {
+            var totals = invoice.Totals;
+            if (totals.VatTotal is { } vatTotal)
+            {
+                Start("TaxTotal");
+                Amount("TaxAmount", vatTotal);
+                foreach (var entry in invoice.VatBreakdown)
+                {
+                    Start("TaxSubtotal");
+                    Amount("TaxableAmount", entry.TaxableAmount);
+                    Amount("TaxAmount", entry.TaxAmount ?? throw new InvalidOperationException(
+                        $"The VAT breakdown of category {entry.CategoryCode} has no VAT category tax amount (BT-117); UBL requires it."));
+                    Start("TaxCategory");
+                    Text("ID", entry.CategoryCode);
+                    Decimal("Percent", entry.Rate);
+                    Text("TaxExemptionReasonCode", entry.ExemptionReasonCode);
+                    Text("TaxExemptionReason", entry.ExemptionReason);
+                    VatScheme();
+                    End();
+                    End();
+                }
+
+                End();
+            }
+            else if (invoice.VatBreakdown.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "An invoice with a VAT breakdown (BG-23) needs the invoice total VAT amount (BT-110); UBL carries the breakdown inside cac:TaxTotal, which requires it.");
+            }
+
+            if (totals.VatTotalInAccountingCurrency is { } accountingVat)
+            {
+                var currency = invoice.VatAccountingCurrencyCode ?? throw new InvalidOperationException(
+                    "The VAT total in accounting currency (BT-111) needs the VAT accounting currency code (BT-6).");
+                Start("TaxTotal");
+                Amount("TaxAmount", accountingVat, currency);
+                End();
+            }
+        }
+
+        private void MonetaryTotal()
+        {
+            var totals = invoice.Totals;
+            Start("LegalMonetaryTotal", required: true);
+            Amount("LineExtensionAmount", totals.LineNetTotal);
+            Amount("TaxExclusiveAmount", totals.TaxExclusiveTotal);
+            Amount("TaxInclusiveAmount", totals.TaxInclusiveTotal);
+            Amount("AllowanceTotalAmount", totals.AllowanceTotal);
+            Amount("ChargeTotalAmount", totals.ChargeTotal);
+            Amount("PrepaidAmount", totals.PrepaidAmount);
+            Amount("PayableRoundingAmount", totals.RoundingAmount);
+            Amount("PayableAmount", totals.AmountDue);
+            End();
+        }
+
+        private void Line(InvoiceLine line)
+        {
+            Start(_creditNote ? "CreditNoteLine" : "InvoiceLine");
+            Text("ID", line.Id);
+            Text("Note", line.Note);
+            Start(_creditNote ? "CreditedQuantity" : "InvoicedQuantity", Cbc);
+            Attribute("unitCode", line.UnitCode);
+            Content(UblFormat.Decimal(line.Quantity));
+            End();
+            Amount("LineExtensionAmount", line.NetAmount);
+            Text("AccountingCost", line.BuyerAccountingReference);
+            if (line.Period is { } period)
+            {
+                Start("InvoicePeriod");
+                Date("StartDate", period.Start);
+                Date("EndDate", period.End);
+                End();
+            }
+
+            if (line.PurchaseOrderLineReference is { } orderLine)
+            {
+                Start("OrderLineReference");
+                Text("LineID", orderLine);
+                End();
+            }
+
+            if (line.ObjectIdentifier is { } objectId)
+            {
+                Start("DocumentReference");
+                Id("ID", objectId);
+                Text("DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject);
+                End();
+            }
+
+            foreach (var allowance in line.Allowances)
+            {
+                LineAllowanceCharge(allowance, isCharge: false);
+            }
+
+            foreach (var charge in line.Charges)
+            {
+                LineAllowanceCharge(charge, isCharge: true);
+            }
+
+            Item(line);
+            Price(line);
+            End();
+        }
+
+        private void Item(InvoiceLine line)
+        {
+            var item = line.Item;
+            Start("Item", required: true);
+            Text("Description", item.Description);
+            Text("Name", item.Name);
+            ItemIdentification("BuyersItemIdentification", item.BuyerIdentifier is { } buyerId ? new Identifier(buyerId) : null);
+            ItemIdentification("SellersItemIdentification", item.SellerIdentifier is { } sellerId ? new Identifier(sellerId) : null);
+            ItemIdentification("StandardItemIdentification", item.StandardIdentifier);
+            if (item.OriginCountryCode is { } origin)
+            {
+                Start("OriginCountry");
+                Text("IdentificationCode", origin);
+                End();
+            }
+
+            foreach (var classification in item.Classifications)
+            {
+                if (classification.Code is not { } code)
+                {
+                    continue;
+                }
+
+                Start("CommodityClassification");
+                Start("ItemClassificationCode", Cbc);
+                Attribute("listID", classification.ListId);
+                Attribute("listVersionID", classification.ListVersionId);
+                Content(code);
+                End();
+                End();
+            }
+
+            Start("ClassifiedTaxCategory");
+            Text("ID", line.VatCategoryCode);
+            Decimal("Percent", line.VatRate);
+            VatScheme();
+            End();
+            foreach (var property in item.Properties)
+            {
+                Start("AdditionalItemProperty");
+                Text("Name", property.Name);
+                Text("Value", property.Value);
+                End();
+            }
+
+            End();
+        }
+
+        private void Price(InvoiceLine line)
+        {
+            var price = line.Price;
+            Start("Price");
+            Amount("PriceAmount", price.NetPrice);
+            if (price.BaseQuantity is { } baseQuantity)
+            {
+                Start("BaseQuantity", Cbc);
+                Attribute("unitCode", price.BaseQuantityUnitCode);
+                Content(UblFormat.Decimal(baseQuantity));
+                End();
+            }
+            else if (price.BaseQuantityUnitCode is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Line '{line.Id}' has an item price base quantity unit (BT-150) without a base quantity (BT-149); UBL cannot carry it alone.");
+            }
+
+            if (price.PriceDiscount is not null || price.GrossPrice is not null)
+            {
+                // UBL requires cbc:Amount; a gross price without a discount is written with a discount of zero.
+                Start("AllowanceCharge");
+                Text("ChargeIndicator", "false");
+                Amount("Amount", price.PriceDiscount ?? 0.00m);
+                Amount("BaseAmount", price.GrossPrice);
+                End();
+            }
+
+            End();
+        }
+
+        private void ItemIdentification(string name, Identifier? identifier)
+        {
+            if (identifier is null)
+            {
+                return;
+            }
+
+            Start(name);
+            Id("ID", identifier);
+            End();
+        }
+
+        private void SepaIdentification(string? creditor)
+        {
+            if (string.IsNullOrWhiteSpace(creditor))
+            {
+                return;
+            }
+
+            Start("PartyIdentification");
+            Id("ID", new Identifier(creditor, SepaScheme));
+            End();
+        }
+
+        private void PartyName(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
+
+            Start("PartyName");
+            Text("Name", name);
+            End();
+        }
+
+        private void TaxScheme(string? companyId, string scheme)
+        {
+            if (string.IsNullOrWhiteSpace(companyId))
+            {
+                return;
+            }
+
+            Start("PartyTaxScheme");
+            Text("CompanyID", companyId);
+            Start("TaxScheme");
+            Text("ID", scheme);
+            End();
+            End();
+        }
+
+        private void VatScheme()
+        {
+            Start("TaxScheme");
+            Text("ID", Vat);
+            End();
+        }
+
+        private void Address(string name, PostalAddress? address)
+        {
+            if (address is null)
+            {
+                return;
+            }
+
+            Start(name);
+            Text("StreetName", address.Line1);
+            Text("AdditionalStreetName", address.Line2);
+            Text("CityName", address.City);
+            Text("PostalZone", address.PostCode);
+            Text("CountrySubentity", address.CountrySubdivision);
+            if (!string.IsNullOrWhiteSpace(address.Line3))
+            {
+                Start("AddressLine");
+                Text("Line", address.Line3);
+                End();
+            }
+
+            Start("Country");
+            Text("IdentificationCode", address.CountryCode);
+            End();
+            End();
+        }
+
+        private void DocumentReference(string name, string? id)
+        {
+            if (id is null)
+            {
+                return;
+            }
+
+            Start(name);
+            Text("ID", id);
+            End();
+        }
+
+        private void Date(string name, DateOnly? value)
+        {
+            if (value is { } date)
+            {
+                Text(name, UblFormat.Date(date));
+            }
+        }
+
+        private void Amount(string name, decimal? value, string? currency = null)
+        {
+            if (value is not { } amount)
+            {
+                return;
+            }
+
+            Start(name, Cbc);
+            Attribute("currencyID", currency ?? invoice.CurrencyCode);
+            Content(UblFormat.Amount(amount));
+            End();
+        }
+
+        private void Decimal(string name, decimal? value)
+        {
+            if (value is { } number)
+            {
+                Text(name, UblFormat.Decimal(number));
+            }
+        }
+
+        private void Id(string name, Identifier? identifier)
+        {
+            if (identifier is null)
+            {
+                return;
+            }
+
+            Start(name, Cbc);
+            Attribute("schemeID", identifier.SchemeId);
+            Content(identifier.Value);
+            End();
+        }
+
+        private void Text(string name, string? value)
+        {
+            Start(name, Cbc);
+            Content(value);
+            End();
+        }
+
+        private void Attribute(string name, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                _open[^1].Attributes.Add((name, value));
+                if (_open[^1].Written)
+                {
+                    w.WriteAttributeString(name, value);
+                }
+            }
+        }
+
+        private void Content(string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                Flush();
+                w.WriteString(value);
+            }
+        }
+
+        /// <summary>
+        /// Opens an element, by default an aggregate (<c>cac</c>). It is written only once it gets content, so that an
+        /// element whose children are all absent leaves no trace; a <paramref name="required"/> element is written at
+        /// once.
+        /// </summary>
+        private void Start(string name, string ns = Cac, bool required = false)
+        {
+            _open.Add(new Element(ns == Cac ? "cac" : "cbc", name, ns));
+            if (required)
+            {
+                Flush();
+            }
+        }
+
+        private void End()
+        {
+            var element = _open[^1];
+            _open.RemoveAt(_open.Count - 1);
+            if (element.Written)
+            {
+                w.WriteEndElement();
+            }
+        }
+
+        /// <summary>Writes the open elements that have not been written yet, outermost first.</summary>
+        private void Flush()
+        {
+            foreach (var element in _open)
+            {
+                if (!element.Written)
+                {
+                    w.WriteStartElement(element.Prefix, element.Name, element.Namespace);
+                    foreach (var (name, value) in element.Attributes)
+                    {
+                        w.WriteAttributeString(name, value);
+                    }
+
+                    element.Written = true;
+                }
+            }
+        }
+
+        private sealed class Element(string prefix, string name, string ns)
+        {
+            public string Prefix { get; } = prefix;
+
+            public string Name { get; } = name;
+
+            public string Namespace { get; } = ns;
+
+            public List<(string Name, string Value)> Attributes { get; } = [];
+
+            public bool Written { get; set; }
+        }
+    }
+
+    /// <summary>The scheme of a SEPA creditor identifier (BT-90) in <c>cac:PartyIdentification</c>.</summary>
+    internal const string SepaScheme = "SEPA";
+
+    /// <summary>The tax scheme written for the seller tax registration identifier (BT-32), as in CII.</summary>
+    internal const string TaxRegistrationScheme = "FC";
+
+    /// <summary>The document type code of a project reference (BT-11) in a credit note.</summary>
+    internal const string UblProjectDocumentTypeCode = "50";
+}

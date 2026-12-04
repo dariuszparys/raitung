@@ -371,3 +371,94 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   prerelease while PdfPig is a nightly; NuGet does not allow a stable package to depend on a prerelease (NU5104).
 - **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
   the writer, the engine or AOT compatibility breaks `just publish-sample`.
+
+## M4: UBL (`Rechnungswerk.Ubl`) and XRechnung
+
+### Packages
+
+- **`Rechnungswerk.Ubl` depends on the core package only and has no schema validation of its own**: the UBL 2.1
+  XSDs are already bundled in `Rechnungswerk.Validation`, and the tests check every written document with it.
+- **The XRechnung helper (`XRechnungInvoice`) and the Leitweg-ID check (`LeitwegId`) live in the core package
+  (namespace `Rechnungswerk.XRechnung`), not in `Rechnungswerk.Ubl` as the plan's package table has it**: they work
+  on the model and apply to CII as much as to UBL, and a CII-only XRechnung needs no UBL package.
+- **The XML reader settings and value formatting are duplicated in the UBL package instead of opening the core's
+  internals**: a few lines, and the core's public surface stays as it was.
+
+### UBL binding (from the CEN EN 16931 UBL rules 1.3.16 and the UBL 2.1 XSD)
+
+- **An invoice whose type code (BT-3) is in the BR-CL-01 credit note list (81, 83, 261, 262, 296, 308, 381, 396,
+  420, 458, 502, 503, 532) is written as a UBL `CreditNote`, every other one as `Invoice`**: BR-CL-01 is what the
+  CEN rules accept in `cbc:CreditNoteTypeCode`; 81 is allowed in both and taken as a credit note.
+- **Signs are written as they are in the model, never flipped**: the binding has no sign conversion, and a credit
+  note with negative quantities in CII is the same credit note in UBL.
+- **A `CreditNote` follows the XSD's own element order and places BT-9 in the first `cac:PaymentMeans/cbc:PaymentDueDate`
+  (UBL-CR-412), BT-11 in an `AdditionalDocumentReference` with document type 50 (UBL-SR-43)**: a credit note has no
+  `cbc:DueDate` and no `cac:ProjectReference`. A credit note with a due date but no payment means throws.
+- **BT-8 is mapped between the model's UNTDID 2475 codes (5, 29, 72, as CII uses them) and UBL's UNTDID 2005 codes
+  (3, 35, 432)**, per BR-CL-06; other codes pass unchanged, so nothing is lost.
+- **The note subject code (BT-21) is written as `#CODE#text` and read back from that form**: UBL's `cbc:Note` has no
+  subject code; this is the convention of the XRechnung specification and its test suite.
+- **The payment means name (BT-82), the due date of a credit note, the card (BG-18) and the mandate (BG-19) go into
+  the first `cac:PaymentMeans` only; each credit transfer (BG-17) gets its own `cac:PaymentMeans`; the remittance
+  information (BT-83) repeats**: UBL-SR-45, -46, -54 and -55 allow those once per document, UBL-SR-44 allows BT-83 to
+  repeat.
+- **The bank assigned creditor identifier (BT-90) is a `cac:PartyIdentification/cbc:ID` with scheme `SEPA` in the
+  payee party when there is one, otherwise in the seller party**, as UBL-SR-29 and BR-CL-10 bind it; the reader takes
+  the payee's before the seller's.
+- **BT-18 is an `AdditionalDocumentReference` with document type 130; BT-17 is `OriginatorDocumentReference`; a
+  supporting document is an `AdditionalDocumentReference` without document type**, per the CEN binding.
+- **Elements the XSD requires but EN 16931 does not get a placeholder: `cac:OrderReference/cbc:ID` is `NA` when only
+  the sales order reference (BT-14) is given, `cac:CardAccount/cbc:NetworkID` is `NA`, a price allowance without a
+  price discount (BT-147) has amount 0.00**: the Peppol BIS convention for the first two; the reader turns all three
+  back into "not given".
+- **Data the XSD needs but the model may lack throws `InvalidOperationException` when writing** (preceding invoice
+  without number, supporting document without reference, payment data without means code, a VAT breakdown without
+  BT-110 or BT-117, a credit transfer with both an IBAN and a proprietary identifier): writing a schema-invalid
+  document would only move the error to the receiver.
+
+### What UBL cannot carry (the documented exceptions of the round trips)
+
+- **A contact's department name becomes the contact point (BT-41, BT-56) when that is empty and is dropped
+  otherwise**: UBL has one `cbc:Name` in `cac:Contact`; CII's department name is the contact point's second form.
+- **The project name is not written; reading gives the default name**: EN 16931 has no such term, only CII needs one.
+- **BT-84 is one element in UBL; the reader puts a value of IBAN form (two letters, two digits, 11 to 30 letters or
+  digits, spaces ignored) into `Iban`, anything else into `ProprietaryId`**: CII has separate elements, UBL does not.
+- **A price discount of zero reads back as no discount** (see the placeholder above).
+- **These exceptions are one test function (`UblSamples.Normalize`)**: every round trip test compares against it, so
+  a new loss fails a test instead of passing unnoticed.
+
+### Reader
+
+- **The reader is tolerant: unknown elements, `ext:UBLExtensions` and any foreign namespace are skipped, single-valued
+  terms take their first occurrence, dates with a time zone lose the zone**; it throws `InvoiceReadException` only for
+  terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the parties, the totals, the line essentials) and for
+  malformed values. DTDs are prohibited.
+- **The XRechnung extension (`#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0`) is only read tolerantly**:
+  its additional terms (sub invoice lines, third party payments) are skipped and BT-24 is kept as read; nothing in
+  the library writes them, so a rewritten extension document is not expected to keep its verdict.
+
+### XRechnung
+
+- **Producing an XRechnung is a profile choice plus a check: `XRechnungInvoice.Prepare` sets BT-24 to the CIUS
+  identifier and, when empty, BT-23 to the Peppol billing process; `XRechnungInvoice.Check` reports the BR-DE rules
+  and the Peppol data rules of the XRechnung Schematron 2.6.0 with their IDs and flags (fatal → error)**: it catches
+  missing data before writing; the real verdict still comes from `Rechnungswerk.Validation`, which runs the same
+  rules on the written document.
+- **The Leitweg-ID check follows the KoSIT "Leitweg-ID Format-Spezifikation" 2.0.2 of 2021-07-28
+  (xeinkauf.de/dokumente)**: coarse address 2 to 12 digits, optional fine address of up to 30 letters (not
+  case-sensitive) and digits, two check digits by ISO/IEC 7064 MOD 97-10 over both addresses (letters A = 10 to
+  Z = 35, as in an IBAN), 5 to 46 characters, hyphens as separators; the specification's example
+  04011000-1234512345-06 is a test.
+- **The coarse address is checked for length only, not for its federal state / district / municipality structure**:
+  identifiers in use and in the XRechnung test suite (for example 1234567890-54321-40) do not all follow it.
+- **`Check` warns, without rule ID, about a buyer reference of Leitweg-ID form with wrong check digits**: the
+  XRechnung rules do not check the digits, so a typo would otherwise only show when the routing fails;
+  `TestInvoices.Full` has such a reference (04011000-12345-34) on purpose, it is an EN 16931 sample.
+- **The IBAN check of BR-DE-19 and BR-DE-20 reproduces the Schematron function `xr:checkIBAN`**, including its
+  structural pattern, so `Check` agrees with the rules.
+
+### Fixes in earlier milestones found by M4
+
+- **The CII writer writes the VAT point date (BT-7) on the first VAT breakdown only**: CII-SR-461 (fatal) allows one
+  `ram:TaxPointDate`; M1 wrote it on every breakdown, which the credit note twin of the full sample exposed when the
+  CII and UBL verdicts of the same model were compared.
