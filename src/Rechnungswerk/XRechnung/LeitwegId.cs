@@ -107,12 +107,12 @@ public static partial class LeitwegId
         return remainder;
     }
 
-    [GeneratedRegex("^(?<coarse>[0-9]{2,12})(-(?<fine>[0-9A-Za-z]{1,30}))?-(?<check>[0-9]{2})$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<coarse>[0-9]{2,12})(-(?<fine>[0-9A-Za-z]{1,30}))?-(?<check>[0-9]{2})\z", RegexOptions.CultureInvariant)]
     private static partial Regex Form();
 
-    [GeneratedRegex("^[0-9]{2,12}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[0-9]{2,12}\z", RegexOptions.CultureInvariant)]
     private static partial Regex CoarseForm();
 
-    [GeneratedRegex("^[0-9A-Za-z]{1,30}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[0-9A-Za-z]{1,30}\z", RegexOptions.CultureInvariant)]
     private static partial Regex FineForm();
 }

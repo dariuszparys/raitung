@@ -383,6 +383,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   on the model and apply to CII as much as to UBL, and a CII-only XRechnung needs no UBL package.
 - **The XML reader settings and value formatting are duplicated in the UBL package instead of opening the core's
   internals**: a few lines, and the core's public surface stays as it was.
+- **The model is unchanged**: every UBL term has a place in it, and the CII-only distinctions (department name,
+  project name, IBAN versus proprietary account) are kept as they are and mapped as described below, so the CII
+  round trip of M1 is untouched.
 
 ### UBL binding (from the CEN EN 16931 UBL rules 1.3.16 and the UBL 2.1 XSD)
 
@@ -410,7 +413,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Elements the XSD requires but EN 16931 does not get a placeholder: `cac:OrderReference/cbc:ID` is `NA` when only
   the sales order reference (BT-14) is given, `cac:CardAccount/cbc:NetworkID` is `NA`, a price allowance without a
   price discount (BT-147) has amount 0.00**: the Peppol BIS convention for the first two; the reader turns all three
-  back into "not given".
+  back into "not given". Only `NA` is taken as the placeholder order number; other fillers (the XRechnung test suite
+  uses `Dummywert`) are read as a real purchase order reference.
 - **Data the XSD needs but the model may lack throws `InvalidOperationException` when writing** (preceding invoice
   without number, supporting document without reference, payment data without means code, a VAT breakdown without
   BT-110 or BT-117, a credit transfer with both an IBAN and a proprietary identifier): writing a schema-invalid
@@ -444,9 +448,11 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 - **Producing an XRechnung is a profile choice plus a check: `XRechnungInvoice.Prepare` sets BT-24 to the CIUS
   identifier and, when empty, BT-23 to the Peppol billing process; `XRechnungInvoice.Check` reports the BR-DE rules
-  and the Peppol data rules of the XRechnung Schematron 2.6.0 with their IDs and flags (fatal → error)**: it catches
-  missing data before writing; the real verdict still comes from `Rechnungswerk.Validation`, which runs the same
-  rules on the written document.
+  (without the CVD and extension ones), BR-TMP-2 and the Peppol rules on presence of data (R001, R005, R010, R020,
+  R061) of the XRechnung Schematron 2.6.0 with their IDs and flags (fatal → error)**: it catches missing data before
+  writing; the real verdict still comes from `Rechnungswerk.Validation`, which runs all rules on the written
+  document. The Peppol consistency rules (R040 to R046, R053 to R055, R110, R111, R120, R121, R130) are left to the
+  validator: they check amounts and structure that the calculator and the writers already produce.
 - **The Leitweg-ID check follows the KoSIT "Leitweg-ID Format-Spezifikation" 2.0.2 of 2021-07-28
   (xeinkauf.de/dokumente)**: coarse address 2 to 12 digits, optional fine address of up to 30 letters (not
   case-sensitive) and digits, two check digits by ISO/IEC 7064 MOD 97-10 over both addresses (letters A = 10 to
@@ -455,10 +461,12 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The coarse address is checked for length only, not for its federal state / district / municipality structure**:
   identifiers in use and in the XRechnung test suite (for example 1234567890-54321-40) do not all follow it.
 - **`Check` warns, without rule ID, about a buyer reference of Leitweg-ID form with wrong check digits**: the
-  XRechnung rules do not check the digits, so a typo would otherwise only show when the routing fails;
-  `TestInvoices.Full` has such a reference (04011000-12345-34) on purpose, it is an EN 16931 sample.
+  XRechnung rules do not check the digits, so a typo would otherwise only show when the routing fails.
+  `TestInvoices.Full` (M1) has such a reference (04011000-12345-34); it is left as it is, since it is an EN 16931
+  sample and its CII fixture is a snapshot.
 - **The IBAN check of BR-DE-19 and BR-DE-20 reproduces the Schematron function `xr:checkIBAN`**, including its
-  structural pattern, so `Check` agrees with the rules.
+  structural pattern and its verdict on a missing account (payment means 58 without a credit transfer fails
+  BR-DE-19 as well as BR-DE-23-a), so `Check` gives the same rule IDs as the rules on these cases.
 
 ### Tests and oracle
 
@@ -483,8 +491,11 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   and the validator finds them valid with the CEN rules; no change to `Rechnungswerk.Pdf` was needed, the profile
   data of M1 already carried the file name.
 - **The CII and UBL twins of the XRechnung test suite (`*_uncefact.xml`, `*_ubl.xml`) were compared once, not in a
-  test**: they differ in content (swapped buyer names, data present in one only, city and post code exchanged), so
-  equality is not a property of the suite; every difference was traced to the files, none to the binding.
+  test**: they differ in content, so equality is not a property of the suite. The differences inspected were all in
+  the files, none in the binding: buyer name and trading name swapped, seller identifiers, payee legal registration
+  and a second preceding invoice present in one file only (01.01), city and post code exchanged in UBL (03.06a), a
+  contact as department in CII and as person in UBL (01.03), a base quantity on one more line in UBL (01.02), a
+  rounding amount of 0 only in CII (02.02a); the rest (01.21a, 02.01a-cvd, 01.20a) differ in values the same way.
 
 ### AOT sample
 

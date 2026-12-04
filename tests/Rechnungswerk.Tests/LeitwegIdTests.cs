@@ -45,6 +45,7 @@ public sealed class LeitwegIdTests
     [InlineData("04011000 12345 03")]
     [InlineData("04011000-12345-3")]
     [InlineData("A4011000-12345-03")]
+    [InlineData("04011000-12345-03\n")] // nothing may follow the check digits, not even a line break
     public void Malformed_values_are_rejected(string? value)
     {
         Assert.NotNull(LeitwegId.Check(value));
@@ -74,6 +75,8 @@ public sealed class LeitwegIdTests
     [InlineData("0", null)]
     [InlineData("04011000", "12-34")]
     [InlineData("04011000", "1234567890123456789012345678901")]
+    [InlineData("04011000\n", null)]
+    [InlineData("04011000", "12345\n")]
     public void Create_rejects_malformed_addresses(string coarse, string? fine)
     {
         Assert.Throws<ArgumentException>(() => LeitwegId.Create(coarse, fine));

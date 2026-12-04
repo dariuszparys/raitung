@@ -10,7 +10,8 @@ namespace Rechnungswerk.XRechnung;
 /// prepared here can be written as CII or as UBL.
 /// </summary>
 /// <remarks>
-/// <see cref="Check"/> mirrors the BR-DE rules and the Peppol rules on data that the XRechnung Schematron 2.6.0 (for
+/// <see cref="Check"/> mirrors the BR-DE rules (without those of the CVD CIUS and the extension), BR-TMP-2 and the
+/// Peppol rules on the presence of data (R001, R005, R010, R020, R061) that the XRechnung Schematron 2.6.0 (for
 /// XRechnung 3.0.2) applies, with their rule identifiers and severities: fatal rules give
 /// <see cref="IssueSeverity.Error"/>, warnings <see cref="IssueSeverity.Warning"/> and information
 /// <see cref="IssueSeverity.Information"/>. It is a check of the data, not a validation: the EN 16931 rules,
@@ -142,9 +143,10 @@ public static partial class XRechnungInvoice
         var creditTransfers = payment?.CreditTransfers ?? [];
         if (typeCode == "58")
         {
-            foreach (var transfer in creditTransfers)
+            // The rule checks the account of every payment means; without a credit transfer it checks an empty one.
+            foreach (var account in creditTransfers.Count == 0 ? [null] : creditTransfers.Select(transfer => transfer.Iban ?? transfer.ProprietaryId))
             {
-                Add(IsIban(transfer.Iban ?? transfer.ProprietaryId), "BR-DE-19", Warning, $"The payment account identifier (BT-84) should be a correct IBAN with SEPA credit transfer (58): '{transfer.Iban ?? transfer.ProprietaryId}'.");
+                Add(IsIban(account), "BR-DE-19", Warning, $"The payment account identifier (BT-84) should be a correct IBAN with SEPA credit transfer (58): '{account}'.");
             }
         }
 
@@ -156,6 +158,10 @@ public static partial class XRechnungInvoice
 
         Add(IsXRechnung(invoice.SpecificationIdentifier), "BR-DE-21", Warning, $"The specification identifier (BT-24) should be the one of XRechnung ({Profile.SpecificationIdentifier}), not {invoice.SpecificationIdentifier}.");
         Add(AttachmentNamesAreUnique(invoice), "BR-DE-22", Error, "The file names of the attached documents (BT-125) must be unique.");
+        foreach (var location in invoice.SupportingDocuments.Select(document => document.ExternalLocation).OfType<string>())
+        {
+            Add(UrlPattern().IsMatch(location), "BR-TMP-2", Error, $"The external document location (BT-124) must be an absolute URL with a scheme: '{location}'.");
+        }
 
         var hasCard = payment?.Card is not null;
         var hasMandate = HasMandate(directDebit);
@@ -333,6 +339,9 @@ public static partial class XRechnungInvoice
     [GeneratedRegex(@"(^|\r?\n)#(SKONTO)#TAGE=([0-9]+#PROZENT=[0-9]+\.[0-9]{2})(#BASISBETRAG=-?[0-9]+\.[0-9]{2})?#$")]
     private static partial Regex SkontoLine();
 
+    [GeneratedRegex("^([a-zA-Z])([a-zA-Z0-9+.-])+:.*")]
+    private static partial Regex UrlPattern();
+
     [GeneratedRegex(@"^[^@\s]+@([^@.\s]+\.)+[^@.\s]+$")]
     private static partial Regex EmailPattern();
 
@@ -342,6 +351,6 @@ public static partial class XRechnungInvoice
     [GeneratedRegex("^[A-Z]{2}[0-9]{2}[a-zA-Z0-9]{0,30}$")]
     private static partial Regex IbanForm();
 
-    [GeneratedRegex("^[0-9]{2,12}(-[0-9A-Za-z]{1,30})?-[0-9]{2}$")]
+    [GeneratedRegex(@"^[0-9]{2,12}(-[0-9A-Za-z]{1,30})?-[0-9]{2}\z")]
     private static partial Regex LeitwegShape();
 }

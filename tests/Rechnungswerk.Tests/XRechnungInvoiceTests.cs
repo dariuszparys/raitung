@@ -126,7 +126,7 @@ public sealed class XRechnungInvoiceTests
         var debit = new DirectDebit { MandateReference = "M-1", CreditorIdentifier = "DE98ZZZ09999999999", DebitedAccountIdentifier = "DE75512108001245126199" };
         var transfer = new CreditTransfer { Iban = "DE02120300000000202051" };
 
-        Assert.Equal(["BR-DE-23-a", "BR-DE-23-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = "58", Card = card })));
+        Assert.Equal(["BR-DE-19", "BR-DE-23-a", "BR-DE-23-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = "58", Card = card })));
         Assert.Equal(["BR-DE-24-a", "BR-DE-24-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = "48", CreditTransfers = [transfer] })));
         Assert.Equal(["BR-DE-20", "BR-DE-25-a", "BR-DE-25-b", "PEPPOL-EN16931-R061"], RuleIds(Payment(new PaymentInstructions { TypeCode = "59", CreditTransfers = [transfer] })));
         Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "54", Card = card })));
@@ -175,6 +175,19 @@ public sealed class XRechnungInvoiceTests
         };
 
         Assert.Equal(["BR-DE-22"], RuleIds(invoice));
+    }
+
+    [Theory]
+    [InlineData("https://muster.example/specifications/1", true)]
+    [InlineData("ftp://muster.example/a.pdf", true)]
+    [InlineData("urn:example:document", true)]
+    [InlineData("muster.example/specifications/1", false)]
+    [InlineData("/specifications/1", false)]
+    public void External_document_locations_must_be_absolute_urls(string location, bool valid)
+    {
+        var invoice = XRechnungInvoices.Simple() with { SupportingDocuments = [new SupportingDocument { Reference = "1", ExternalLocation = location }] };
+
+        Assert.Equal(valid ? [] : ["BR-TMP-2"], RuleIds(invoice));
     }
 
     [Fact]
