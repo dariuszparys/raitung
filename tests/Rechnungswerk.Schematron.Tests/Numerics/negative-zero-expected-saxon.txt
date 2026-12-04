@@ -1,0 +1,159 @@
+nz = 0	=>	boolean:false
+0 = nz	=>	boolean:false
+nz = 0.0	=>	boolean:false
+nz = 0e0	=>	boolean:false
+nz = -0e0	=>	boolean:true
+pz = -0e0	=>	boolean:false
+pz = 0	=>	boolean:true
+pz = 0e0	=>	boolean:true
+pz = (round(sum(m) * 10 * 10) div 100)	=>	boolean:false
+round(sum(m) * 10 * 10) div 100	=>	double:-0
+(round(sum(m) * 10 * 10) div 100) = pz	=>	boolean:false
+nz != 0	=>	boolean:true
+nz < 0	=>	boolean:true
+nz <= 0	=>	boolean:true
+nz >= 0	=>	boolean:false
+nz > 0	=>	boolean:false
+0 < nz	=>	boolean:false
+0 <= nz	=>	boolean:false
+pz > -0e0	=>	boolean:true
+pz >= -0e0	=>	boolean:true
+pz < -0e0	=>	boolean:false
+pz <= -0e0	=>	boolean:false
+pz != -0e0	=>	boolean:true
+nz = pz	=>	boolean:false
+nz eq 0	=>	ERROR XPTY0004
+xs:double(nz) = 0	=>	boolean:true
+xs:double(nz) eq 0	=>	boolean:true
+number(nz) = 0	=>	boolean:true
+xs:decimal(nz) = 0	=>	boolean:true
+-0e0 = 0e0	=>	boolean:true
+-0e0 = 0	=>	boolean:true
+xs:untypedAtomic('-0') = 0	=>	boolean:true
+xs:untypedAtomic('-0.0') = 0e0	=>	boolean:false
+xs:untypedAtomic('0') = -0e0	=>	boolean:false
+xs:untypedAtomic('-0') = xs:untypedAtomic('0')	=>	boolean:false
+nz + 0 = 0	=>	boolean:true
+nz * 1 = 0	=>	boolean:true
+(nz, pz) = 0	=>	boolean:true
+nz = (0, 1)	=>	boolean:false
+z = -0e0	=>	boolean:false
+z = -0.0	=>	boolean:true
+z = -0	=>	boolean:true
+m * 0 = 0	=>	boolean:true
+m * 0 = pz	=>	boolean:false
+abs(nz) = 0	=>	boolean:true
+-nz = 0	=>	boolean:true
+xs:untypedAtomic('-0.00') = 0.00	=>	boolean:false
+xs:untypedAtomic('1') = 1e0	=>	boolean:true
+xs:untypedAtomic('1.0') = 1	=>	boolean:true
+xs:untypedAtomic('NaN') = 0	=>	boolean:false
+xs:untypedAtomic('NaN') != 0	=>	boolean:true
+xs:untypedAtomic('INF') > 0	=>	boolean:true
+xs:untypedAtomic(' 1 ') = 1	=>	boolean:true
+xs:untypedAtomic('abc') = 1	=>	ERROR FORG0001
+xs:untypedAtomic('NaN') > 0	=>	boolean:true
+xs:untypedAtomic('NaN') < 0	=>	boolean:false
+xs:untypedAtomic('NaN') >= 0	=>	boolean:true
+xs:untypedAtomic('NaN') <= 0	=>	boolean:false
+xs:untypedAtomic('NaN') = xs:double('NaN')	=>	boolean:false
+xs:untypedAtomic('NaN') != xs:double('NaN')	=>	boolean:true
+xs:untypedAtomic('NaN') > xs:double('NaN')	=>	boolean:false
+xs:untypedAtomic('1') = xs:double('NaN')	=>	boolean:false
+xs:untypedAtomic('1') != xs:double('NaN')	=>	boolean:true
+xs:untypedAtomic('1') < xs:double('NaN')	=>	boolean:false
+xs:untypedAtomic('1') > xs:double('NaN')	=>	boolean:false
+xs:untypedAtomic('INF') = xs:double('INF')	=>	boolean:true
+xs:untypedAtomic('-0') = 0e0	=>	boolean:false
+xs:untypedAtomic('-0') = -0e0	=>	boolean:true
+xs:untypedAtomic('-00') = 0e0	=>	boolean:false
+xs:untypedAtomic('-0000000000') = 0e0	=>	boolean:false
+xs:untypedAtomic('+0') = -0e0	=>	boolean:false
+xs:untypedAtomic('-0.') = 0e0	=>	boolean:false
+xs:untypedAtomic('-.0') = 0e0	=>	boolean:false
+xs:untypedAtomic('-0e0') = 0e0	=>	boolean:false
+xs:untypedAtomic(' -0 ') = 0e0	=>	boolean:false
+xs:untypedAtomic('-0.0') = 0	=>	boolean:false
+xs:untypedAtomic('0.0') = -0e0	=>	boolean:false
+xs:untypedAtomic('0.0') = 0e0	=>	boolean:true
+xs:untypedAtomic('-0') < 0e0	=>	boolean:true
+xs:untypedAtomic('-0.0') < 0e0	=>	boolean:true
+xs:untypedAtomic('12345678901234567890') = 12345678901234567890	=>	boolean:true
+xs:untypedAtomic('12345678901234567891') = 12345678901234567890	=>	boolean:true
+xs:untypedAtomic('0.1') = 0.1	=>	boolean:true
+xs:untypedAtomic('0.10000000000000001') = 0.1	=>	boolean:true
+xs:untypedAtomic('1.005') = 1.005	=>	boolean:true
+xs:untypedAtomic('1.005') < 1.0050000000000001	=>	boolean:true
+xs:untypedAtomic('9007199254740993') = 9007199254740992	=>	boolean:true
+xs:untypedAtomic('9007199254740993') = 9007199254740993	=>	boolean:true
+xs:untypedAtomic('1e2') = 100	=>	boolean:true
+xs:untypedAtomic('0x10') = 16	=>	ERROR FORG0001
+xs:untypedAtomic('1_0') = 10	=>	ERROR FORG0001
+xs:untypedAtomic('') = 0	=>	ERROR FORG0001
+xs:untypedAtomic('-') = 0	=>	ERROR FORG0001
+xs:untypedAtomic('+') = 0	=>	ERROR FORG0001
+xs:untypedAtomic('٣') = 3	=>	ERROR FORG0001
+xs:untypedAtomic('-5') = -5	=>	boolean:true
+xs:untypedAtomic('+5') = 5	=>	boolean:true
+xs:untypedAtomic('05') = 5	=>	boolean:true
+xs:untypedAtomic('5 5') = 55	=>	ERROR FORG0001
+xs:untypedAtomic('-00') = 0	=>	boolean:true
+xs:untypedAtomic('-000') = 0	=>	boolean:true
+xs:untypedAtomic('-0000') = 0	=>	boolean:true
+xs:untypedAtomic('-00000') = 0	=>	boolean:true
+xs:untypedAtomic('-000000') = 0	=>	boolean:true
+xs:untypedAtomic('-0000000') = 0	=>	boolean:true
+xs:untypedAtomic('-00000000') = 0	=>	boolean:true
+xs:untypedAtomic('-000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-0000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-00000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-000000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-0000000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-00000000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-000000000000000') = 0	=>	boolean:true
+xs:untypedAtomic('-0000000000000000') = 0	=>	boolean:false
+xs:untypedAtomic('-00000000000000000') = 0	=>	boolean:false
+xs:untypedAtomic('-000000000000000000') = 0	=>	boolean:false
+xs:untypedAtomic('-0000000000000000000') = 0	=>	boolean:false
+xs:untypedAtomic('-00000000000000000000') = 0	=>	boolean:false
+xs:untypedAtomic(' -0 ') = 0	=>	boolean:true
+xs:untypedAtomic('+0') = 0	=>	boolean:true
+xs:untypedAtomic('-0') = 0.0	=>	boolean:false
+xs:untypedAtomic('-0') = 0.00	=>	boolean:false
+xs:untypedAtomic('-0') = xs:integer(0)	=>	boolean:true
+xs:untypedAtomic('-0') = xs:decimal(0)	=>	boolean:false
+xs:untypedAtomic('-0') = (12345678901234567890 - 12345678901234567890)	=>	boolean:true
+xs:untypedAtomic('-0.') = 0	=>	boolean:false
+xs:untypedAtomic('-0') = 1 - 1	=>	boolean:true
+xs:untypedAtomic('-0') = count(missing)	=>	boolean:true
+xs:untypedAtomic('-0') < 0	=>	boolean:false
+xs:untypedAtomic('-0') >= 0	=>	boolean:true
+xs:untypedAtomic('-0') != 0	=>	boolean:false
+nz = z	=>	boolean:false
+nz = number(z)	=>	boolean:false
+nz = xs:decimal(z)	=>	boolean:false
+nz = xs:integer(z)	=>	boolean:false
+z > -0e0	=>	boolean:true
+xs:untypedAtomic('-0') = string-length('')	=>	boolean:true
+xs:untypedAtomic('-0.0') = string-length('')	=>	boolean:false
+xs:untypedAtomic('-0') = sum(())	=>	boolean:true
+xs:untypedAtomic('-0.00') = sum(())	=>	boolean:false
+xs:untypedAtomic('-0.00') = sum(missing)	=>	boolean:false
+nz = sum(missing/x)	=>	boolean:false
+nz = round(nz)	=>	boolean:true
+nz = abs(nz)	=>	boolean:false
+nz = nz * 1	=>	boolean:true
+nz = -pz	=>	boolean:true
+nz = 0 - pz	=>	boolean:false
+pz = -nz	=>	boolean:true
+pz = 0 * -1	=>	boolean:true
+pz = 0.0 * -1	=>	boolean:true
+pz = pz * -1	=>	boolean:false
+pz = xs:decimal(pz) * -1	=>	boolean:true
+pz = -xs:decimal(pz)	=>	boolean:true
+xs:untypedAtomic('3') = 3	=>	boolean:true
+xs:untypedAtomic('3') < 4	=>	boolean:true
+xs:untypedAtomic('3.0') = 3	=>	boolean:true
+xs:untypedAtomic('1e400') = 1	=>	boolean:false
+xs:untypedAtomic('1e400') > 1	=>	boolean:true
+xs:untypedAtomic('-1e400') < 1	=>	boolean:true

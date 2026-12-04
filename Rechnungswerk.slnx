@@ -4,10 +4,12 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Rechnungswerk.Pdf/Rechnungswerk.Pdf.csproj" />
+    <Project Path="src/Rechnungswerk.Schematron/Rechnungswerk.Schematron.csproj" />
     <Project Path="src/Rechnungswerk/Rechnungswerk.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rechnungswerk.Pdf.Tests/Rechnungswerk.Pdf.Tests.csproj" />
+    <Project Path="tests/Rechnungswerk.Schematron.Tests/Rechnungswerk.Schematron.Tests.csproj" />
     <Project Path="tests/Rechnungswerk.Tests/Rechnungswerk.Tests.csproj" />
   </Folder>
 </Solution>

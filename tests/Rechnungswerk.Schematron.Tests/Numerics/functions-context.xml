@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Context for numerics/functions-cases.txt: provides the prefixes of the XRechnung functions and a few untyped values. -->
+<t xmlns:u="utils" xmlns:xr="xrechnung" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <iban>DE79000000001234567890</iban>
+  <iban>de79 0000 0000 1234 5678 90</iban>
+  <iban>DE78000000001234567890</iban>
+  <amt>10.005</amt>
+  <amt2>20</amt2>
+  <empty/>
+</t>

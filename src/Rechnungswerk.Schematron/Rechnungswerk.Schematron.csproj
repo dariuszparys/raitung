@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>A Schematron engine with an XPath 2.0 subset for .NET, without third-party dependencies: ISO Schematron with xsl:function, compiled once and reusable across threads. Reproduces Saxon where Saxon departs from the XPath specification, so verdicts match the KoSIT validator and Mustang.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>schematron;xpath;xpath2;validation</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rechnungswerk.Schematron.Tests" />
+    <InternalsVisibleTo Include="Rechnungswerk.Validation" />
+    <InternalsVisibleTo Include="Rechnungswerk.Validation.Tests" />
+  </ItemGroup>
+
+</Project>

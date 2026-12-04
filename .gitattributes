@@ -1,0 +1,2 @@
+# Third-party rule files are kept byte for byte as published (some use CRLF).
+src/Rechnungswerk.Validation/Rules/** -text

@@ -40,3 +40,30 @@ Origin:   Compact ICC Profiles by Clinton Ingram (saucecontrol),
 Licence:  CC0 1.0 Universal (public domain dedication),
           https://creativecommons.org/publicdomain/zero/1.0/; the profile's copyright tag reads "CC0"
 Changes:  none
+
+================================================================================
+Factur-X 1.09.2 Schematron rules and code list databases (all profiles)
+================================================================================
+
+Files:    src/Rechnungswerk.Validation/Rules/ferd/FACTUR-X_{MINIMUM,BASIC-WL,BASIC,EN16931,EXTENDED}.sch
+          and the matching *_codedb.xml (embedded in the Rechnungswerk.Validation assembly)
+Origin:   FeRD (Forum elektronische Rechnung Deutschland) and FNFE-MPE, Factur-X 1.09.2 / ZUGFeRD 2.5,
+          as shipped in Mustang-CLI 2.26.0 (https://github.com/ZUGFeRD/mustangproject, release core-2.26.0,
+          Mustang-CLI-2.26.0.jar, SHA-256 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736),
+          path schematron/ZF_250 inside the jar
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  none
+
+================================================================================
+XRechnung Schematron 2.6.0 (XRechnung 3.0.2)
+================================================================================
+
+Files:    src/Rechnungswerk.Validation/Rules/xrechnung/common.sch,
+          src/Rechnungswerk.Validation/Rules/xrechnung/cii/XRechnung-CII-validation.sch,
+          src/Rechnungswerk.Validation/Rules/xrechnung/ubl/XRechnung-UBL-validation.sch
+          (embedded in the Rechnungswerk.Validation assembly)
+Origin:   Koordinierungsstelle für IT-Standards (KoSIT), https://github.com/itplr-kosit/xrechnung-schematron,
+          release v2.6.0, xrechnung-3.0.2-schematron-2.6.0.zip
+          (SHA-256 ca5e07afd04e72cd283d581590ffff3a15f4aac9d2f40c993345d78e67ea22b4), directory schematron/
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  none
