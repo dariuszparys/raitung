@@ -63,6 +63,22 @@ public sealed class KositVerdictTests
         Assert.True(deviations.Count == 0, $"{corpus}: {deviations.Count} deviations from the KoSIT validator:{Environment.NewLine}{string.Join(Environment.NewLine, deviations)}");
     }
 
+    /// <summary>
+    /// What the library writes, the KoSIT validator accepts: the EN 16931 and XRechnung samples written as CII and as
+    /// UBL (corpora kept current by GeneratedCorpusTests in Rechnungswerk.Ubl.Tests). Needs no CEN rules.
+    /// </summary>
+    [Theory]
+    [InlineData("cii-generated", 9)]
+    [InlineData("ubl-generated", 9)]
+    public void The_KoSIT_validator_accepts_every_generated_document(string corpus, int count)
+    {
+        var rows = TestInputs.KositRows(TestInputs.ExpectationFile(corpus)!);
+
+        Assert.Equal(count, rows.Count);
+        Assert.All(rows, row => Assert.True(row.Verdict == "accept" && row.Schema == "xsd-valid", $"{row.File}: {row.Verdict}, {row.Schema}"));
+        Assert.Equal(3, rows.Count(row => row.Scenario.StartsWith("EN16931 XRechnung (", StringComparison.Ordinal)));
+    }
+
     private static (ValidationStatus Status, NotCheckableReason? Reason) Expected(string verdict) => verdict switch
     {
         "accept" => (ValidationStatus.Valid, null),

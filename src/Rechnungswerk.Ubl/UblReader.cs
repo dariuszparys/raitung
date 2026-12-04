@@ -138,8 +138,12 @@ public static class UblReader
                         _typeCode = Token();
                         break;
                     case "cbc:Note":
-                        var (subject, text) = UblFormat.SplitNote(TextValue());
-                        _notes.Add(new Note { Text = text, SubjectCode = subject });
+                        if (TextValue() is { } note)
+                        {
+                            var (subject, text) = UblFormat.SplitNote(note);
+                            _notes.Add(new Note { Text = text, SubjectCode = subject });
+                        }
+
                         break;
                     case "cbc:TaxPointDate":
                         _taxPointDate = DateValue();
@@ -1624,10 +1628,10 @@ public static class UblReader
                 : throw Error($"'{text}' is not a date (YYYY-MM-DD).", position);
         }
 
-        private Identifier IdValue()
+        private Identifier? IdValue()
         {
-            var scheme = r.GetAttribute("schemeID")?.Trim();
-            return new Identifier(Token(), string.IsNullOrEmpty(scheme) ? null : scheme);
+            var scheme = NullIfEmpty(r.GetAttribute("schemeID"));
+            return Token() is { } value ? new Identifier(value, scheme) : null;
         }
 
         private decimal DecimalValue()
@@ -1639,9 +1643,15 @@ public static class UblReader
                 : throw Error($"'{text}' is not a decimal number.", position);
         }
 
-        private string Token() => r.ReadElementContentAsString().Trim();
+        /// <summary>The element's text, trimmed; an element without content counts as absent, as the writer treats it.</summary>
+        private string? Token() => NullIfEmpty(r.ReadElementContentAsString());
 
-        private string TextValue() => r.ReadElementContentAsString();
+        /// <summary>The element's text as written; an element with only white space counts as absent.</summary>
+        private string? TextValue()
+        {
+            var text = r.ReadElementContentAsString();
+            return string.IsNullOrWhiteSpace(text) ? null : text;
+        }
 
         private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

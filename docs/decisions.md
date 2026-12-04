@@ -433,6 +433,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   terms take their first occurrence, dates with a time zone lose the zone**; it throws `InvoiceReadException` only for
   terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the parties, the totals, the line essentials) and for
   malformed values. DTDs are prohibited.
+- **An element without content (empty or only white space) is read as absent**: the writer never writes one, so a
+  read document rewrites to the same model (the CEN example `guide-example2.xml` has an empty `cbc:LineID`); a
+  required term that is empty is reported as missing.
 - **The XRechnung extension (`#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0`) is only read tolerantly**:
   its additional terms (sub invoice lines, third party payments) are skipped and BT-24 is kept as read; nothing in
   the library writes them, so a rewritten extension document is not expected to keep its verdict.
@@ -456,6 +459,28 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   `TestInvoices.Full` has such a reference (04011000-12345-34) on purpose, it is an EN 16931 sample.
 - **The IBAN check of BR-DE-19 and BR-DE-20 reproduces the Schematron function `xr:checkIBAN`**, including its
   structural pattern, so `Check` agrees with the rules.
+
+### Tests and oracle
+
+- **The written samples are committed as the oracle corpora `cii-generated` and `ubl-generated` (EN 16931 and
+  XRechnung, nine each) and run through the KoSIT validator, Saxon and Mustang by `eng/oracle/refresh.sh`; a test
+  fails when the writers' output drifts from them, and `RECHNUNGSWERK_UPDATE_CORPORA=1` rewrites them**: the
+  KoSIT verdicts (all "accept") are then checked in and checked without Docker and without the CEN rules, which
+  closes the M3 gap that no written document had been judged by the KoSIT validator.
+- **The XRechnung samples live in their own shared file (`XRechnungInvoices`), not in `TestInvoices.Generated`**:
+  those are the Factur-X EN 16931 samples of the PDF and Mustang tests; an XRechnung hybrid is tested on its own.
+- **`Full` is not an XRechnung sample**: its payment means 58 with card and mandate breaks BR-DE-23-b and its
+  Leitweg-ID has wrong check digits; `XRechnungInvoices.Full` covers the rich case instead (SEPA direct debit with
+  payee, cash discount terms, attachment, Leitweg-ID with letters).
+- **Corpus documents written by others must read and, rewritten, keep their verdict: all of the XRechnung test suite
+  and the CEN examples; for the rule test data, random and mutated documents a valid document must stay valid and
+  any other may fail with `InvoiceReadException` only**: those corpora break the XSD or required terms on purpose,
+  and a rewrite drops some errors (duplicate elements) by construction.
+- **XRechnung extension documents are recognised by their BT-24 value, not their file name, and are left out of the
+  verdict comparison**: see the reader decision above.
+- **The CII and UBL twins of the XRechnung test suite (`*_uncefact.xml`, `*_ubl.xml`) were compared once, not in a
+  test**: they differ in content (swapped buyer names, data present in one only, city and post code exchanged), so
+  equality is not a property of the suite; every difference was traced to the files, none to the binding.
 
 ### Fixes in earlier milestones found by M4
 

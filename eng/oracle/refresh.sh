@@ -5,11 +5,13 @@
 # A refresh with unchanged inputs and tools leaves the files byte-identical (the date line is kept then).
 #
 # Usage: eng/oracle/refresh.sh [--jobs N] [--no-mustang] [corpus...]
-#   corpus: cii-testdata cii-random ubl-testdata ubl-random cii-xr-testsuite ubl-xr-testsuite cii-xr-mutants
-#           ubl-xr-mutants cii-cen-examples ubl-cen-examples (default: all whose inputs exist)
+#   corpus: cii-testdata cii-random ubl-testdata ubl-random cii-generated ubl-generated cii-xr-testsuite
+#           ubl-xr-testsuite cii-xr-mutants ubl-xr-mutants cii-cen-examples ubl-cen-examples
+#           (default: all whose inputs exist)
 #
 # Before: eng/oracle/fetch-oracles.sh (oracle tools) and eng/fetch-test-inputs.sh (fetched corpora).
 # The committed corpora are regenerated with: python3 -I eng/oracle/corpora.py committed
+# (cii-generated and ubl-generated: RECHNUNGSWERK_UPDATE_CORPORA=1 dotnet test, see GeneratedCorpusTests).
 # Prints a summary per corpus, including the Mustang cross-check of the rule set ferd-en16931; exits non-zero on an
 # infrastructure failure. Raw oracle output stays in .tools/oracle/work/. Needs Docker and python3.
 set -eu

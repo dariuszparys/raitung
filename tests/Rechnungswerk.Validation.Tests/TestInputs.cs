@@ -21,8 +21,8 @@ internal static class TestInputs
 
     public static readonly string[] Corpora =
     [
-        "cii-testdata", "cii-random", "cii-xr-testsuite", "cii-xr-mutants", "cii-cen-examples",
-        "ubl-testdata", "ubl-random", "ubl-xr-testsuite", "ubl-xr-mutants", "ubl-cen-examples",
+        "cii-testdata", "cii-random", "cii-generated", "cii-xr-testsuite", "cii-xr-mutants", "cii-cen-examples",
+        "ubl-testdata", "ubl-random", "ubl-generated", "ubl-xr-testsuite", "ubl-xr-mutants", "ubl-cen-examples",
     ];
 
     public static string KositScenarios => Path.Combine(RepositoryRoot, ".tools", "oracle", "kosit", "config", "scenarios.xml");

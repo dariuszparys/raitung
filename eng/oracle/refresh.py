@@ -88,6 +88,9 @@ CORPORA = [
     Corpus("cii-random", "tests/oracle/corpora/cii-random", COMMITTED_EXPECTED, True),
     Corpus("ubl-testdata", "tests/oracle/corpora/ubl-testdata", COMMITTED_EXPECTED, True),
     Corpus("ubl-random", "tests/oracle/corpora/ubl-random", COMMITTED_EXPECTED, True),
+    # Written by the library itself (tests/Rechnungswerk.Ubl.Tests/GeneratedCorpusTests.cs): EN 16931 and XRechnung.
+    Corpus("cii-generated", "tests/oracle/corpora/cii-generated", COMMITTED_EXPECTED, True),
+    Corpus("ubl-generated", "tests/oracle/corpora/ubl-generated", COMMITTED_EXPECTED, True),
     Corpus("cii-xr-testsuite", ".tools/corpora/cii-xr-testsuite", COMMITTED_EXPECTED, False),
     Corpus("ubl-xr-testsuite", ".tools/corpora/ubl-xr-testsuite", COMMITTED_EXPECTED, False),
     Corpus("cii-xr-mutants", ".tools/corpora/cii-xr-mutants", COMMITTED_EXPECTED, False),

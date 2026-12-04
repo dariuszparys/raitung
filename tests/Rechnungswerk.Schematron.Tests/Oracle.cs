@@ -22,9 +22,9 @@ internal static class Oracle
 
     public static readonly string[] UblRuleSets = ["cen-ubl", "xr-ubl"];
 
-    public static readonly string[] CiiCorpora = ["cii-testdata", "cii-random", "cii-xr-testsuite", "cii-xr-mutants", "cii-cen-examples"];
+    public static readonly string[] CiiCorpora = ["cii-testdata", "cii-random", "cii-generated", "cii-xr-testsuite", "cii-xr-mutants", "cii-cen-examples"];
 
-    public static readonly string[] UblCorpora = ["ubl-testdata", "ubl-random", "ubl-xr-testsuite", "ubl-xr-mutants", "ubl-cen-examples"];
+    public static readonly string[] UblCorpora = ["ubl-testdata", "ubl-random", "ubl-generated", "ubl-xr-testsuite", "ubl-xr-mutants", "ubl-cen-examples"];
 
     private static string FindRepositoryRoot()
     {
