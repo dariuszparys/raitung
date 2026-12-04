@@ -268,3 +268,63 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   Mustang (and stays valid). Inventing delivery data is not an option.
 - **The `multi-rate` and `credit-note` samples now have an actual delivery date (BT-72)**, so that all M1 samples
   pass Mustang without any warning; `CiiEmptyElementTests` covers the case without delivery data.
+
+## M3: Schematron engine (`Rechnungswerk.Schematron`) and validation (`Rechnungswerk.Validation`)
+
+### Taken by the coordinator
+
+- **Own arbitrary-precision decimal (`BigInteger` plus scale) that reproduces Saxon's division**, not
+  `System.Decimal`: 28 digits are not enough for Saxon's scale rule (max(18, sa - sb + 18), half down). (coordinator)
+- **A dynamic error in a test is a finding with outcome "error" for that rule, and the report's status becomes
+  "not checkable"**: Saxon aborts the whole run and the KoSIT validator then reports a processing error and
+  rejects; per-rule errors keep every other result while still never passing the document. (coordinator)
+- **The engine runs the CEN and KoSIT XRechnung UBL rules already in M3**, with real pattern matching for rule
+  contexts, verified against the oracle; Peppol BIS rules are out of scope. (coordinator)
+- **Own engine in C#, no third-party package (SaxonCS-HE rejected); where Saxon departs from the specification the
+  engine follows Saxon and reports a notice.** (user)
+
+### Oracle and test inputs
+
+- **`.tools/` at the repository root holds everything downloaded** (oracle tools, CEN rules, fetched corpora) and is
+  git-ignored, so EUPL files cannot be committed by accident; files are staged by explicit path only.
+- **Expectations are TSV: `file, ruleset, kind, id, flag, location`**, with kinds `run`, `hit`, `abort` and
+  `kosit`; locations are reduced to local names (`/CrossIndustryInvoice[1]/.../@schemeID`) because SchXslt and the
+  ISO skeleton write different prefixes. Only IDs, flags and locations are compared, not message texts.
+- **The XRechnung test suite (8.2 MB, mostly base64 attachments) is fetched, not committed**; its expectations are
+  committed and the tests skip with a message when the corpus is absent.
+- **The expectations for the CEN examples stay in `.tools/oracle/expected/`**: they name EUPL files and are only
+  useful together with them.
+- **A missing `flag` counts as an error**, as both the KoSIT validator and Mustang treat it.
+
+### Engine
+
+- **Own XDM tree instead of LINQ to XML.** Node order, string values and paths are computed once per document;
+  white space, comments and processing instructions are kept (Saxon keeps them without a schema); DTDs are
+  prohibited and no external entity is ever resolved.
+- **Names are resolved at compile time**: prefixes, functions (an unknown one is XPST0017 at load) and variables
+  (to frame slots, never reused, or to global indexes). The compiled tree is immutable; all run state lives in a
+  per-validation `DynamicContext`, so one schema serves any number of threads.
+- **Variables are lazy, like XSLT variables**: rule `let` and `xsl:variable` are evaluated on first use, so an error
+  in a variable no test uses has no effect, as in Saxon. Global variables (schema, active phase and pattern `let`)
+  are evaluated once per document with the document node as context.
+- **A rule context matches node N iff N is in `root(N)//(P)`** (the XSLT definition). The match set of every rule is
+  computed once per document; each node is handled by the first matching rule of each pattern, which is what both
+  SchXslt (priorities plus `next-match`) and the ISO skeleton generate. Absolute patterns are evaluated once from
+  the root; `//name` without predicates becomes the descendant axis.
+- **Abstract patterns substitute parameters by whole names** (`$Invoice` and `$Invoice_Line` are different), and
+  **parameter names are trimmed**: the CEN rules declare `Additional_supporting_documents ` with a trailing space,
+  which the reference compilers only match by accident of textual replacement.
+- **Literal regular expressions are compiled at load**, so a bad or unsupported pattern (lookaround, `\b`) is a load
+  error; dynamic ones are compiled once per run. The numerics test accepts such a load-time error as equal to the
+  same error Saxon raised at run time (its oracle evaluated every case dynamically); likewise XPST0017 for a wrong
+  arity equals Saxon's XTDE3160 under `xsl:evaluate`.
+- **A single regex match may take 2 seconds and user functions may nest 256 deep** (also guarded by
+  `TryEnsureSufficientExecutionStack`); both limits end in a dynamic error, never in a hang or a crash.
+- **`document()` reads only from `SchematronResources`** (a directory with no way out, embedded resources or
+  registered bytes); URIs with a scheme, absolute paths and `..` above the root are errors. Parsed documents are
+  cached per schema and shared across threads.
+- **Findings carry outcome `Failed`, `Reported` or `Error`; passed assertions are not listed**, which keeps a result
+  small (a valid invoice has none); the validation report derives per-rule outcomes from the rule sets that ran.
+- **Message text is white-space normalized** and `value-of` joins sequences with a space, as `xsl:value-of` does.
+- **Third-party rule files are byte-identical to the published ones** (`.gitattributes` marks them `-text`; some
+  FeRD files use CRLF), so their SHA-256 can be checked against the upstream archives.
