@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Validation of EN 16931 e-invoices for .NET: XSD plus the official Schematron rules (Factur-X / ZUGFeRD profiles by FeRD, XRechnung by KoSIT, and the CEN EN 16931 rules supplied at run time) for CII and UBL, also from hybrid PDFs, with a classified report whose verdicts match the KoSIT validator.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;validation;schematron</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Raitung/Raitung.csproj" />
+    <ProjectReference Include="../Raitung.Pdf/Raitung.Pdf.csproj" />
+    <ProjectReference Include="../Raitung.Schematron/Raitung.Schematron.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Logical names use forward slashes on every platform; the rule and schema loaders look them up by these names. -->
+    <EmbeddedResource Include="Rules/**/*.sch;Rules/**/*.xml" LogicalName="Raitung.Validation/Rules/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Schemas/**/*.xsd" LogicalName="Raitung.Validation/Schemas/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Raitung.Validation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>

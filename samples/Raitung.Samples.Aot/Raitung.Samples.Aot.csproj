@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Writes, validates (XSD and Schematron) and reads back one invoice, embeds it into a PDF/A-3b hybrid invoice,
+    extracts and validates it again, and writes, validates and reads back the same invoice as an XRechnung in UBL;
+    published with Native AOT to prove the packages are AOT-safe.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Raitung/Raitung.csproj" />
+    <ProjectReference Include="../../src/Raitung.Pdf/Raitung.Pdf.csproj" />
+    <ProjectReference Include="../../src/Raitung.Ubl/Raitung.Ubl.csproj" />
+    <ProjectReference Include="../../src/Raitung.Validation/Raitung.Validation.csproj" />
+  </ItemGroup>
+
+</Project>

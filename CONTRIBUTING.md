@@ -1,4 +1,4 @@
-# Contributing to Rechnungswerk
+# Contributing to Raitung
 
 Thank you for helping. Bug reports with a sample invoice and fixes with a test are the most useful contributions.
 For a larger change, such as a new package, a new format or a change to the public API, open an issue first so the
@@ -40,7 +40,7 @@ approach can be agreed before you write the code.
    just pack
    ```
 
-The [README](https://github.com/dariuszparys/rechnungswerk/blob/main/README.md#build-and-test) describes the oracle
+The [README](https://github.com/dariuszparys/raitung/blob/main/README.md#build-and-test) describes the oracle
 tests and how to refresh their expectations after a writer or rule change.
 
 ## Conventions
@@ -50,7 +50,7 @@ tests and how to refresh their expectations after a writer or rule change.
 - The packages are trimming- and Native AOT-compatible. Don't add reflection-based serialization.
 - Write code, comments, commit messages and documentation in English.
 - Record design decisions with a one-line reason in
-  [docs/decisions.md](https://github.com/dariuszparys/rechnungswerk/blob/main/docs/decisions.md).
+  [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md).
 
 ## What must not be committed
 
@@ -61,9 +61,9 @@ tests and how to refresh their expectations after a writer or rule change.
   a test or an issue.
 
 If you add a third-party file to a package, list it with its origin, licence and changes in
-[THIRD-PARTY-NOTICES](https://github.com/dariuszparys/rechnungswerk/blob/main/THIRD-PARTY-NOTICES).
+[THIRD-PARTY-NOTICES](https://github.com/dariuszparys/raitung/blob/main/THIRD-PARTY-NOTICES).
 
 ## Licence
 
-Rechnungswerk is licensed under the Apache License, Version 2.0. By submitting a contribution, you agree that it is
+Raitung is licensed under the Apache License, Version 2.0. By submitting a contribution, you agree that it is
 licensed under the same terms, as section 5 of the licence describes.

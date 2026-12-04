@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Test names are sentences with underscores (CA1707). -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Raitung.Ubl/Raitung.Ubl.csproj" />
+    <!-- The validator checks the written UBL against the bundled UBL 2.1 XSD and, with the CEN rules, the rules. -->
+    <ProjectReference Include="../../src/Raitung.Validation/Raitung.Validation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The sample invoices of the core tests: the same models are written as CII and as UBL. -->
+    <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
+    <Compile Include="../Raitung.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />
+    <Compile Include="../Raitung.Validation.Tests/TestInputs.cs" Link="Shared/TestInputs.cs" />
+  </ItemGroup>
+
+</Project>

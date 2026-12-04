@@ -23,16 +23,16 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   VSTest path for xUnit v3 4.x; `Microsoft.NET.Test.Sdk` and the VSTest adapter are therefore not referenced.
 - **CA1707 (underscores in names) is suppressed in the test project only**; sentence-style test names read better
   in failure output.
-- **One solution file `Rechnungswerk.slnx`** at the root holding `src/`, `tests/` and `samples/`; spikes stay out
+- **One solution file `Raitung.slnx`** at the root holding `src/`, `tests/` and `samples/`; spikes stay out
   of it because they are throwaway and switch the repository rules off.
 - **The bundled XSDs are pinned to one Mustang commit** (`56dc21c9`, Factur-X 1.09.2) and listed in
   `THIRD-PARTY-NOTICES`; pinning makes the build reproducible and the licence trail exact.
 
 ### Model
 
-- **Namespaces:** model in `Rechnungswerk`, code lists and profiles in `Rechnungswerk.CodeLists`, calculation in
-  `Rechnungswerk.Calculation`, CII syntax in `Rechnungswerk.Cii`, shared validation result types
-  (`ValidationIssue`, `ValidationReport`) in the root namespace. `Rechnungswerk.Validation` is left free for the M3
+- **Namespaces:** model in `Raitung`, code lists and profiles in `Raitung.CodeLists`, calculation in
+  `Raitung.Calculation`, CII syntax in `Raitung.Cii`, shared validation result types
+  (`ValidationIssue`, `ValidationReport`) in the root namespace. `Raitung.Validation` is left free for the M3
   package, whose name it is. The CII code knows the model; the model knows nothing about CII, so a UBL package can
   sit beside it (M4).
 - **The model follows the EN 16931 semantic model (BT/BG), not the CII tree.** Each property documents its BT or
@@ -134,7 +134,7 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   by `ApplicableHeaderTradeDelivery`, which the XSD requires even when empty; Mustang still reports the invoices as
   valid, and XRechnung (M3) will decide whether to fill it. *Superseded in M2, see "R008" below.*
 
-## M2: PDF package (`Rechnungswerk.Pdf`)
+## M2: PDF package (`Raitung.Pdf`)
 
 ### Dependencies and packaging
 
@@ -267,7 +267,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The `multi-rate` and `credit-note` samples now have an actual delivery date (BT-72)**, so that all M1 samples
   pass Mustang without any warning; `CiiEmptyElementTests` covers the case without delivery data.
 
-## M3: Schematron engine (`Rechnungswerk.Schematron`) and validation (`Rechnungswerk.Validation`)
+## M3: Schematron engine (`Raitung.Schematron`) and validation (`Raitung.Validation`)
 
 ### Taken before implementation
 
@@ -368,14 +368,14 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
   the writer, the engine or AOT compatibility breaks `just publish-sample`.
 
-## M4: UBL (`Rechnungswerk.Ubl`) and XRechnung
+## M4: UBL (`Raitung.Ubl`) and XRechnung
 
 ### Packages
 
-- **`Rechnungswerk.Ubl` depends on the core package only and has no schema validation of its own**: the UBL 2.1
-  XSDs are already bundled in `Rechnungswerk.Validation`, and the tests check every written document with it.
+- **`Raitung.Ubl` depends on the core package only and has no schema validation of its own**: the UBL 2.1
+  XSDs are already bundled in `Raitung.Validation`, and the tests check every written document with it.
 - **The XRechnung helper (`XRechnungInvoice`) and the Leitweg-ID check (`LeitwegId`) live in the core package
-  (namespace `Rechnungswerk.XRechnung`), not in `Rechnungswerk.Ubl` as the plan's package table has it**: they work
+  (namespace `Raitung.XRechnung`), not in `Raitung.Ubl` as the plan's package table has it**: they work
   on the model and apply to CII as much as to UBL, and a CII-only XRechnung needs no UBL package.
 - **The XML reader settings and value formatting are duplicated in the UBL package instead of opening the core's
   internals**: a few lines, and the core's public surface stays as it was.
@@ -446,7 +446,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   identifier and, when empty, BT-23 to the Peppol billing process; `XRechnungInvoice.Check` reports the BR-DE rules
   (without the CVD and extension ones), BR-TMP-2 and the Peppol rules on presence of data (R001, R005, R010, R020,
   R061) of the XRechnung Schematron 2.6.0 with their IDs and flags (fatal → error)**: it catches missing data before
-  writing; the real verdict still comes from `Rechnungswerk.Validation`, which runs all rules on the written
+  writing; the real verdict still comes from `Raitung.Validation`, which runs all rules on the written
   document. The Peppol consistency rules (R040 to R046, R053 to R055, R110, R111, R120, R121, R130) are left to the
   validator: they check amounts and structure that the calculator and the writers already produce.
 - **The Leitweg-ID check follows the KoSIT "Leitweg-ID Format-Spezifikation" 2.0.2 of 2021-07-28
@@ -468,7 +468,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 - **The written samples are committed as the oracle corpora `cii-generated` and `ubl-generated` (EN 16931 and
   XRechnung, nine each) and run through the KoSIT validator, Saxon and Mustang by `eng/oracle/refresh.sh`; a test
-  fails when the writers' output drifts from them, and `RECHNUNGSWERK_UPDATE_CORPORA=1` rewrites them**: the
+  fails when the writers' output drifts from them, and `RAITUNG_UPDATE_CORPORA=1` rewrites them**: the
   KoSIT verdicts (all "accept") are then checked in and checked without Docker and without the CEN rules, which
   closes the M3 gap that no written document had been judged by the KoSIT validator.
 - **The XRechnung samples live in their own shared file (`XRechnungInvoices`), not in `TestInvoices.Generated`**:
@@ -484,7 +484,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   verdict comparison**: see the reader decision above.
 - **The conformance gate embeds the three XRechnung samples as CII hybrids (`xrechnung.xml`, conformance level
   XRECHNUNG) next to the Factur-X ones**: veraPDF and Mustang 2.26.0 (which applies its XRechnung rules) pass them,
-  and the validator finds them valid with the CEN rules; no change to `Rechnungswerk.Pdf` was needed, the profile
+  and the validator finds them valid with the CEN rules; no change to `Raitung.Pdf` was needed, the profile
   data of M1 already carried the file name.
 - **The CII and UBL twins of the XRechnung test suite (`*_uncefact.xml`, `*_ubl.xml`) were compared once, not in a
   test**: they differ in content, so equality is not a property of the suite. The differences inspected were all in
@@ -496,7 +496,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 ### AOT sample
 
 - **The AOT sample writes its invoice also as an XRechnung in UBL (`<name>-xrechnung-ubl.xml`), checks it with
-  `XRechnungInvoice.Check`, reads it back and validates it; the CEN rules come from `RECHNUNGSWERK_CEN_RULES`, which
+  `XRechnungInvoice.Check`, reads it back and validates it; the CEN rules come from `RAITUNG_CEN_RULES`, which
   `just publish-sample` sets when `.tools/rules/cen-1.3.16` exists**: with the rules it must be valid; without them
   "not checkable (rules not supplied)" with no error or warning is accepted, since the rules cannot be bundled.
 
@@ -505,3 +505,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The CII writer writes the VAT point date (BT-7) on the first VAT breakdown only**: CII-SR-461 (fatal) allows one
   `ram:TaxPointDate`; M1 wrote it on every breakdown, which the credit note twin of the full sample exposed when the
   CII and UBL verdicts of the same model were compared.
+
+## Before the first release
+
+- **The library is named Raitung, not Rechnungswerk.** The working title was already used by several German
+  e-invoicing products and companies; Raitung was free on NuGet, npm, PyPI and GitHub and had no match in TMview
+  or the WIPO Global Brand Database. Packages, namespaces, assemblies, resource names and the `RAITUNG_*` test
+  variables all carry the new name. (user)

@@ -47,10 +47,10 @@ jobs:
           path: .tools
 
       - name: Build
-        run: dotnet build Rechnungswerk.slnx -c Release
+        run: dotnet build Raitung.slnx -c Release
 
       - name: Test
-        run: dotnet test --solution Rechnungswerk.slnx -c Release --no-build
+        run: dotnet test --solution Raitung.slnx -c Release --no-build
 
       - name: Test the eng/ scripts
         if: runner.os == 'Linux'
@@ -59,7 +59,7 @@ jobs:
       - name: Pack
         if: runner.os == 'Linux'
         run: |
-          dotnet pack Rechnungswerk.slnx -c Release --no-build -o artifacts/packages
+          dotnet pack Raitung.slnx -c Release --no-build -o artifacts/packages
           python3 -I eng/test_packages.py artifacts/packages
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

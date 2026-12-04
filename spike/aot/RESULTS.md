@@ -23,7 +23,7 @@ Mustang repository into `.tools/`; they are not checked in.
 ## Consequence for the plan
 
 XSD validation can stay in the core package. The fallback in the plan, moving it to
-`Rechnungswerk.Validation`, is not needed.
+`Raitung.Validation`, is not needed.
 
 ## Not checked
 

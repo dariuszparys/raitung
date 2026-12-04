@@ -11,7 +11,7 @@
 #
 # Before: eng/oracle/fetch-oracles.sh (oracle tools) and eng/fetch-test-inputs.sh (fetched corpora).
 # The committed corpora are regenerated with: python3 -I eng/oracle/corpora.py committed
-# (cii-generated and ubl-generated: RECHNUNGSWERK_UPDATE_CORPORA=1 dotnet test, see GeneratedCorpusTests).
+# (cii-generated and ubl-generated: RAITUNG_UPDATE_CORPORA=1 dotnet test, see GeneratedCorpusTests).
 # Prints a summary per corpus, including the Mustang cross-check of the rule set ferd-en16931; exits non-zero on an
 # infrastructure failure. Raw oracle output stays in .tools/oracle/work/. Needs Docker and python3.
 set -eu

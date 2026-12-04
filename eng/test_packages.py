@@ -14,7 +14,7 @@ def verify(folder):
     project_url = props.findtext('.//PackageProjectUrl')
     assert repository_url and project_url, 'RepositoryUrl and PackageProjectUrl must be set in Directory.Build.props'
     for suffix in ('', '.Ubl', '.Pdf', '.Schematron', '.Validation'):
-        package = 'Rechnungswerk' + suffix
+        package = 'Raitung' + suffix
         with ZipFile(folder / f'{package}.{version}.nupkg') as archive:
             metadata = ET.fromstring(archive.read(package + '.nuspec')).find('{*}metadata')
             license_tag = metadata.find('{*}license')
@@ -29,7 +29,7 @@ def verify(folder):
             assert archive.read('NOTICE') == (root / 'NOTICE').read_bytes(), package
             assert archive.read(metadata.findtext('{*}readme')) == (root / 'README.md').read_bytes(), package
             for dependency in metadata.findall('.//{*}dependency'):
-                if dependency.get('id').startswith('Rechnungswerk'):
+                if dependency.get('id').startswith('Raitung'):
                     assert dependency.get('version') == version, (package, dependency.attrib)
         with ZipFile(folder / f'{package}.{version}.snupkg') as symbols:
             assert f'lib/net10.0/{package}.pdb' in symbols.namelist(), package

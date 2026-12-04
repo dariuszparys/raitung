@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates the bundled code lists (src/Rechnungswerk/CodeLists/Data/*.txt).
+"""Regenerates the bundled code lists (src/Raitung/CodeLists/Data/*.txt).
 
 Source: the Factur-X 1.09.2 code list database for the EN 16931 profile, published by FeRD under
 Apache-2.0 and mirrored in the Mustang repository. The commit is pinned so the output is reproducible.
@@ -41,7 +41,7 @@ LISTS = {
 
 
 def main() -> int:
-    target = pathlib.Path(__file__).resolve().parent.parent / "src" / "Rechnungswerk" / "CodeLists" / "Data"
+    target = pathlib.Path(__file__).resolve().parent.parent / "src" / "Raitung" / "CodeLists" / "Data"
     target.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(URL) as response:
         root = ET.fromstring(response.read())

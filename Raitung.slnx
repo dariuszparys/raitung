@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Raitung.Samples.Aot/Raitung.Samples.Aot.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Raitung.Pdf/Raitung.Pdf.csproj" />
+    <Project Path="src/Raitung.Schematron/Raitung.Schematron.csproj" />
+    <Project Path="src/Raitung.Ubl/Raitung.Ubl.csproj" />
+    <Project Path="src/Raitung.Validation/Raitung.Validation.csproj" />
+    <Project Path="src/Raitung/Raitung.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Raitung.Pdf.Tests/Raitung.Pdf.Tests.csproj" />
+    <Project Path="tests/Raitung.Schematron.Tests/Raitung.Schematron.Tests.csproj" />
+    <Project Path="tests/Raitung.Tests/Raitung.Tests.csproj" />
+    <Project Path="tests/Raitung.Ubl.Tests/Raitung.Ubl.Tests.csproj" />
+    <Project Path="tests/Raitung.Validation.Tests/Raitung.Validation.Tests.csproj" />
+  </Folder>
+</Solution>

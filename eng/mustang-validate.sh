@@ -18,9 +18,9 @@ rm -rf "$out"
 mkdir -p "$out/xml" "$out/reports" "$tools"
 
 echo "== export samples"
-RECHNUNGSWERK_EXPORT_DIR="$out/xml" dotnet run --project "$root/tests/Rechnungswerk.Tests" -c Release -- \
-  -class Rechnungswerk.Tests.SampleExportTests > "$out/export.log" 2>&1 || { cat "$out/export.log"; exit 1; }
-sample="$root/samples/Rechnungswerk.Samples.Aot/bin/publish/Rechnungswerk.Samples.Aot"
+RAITUNG_EXPORT_DIR="$out/xml" dotnet run --project "$root/tests/Raitung.Tests" -c Release -- \
+  -class Raitung.Tests.SampleExportTests > "$out/export.log" 2>&1 || { cat "$out/export.log"; exit 1; }
+sample="$root/samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot"
 if [ -x "$sample" ]; then
   "$sample" "$out/xml/aot-sample.xml"
 else

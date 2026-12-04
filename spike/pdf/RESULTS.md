@@ -79,7 +79,7 @@ PdfPig is the only dependency of `PdfSpike`.
 
 ## Recommendation
 
-Build `Rechnungswerk.Pdf` on PdfPig. After this result, the fallback to an own writer that the plan
+Build `Raitung.Pdf` on PdfPig. After this result, the fallback to an own writer that the plan
 allows for is not needed. Until PdfPig 0.1.17 is released as stable, the package itself stays a
 prerelease with a pinned nightly. Before M2, extend the test set with difficult carriers so that the
 library's pre-flight check knows what it has to reject.

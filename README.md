@@ -1,14 +1,31 @@
-# Rechnungswerk
+# Raitung
 
-Rechnungswerk is a working title for a C# library that creates, reads and validates German and
-European e-invoices (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as XRechnung XML) on
-.NET 10, without native or Java dependencies at run time.
+Raitung is a C# library that creates, reads and validates German and European e-invoices
+(EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as XRechnung XML) on .NET 10, without
+native or Java dependencies at run time.
+
+## The name
+
+*Raitung* is an old German word for rendering accounts: the statement of income and expenses
+that anyone who managed someone else's money had to present at regular intervals
+([Deutsches Rechtswörterbuch: Reitung](https://www.rzuser.uni-heidelberg.de/~cd2/drw/e/re/itun/reitung.htm)).
+It comes from the verb *raiten*, "to calculate, to render an account, to pay"; in miners'
+language it meant rendering the account of a mine's housekeeping
+([Grimm, Deutsches Wörterbuch: rait](https://www.dwds.de/wb/dwb/rait)). The word survives in
+Austrian administrative history ([Wien Geschichte Wiki: Rait…](https://www.geschichtewiki.wien.gv.at/Rait%E2%80%A6)).
+
+Where *raiten* comes from is disputed. Grimm relates it to Old High German *reiti*, "ready": to
+count is to set out, to make ready, perhaps first the price of a purchase. The Wien Geschichte
+Wiki derives it from the Latin *ratiocinor*, "to calculate".
+
+An invoice is a small *Raitung*: an account of what is owed, which this library writes, reads
+and checks.
 
 ## Status
 
 The five NuGet packages target .NET 10 and share prerelease version `1.0.0-alpha.1`.
-Install `Rechnungswerk` for the CII model, `Rechnungswerk.Ubl` for UBL, `Rechnungswerk.Pdf` for
-hybrid PDFs, or `Rechnungswerk.Validation` for invoice validation. `Rechnungswerk.Schematron`
+Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
+hybrid PDFs, or `Raitung.Validation` for invoice validation. `Raitung.Schematron`
 can also be used independently.
 
 The core package includes:
@@ -27,14 +44,14 @@ The core package includes:
 
 The package is trimming- and Native AOT-compatible and has no dependencies.
 
-`src/Rechnungswerk.Ubl` writes and reads OASIS UBL 2.1 `Invoice` and `CreditNote` documents with the
+`src/Raitung.Ubl` writes and reads OASIS UBL 2.1 `Invoice` and `CreditNote` documents with the
 CEN EN 16931 UBL binding: credit note type codes (381 and the others of BR-CL-01) become a
 `CreditNote`, every other type an `Invoice`. The writer is deterministic and never writes an empty
 element; the reader is tolerant (extensions and unknown elements are skipped). The few terms UBL
-cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/rechnungswerk/blob/main/docs/decisions.md) (M4). It is
+cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
 
-`src/Rechnungswerk.Pdf` (a prerelease while its PdfPig dependency is a nightly) turns an existing PDF
+`src/Raitung.Pdf` (a prerelease while its PdfPig dependency is a nightly) turns an existing PDF
 into a PDF/A-3b hybrid invoice (Factur-X / ZUGFeRD 2.x / XRechnung in CII) and extracts the XML
 again:
 
@@ -50,7 +67,7 @@ again:
 
 It is Native AOT-compatible and depends on the core package and PdfPig.
 
-`src/Rechnungswerk.Schematron` is an ISO Schematron engine with an XPath 2.0 subset and
+`src/Raitung.Schematron` is an ISO Schematron engine with an XPath 2.0 subset and
 `xsl:function`, written in C# without dependencies. Rules are compiled once and can be used from
 any number of threads. Where Saxon (which the KoSIT validator and Mustang run) departs from the
 XPath specification, the engine follows Saxon and reports a notice whenever that changes a result.
@@ -58,7 +75,7 @@ Its findings match Saxon's on every document of the test corpora (see "Oracle" b
 `document()` reads only files supplied with the rules; a construct the engine does not implement
 is an error when the rules are loaded, never a silent pass.
 
-`src/Rechnungswerk.Validation` (a prerelease because it depends on the PDF package) validates
+`src/Raitung.Validation` (a prerelease because it depends on the PDF package) validates
 e-invoices in CII and UBL, also from a hybrid PDF:
 
 - the format first: well-formedness and the XSD of the scenario; a format error ends the
@@ -78,15 +95,15 @@ test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bun
 Not done yet: the Peppol BIS rules, and writing the terms of the XRechnung extension (documents that
 use it are read, without those terms). The feasibility spikes for M2 and M3 are under `spike/`; they
 are throwaway code. Design decisions are in
-[docs/decisions.md](https://github.com/dariuszparys/rechnungswerk/blob/main/docs/decisions.md).
+[docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md).
 
 ## Usage
 
 ```csharp
-using Rechnungswerk;
-using Rechnungswerk.Calculation;
-using Rechnungswerk.Cii;
-using Rechnungswerk.CodeLists;
+using Raitung;
+using Raitung.Calculation;
+using Raitung.Cii;
+using Raitung.CodeLists;
 
 var invoice = InvoiceCalculator.Calculate(new Invoice
 {
@@ -137,7 +154,7 @@ totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
 ### Hybrid PDF
 
 ```csharp
-using Rechnungswerk.Pdf;
+using Raitung.Pdf;
 
 byte[] carrier = File.ReadAllBytes("invoice.pdf");          // the PDF that shows the invoice
 byte[] hybrid = HybridPdf.Create(carrier, invoice);          // PDF/A-3b with factur-x.xml embedded
@@ -157,8 +174,8 @@ for the test carriers.
 ### UBL and XRechnung
 
 ```csharp
-using Rechnungswerk.Ubl;
-using Rechnungswerk.XRechnung;
+using Raitung.Ubl;
+using Raitung.XRechnung;
 
 var xrechnung = XRechnungInvoice.Prepare(invoice with          // BT-24 and BT-23 of XRechnung 3.0
 {
@@ -200,7 +217,7 @@ and names the attachment `xrechnung.xml`.
 ### Validation
 
 ```csharp
-using Rechnungswerk.Validation;
+using Raitung.Validation;
 
 var validator = new InvoiceValidator();                         // the rules for Factur-X are embedded
 InvoiceValidationReport result = validator.Validate(xml);       // or ValidatePdf(hybrid)
@@ -245,7 +262,7 @@ tested release. Without the CEN rules, an XRechnung document is never reported v
 when the XRechnung rules find an error, and otherwise not checkable (`RulesNotSupplied`).
 
 A complete example that publishes with Native AOT is in
-[samples/Rechnungswerk.Samples.Aot](https://github.com/dariuszparys/rechnungswerk/blob/main/samples/Rechnungswerk.Samples.Aot/Program.cs).
+[samples/Raitung.Samples.Aot](https://github.com/dariuszparys/raitung/blob/main/samples/Raitung.Samples.Aot/Program.cs).
 
 ## Requirements
 
@@ -323,20 +340,20 @@ just oracle-refresh cii-generated ubl-generated
 
 ## Limitations
 
-Rechnungswerk follows the published specifications and is tested against the KoSIT validator and Mustang, but its
+Raitung follows the published specifications and is tested against the KoSIT validator and Mustang, but its
 validation result is not a legal or tax assessment of an invoice. The official KoSIT validator remains the reference
 for XRechnung. The bundled rules are those of the releases named above; when KoSIT, FeRD or CEN publish new
 releases, the packages must be updated to follow them.
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](https://github.com/dariuszparys/rechnungswerk/blob/main/CONTRIBUTING.md) for how to build,
+See [CONTRIBUTING.md](https://github.com/dariuszparys/raitung/blob/main/CONTRIBUTING.md) for how to build,
 test and submit changes. Report vulnerabilities privately as described in
-[SECURITY.md](https://github.com/dariuszparys/rechnungswerk/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/dariuszparys/raitung/blob/main/SECURITY.md).
 
 ## License
 
-Apache-2.0. See [LICENSE](https://github.com/dariuszparys/rechnungswerk/blob/main/LICENSE) and [NOTICE](https://github.com/dariuszparys/rechnungswerk/blob/main/NOTICE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
+Apache-2.0. See [LICENSE](https://github.com/dariuszparys/raitung/blob/main/LICENSE) and [NOTICE](https://github.com/dariuszparys/raitung/blob/main/NOTICE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
 and the code list data are Apache-2.0; the UN/CEFACT and OASIS UBL schemas are redistributed under
 their owners' notices; the bundled sRGB ICC profile is CC0; see
-[THIRD-PARTY-NOTICES](https://github.com/dariuszparys/rechnungswerk/blob/main/THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.
+[THIRD-PARTY-NOTICES](https://github.com/dariuszparys/raitung/blob/main/THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.

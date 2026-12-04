@@ -1,0 +1,219 @@
+using Raitung.CodeLists;
+using Raitung.XRechnung;
+
+namespace Raitung.Tests;
+
+/// <summary>
+/// <see cref="XRechnungInvoice"/>: the profile choice and the check of the BR-DE data. The verdicts of the real rules
+/// on the written samples are tested in Raitung.Ubl.Tests (with the CEN rules).
+/// </summary>
+public sealed class XRechnungInvoiceTests
+{
+    [Fact]
+    public void Prepare_sets_the_specification_identifier_and_the_business_process()
+    {
+        var invoice = XRechnungInvoice.Prepare(TestInvoices.Simple());
+
+        Assert.Equal("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0", invoice.SpecificationIdentifier);
+        Assert.Equal("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0", invoice.BusinessProcessType);
+        Assert.Same(InvoiceProfiles.XRechnung, XRechnungInvoice.Profile);
+    }
+
+    [Fact]
+    public void Prepare_keeps_a_given_business_process()
+    {
+        var invoice = XRechnungInvoice.Prepare(TestInvoices.Simple() with { BusinessProcessType = "urn:example:process" });
+
+        Assert.Equal("urn:example:process", invoice.BusinessProcessType);
+    }
+
+    [Theory]
+    [MemberData(nameof(XRechnungInvoices.GeneratedNames), MemberType = typeof(XRechnungInvoices))]
+    public void The_xrechnung_samples_pass_the_check(string name)
+    {
+        Assert.Empty(XRechnungInvoice.Check(XRechnungInvoices.Generated[name]()));
+    }
+
+    [Fact]
+    public void An_en16931_invoice_lacks_the_buyer_reference_and_the_xrechnung_identifier()
+    {
+        var issues = XRechnungInvoice.Check(TestInvoices.Simple());
+
+        Assert.Equal(["BR-DE-15", "BR-DE-21", "PEPPOL-EN16931-R001"], issues.Select(issue => issue.RuleId));
+        Assert.Equal([IssueSeverity.Error, IssueSeverity.Warning, IssueSeverity.Error], issues.Select(issue => issue.Severity));
+        Assert.All(issues, issue => Assert.Equal(IssueKind.BusinessRule, issue.Kind));
+    }
+
+    [Fact]
+    public void Missing_seller_contact_and_addresses_are_reported()
+    {
+        var invoice = XRechnungInvoices.Simple() with
+        {
+            Seller = TestInvoices.Seller with { Contact = null, Address = new PostalAddress { CountryCode = "DE" } },
+            Buyer = TestInvoices.Buyer with { Address = new PostalAddress { CountryCode = "DE" }, ElectronicAddress = null },
+            Delivery = new Delivery { Address = new PostalAddress { CountryCode = "DE" } },
+            PaymentInstructions = null,
+        };
+
+        Assert.Equal(
+            ["BR-DE-1", "BR-DE-2", "BR-DE-3", "BR-DE-4", "BR-DE-8", "BR-DE-9", "BR-DE-10", "BR-DE-11", "BR-DE-TMP-32", "PEPPOL-EN16931-R010"],
+            RuleIds(invoice));
+    }
+
+    [Fact]
+    public void Incomplete_and_malformed_seller_contacts_are_reported()
+    {
+        var empty = XRechnungInvoices.Simple() with { Seller = TestInvoices.Seller with { Contact = new Contact() } };
+        var malformed = XRechnungInvoices.Simple() with
+        {
+            Seller = TestInvoices.Seller with { Contact = new Contact { Name = "Sales", Telephone = "ext. 1", Email = "sales@muster" } },
+        };
+
+        Assert.Equal(["BR-DE-5", "BR-DE-6", "BR-DE-7", "BR-DE-27", "BR-DE-28"], RuleIds(empty));
+        Assert.Equal(["BR-DE-27", "BR-DE-28"], RuleIds(malformed));
+        Assert.All(XRechnungInvoice.Check(malformed), issue => Assert.Equal(IssueSeverity.Warning, issue.Severity));
+    }
+
+    [Fact]
+    public void A_vat_breakdown_without_rate_and_a_seller_without_tax_identifiers_are_reported()
+    {
+        var invoice = XRechnungInvoices.Simple();
+        invoice = invoice with
+        {
+            Seller = invoice.Seller with { VatIdentifier = null },
+            VatBreakdown = [invoice.VatBreakdown[0] with { Rate = null }],
+        };
+
+        Assert.Equal(["BR-DE-14", "BR-DE-16"], RuleIds(invoice));
+        Assert.Empty(XRechnungInvoice.Check(invoice with
+        {
+            Seller = invoice.Seller with { TaxRegistrationIdentifier = "30/123/45678" },
+            VatBreakdown = XRechnungInvoices.Simple().VatBreakdown,
+        }));
+    }
+
+    [Theory]
+    [InlineData("380", null)]
+    [InlineData("384", "BR-DE-26")]
+    [InlineData("383", "BR-DE-17")]
+    public void Type_codes_outside_the_xrechnung_list_and_corrections_without_reference_are_warned_about(string typeCode, string? ruleId)
+    {
+        var issues = XRechnungInvoice.Check(XRechnungInvoices.Simple() with { TypeCode = typeCode });
+
+        Assert.Equal(ruleId is null ? [] : [ruleId], issues.Select(issue => issue.RuleId));
+        Assert.All(issues, issue => Assert.Equal(IssueSeverity.Warning, issue.Severity));
+    }
+
+    [Theory]
+    [InlineData("Payable within 30 days.", true)]
+    [InlineData("#SKONTO#TAGE=14#PROZENT=2.00#\n", true)]
+    [InlineData("#SKONTO#TAGE=14#PROZENT=2.00#\n#SKONTO#TAGE=28#PROZENT=1.00#BASISBETRAG=100.00#\n", true)]
+    [InlineData("Terms\n#SKONTO#TAGE=14#PROZENT=2.00#\n", true)]
+    [InlineData("#SKONTO#TAGE=14#PROZENT=2.00#", false)] // no line break after the cash discount line
+    [InlineData("#SKONTO#TAGE=14#PROZENT=2#\n", false)]
+    [InlineData("#skonto#TAGE=14#PROZENT=2.00#\n", false)]
+    public void Cash_discount_lines_are_checked(string terms, bool wellFormed)
+    {
+        var issues = XRechnungInvoice.Check(XRechnungInvoices.Simple() with { PaymentTerms = terms });
+
+        Assert.Equal(wellFormed ? [] : ["BR-DE-18"], issues.Select(issue => issue.RuleId));
+    }
+
+    [Fact]
+    public void Payment_means_must_match_the_payment_data()
+    {
+        var card = new PaymentCard { PrimaryAccountNumber = "1234" };
+        var debit = new DirectDebit { MandateReference = "M-1", CreditorIdentifier = "DE98ZZZ09999999999", DebitedAccountIdentifier = "DE75512108001245126199" };
+        var transfer = new CreditTransfer { Iban = "DE02120300000000202051" };
+
+        Assert.Equal(["BR-DE-19", "BR-DE-23-a", "BR-DE-23-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = "58", Card = card })));
+        Assert.Equal(["BR-DE-24-a", "BR-DE-24-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = "48", CreditTransfers = [transfer] })));
+        Assert.Equal(["BR-DE-20", "BR-DE-25-a", "BR-DE-25-b", "PEPPOL-EN16931-R061"], RuleIds(Payment(new PaymentInstructions { TypeCode = "59", CreditTransfers = [transfer] })));
+        Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "54", Card = card })));
+        Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "59", DirectDebit = debit })));
+        Assert.Equal(["BR-DE-30", "BR-DE-31"], RuleIds(Payment(new PaymentInstructions { TypeCode = "59", DirectDebit = new DirectDebit { MandateReference = "M-1" } })).Where(id => id!.StartsWith("BR-DE-3", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("DE02120300000000202051", true)]
+    [InlineData("DE02 1203 0000 0000 2020 51", true)]
+    [InlineData("GB82WEST12345698765432", true)]
+    [InlineData("DE02120300000000202052", false)]
+    [InlineData("123456789", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Ibans_are_checked_by_mod_97(string? value, bool valid)
+    {
+        Assert.Equal(valid, XRechnungInvoice.IsIban(value));
+    }
+
+    [Fact]
+    public void A_wrong_iban_is_warned_about()
+    {
+        var issues = XRechnungInvoice.Check(Payment(new PaymentInstructions
+        {
+            TypeCode = "58",
+            CreditTransfers = [new CreditTransfer { Iban = "DE02120300000000202052" }],
+        }));
+
+        var issue = Assert.Single(issues);
+        Assert.Equal("BR-DE-19", issue.RuleId);
+        Assert.Equal(IssueSeverity.Warning, issue.Severity);
+    }
+
+    [Fact]
+    public void Duplicate_attachment_file_names_are_reported()
+    {
+        var attachment = new Attachment { MimeCode = "application/pdf", FileName = "a.pdf", Content = new byte[] { 1 } };
+        var invoice = XRechnungInvoices.Simple() with
+        {
+            SupportingDocuments =
+            [
+                new SupportingDocument { Reference = "1", Attachment = attachment },
+                new SupportingDocument { Reference = "2", Attachment = attachment },
+            ],
+        };
+
+        Assert.Equal(["BR-DE-22"], RuleIds(invoice));
+    }
+
+    [Theory]
+    [InlineData("https://muster.example/specifications/1", true)]
+    [InlineData("ftp://muster.example/a.pdf", true)]
+    [InlineData("urn:example:document", true)]
+    [InlineData("muster.example/specifications/1", false)]
+    [InlineData("/specifications/1", false)]
+    public void External_document_locations_must_be_absolute_urls(string location, bool valid)
+    {
+        var invoice = XRechnungInvoices.Simple() with { SupportingDocuments = [new SupportingDocument { Reference = "1", ExternalLocation = location }] };
+
+        Assert.Equal(valid ? [] : ["BR-TMP-2"], RuleIds(invoice));
+    }
+
+    [Fact]
+    public void A_buyer_reference_of_leitweg_form_with_wrong_check_digits_is_warned_about()
+    {
+        var issue = Assert.Single(XRechnungInvoice.Check(XRechnungInvoices.Simple() with { BuyerReference = "04011000-12345-34" }));
+
+        Assert.Null(issue.RuleId);
+        Assert.Equal(IssueSeverity.Warning, issue.Severity);
+        Assert.Contains("Leitweg-ID", issue.Message, StringComparison.Ordinal);
+        Assert.Empty(XRechnungInvoice.Check(XRechnungInvoices.Simple() with { BuyerReference = "ORDER-4711" }));
+    }
+
+    [Theory]
+    [InlineData("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0", true)]
+    [InlineData("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0", true)]
+    [InlineData("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#compliant#urn:xeinkauf.de:kosit:xrechnung:cvd_0.9", true)]
+    [InlineData("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_2.3", false)]
+    [InlineData("urn:cen.eu:en16931:2017", false)]
+    [InlineData(null, false)]
+    public void Xrechnung_identifiers_are_recognized(string? identifier, bool expected)
+    {
+        Assert.Equal(expected, XRechnungInvoice.IsXRechnung(identifier));
+    }
+
+    private static Invoice Payment(PaymentInstructions payment) => XRechnungInvoices.Simple() with { PaymentInstructions = payment };
+
+    private static string?[] RuleIds(Invoice invoice) => XRechnungInvoice.Check(invoice).Select(issue => issue.RuleId).ToArray();
+}

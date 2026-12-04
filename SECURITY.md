@@ -1,6 +1,6 @@
 # Security policy
 
-Rechnungswerk reads XML and PDF documents that often come from outside your organization. Treat a flaw that lets
+Raitung reads XML and PDF documents that often come from outside your organization. Treat a flaw that lets
 such a document cause harm as a security issue, for example:
 
 - XML external entity resolution, or reading files or URLs while an invoice or a rule set is loaded;
@@ -10,13 +10,13 @@ A wrong validation result is a bug, not a vulnerability; report it as an issue.
 
 ## Supported versions
 
-Only the latest published version receives fixes. Rechnungswerk is a prerelease; fixes ship in a new prerelease
+Only the latest published version receives fixes. Raitung is a prerelease; fixes ship in a new prerelease
 version.
 
 ## Report a vulnerability
 
 Report vulnerabilities privately through GitHub:
-[report a vulnerability for Rechnungswerk](https://github.com/dariuszparys/rechnungswerk/security/advisories/new).
+[report a vulnerability for Raitung](https://github.com/dariuszparys/raitung/security/advisories/new).
 Don't open a public issue for a vulnerability.
 
 Include:
