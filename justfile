@@ -27,6 +27,22 @@ conformance:
 pack:
     dotnet pack Rechnungswerk.slnx -c Release -o artifacts/packages
 
+# Download the CEN EN 16931 rules 1.3.16 (EUPL-1.2) into .tools/rules/cen-1.3.16; they must never be committed
+fetch-cen-rules:
+    sh eng/fetch-cen-rules.sh
+
+# Download the test inputs that are not checked in (CEN rules, XRechnung test suite) and build the fetched corpora
+fetch-test-inputs:
+    sh eng/fetch-test-inputs.sh
+
+# Download the oracle tools (KoSIT validator and configuration, Mustang, XRechnung Schematron) into .tools/oracle
+fetch-oracles:
+    sh eng/oracle/fetch-oracles.sh
+
+# Run the oracles (Saxon in the KoSIT validator, Mustang) in Docker and rewrite the expectations; optional: corpora
+oracle-refresh *corpora:
+    sh eng/oracle/refresh.sh {{corpora}}
+
 # Regenerate the bundled code lists from the Factur-X code list database
 codelists:
     python3 -I eng/extract-codelists.py

@@ -29,7 +29,7 @@ public sealed class ScenarioTableTests
     [Fact]
     public void The_KoSIT_scenarios_are_those_of_the_configuration()
     {
-        Assert.SkipUnless(File.Exists(TestInputs.KositScenarios), $"The KoSIT configuration is not in {TestInputs.KositScenarios}; run eng/oracle/fetch-oracles.sh.");
+        Assert.SkipUnless(File.Exists(TestInputs.KositScenarios), $"The KoSIT configuration is not in {TestInputs.KositScenarios}; run eng/oracle/fetch-oracles.sh (just fetch-oracles).");
 
         var configured = XDocument.Load(TestInputs.KositScenarios).Root!.Elements(S + "scenario").ToList();
         Assert.Equal(configured.Count, ValidationScenarios.KoSit.Count);

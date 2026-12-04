@@ -6,13 +6,15 @@ European e-invoices (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as X
 
 ## Status
 
-**M1, the core package, and M2, the PDF package, are done.** `src/Rechnungswerk` holds:
+**M1, the core package, M2, the PDF package, and M3, the Schematron engine and the validation
+package, are done.** `src/Rechnungswerk` holds:
 
 - the EN 16931 semantic model as immutable records (parties, payment instructions, allowances and
   charges, lines, VAT breakdown, totals), for invoices (380) and credit notes (381);
 - totals calculation with EN 16931 rounding, and a check of stored totals against BR-CO-10 to BR-CO-17;
 - a CII (UN/CEFACT D22B, Factur-X 1.09.2) writer and reader;
-- XSD validation against the bundled Factur-X EN16931 schemas, with line and position for each error;
+- XSD validation against the bundled schema of the profile (the FeRD schemas of the Factur-X
+  profiles, UN/CEFACT D16B for XRechnung), with line and position for each error;
 - profiles (BT-24) and code lists as data.
 
 The package is trimming- and Native AOT-compatible and has no dependencies.
@@ -33,9 +35,34 @@ again:
 
 It is Native AOT-compatible and depends on the core package and PdfPig.
 
-Not done yet: the EN 16931 and XRechnung business rules (M3), UBL (M4) and validation of the
-profiles other than EN 16931. The feasibility spikes for M2 and M3 are under `spike/`; they are
-throwaway code. Design decisions are in [docs/decisions.md](docs/decisions.md).
+`src/Rechnungswerk.Schematron` is an ISO Schematron engine with an XPath 2.0 subset and
+`xsl:function`, written in C# without dependencies. Rules are compiled once and can be used from
+any number of threads. Where Saxon (which the KoSIT validator and Mustang run) departs from the
+XPath specification, the engine follows Saxon and reports a notice whenever that changes a result.
+Its findings match Saxon's on every document of the test corpora (see "Oracle" below).
+`document()` reads only files supplied with the rules; a construct the engine does not implement
+is an error when the rules are loaded, never a silent pass.
+
+`src/Rechnungswerk.Validation` (a prerelease because it depends on the PDF package) validates
+e-invoices in CII and UBL, also from a hybrid PDF:
+
+- the format first: well-formedness and the XSD of the scenario; a format error ends the
+  validation;
+- then the Schematron rule sets of the scenario that the specification identifier (BT-24) selects:
+  the FeRD rules for the Factur-X / ZUGFeRD profiles MINIMUM to EXTENDED, and the scenarios of the
+  KoSIT configuration for XRechnung 3.0.2 (CEN EN 16931 1.3.16 plus XRechnung 2.6.0 rules, with the
+  KoSIT severity overrides);
+- a report with a status (valid, invalid, or not checkable with the reason), format findings apart
+  from business-rule findings, and per finding the rule ID, severity (from the rule's flag, as the
+  KoSIT validator derives it), outcome, location, line and message.
+
+With `ValidationScenarios.KoSit` it gives the KoSIT validator's verdict on every document of the
+test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bundled; see
+[CEN rules](#cen-rules).
+
+Not done yet: UBL reading and writing (M4) and Peppol BIS rules. The feasibility spikes for M2 and
+M3 are under `spike/`; they are throwaway code. Design decisions are in
+[docs/decisions.md](docs/decisions.md).
 
 ## Usage
 
@@ -106,6 +133,53 @@ whose `Problems` say why; `HybridPdf.Check` returns them without creating anythi
 not a PDF/A validator: run veraPDF on your own carriers once, as the conformance gate below does
 for the test carriers.
 
+### Validation
+
+```csharp
+using Rechnungswerk.Validation;
+
+var validator = new InvoiceValidator();                         // the rules for Factur-X are embedded
+InvoiceValidationReport result = validator.Validate(xml);       // or ValidatePdf(hybrid)
+foreach (ValidationFinding finding in result.Findings)
+{
+    Console.WriteLine(finding);                                 // kind, severity, rule ID, message
+}
+```
+
+`result.Status` is `Valid`, `Invalid` or `NotCheckable`. A document is invalid when it is not
+well-formed, violates the schema (`FormatFindings`), or breaks a rule whose effective severity is
+an error; warnings and information do not make it invalid. It is not checkable when no scenario
+matches its specification identifier, when a rule could not be evaluated (a dynamic error, listed
+as a finding with outcome `Error`), or when a rule set the scenario needs was not supplied.
+`result.RuleSets` tells which rule sets ran, and `result.Notices` lists, among others, every place
+where the Saxon-compatible evaluation changed a result (`InvoiceValidatorOptions.SaxonCompatible`
+turns it off).
+
+By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X EN 16931 profile
+with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
+and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
+
+### CEN rules
+
+The XRechnung and EN 16931 scenarios need the CEN EN 16931 validation rules, which are licensed
+under EUPL-1.2 and therefore not part of the packages. Download release 1.3.16 from
+[ConnectingEurope/eInvoicing-EN16931](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.16)
+(`en16931-cii-1.3.16.zip`, SHA-256 `1cd53cb8a84d38aedc82c0caede217da983a7934dd663f793a092fd66443c561`;
+`en16931-ubl-1.3.16.zip`, SHA-256 `bafada015efbc5248bf5e05ad2191e1d9833ef96e9dd5f4bce420a747342da85`)
+and pass them in:
+
+```csharp
+CenRules cen = CenRules.FromArchives(File.OpenRead("en16931-cii-1.3.16.zip"), File.OpenRead("en16931-ubl-1.3.16.zip"));
+// or CenRules.FromDirectory("rules/cen-1.3.16") with cii/ and ubl/ unpacked below it,
+// or CenRules.FromSchematron(ciiStream, ublStream) with the preprocessed .sch files
+var xrechnung = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = cen });
+```
+
+`eng/fetch-cen-rules.sh` (`just fetch-cen-rules`) downloads and verifies both archives and unpacks
+them for `FromDirectory`. Other releases are accepted; the report then notes that they are not the
+tested release. Without the CEN rules, an XRechnung document is never reported valid: it is invalid
+when the XRechnung rules find an error, and otherwise not checkable (`RulesNotSupplied`).
+
 A complete example that publishes with Native AOT is in
 [samples/Rechnungswerk.Samples.Aot](samples/Rechnungswerk.Samples.Aot/Program.cs).
 
@@ -146,7 +220,31 @@ the first run.
 just conformance
 ```
 
+### Oracle
+
+The Schematron engine and the validation package are tested against the reference
+implementations: Saxon-HE 12.8 in the KoSIT validator 1.6.3 (the CEN, FeRD and XRechnung rules)
+and the KoSIT validator's own verdicts. Their results are checked in as expectations under
+`tests/oracle/expected/`, so the tests need neither Docker nor Java. Some inputs are not checked
+in: the CEN rules and examples (EUPL-1.2) and the XRechnung test suite. Without them the tests that
+need them are skipped with a message; to run everything:
+
+```bash
+just fetch-test-inputs    # CEN rules 1.3.16, XRechnung test suite, fetched corpora (into .tools/)
+just test
+```
+
+To regenerate the expectations with the oracles in Docker (after changing a corpus or a rule
+version):
+
+```bash
+just fetch-oracles
+just oracle-refresh       # or: just oracle-refresh cii-testdata ubl-testdata
+```
+
 ## License
 
-MIT. See [LICENSE](LICENSE). The bundled Factur-X XSDs and the code list data are Apache-2.0, the
-bundled sRGB ICC profile is CC0; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+MIT. See [LICENSE](LICENSE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
+and the code list data are Apache-2.0; the UN/CEFACT and OASIS UBL schemas are redistributed under
+their owners' notices; the bundled sRGB ICC profile is CC0; see
+[THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.

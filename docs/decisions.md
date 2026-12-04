@@ -328,3 +328,46 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Message text is white-space normalized** and `value-of` joins sequences with a space, as `xsl:value-of` does.
 - **Third-party rule files are byte-identical to the published ones** (`.gitattributes` marks them `-text`; some
   FeRD files use CRLF), so their SHA-256 can be checked against the upstream archives.
+- **Abstract-pattern parameters are also substituted in an assertion's `id`, `flag` and `role`**, as
+  `iso_abstract_expand.xsl` does textually; otherwise rules that build their ID from a parameter report `$id`.
+
+### Validation
+
+- **Scenarios are data (`ValidationScenario`), selected by the KoSIT match expressions evaluated with the engine's
+  XPath, first match wins**: the same mechanism as the KoSIT validator, so its 11 scenarios are reproduced exactly;
+  `ScenarioTableTests` compares names, order, match expressions, schemas, rule sets and custom levels with the
+  fetched `scenarios.xml`.
+- **Two scenario lists: `Default` (the five Factur-X profiles with the FeRD XSD and rules, then the KoSIT scenarios
+  without "EN16931 (CII)") and `KoSit` (exactly the KoSIT configuration)**: BT-24 `urn:cen.eu:en16931:2017` in CII is
+  both the Factur-X EN 16931 profile and the KoSIT EN 16931 scenario; Factur-X users expect the FeRD check that
+  Mustang runs, and the KoSIT verdict stays available with one option.
+- **CII XSDs: D16B for the KoSIT scenarios, the FeRD schema of the profile for Factur-X**, as each reference
+  validator does; reusing the core package's `CiiSchemaValidator` keeps one implementation.
+- **The OASIS UBL 2.1 Invoice and CreditNote schemas are bundled in the validation package** (byte-identical from the
+  KoSIT configuration); the xmldsig schema is read with its DTD ignored (its internal subset only declares entities
+  the schema does not use), only `XmlSeverityType.Error` counts, the root element is checked explicitly, and the
+  resolver serves the embedded files only. UBL is needed for XRechnung now and for M4 anyway.
+- **A format error (not well-formed, DTD, XSD) ends the validation with status invalid and the rule sets marked
+  skipped**: the KoSIT validator does the same, and rules over an invalid document produce noise.
+- **Severity comes from the flag (then the role) as KoSIT's `default-report.xsl` derives it** (fatal/error → error,
+  warning/warn → warning, information/info → information, anything else → error), **then the scenario's custom
+  levels override it per rule ID** (raising and lowering): ported literally, because the verdict depends on it and 6
+  corpus documents are decided by a custom level.
+- **Status precedence: format error → invalid; no scenario → not checkable (`NoScenario`); any rule error → not
+  checkable (`RuleErrors`) even when other rules failed; any effective error → invalid; a missing rule set → not
+  checkable (`RulesNotSupplied`); otherwise valid.** A rule error means the document was not fully checked, which
+  the KoSIT validator also reports as "error" rather than reject. Without CEN rules an XRechnung document can be
+  invalid (an XRechnung rule found an error) but never valid.
+- **The CEN rules are never bundled (EUPL-1.2); callers pass them as a directory, the two release archives or the
+  two preprocessed `.sch` streams (`CenRules`)**: always the preprocessed file, which has no includes, so a single
+  stream suffices. The tested release (1.3.16) is recognised by the SHA-256 of the preprocessed files; any other
+  file is accepted with a notice and version `null`. `eng/fetch-cen-rules.sh` downloads and verifies the archives.
+- **The Saxon-compatible rule sets are compiled eagerly when `CenRules` is created, the specification variant
+  lazily; embedded rule sets are compiled once per process and flag**: a bad file fails at load, and the default
+  path costs nothing extra.
+- **`ValidatePdf` validates the embedded XML only** and reports a PDF that cannot be read or carries no invoice as a
+  format finding; PDF/A conformance is veraPDF's job (see M2).
+- **The validation package is a prerelease (`alpha`)** because it depends on `Rechnungswerk.Pdf`, itself a
+  prerelease while PdfPig is a nightly; NuGet does not allow a stable package to depend on a prerelease (NU5104).
+- **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
+  the writer, the engine or AOT compatibility breaks `just publish-sample`.
