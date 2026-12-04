@@ -282,7 +282,7 @@ internal sealed class SchemaLoader
                 var id = (string?)reference.Element.Attribute("pattern");
                 if (string.IsNullOrEmpty(id) || !concretePatternIds.Contains(id))
                 {
-                    Fail(reference, "active", id ?? string.Empty, $"The phase '{declaration.Element.Attribute("id")?.Value}' references an unknown or abstract pattern '{id}'.");
+                    Fail(reference, "active", id ?? string.Empty, $"The phase '{declaration.Element.Attribute("id")?.Value}' references an unknown or abstract pattern '{id}'.", null);
                 }
             }
         }

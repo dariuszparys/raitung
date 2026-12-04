@@ -39,7 +39,7 @@ public sealed class InvoiceValidatorTests
         Assert.True(report.IsValid, Describe(report));
         var read = CiiReader.Read(xml);
         Assert.Null(read.Totals.LineNetTotal);
-        Assert.Equal(minimum.Totals with { LineNetTotal = null }, read.Totals);
+        Assert.Equal(minimum.Totals, read.Totals);
         Assert.Equal(xml, CiiWriter.ToBytes(read));
         Assert.Empty(Calculation.TotalsVerifier.Verify(read));
     }

@@ -422,10 +422,10 @@ public static class CiiWriter
             if (!InvoiceProfiles.Minimum.Matches(invoice.SpecificationIdentifier))
             {
                 Amount("LineTotalAmount", totals.LineNetTotal ?? throw new InvalidOperationException("BT-106 is required outside Factur-X MINIMUM."));
+                Amount("ChargeTotalAmount", totals.ChargeTotal);
+                Amount("AllowanceTotalAmount", totals.AllowanceTotal);
             }
 
-            Amount("ChargeTotalAmount", totals.ChargeTotal);
-            Amount("AllowanceTotalAmount", totals.AllowanceTotal);
             Amount("TaxBasisTotalAmount", totals.TaxExclusiveTotal);
             if (totals.VatTotal is { } vatTotal)
             {

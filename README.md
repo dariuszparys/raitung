@@ -31,7 +31,7 @@ The package is trimming- and Native AOT-compatible and has no dependencies.
 CEN EN 16931 UBL binding: credit note type codes (381 and the others of BR-CL-01) become a
 `CreditNote`, every other type an `Invoice`. The writer is deterministic and never writes an empty
 element; the reader is tolerant (extensions and unknown elements are skipped). The few terms UBL
-cannot hold as the model does are listed in [docs/decisions.md](docs/decisions.md) (M4). It is
+cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/rechnungswerk/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
 
 `src/Rechnungswerk.Pdf` (a prerelease while its PdfPig dependency is a nightly) turns an existing PDF
@@ -78,7 +78,7 @@ test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bun
 Not done yet: the Peppol BIS rules, and writing the terms of the XRechnung extension (documents that
 use it are read, without those terms). The feasibility spikes for M2 and M3 are under `spike/`; they
 are throwaway code. Design decisions are in
-[docs/decisions.md](docs/decisions.md).
+[docs/decisions.md](https://github.com/dariuszparys/rechnungswerk/blob/main/docs/decisions.md).
 
 ## Usage
 
@@ -126,9 +126,10 @@ Invoice read = CiiReader.Read(xml);                         // read == invoice
 ```
 
 `InvoiceCalculator.Calculate` fills in line net amounts, the VAT breakdown and the document totals.
-For a Factur-X MINIMUM invoice, supply its header data and stored totals directly. The profile
-excludes lines and their net total (BT-106). The reader returns `null` for that total and the
-writer omits it. Setting BT-24 alone does not convert a detailed invoice to the MINIMUM profile.
+For a Factur-X MINIMUM invoice, supply its header data and stored totals directly; `Calculate`
+returns such an invoice unchanged. The profile excludes lines, their net total (BT-106) and the
+allowance and charge totals (BT-107, BT-108). The reader returns `null` for the net total and the
+writer omits all three. Setting BT-24 alone does not convert a detailed invoice to the MINIMUM profile.
 
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
@@ -244,7 +245,7 @@ tested release. Without the CEN rules, an XRechnung document is never reported v
 when the XRechnung rules find an error, and otherwise not checkable (`RulesNotSupplied`).
 
 A complete example that publishes with Native AOT is in
-[samples/Rechnungswerk.Samples.Aot](samples/Rechnungswerk.Samples.Aot/Program.cs).
+[samples/Rechnungswerk.Samples.Aot](https://github.com/dariuszparys/rechnungswerk/blob/main/samples/Rechnungswerk.Samples.Aot/Program.cs).
 
 ## Requirements
 
@@ -322,7 +323,7 @@ just oracle-refresh cii-generated ubl-generated
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
+Apache-2.0. See [LICENSE](https://github.com/dariuszparys/rechnungswerk/blob/main/LICENSE) and [NOTICE](https://github.com/dariuszparys/rechnungswerk/blob/main/NOTICE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
 and the code list data are Apache-2.0; the UN/CEFACT and OASIS UBL schemas are redistributed under
 their owners' notices; the bundled sRGB ICC profile is CC0; see
-[THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.
+[THIRD-PARTY-NOTICES](https://github.com/dariuszparys/rechnungswerk/blob/main/THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.
