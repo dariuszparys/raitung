@@ -1,0 +1,51 @@
+name: Bug report
+description: Report wrong output, a wrong validation result or a crash.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security vulnerabilities privately; see SECURITY.md.
+        Never attach a real invoice: replace names, addresses, tax and bank identifiers with invented data.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      multiple: true
+      options:
+        - Rechnungswerk
+        - Rechnungswerk.Ubl
+        - Rechnungswerk.Pdf
+        - Rechnungswerk.Schematron
+        - Rechnungswerk.Validation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: 1.0.0-alpha.1
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The code you ran, and the output, exception or validation finding you got.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: >
+        For a validation result, say which reference you compared with (for example the KoSIT validator or Mustang,
+        with its version) and what it reported.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample document
+      description: A minimal invoice that shows the problem, with invented data only.
+      render: xml

@@ -1,3 +1,6 @@
+# LF on every platform: tests compare written XML and PDFs byte for byte with checked-in files, and the shell
+# scripts must run in Git Bash on Windows. Without this, Git on Windows checks text files out with CRLF.
+* text=auto eol=lf
 # Third-party rule files are kept byte for byte as published (some use CRLF).
 src/Rechnungswerk.Validation/Rules/** -text
 # UN/CEFACT and OASIS schemas may not be modified; keep them byte for byte.

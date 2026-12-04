@@ -1,7 +1,7 @@
 # Decisions
 
 Design decisions with a one-line reason each. Newest milestone last. Decisions taken by the user are
-marked "(user)"; everything else was decided while implementing and may be revisited.
+marked "(user)"; everything else was decided while planning or implementing a milestone and may be revisited.
 
 ## Before M1 (user)
 
@@ -269,15 +269,15 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 ## M3: Schematron engine (`Rechnungswerk.Schematron`) and validation (`Rechnungswerk.Validation`)
 
-### Taken by the coordinator
+### Taken before implementation
 
 - **Own arbitrary-precision decimal (`BigInteger` plus scale) that reproduces Saxon's division**, not
-  `System.Decimal`: 28 digits are not enough for Saxon's scale rule (max(18, sa - sb + 18), half down). (coordinator)
+  `System.Decimal`: 28 digits are not enough for Saxon's scale rule (max(18, sa - sb + 18), half down).
 - **A dynamic error in a test is a finding with outcome "error" for that rule, and the report's status becomes
   "not checkable"**: Saxon aborts the whole run and the KoSIT validator then reports a processing error and
-  rejects; per-rule errors keep every other result while still never passing the document. (coordinator)
+  rejects; per-rule errors keep every other result while still never passing the document.
 - **The engine runs the CEN and KoSIT XRechnung UBL rules already in M3**, with real pattern matching for rule
-  contexts, verified against the oracle; Peppol BIS rules are out of scope. (coordinator)
+  contexts, verified against the oracle; Peppol BIS rules are out of scope.
 - **Own engine in C#, no third-party package (SaxonCS-HE rejected); where Saxon departs from the specification the
   engine follows Saxon and reports a notice.** (user)
 
