@@ -20,7 +20,7 @@ public sealed class KositVerdictTests
 
         var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = TestInputs.Cen, Scenarios = ValidationScenarios.KoSit });
         var rows = TestInputs.KositRows(expectations!);
-        var files = Directory.GetFiles(directory!, "*.xml").Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
+        var files = Directory.GetFiles(directory!, "*.xml", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
         Assert.Equal(files.Count, rows.Count);
 
         var deviations = new List<string>();

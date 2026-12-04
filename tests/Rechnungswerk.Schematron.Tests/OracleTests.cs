@@ -47,7 +47,7 @@ public sealed class OracleTests
         }
 
         var expectations = Oracle.ReadExpectations(expectationFile);
-        var files = Directory.GetFiles(directory, "*.xml").OrderBy(f => f, StringComparer.Ordinal).ToList();
+        var files = Directory.GetFiles(directory, "*.xml", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).OrderBy(f => f, StringComparer.Ordinal).ToList();
         Assert.NotEmpty(files);
         var deviations = new List<string>();
         var compared = 0;

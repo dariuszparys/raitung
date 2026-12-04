@@ -35,7 +35,7 @@ public sealed class CenSourcesTests
         Assert.Equal(abstractRules.AssertionCount, preprocessed.AssertionCount);
 
         var deviations = new List<string>();
-        foreach (var file in Directory.GetFiles(directory!, "*.xml").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(directory!, "*.xml", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).Order(StringComparer.Ordinal))
         {
             var document = XdmDocument.LoadFile(file);
             var expected = Describe(abstractRules.Validate(document));
