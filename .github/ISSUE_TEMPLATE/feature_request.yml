@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a new capability, format, profile or rule set.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The task you can't do today, and the specification or profile it concerns, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Optional. An API sketch or the behavior you have in mind.

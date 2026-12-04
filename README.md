@@ -321,6 +321,19 @@ just update-generated-corpora
 just oracle-refresh cii-generated ubl-generated
 ```
 
+## Limitations
+
+Rechnungswerk follows the published specifications and is tested against the KoSIT validator and Mustang, but its
+validation result is not a legal or tax assessment of an invoice. The official KoSIT validator remains the reference
+for XRechnung. The bundled rules are those of the releases named above; when KoSIT, FeRD or CEN publish new
+releases, the packages must be updated to follow them.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](https://github.com/dariuszparys/rechnungswerk/blob/main/CONTRIBUTING.md) for how to build,
+test and submit changes. Report vulnerabilities privately as described in
+[SECURITY.md](https://github.com/dariuszparys/rechnungswerk/blob/main/SECURITY.md).
+
 ## License
 
 Apache-2.0. See [LICENSE](https://github.com/dariuszparys/rechnungswerk/blob/main/LICENSE) and [NOTICE](https://github.com/dariuszparys/rechnungswerk/blob/main/NOTICE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules

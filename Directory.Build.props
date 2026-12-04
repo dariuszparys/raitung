@@ -15,6 +15,12 @@
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Authors>Dariusz Parys</Authors>
     <Copyright>Copyright (c) 2026 Dariusz Parys</Copyright>
+    <PackageProjectUrl>https://github.com/dariuszparys/rechnungswerk</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dariuszparys/rechnungswerk</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
