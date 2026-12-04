@@ -478,6 +478,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   and a rewrite drops some errors (duplicate elements) by construction.
 - **XRechnung extension documents are recognised by their BT-24 value, not their file name, and are left out of the
   verdict comparison**: see the reader decision above.
+- **The conformance gate embeds the three XRechnung samples as CII hybrids (`xrechnung.xml`, conformance level
+  XRECHNUNG) next to the Factur-X ones**: veraPDF and Mustang 2.26.0 (which applies its XRechnung rules) pass them,
+  and the validator finds them valid with the CEN rules; no change to `Rechnungswerk.Pdf` was needed, the profile
+  data of M1 already carried the file name.
 - **The CII and UBL twins of the XRechnung test suite (`*_uncefact.xml`, `*_ubl.xml`) were compared once, not in a
   test**: they differ in content (swapped buyer names, data present in one only, city and post code exchanged), so
   equality is not a property of the suite; every difference was traced to the files, none to the binding.

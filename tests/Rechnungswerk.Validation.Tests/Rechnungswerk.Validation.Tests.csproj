@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- The sample invoices of the core tests and the carriers of the PDF tests: the M1 and M2 outputs must validate. -->
     <Compile Include="../Rechnungswerk.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
+    <Compile Include="../Rechnungswerk.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />
     <Compile Include="../Rechnungswerk.Pdf.Tests/Carriers/*.cs" Link="Shared/Carriers/%(Filename)%(Extension)" />
     <None Include="../Rechnungswerk.Tests/Fixtures/full-en16931.xml" Link="Fixtures/full-en16931.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

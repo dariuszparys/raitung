@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- The sample invoices of the core tests, so that both test projects embed the same invoices. -->
     <Compile Include="../Rechnungswerk.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
+    <Compile Include="../Rechnungswerk.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />
   </ItemGroup>
 
 </Project>

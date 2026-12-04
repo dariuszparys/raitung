@@ -45,6 +45,12 @@ public sealed class ConformanceExportTests
             Write($"{carrier.Name}.pdf", HybridPdf.Create(carrier.Create(), invoice, options), "valid");
         }
 
+        // XRechnung in CII (attachment xrechnung.xml, conformance level XRECHNUNG): Mustang applies the XRechnung rules.
+        foreach (var (name, invoice) in XRechnungInvoices.Generated)
+        {
+            Write($"{name}.pdf", HybridPdf.Create(CarrierFactory.Simple(), invoice(), options), "valid");
+        }
+
         // Negative probes: the gate must report these as failures, or it does not detect anything.
         Write("probe-no-xml.pdf", CarrierFactory.Simple(), "invalid");
         var wrongTotal = TestInvoices.Simple() is var simple
