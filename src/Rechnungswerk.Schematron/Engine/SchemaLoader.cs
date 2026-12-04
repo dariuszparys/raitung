@@ -565,7 +565,8 @@ internal sealed class SchemaLoader
 
     private CompiledAssertion? CompileAssertion(Node node, bool isReport, Parameters? parameters, StaticContext context, VariableScope scope)
     {
-        var id = (string?)node.Element.Attribute("id");
+        // Parameters are substituted in every attribute, as the reference expansion (iso_abstract_expand) does.
+        var id = Attribute(node, "id", parameters);
         var where = $"{(isReport ? "report" : "assert")}{(id is null ? string.Empty : " " + id)}";
         var testSource = Attribute(node, "test", parameters);
         var test = CompileExpression(node, where, testSource, context, scope);
@@ -573,7 +574,7 @@ internal sealed class SchemaLoader
         CompileMessage(node, node.Element, where, parameters, context, scope, message);
         return test is null
             ? null
-            : new CompiledAssertion(isReport, id, (string?)node.Element.Attribute("flag"), (string?)node.Element.Attribute("role"), test, testSource!, message);
+            : new CompiledAssertion(isReport, id, Attribute(node, "flag", parameters), Attribute(node, "role", parameters), test, testSource!, message);
     }
 
     private void CompileMessage(Node owner, XElement element, string where, Parameters? parameters, StaticContext context, VariableScope scope, List<MessagePart> message)
