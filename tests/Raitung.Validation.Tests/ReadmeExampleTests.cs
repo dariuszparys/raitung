@@ -1,8 +1,6 @@
 using Raitung.Calculation;
 using Raitung.Cii;
 using Raitung.CodeLists;
-using Raitung.Pdf;
-using Raitung.Pdf.Tests.Carriers;
 
 namespace Raitung.Validation.Tests;
 
@@ -44,11 +42,10 @@ public sealed class ReadmeExampleTests
             ],
         });
         byte[] xml = CiiWriter.ToBytes(invoice);
-        byte[] hybrid = HybridPdf.Create(CarrierFactory.Simple(), invoice);
 
         // The README example from here on.
         var validator = new InvoiceValidator();                         // the rules for Factur-X are embedded
-        InvoiceValidationReport result = validator.Validate(xml);       // or ValidatePdf(hybrid)
+        InvoiceValidationReport result = validator.Validate(xml);       // a byte[] or a Stream
         foreach (ValidationFinding finding in result.Findings)
         {
             Console.WriteLine(finding);                                 // kind, severity, rule ID, message
@@ -57,7 +54,6 @@ public sealed class ReadmeExampleTests
         // Valid, with one warning: without delivery data the XSD-required delivery element is empty (R008).
         Assert.Equal(ValidationStatus.Valid, result.Status);
         Assert.Equal("PEPPOL-EN16931-R008", Assert.Single(result.Findings).RuleId);
-        Assert.Equal(result with { AttachmentName = "factur-x.xml" }, validator.ValidatePdf(hybrid));
 
         if (TestInputs.Cen is not null)
         {

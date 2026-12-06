@@ -1,16 +1,16 @@
 using System.Xml;
-using Raitung.Pdf;
 using Raitung.Schematron;
 using Raitung.Validation.Internal;
 
 namespace Raitung.Validation;
 
 /// <summary>
-/// Validates e-invoices (CII and UBL, also embedded in a hybrid PDF): the format first (well-formedness and XSD; a
-/// format error ends the validation), then the Schematron rule sets of the scenario the document's specification
-/// identifier (BT-24) selects.
+/// Validates e-invoices (CII and UBL): the format first (well-formedness and XSD; a format error ends the
+/// validation), then the Schematron rule sets of the scenario the document's specification identifier (BT-24)
+/// selects.
 /// </summary>
 /// <remarks>
+/// The package Raitung.Validation.Pdf adds <c>ValidatePdf</c> for the invoice embedded in a hybrid PDF.
 /// The verdict follows the KoSIT validator: a finding is an error when its rule's flag says <c>fatal</c> or
 /// <c>error</c> or nothing, unless the scenario's custom levels say otherwise; any error makes the document invalid.
 /// Rules are compiled once per process (or per <see cref="CenRules"/> instance) and an instance is thread-safe.
@@ -136,44 +136,6 @@ public sealed class InvoiceValidator
     /// <param name="xml">The stream; read to its end.</param>
     /// <returns>The report.</returns>
     public InvoiceValidationReport Validate(Stream xml) => Validate(ReadAll(xml));
-
-    /// <summary>
-    /// Validates the invoice embedded in a hybrid PDF (Factur-X, ZUGFeRD, XRechnung attachment). Only the XML is
-    /// validated; the PDF/A conformance of the container is not checked.
-    /// </summary>
-    /// <param name="pdf">The PDF.</param>
-    /// <returns>
-    /// The report of the embedded XML, with <see cref="InvoiceValidationReport.AttachmentName"/> set; a format error
-    /// when the PDF cannot be read or has no invoice attachment.
-    /// </returns>
-    public InvoiceValidationReport ValidatePdf(byte[] pdf)
-    {
-        ArgumentNullException.ThrowIfNull(pdf);
-        EmbeddedInvoice? embedded;
-        try
-        {
-            embedded = HybridPdf.Extract(pdf);
-        }
-        catch (HybridPdfException exception)
-        {
-            return FormatFailure($"The PDF cannot be read: {exception.Message}", null, null);
-        }
-
-        if (embedded is null)
-        {
-            return FormatFailure(
-                "The PDF has no invoice attachment (factur-x.xml, zugferd-invoice.xml, ZUGFeRD-invoice.xml or xrechnung.xml).",
-                null,
-                null);
-        }
-
-        return Validate(embedded.Xml.ToArray()) with { AttachmentName = embedded.FileName };
-    }
-
-    /// <summary>Validates the invoice embedded in a hybrid PDF read from a stream.</summary>
-    /// <param name="pdf">The stream; read to its end.</param>
-    /// <returns>The report of the embedded XML.</returns>
-    public InvoiceValidationReport ValidatePdf(Stream pdf) => ValidatePdf(ReadAll(pdf));
 
     /// <summary>The severity the KoSIT report stylesheet gives a Schematron finding, before custom levels.</summary>
     /// <param name="flag">The rule's <c>flag</c>.</param>

@@ -4,17 +4,34 @@ import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+# These depend on PdfPig and take their prerelease suffix from PdfVersionSuffix in Directory.Build.props.
+PDF_PACKAGES = ('Raitung.Pdf', 'Raitung.Validation.Pdf')
+PACKAGES = ('Raitung', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
+
+
+def expected_versions(props):
+    """The version each package must have: the shared prefix with the suffix of its group."""
+    shared = props.find('./PropertyGroup[VersionPrefix]')
+    versions = {}
+    for package in PACKAGES:
+        suffix = shared.findtext('PdfVersionSuffix' if package in PDF_PACKAGES else 'VersionSuffix')
+        versions[package] = shared.findtext('VersionPrefix') + ('-' + suffix if suffix else '')
+    return versions
+
+
+def is_prerelease(version):
+    """Whether a version, or any bound of a version range like [1.0.0-alpha.1] or [1.0.0, 2.0.0-beta), is a prerelease."""
+    return any('-' in bound for bound in version.strip('[]()').split(','))
+
 
 def verify(folder):
     root = Path(__file__).resolve().parents[1]
     props = ET.parse(root / 'Directory.Build.props')
-    prerelease = props.findtext('.//VersionSuffix')
-    version = props.findtext('.//VersionPrefix') + ('-' + prerelease if prerelease else '')
+    versions = expected_versions(props)
     repository_url = props.findtext('.//RepositoryUrl')
     project_url = props.findtext('.//PackageProjectUrl')
     assert repository_url and project_url, 'RepositoryUrl and PackageProjectUrl must be set in Directory.Build.props'
-    for suffix in ('', '.Ubl', '.Pdf', '.Schematron', '.Validation'):
-        package = 'Raitung' + suffix
+    for package, version in versions.items():
         with ZipFile(folder / f'{package}.{version}.nupkg') as archive:
             metadata = ET.fromstring(archive.read(package + '.nuspec')).find('{*}metadata')
             license_tag = metadata.find('{*}license')
@@ -29,8 +46,12 @@ def verify(folder):
             assert archive.read('NOTICE') == (root / 'NOTICE').read_bytes(), package
             assert archive.read(metadata.findtext('{*}readme')) == (root / 'README.md').read_bytes(), package
             for dependency in metadata.findall('.//{*}dependency'):
-                if dependency.get('id').startswith('Raitung'):
-                    assert dependency.get('version') == version, (package, dependency.attrib)
+                name = dependency.get('id')
+                if name.startswith('Raitung'):
+                    # A Raitung dependency carries the version of the package it names, not of the depending one.
+                    assert dependency.get('version') == versions[name], (package, dependency.attrib)
+                # nuget.org refuses a stable package with a prerelease dependency.
+                assert is_prerelease(version) or not is_prerelease(dependency.get('version')), (package, dependency.attrib)
         with ZipFile(folder / f'{package}.{version}.snupkg') as symbols:
             assert f'lib/net10.0/{package}.pdb' in symbols.namelist(), package
         print(f'Verified {package} {version}')

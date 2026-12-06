@@ -1,5 +1,8 @@
-# Publishes the five packages to nuget.org when a tag like v1.0.0-alpha.1 is pushed, after the CI workflow has
+# Publishes the six packages to nuget.org when a tag like v1.0.0-alpha.1 is pushed, after the CI workflow has
 # passed on Linux and Windows for that tag. The packages are the ones CI packed on Linux.
+# The tag names the version of the core packages (the version of src/Raitung). Raitung.Pdf and
+# Raitung.Validation.Pdf may carry their own prerelease suffix (PdfVersionSuffix in Directory.Build.props), so a
+# tag like v1.0.0 can publish them as 1.0.0-alpha.1.
 # Uses nuget.org Trusted Publishing: no API key is stored. Setup (once):
 #   - nuget.org: username menu > Trusted Publishing > policy for owner dariuszparys, repository raitung,
 #     workflow file release.yml, environment release
@@ -25,6 +28,7 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The core version only: the PDF packages may differ from it by their prerelease suffix.
       - name: Check that the tag matches the version
         run: |
           version=$(dotnet msbuild src/Raitung/Raitung.csproj -getProperty:Version)
