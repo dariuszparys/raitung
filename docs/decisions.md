@@ -144,6 +144,13 @@ marked "(user)"; everything else was decided while planning or implementing a mi
 - **All five packages share the prerelease version in `Directory.Build.props`.** The PDF package depends on a PdfPig nightly.
 - **QuestPDF and PdfPig's own writer are test tooling only**: they generate the difficult carriers. QuestPDF is
   proprietary (Community licence) and never a library dependency; PDFsharp is not used at all.
+- **PdfPig is referenced with an exact version range, `[0.1.17-alpha-202611292238-b740a]`** (decided after the first
+  prerelease). `Directory.Packages.props` holds the range, so the packed `Raitung.Pdf` declares it too and a
+  consumer's restore cannot pick another PdfPig. PdfPig's README says that below 1.0.0 minor versions change the
+  public API without warning, and the hybrid writer depends on its parser and token writer, so every PdfPig change
+  is a deliberate, tested step: Dependabot proposes it as a pull request of its own, the conformance job in CI
+  checks it with veraPDF and Mustang, and `eng/test_packages.py` checks the packed range. The cost: consumers get a
+  PdfPig fix only through a Raitung release. (user)
 - **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add
   3 KB to every hybrid without a benefit for validation. Listed in THIRD-PARTY-NOTICES.
 

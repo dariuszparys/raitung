@@ -297,7 +297,7 @@ To run the conformance gate for hybrid PDFs: every hybrid invoice made from the 
 carriers (Factur-X and XRechnung in CII, and the AOT sample's, if published) must pass veraPDF
 (PDF/A-3b) and Mustang, and
 every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
-the first run.
+the first run. CI runs the gate on every pull request and before every release.
 
 ```bash
 just conformance
