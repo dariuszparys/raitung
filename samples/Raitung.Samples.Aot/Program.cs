@@ -11,7 +11,8 @@ using UglyToad.PdfPig.Writer;
 
 // Usage: Raitung.Samples.Aot [invoice.xml] [hybrid.pdf] [carrier.pdf]
 // Writes the invoice as CII XML and, when a PDF path is given, as a PDF/A-3b hybrid invoice: embedded into the carrier
-// PDF if one is given, otherwise into a generated one, and extracted again. Writes the same invoice as an XRechnung in
+// PDF if one is given, otherwise into a generated one, extracted again, and its visible text compared with the XML
+// (the result is printed, not part of the exit code). Writes the same invoice as an XRechnung in
 // UBL next to the XML (invoice-xrechnung-ubl.xml); with RAITUNG_CEN_RULES set to the directory of the CEN rules
 // (EUPL-1.2, not bundled) the XRechnung must be valid, without them the CEN part cannot be checked.
 var path = args.Length > 0 ? args[0] : "invoice.xml";
@@ -150,6 +151,15 @@ if (pdfPath is not null)
     var hybridValidation = validator.ValidatePdf(hybrid);
     Console.WriteLine($"hybrid validation ({hybridValidation.AttachmentName}): {hybridValidation}");
     hybridOk &= hybridValidation.IsValid;
+
+    // The generated carrier draws no text, so the check reports NotCheckable (NoText); a carrier from a report engine
+    // is compared field by field. The result does not decide the exit code.
+    var consistency = HybridPdf.CheckConsistency(hybrid);
+    Console.WriteLine($"consistency check: {consistency.Status}{(consistency.NotCheckableReason is { } reason ? $" ({reason})" : string.Empty)}, {consistency.Findings.Count} findings");
+    foreach (var notice in consistency.Notices)
+    {
+        Console.WriteLine($"  {notice}");
+    }
 }
 
 // A warning-free sample: findings of any severity but information fail the run.
