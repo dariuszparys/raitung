@@ -378,11 +378,12 @@ The Schematron engine and the validation package are tested against the referenc
 implementations: Saxon-HE 12.8 in the KoSIT validator 1.6.3 (the CEN, FeRD and XRechnung rules)
 and the KoSIT validator's own verdicts. Their results are checked in as expectations under
 `tests/oracle/expected/`, so the tests need neither Docker nor Java. Some inputs are not checked
-in: the CEN rules and examples (EUPL-1.2) and the XRechnung test suite. Without them the tests that
+in: the CEN rules and examples (EUPL-1.2), the XRechnung test suite and the hybrid PDF samples of
+ZUGFeRD/corpus. Without them the tests that
 need them are skipped with a message saying what to fetch:
 
 ```bash
-just fetch-test-inputs    # CEN rules 1.3.16, XRechnung test suite, fetched corpora (into .tools/)
+just fetch-test-inputs    # CEN rules 1.3.16, XRechnung test suite, hybrid PDF samples, fetched corpora (into .tools/)
 just test
 ```
 

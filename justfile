@@ -34,9 +34,14 @@ pack:
 fetch-cen-rules:
     sh eng/fetch-cen-rules.sh
 
-# Download the test inputs that are not checked in (CEN rules, XRechnung test suite) and build the fetched corpora
+# Download the test inputs that are not checked in (CEN rules, XRechnung test suite, hybrid PDF samples) and build the fetched corpora
 fetch-test-inputs:
     sh eng/fetch-test-inputs.sh
+
+# Rewrite tests/Raitung.Pdf.Tests/Expected/hybrid-samples.tsv after an intended change of the PDF consistency check
+# (needs the hybrid samples from just fetch-test-inputs)
+update-hybrid-samples:
+    RAITUNG_UPDATE_HYBRID_SAMPLES=1 dotnet run --project tests/Raitung.Pdf.Tests -- -class Raitung.Pdf.Tests.HybridSampleCorpusTests
 
 # Download the oracle tools (KoSIT validator and configuration, Mustang, XRechnung Schematron) into .tools/oracle
 fetch-oracles:

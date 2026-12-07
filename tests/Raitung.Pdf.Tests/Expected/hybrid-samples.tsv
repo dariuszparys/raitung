@@ -1,0 +1,118 @@
+# Expected HybridPdf.CheckConsistency results for .tools/corpora/hybrid-samples/ (104 PDFs): status, not-checkable
+# reason and finding IDs. After an intended change, rewrite the rows with just update-hybrid-samples (these comment
+# lines are kept) and check the diff.
+# Source: ZUGFeRD/corpus at 02d4b5684738cb2d9faac2cec6599dc0e86c16d5, the PDFs of XML-Rechnung/FX and ZUGFeRDv2/correct
+# listed in eng/hybrid-samples.sha256 (repository licence Apache-2.0; the FeRD samples carry FeRD's usage terms).
+# The files that are not Consistent were checked by hand; none is a false positive:
+# - MustangGnuaccountingBeispielRE-20201121_508_withBOM.pdf: the XML is invoice RE-20201121/508, the page shows
+#   RE-20190610/507.
+# - sample_inofficial_20190125_atgp_factur-x_v_1_0.pdf: a French Factur-X XML (FA-2017-0010) in a German sample PDF
+#   (RE-20190121/507).
+# - zugferd_2p1_BASIC-WL_Einfach.pdf: the page prints DE instead of FR before the buyer VAT identifier and the IBAN.
+# - zugferd_2p0_EN16931_1_Teilrechnung.pdf, _Rabatte.pdf, _Rechnungskorrektur.pdf: the XML has a price allowance
+#   without the ChargeIndicator the XSD requires, so CiiReader rejects it.
+# file	status	reason	finding_ids
+Avoir_FR_type381_BASIC.pdf	Consistent		
+EN16931_1_Teilrechnung.pdf	Consistent		
+EN16931_2_Teilrechnung.pdf	Consistent		
+EN16931_AbweichenderZahlungsempf.pdf	Consistent		
+EN16931_Betriebskostenabrechnung.pdf	Consistent		
+EN16931_Einfach.pdf	Consistent		
+EN16931_Einfach_DueDate.pdf	Consistent		
+EN16931_Einfach_negativePaymentDue.pdf	Consistent		
+EN16931_Elektron.pdf	Consistent		
+EN16931_ElektronischeAdresse.pdf	Consistent		
+EN16931_Gutschrift.pdf	Consistent		
+EN16931_Haftpflichtversicherung_Versicherungssteuer.pdf	Consistent		
+EN16931_Innergemeinschaftliche_Lieferungen.pdf	Consistent		
+EN16931_Kraftfahrversicherung_Bruttopreise.pdf	Consistent		
+EN16931_Miete.pdf	Consistent		
+EN16931_OEPNV.pdf	Consistent		
+EN16931_Physiotherapeut.pdf	Consistent		
+EN16931_Rabatte.pdf	Consistent		
+EN16931_RechnungsUebertragung.pdf	Consistent		
+EN16931_Rechnungskorrektur.pdf	Consistent		
+EN16931_Reisekostenabrechnung.pdf	Consistent		
+EN16931_SEPA_Prenotification.pdf	Consistent		
+EN16931_Sachversicherung_berechneter_Steuersatz.pdf	Consistent		
+Facture_DOM_BASICWL.pdf	Consistent		
+Facture_DOM_MINIMUM.pdf	Consistent		
+Facture_FR_BASICWL.pdf	Consistent		
+Facture_FR_MINIMUM.pdf	Consistent		
+Facture_UE_BASICWL.pdf	Consistent		
+Facture_UE_MINIMUM.pdf	Consistent		
+MustangGnuaccountingBeispielRE-20190610_507.pdf	Consistent		PDF-BT-48-NOTFOUND
+MustangGnuaccountingBeispielRE-20201121_508.pdf	Consistent		
+MustangGnuaccountingBeispielRE-20201121_508_withBOM.pdf	Inconsistent		PDF-BT-1-NOTFOUND,PDF-BT-2-NOTFOUND,PDF-BT-9-NOTFOUND
+XRECHNUNG_Betriebskostenabrechnung.pdf	Consistent		
+XRECHNUNG_Einfach.pdf	Consistent		
+XRECHNUNG_Elektron.pdf	Consistent		
+XRECHNUNG_Reisekostenabrechnung.pdf	Consistent		
+sample_inofficial_20190125_atgp_factur-x_v_1_0.pdf	Inconsistent		PDF-BT-1-NOTFOUND,PDF-BT-2-NOTFOUND,PDF-BT-9-NOTFOUND,PDF-BT-31-NOTFOUND,PDF-BT-48-NOTFOUND,PDF-BT-84-MISMATCH,PDF-BT-109-NOTFOUND,PDF-BT-110-NOTFOUND,PDF-BT-112-NOTFOUND,PDF-BT-115-NOTFOUND
+zugferd_2p0_BASIC_Einfach.pdf	Consistent		
+zugferd_2p0_BASIC_Rechnungskorrektur.pdf	Consistent		
+zugferd_2p0_BASIC_Taxifahrt.pdf	Consistent		
+zugferd_2p0_EN16931_1_Teilrechnung.pdf	NotCheckable	InvoiceNotReadable	
+zugferd_2p0_EN16931_2_Teilrechnung.pdf	Consistent		
+zugferd_2p0_EN16931_AbweichenderZahlungsempf.pdf	Consistent		
+zugferd_2p0_EN16931_Betriebskostenabrechnung.pdf	Consistent		
+zugferd_2p0_EN16931_Einfach.pdf	Consistent		
+zugferd_2p0_EN16931_Elektron.pdf	Consistent		
+zugferd_2p0_EN16931_ElektronischeAdresse.pdf	Consistent		
+zugferd_2p0_EN16931_Gutschrift.pdf	Consistent		
+zugferd_2p0_EN16931_Haftpflichtversicherung_Versicherungssteuer.pdf	Consistent		
+zugferd_2p0_EN16931_Innergemeinschaftliche_Lieferungen.pdf	Consistent		
+zugferd_2p0_EN16931_Kraftfahrversicherung_Bruttopreise.pdf	Consistent		
+zugferd_2p0_EN16931_Miete.pdf	Consistent		
+zugferd_2p0_EN16931_OEPNV.pdf	Consistent		
+zugferd_2p0_EN16931_Physiotherapeut.pdf	Consistent		
+zugferd_2p0_EN16931_Rabatte.pdf	NotCheckable	InvoiceNotReadable	
+zugferd_2p0_EN16931_RechnungsUebertragung.pdf	Consistent		
+zugferd_2p0_EN16931_Rechnungskorrektur.pdf	NotCheckable	InvoiceNotReadable	
+zugferd_2p0_EN16931_Reisekostenabrechnung.pdf	Consistent		
+zugferd_2p0_EN16931_SEPA_Prenotification.pdf	Consistent		
+zugferd_2p0_EN16931_Sachversicherung_berechneter_Steuersatz.pdf	Consistent		
+zugferd_2p0_EXTENDED_Fremdwaehrung.pdf	Consistent		
+zugferd_2p0_EXTENDED_InnergemeinschLieferungMehrereBestellungen.pdf	Consistent		
+zugferd_2p0_EXTENDED_Kostenrechnung.pdf	Consistent		
+zugferd_2p0_EXTENDED_Rechnungskorrektur.pdf	Consistent		
+zugferd_2p0_EXTENDED_Warenrechnung.pdf	Consistent		
+zugferd_2p0_MINIMUM.pdf	Consistent		
+zugferd_2p1_BASIC-WL_Buchungshilfe.pdf	Consistent		
+zugferd_2p1_BASIC-WL_Einfach.pdf	Inconsistent		PDF-BT-48-NOTFOUND,PDF-BT-84-NOTFOUND
+zugferd_2p1_BASIC_Einfach.pdf	Consistent		
+zugferd_2p1_BASIC_Rechnungskorrektur.pdf	Consistent		
+zugferd_2p1_BASIC_Taxifahrt.pdf	Consistent		
+zugferd_2p1_EN16931_1_Teilrechnung.pdf	Consistent		
+zugferd_2p1_EN16931_2_Teilrechnung.pdf	Consistent		
+zugferd_2p1_EN16931_AbweichenderZahlungsempf.pdf	Consistent		
+zugferd_2p1_EN16931_Betriebskostenabrechnung.pdf	Consistent		
+zugferd_2p1_EN16931_Betriebskostenabrechnung_XRechnung_embedded.pdf	Consistent		
+zugferd_2p1_EN16931_Einfach.pdf	Consistent		
+zugferd_2p1_EN16931_Einfach_DueDate.pdf	Consistent		
+zugferd_2p1_EN16931_Einfach_negativePaymentDue.pdf	Consistent		
+zugferd_2p1_EN16931_Elektron.pdf	Consistent		
+zugferd_2p1_EN16931_Elektron_XRechnung.pdf	Consistent		
+zugferd_2p1_EN16931_Elektron_embedded.pdf	Consistent		
+zugferd_2p1_EN16931_ElektronischeAdresse.pdf	Consistent		
+zugferd_2p1_EN16931_Gutschrift.pdf	Consistent		
+zugferd_2p1_EN16931_Haftpflichtversicherung_Versicherungssteuer.pdf	Consistent		
+zugferd_2p1_EN16931_Innergemeinschaftliche_Lieferungen.pdf	Consistent		
+zugferd_2p1_EN16931_Kraftfahrversicherung_Bruttopreise.pdf	Consistent		
+zugferd_2p1_EN16931_Miete.pdf	Consistent		
+zugferd_2p1_EN16931_OEPNV.pdf	Consistent		
+zugferd_2p1_EN16931_Physiotherapeut.pdf	Consistent		
+zugferd_2p1_EN16931_Rabatte.pdf	Consistent		
+zugferd_2p1_EN16931_RechnungsUebertragung.pdf	Consistent		
+zugferd_2p1_EN16931_Rechnungskorrektur.pdf	Consistent		
+zugferd_2p1_EN16931_Reisekostenabrechnung.pdf	Consistent		
+zugferd_2p1_EN16931_Reisekostenabrechnung_XRechnung_embedded.pdf	Consistent		
+zugferd_2p1_EN16931_SEPA_Prenotification.pdf	Consistent		
+zugferd_2p1_EN16931_Sachversicherung_berechneter_Steuersatz.pdf	Consistent		
+zugferd_2p1_EXTENDED_Fremdwaehrung.pdf	Consistent		
+zugferd_2p1_EXTENDED_InnergemeinschLieferungMehrereBestellungen.pdf	Consistent		
+zugferd_2p1_EXTENDED_Kostenrechnung.pdf	Consistent		
+zugferd_2p1_EXTENDED_Rechnungskorrektur.pdf	Consistent		
+zugferd_2p1_EXTENDED_Warenrechnung.pdf	Consistent		
+zugferd_2p1_MINIMUM_Buchungshilfe.pdf	Consistent		
+zugferd_2p1_MINIMUM_Rechnung.pdf	Consistent		

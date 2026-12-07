@@ -631,6 +631,17 @@ questions of its implementation plan (issue #13).
   compares what a person sees; reading an OCR layer would report its recognition errors as mismatches. (D4, user)
 - **Findings are identified as `PDF-<term>-NOTFOUND` or `PDF-<term>-MISMATCH`, for example `PDF-BT-84-MISMATCH`.**
   The identifier says the field and the outcome without a lookup table. (D5, user)
+- **`ZUGFeRD/corpus` (pinned to commit `02d4b568`, the 104 PDFs of `XML-Rechnung/FX/` and `ZUGFeRDv2/correct/`) is
+  the public hybrid sample corpus for false-positive measurement.** `eng/fetch-test-inputs.sh` copies only those PDFs
+  into `.tools/corpora/hybrid-samples/`, so unrelated PEPPOL XMLs and `fail/`, `ZUGFeRDv1/` and `unstructured/` files
+  stay out of `.tools/`. The repository's licence is Apache-2.0, but the FeRD samples carry FeRD's own usage terms, so
+  none of the PDFs is committed. Each PDF's status, not-checkable reason and finding IDs are committed in
+  `tests/Raitung.Pdf.Tests/Expected/hybrid-samples.tsv` (rewritten by `just update-hybrid-samples`), so a rule change
+  that adds or drops a finding shows up, not only a changed status. (D6, user)
+- **The hybrid samples are pinned by the SHA-256 of every PDF (`eng/hybrid-samples.sha256`), not of the archive.**
+  GitHub keeps the file contents of a commit archive, but may change its bytes (with six months' notice); a pinned
+  archive hash would then break every CI run. The fetched folder records the manifest's hash, so a changed selection
+  is fetched again.
 - **Whole amounts are also found as `1.190,-` and `1.190,–`; a bare `1190` is not.** A bare number also matches
   post codes and quantities. (D7, user)
 - **The text is not checkable with fewer than 20 visible letters (`PageTextReader.MinimumVisibleLetters`), or when
