@@ -14,8 +14,6 @@
 - [ ] I didn't use AI tools for this change.
 - [ ] I used AI tools: <!-- which tools, and for what (code, tests, docs, review) -->
 
-- [ ] I have read every line of this change, I understand it, and I can explain it in review.
-
 ## Data
 
 - [ ] The change contains no real invoices, personal data, or CEN EN 16931 rule or example files.
