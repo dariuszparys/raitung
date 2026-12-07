@@ -10,7 +10,47 @@ public sealed class ReadmeExampleTests
     [Fact]
     public void Readme_hybrid_example_round_trips()
     {
-        var invoice = InvoiceCalculator.Calculate(new Invoice
+        var invoice = ReadmeInvoice();
+
+        byte[] carrier = CarrierFactory.Simple();                   // File.ReadAllBytes("invoice.pdf") in the README
+        byte[] hybrid = HybridPdf.Create(carrier, invoice);
+
+        EmbeddedInvoice? embedded = HybridPdf.Extract(hybrid);
+        Invoice fromPdf = embedded!.ReadInvoice();
+
+        Assert.Equal("factur-x.xml", embedded.FileName);
+        Assert.Equal(invoice, fromPdf);
+    }
+
+    [Fact]
+    public void Readme_consistency_example_reports_the_findings()
+    {
+        byte[] hybrid = HybridPdf.Create(CarrierFactory.Simple(), ReadmeInvoice());
+        var lines = new List<string>();
+
+        PdfConsistencyReport report = HybridPdf.CheckConsistency(hybrid);
+        if (!report.IsConsistent)
+        {
+            lines.Add($"{report.Status} {report.NotCheckableReason}");  // Console.WriteLine in the README
+            foreach (PdfConsistencyCheck finding in report.Findings)
+            {
+                lines.Add($"{finding.Id} ({finding.Severity}): {finding.Message}");
+            }
+        }
+
+        // The carrier prints RE-2026-1000, DE123456789 and 1.140,00, but not the dates, the VAT total or the gross total.
+        Assert.Equal(
+            [
+                "Inconsistent ",
+                "PDF-BT-2-NOTFOUND (Information): BT-2: the PDF does not show the issue date 2026-12-03 of the invoice XML.",
+                "PDF-BT-9-NOTFOUND (Information): BT-9: the PDF does not show the payment due date 2027-01-02 of the invoice XML.",
+                "PDF-BT-110-NOTFOUND (Information): BT-110: the PDF does not show the VAT total 216.60 of the invoice XML.",
+                "PDF-BT-112-NOTFOUND (Warning): BT-112: the PDF does not show the total with VAT 1356.60 of the invoice XML.",
+            ],
+            lines);
+    }
+
+    private static Invoice ReadmeInvoice() => InvoiceCalculator.Calculate(new Invoice
         {
             Number = "RE-2026-1000",
             IssueDate = new DateOnly(2026, 12, 3),
@@ -41,14 +81,4 @@ public sealed class ReadmeExampleTests
                 },
             ],
         });
-
-        byte[] carrier = CarrierFactory.Simple();                   // File.ReadAllBytes("invoice.pdf") in the README
-        byte[] hybrid = HybridPdf.Create(carrier, invoice);
-
-        EmbeddedInvoice? embedded = HybridPdf.Extract(hybrid);
-        Invoice fromPdf = embedded!.ReadInvoice();
-
-        Assert.Equal("factur-x.xml", embedded.FileName);
-        Assert.Equal(invoice, fromPdf);
-    }
 }

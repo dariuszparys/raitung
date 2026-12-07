@@ -1,0 +1,30 @@
+namespace Raitung.Pdf;
+
+/// <summary>
+/// Why a PDF could not be compared with its invoice. When several apply, one is reported, in this order: the invoice
+/// reasons (<see cref="NoInvoice"/>, <see cref="InvoiceNotReadable"/>), then <see cref="PageNotReadable"/>,
+/// <see cref="NoText"/> and <see cref="UnreliableText"/>.
+/// </summary>
+public enum PdfConsistencyNotCheckableReason
+{
+    /// <summary>The PDF has no invoice attachment.</summary>
+    NoInvoice,
+
+    /// <summary>The attachment is not a CII invoice, or <see cref="Raitung.Cii.CiiReader"/> cannot read it.</summary>
+    InvoiceNotReadable,
+
+    /// <summary>
+    /// The PDF has too little visible text (fewer than 20 letters), or a warning-tier value was not found while a page
+    /// shows images and no text, such as a scanned page, on which the value may stand.
+    /// </summary>
+    NoText,
+
+    /// <summary>
+    /// More than 10 % of the visible letters cannot be trusted, as with fonts that have no Unicode mapping: their
+    /// characters are glyph codes, not the letters a person sees.
+    /// </summary>
+    UnreliableText,
+
+    /// <summary>The content of a page could not be read.</summary>
+    PageNotReadable,
+}

@@ -20,6 +20,10 @@ namespace Raitung.Pdf;
 /// breaks PDF/A-3b in ways an update cannot fix (see <see cref="Check(byte[])"/>). The output is deterministic: with
 /// <see cref="HybridPdfOptions.Timestamp"/> set, the same input gives the same bytes.
 /// </para>
+/// <para>
+/// <see cref="CheckConsistency(byte[])"/> compares the visible text of a hybrid invoice with its embedded XML and
+/// reports values that are missing or different.
+/// </para>
 /// </remarks>
 public static class HybridPdf
 {
@@ -105,6 +109,67 @@ public static class HybridPdf
     {
         ArgumentNullException.ThrowIfNull(pdf);
         using var opened = Carrier.Open(pdf);
+        return Extract(opened);
+    }
+
+    /// <summary>Finds the invoice XML of a hybrid PDF read from a stream.</summary>
+    /// <param name="pdf">The PDF; read to its end.</param>
+    /// <returns>The invoice, or <see langword="null"/> when the PDF has no invoice attachment.</returns>
+    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
+    public static EmbeddedInvoice? Extract(Stream pdf) => Extract(ReadAll(pdf));
+
+    /// <summary>Compares the visible text of a hybrid PDF with its embedded invoice.</summary>
+    /// <param name="pdf">The PDF.</param>
+    /// <returns>The report: consistent, inconsistent with the findings, or not checkable with the reason.</returns>
+    /// <remarks>
+    /// <para>
+    /// The invoice is read from the CII attachment with <see cref="CiiReader"/>, and these fields are searched in the
+    /// visible text of every page: the invoice number (BT-1), the issue and due dates (BT-2, BT-9), the seller's and
+    /// the buyer's VAT identifiers (BT-31, BT-48), the IBANs of the credit transfers (BT-84) and the totals (BT-109,
+    /// BT-110, BT-112, BT-115). Each value is searched in the forms it is commonly printed in, such as
+    /// <c>1.190,00</c>, <c>1,190.00</c>, <c>03.12.2026</c>, <c>3 December 2026</c> and an IBAN in groups of four. The
+    /// invoice number, the seller's VAT identifier, the IBAN and, in an invoice in EUR, the total with VAT are warnings:
+    /// when one is not found, or the PDF shows another IBAN or VAT identifier, the status is
+    /// <see cref="PdfConsistencyStatus.Inconsistent"/>. The other fields are information.
+    /// </para>
+    /// <para>
+    /// <see cref="PdfConsistencyStatus.Consistent"/> means that no warning-tier value is missing. It is not proof that
+    /// the PDF and the XML are equal. The check has these limits:
+    /// </para>
+    /// <list type="bullet">
+    /// <item><description>Scans, text converted to outlines, and fonts without a Unicode mapping are not checkable.
+    /// When a warning-tier value is missing and a page shows images without text, the report is not checkable, because
+    /// the value may stand on that page. A page without text and without images (blank, or with content that cannot be
+    /// read) is compared like any other page.</description></item>
+    /// <item><description>Text that is present but not readable by a person is still read: white text on white, text
+    /// hidden behind an image, very small text. Text that is not drawn (rendering mode 3, as in the text layer of a
+    /// scan) is ignored.</description></item>
+    /// <item><description>Values that wrap across lines, rotated text (also all text on a page turned by
+    /// <c>/Rotate</c>), and amounts without decimals other than <c>1.190,-</c> are not found.</description></item>
+    /// <item><description>A value is searched anywhere in the text, not next to its label: a total of 119,00 is
+    /// found if any other field prints 119,00.</description></item>
+    /// <item><description>Only CII attachments are compared; a UBL attachment is not checkable.</description></item>
+    /// </list>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="pdf"/> is <see langword="null"/>.</exception>
+    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
+    public static PdfConsistencyReport CheckConsistency(byte[] pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        using var opened = Carrier.Open(pdf);
+        return ConsistencyCheck.Run(Extract(opened), () => PageTextReader.Read(opened));
+    }
+
+    /// <summary>Compares the visible text of a hybrid PDF read from a stream with its embedded invoice.</summary>
+    /// <param name="pdf">The PDF; read to its end.</param>
+    /// <returns>The report, as <see cref="CheckConsistency(byte[])"/> gives it.</returns>
+    /// <remarks>See <see cref="CheckConsistency(byte[])"/> for what is compared and the limits.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="pdf"/> is <see langword="null"/>.</exception>
+    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
+    public static PdfConsistencyReport CheckConsistency(Stream pdf) => CheckConsistency(ReadAll(pdf));
+
+    private static EmbeddedInvoice? Extract(Carrier opened)
+    {
         var objects = opened.Objects;
 
         FileEntry? best = null;
@@ -138,12 +203,6 @@ public static class HybridPdf
             IsAssociatedFile = best.IsAssociated,
         };
     }
-
-    /// <summary>Finds the invoice XML of a hybrid PDF read from a stream.</summary>
-    /// <param name="pdf">The PDF; read to its end.</param>
-    /// <returns>The invoice, or <see langword="null"/> when the PDF has no invoice attachment.</returns>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static EmbeddedInvoice? Extract(Stream pdf) => Extract(ReadAll(pdf));
 
     /// <summary>Creates the hybrid invoice, optionally without the pre-flight check (for tests that probe the validators).</summary>
     internal static byte[] CreateCore(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options, bool checkCarrier)

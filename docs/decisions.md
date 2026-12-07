@@ -608,3 +608,60 @@ thresholds and the rule for image-only pages are recorded with the check itself.
 - **The crop box test uses the page as displayed: from (0, 0) to `Page.Width` × `Page.Height`.** PdfPig places
   letters relative to the crop box's lower-left corner after the page's rotation, while `Page.CropBox` is in the
   unrotated space of the page. For the same reason, text that `/Rotate` turns away from horizontal is not visible.
+
+### PDF consistency check: the check
+
+These record the decisions of the technical spec of issue #10 that the check implements, and the answers to the open
+questions of its implementation plan (issue #13).
+
+- **The check lives in `Raitung.Pdf` as `HybridPdf.CheckConsistency`, with its own report types
+  (`PdfConsistencyReport`, `PdfConsistencyCheck` and three enums), not in `InvoiceValidationReport`.** It needs
+  PdfPig and the invoice model, not the validator; `Raitung.Validation` stays untouched, so its verdicts cannot change
+  and it stays releasable as stable. (D1, user)
+- **There is no combined call on the validator in this version.** A caller runs `validator.ValidatePdf(pdf)` and
+  `HybridPdf.CheckConsistency(pdf)`; a host combines the two results. (D2, user)
+- **The invoice number (BT-1), the seller VAT identifier (BT-31), the IBAN (BT-84) and the total with VAT (BT-112)
+  are warnings; the dates (BT-2, BT-9), the buyer VAT identifier (BT-48) and the other totals (BT-109, BT-110,
+  BT-115) are information. BT-112 is a warning only when the currency (BT-5) is EUR.** These are the values a
+  reader acts on; dates and partial totals are printed in too many ways, and amounts in other currencies in too many
+  formats, to warn without measuring the false-positive rate first (Task 5). (D3, user)
+- **Invisible text (rendering mode 3 or 7) is ignored, so a scan with a text layer is not checkable.** The check
+  compares what a person sees; reading an OCR layer would report its recognition errors as mismatches. (D4, user)
+- **Findings are identified as `PDF-<term>-NOTFOUND` or `PDF-<term>-MISMATCH`, for example `PDF-BT-84-MISMATCH`.**
+  The identifier says the field and the outcome without a lookup table. (D5, user)
+- **Whole amounts are also found as `1.190,-` and `1.190,–`; a bare `1190` is not.** A bare number also matches
+  post codes and quantities. (D7, user)
+- **The text is not checkable with fewer than 20 visible letters (`PageTextReader.MinimumVisibleLetters`), or when
+  more than 10 % of them are unreliable (`PageTextReader.UnreliableLetterPercent`).** Twenty letters are less than
+  any invoice prints, so fewer means the text is not there (a scan, outlines); without a Unicode mapping a large share
+  of the letters comes out as control characters, while a correct PDF has none. Both are named constants with tests;
+  the margin of the 10 % rule is recorded under "PDF consistency check: page text". (user)
+- **When a warning-tier check is not `Found`, `Mismatch` included, and the document has a page with an image and no
+  visible letter, the report is `NotCheckable` with `NoText`; the checks are kept.** The value may stand on the page
+  that cannot be read, so the check cannot claim it is missing. A mismatch counts too, as the spec says. (user)
+- **A page with neither visible letters nor images does not count as image-only.** PdfPig reads a damaged page as an
+  empty one, but a blank page, text converted to outlines, all-invisible text and a page turned by `/Rotate` look the
+  same, and the reader cannot tell them apart. They are compared like any other page, so a value printed only there
+  is reported as not found; this is a documented limit. (user)
+- **When several reasons apply, the invoice reasons come first: `NoInvoice`, `InvoiceNotReadable`, then
+  `PageNotReadable`, `NoText`, `UnreliableText` (in the order of "page text"), then the image-only rule.** Without
+  an invoice the PDF is not a hybrid invoice, whatever its text; the text is then not read at all. (user)
+- **BT-84 is one check over all IBANs of the credit transfers; its `XmlValue` lists them, separated by `", "`.** One
+  check per field keeps the report's order; with one IBAN, the usual case, it is the IBAN itself. (user)
+- **When the comparison ran and the document has image-only pages, a notice names them, whatever the status.** A
+  `Consistent` report would otherwise hide that part of the PDF was not compared. Under the image-only rule the one
+  notice gives both the reason and the pages. (user)
+- **The own values that never make a mismatch are BT-31, BT-48 and BT-63 for the seller VAT identifier, and every
+  credit transfer IBAN and the debited account (BT-91) for the IBAN.** These are printed on invoices next to the
+  seller's own values without being a disagreement.
+- **`XmlValue` is the value as the model holds it, formatted with the invariant culture: strings unchanged, dates as
+  `yyyy-MM-dd`, amounts with the model's own decimals (`1190.00`, `119`).** It shows what the XML says, not one of
+  the print forms. A string that is empty or white space counts as absent, and its field is not listed: it cannot be
+  printed.
+- **The check compares the invoice read back from the attachment with `CiiReader`, and opens the PDF once for both
+  the attachment and the text.** It compares the PDF with its own XML; `Extract` keeps its behaviour.
+- **The test PDFs of the check are rendered with QuestPDF from an `Invoice`, in a German and an English style, with
+  every value in its own full-width block and no-break spaces inside values.** The reader joins a baseline across the
+  page, so a neighbouring column could change what a value reads as; the no-break spaces keep QuestPDF from wrapping
+  inside a value. A wrong value is printed by rendering a changed copy of the invoice while the unchanged invoice is
+  embedded.

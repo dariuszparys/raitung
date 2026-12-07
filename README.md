@@ -67,6 +67,9 @@ again:
   JavaScript) and PDFs that already carry an invoice;
 - extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
   `xrechnung.xml`, in any case, in the embedded files or the associated files.
+- a consistency check compares the visible text of a hybrid PDF with its embedded CII invoice
+  (invoice number, dates, VAT identifiers, IBAN and totals) and reports values that are missing
+  or different; it does not read scanned pages.
 
 It is Native AOT-compatible and depends on the core package and PdfPig.
 
@@ -96,7 +99,8 @@ test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bun
 
 `src/Raitung.Validation.Pdf` (a prerelease while its PdfPig dependency is a nightly) adds
 `ValidatePdf` to the validator: it extracts the invoice from a hybrid PDF and validates the XML.
-The PDF/A conformance of the container is not checked. It is Native AOT-compatible and depends on
+The PDF/A conformance of the container is not checked, nor whether the PDF shows what the XML
+says; `HybridPdf.CheckConsistency` in the PDF package compares that. It is Native AOT-compatible and depends on
 the validation package and the PDF package.
 
 Not done yet: the Peppol BIS rules, and writing the terms of the XRechnung extension (documents that
@@ -256,6 +260,51 @@ invoice attachment gives an invalid report with one format finding.
 By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X EN 16931 profile
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
 and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
+
+### Consistency of a hybrid PDF
+
+`ValidatePdf` validates the XML only. Whether the PDF shows the same invoice is a separate check in
+`Raitung.Pdf`; validation verdicts do not change because of it:
+
+```csharp
+PdfConsistencyReport report = HybridPdf.CheckConsistency(hybrid);
+if (!report.IsConsistent)
+{
+    Console.WriteLine($"{report.Status} {report.NotCheckableReason}");
+    foreach (PdfConsistencyCheck finding in report.Findings)
+    {
+        Console.WriteLine($"{finding.Id} ({finding.Severity}): {finding.Message}");
+    }
+}
+```
+
+It reads the CII attachment and searches the visible text of every page for the invoice number
+(BT-1), the issue and due dates (BT-2, BT-9), the seller's and buyer's VAT identifiers (BT-31,
+BT-48), the IBANs (BT-84) and the totals (BT-109, BT-110, BT-112, BT-115), in the forms they are
+commonly printed in (`1.190,00`, `1,190.00`, `03.12.2026`, `3 December 2026`, an IBAN in groups of
+four, a VAT identifier with spaces). The invoice number, the seller's VAT identifier, the IBAN and,
+for invoices in EUR, the total with VAT are warnings; the others are information. The status is
+`Consistent`, `Inconsistent` (a warning-tier value is missing, or the PDF shows another IBAN or
+seller VAT identifier, reported as a `Mismatch` with both values and the page) or `NotCheckable`
+with the reason: no invoice attachment, an attachment that is not readable CII, too little or
+untrustworthy text, or a page that cannot be read. Findings have identifiers such as
+`PDF-BT-112-NOTFOUND` and `PDF-BT-84-MISMATCH`.
+
+`Consistent` means that no warning-tier value is missing; it is not proof that the PDF and the XML
+are equal. The check has these limits:
+
+- Scans, text converted to outlines, and fonts without a Unicode mapping are not checkable. When a
+  warning-tier value is missing and a page shows images without text, the report is not checkable,
+  because the value may stand there. A page with neither text nor images (blank, or with content
+  the parser cannot read) is compared like any other page.
+- Text that is present but not readable by a person is still read: white text on white, text
+  hidden behind an image, very small text. Text that is not drawn (the text layer of a scan) is
+  ignored.
+- Values that wrap across lines, rotated text (also all text on a page turned by `/Rotate`), and
+  amounts without decimals other than `1.190,-` are not found.
+- A value is searched anywhere in the text, not next to its label: a total of 119,00 is found if
+  any other field prints 119,00.
+- Only CII attachments are compared; a UBL attachment is not checkable.
 
 ### CEN rules
 

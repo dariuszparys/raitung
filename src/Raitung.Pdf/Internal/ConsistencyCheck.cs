@@ -1,0 +1,286 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+
+namespace Raitung.Pdf.Internal;
+
+/// <summary>
+/// Compares the visible text of a hybrid PDF with its embedded invoice: which fields are compared, their tier, the
+/// outcomes, the status rule and the sentences of the report. The text comes from <see cref="PageTextReader"/>, the
+/// matching from <see cref="ValueSearch"/>.
+/// </summary>
+internal static class ConsistencyCheck
+{
+    private const string Bt31 = "BT-31";
+    private const string Bt84 = "BT-84";
+
+    /// <summary>
+    /// Checks the invoice attachment, then the text. The invoice reasons come first: without an invoice the PDF is not
+    /// a hybrid invoice, whatever its text, and the text is not read.
+    /// </summary>
+    public static PdfConsistencyReport Run(EmbeddedInvoice? embedded, Func<DocumentText> readText)
+    {
+        ArgumentNullException.ThrowIfNull(readText);
+        if (embedded is null)
+        {
+            return NotCheckable(PdfConsistencyNotCheckableReason.NoInvoice, "The PDF has no invoice attachment.");
+        }
+
+        Invoice invoice;
+        try
+        {
+            invoice = embedded.ReadInvoice();
+        }
+        catch (InvoiceReadException exception)
+        {
+            return NotCheckable(
+                PdfConsistencyNotCheckableReason.InvoiceNotReadable,
+                $"The attachment {embedded.FileName} cannot be read as a CII invoice: {exception.Message}");
+        }
+
+        return Check(invoice, readText());
+    }
+
+    /// <summary>Compares a readable invoice with the text of the document.</summary>
+    public static PdfConsistencyReport Check(Invoice invoice, DocumentText text)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(text);
+
+        switch (text.Readability)
+        {
+            case TextReadability.PageNotReadable:
+                return NotCheckable(
+                    PdfConsistencyNotCheckableReason.PageNotReadable,
+                    $"{Capitalize(PagesPhrase(text.UnreadablePages))} could not be read.");
+            case TextReadability.NoText:
+                return NotCheckable(
+                    PdfConsistencyNotCheckableReason.NoText,
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"The PDF shows {text.VisibleLetters} visible {(text.VisibleLetters == 1 ? "letter" : "letters")}; at least {PageTextReader.MinimumVisibleLetters} are needed for a comparison."));
+            case TextReadability.UnreliableText:
+                return NotCheckable(
+                    PdfConsistencyNotCheckableReason.UnreliableText,
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{text.Pages.Sum(x => x.UnreliableLetters)} of the {text.VisibleLetters} visible letters cannot be trusted, more than {PageTextReader.UnreliableLetterPercent} %; the fonts may have no Unicode mapping."));
+            case TextReadability.Readable:
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(text), text.Readability, "Unknown readability.");
+        }
+
+        var checks = Compare(invoice, text);
+        var missing = checks
+            .Where(x => x.Severity == IssueSeverity.Warning && x.Outcome != PdfConsistencyOutcome.Found)
+            .Select(x => x.Term)
+            .ToList();
+        var imageOnly = text.ImageOnlyPages;
+
+        // The value may stand on a page whose text cannot be read; the comparison has run, so its checks are kept.
+        if (imageOnly.Count > 0 && missing.Count > 0)
+        {
+            return new PdfConsistencyReport
+            {
+                Status = PdfConsistencyStatus.NotCheckable,
+                NotCheckableReason = PdfConsistencyNotCheckableReason.NoText,
+                Checks = checks,
+                Notices =
+                [
+                    $"{Join(missing)} {(missing.Count == 1 ? "was" : "were")} not found, and {PagesPhrase(imageOnly)} {(imageOnly.Count == 1 ? "shows" : "show")} images and no text, where {(missing.Count == 1 ? "it" : "they")} may stand.",
+                ],
+            };
+        }
+
+        return new PdfConsistencyReport
+        {
+            Status = missing.Count > 0 ? PdfConsistencyStatus.Inconsistent : PdfConsistencyStatus.Consistent,
+            Checks = checks,
+            Notices = imageOnly.Count == 0
+                ? []
+                : [$"{Capitalize(PagesPhrase(imageOnly))} {(imageOnly.Count == 1 ? "shows" : "show")} images and no text; {(imageOnly.Count == 1 ? "it was" : "they were")} not compared."],
+        };
+    }
+
+    /// <summary>Compares every field the invoice has, in report order.</summary>
+    internal static ValueList<PdfConsistencyCheck> Compare(Invoice invoice, DocumentText text)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(text);
+
+        var checks = new List<PdfConsistencyCheck>();
+        var totals = invoice.Totals;
+
+        if (HasText(invoice.Number))
+        {
+            checks.Add(Search(text, "BT-1", "Invoice number", "invoice number", IssueSeverity.Warning, invoice.Number,
+                line => ValueSearch.ContainsIdentifier(line, invoice.Number)));
+        }
+
+        checks.Add(SearchDate(text, "BT-2", "Invoice issue date", "issue date", invoice.IssueDate));
+        if (invoice.PaymentDueDate is { } due)
+        {
+            checks.Add(SearchDate(text, "BT-9", "Payment due date", "payment due date", due));
+        }
+
+        var sellerVat = invoice.Seller.VatIdentifier;
+        if (HasText(sellerVat))
+        {
+            string?[] own = [sellerVat, invoice.Buyer.VatIdentifier, invoice.TaxRepresentative?.VatIdentifier];
+            var check = Search(text, Bt31, "Seller VAT identifier", "seller VAT identifier", IssueSeverity.Warning, sellerVat,
+                line => ValueSearch.ContainsVatId(line, sellerVat));
+            checks.Add(check.Outcome == PdfConsistencyOutcome.Found
+                ? check
+                : WithMismatch(check, text, "VAT identifier", line => ValueSearch.VatIdCandidates(line, sellerVat), Compact(own, " .")));
+        }
+
+        var buyerVat = invoice.Buyer.VatIdentifier;
+        if (HasText(buyerVat))
+        {
+            checks.Add(Search(text, "BT-48", "Buyer VAT identifier", "buyer VAT identifier", IssueSeverity.Information, buyerVat,
+                line => ValueSearch.ContainsVatId(line, buyerVat)));
+        }
+
+        var payment = invoice.PaymentInstructions;
+        var ibans = payment?.CreditTransfers.Select(x => x.Iban).Where(HasText).Select(x => x!).ToList() ?? [];
+        if (ibans.Count > 0)
+        {
+            var own = ibans.Append(payment!.DirectDebit?.DebitedAccountIdentifier);
+            var check = Search(text, Bt84, "Payment account identifier", ibans.Count == 1 ? "IBAN" : "IBANs", IssueSeverity.Warning,
+                string.Join(", ", ibans), line => ibans.Any(iban => ValueSearch.ContainsIban(line, iban)), several: ibans.Count > 1);
+            checks.Add(check.Outcome == PdfConsistencyOutcome.Found
+                ? check
+                : WithMismatch(check, text, "IBAN", ValueSearch.IbanCandidates, Compact(own, " ")));
+        }
+
+        checks.Add(SearchAmount(text, "BT-109", "Invoice total amount without VAT", "total without VAT", IssueSeverity.Information, totals.TaxExclusiveTotal));
+        if (totals.VatTotal is { } vat)
+        {
+            checks.Add(SearchAmount(text, "BT-110", "Invoice total VAT amount", "VAT total", IssueSeverity.Information, vat));
+        }
+
+        var grossSeverity = string.Equals(invoice.CurrencyCode, "EUR", StringComparison.Ordinal) ? IssueSeverity.Warning : IssueSeverity.Information;
+        checks.Add(SearchAmount(text, "BT-112", "Invoice total amount with VAT", "total with VAT", grossSeverity, totals.TaxInclusiveTotal));
+        if (totals.AmountDue != totals.TaxInclusiveTotal)
+        {
+            checks.Add(SearchAmount(text, "BT-115", "Amount due for payment", "amount due", IssueSeverity.Information, totals.AmountDue));
+        }
+
+        return [.. checks];
+    }
+
+    private static PdfConsistencyCheck SearchDate(DocumentText text, string term, string name, string noun, DateOnly value)
+        => Search(text, term, name, noun, IssueSeverity.Information, value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            line => ValueSearch.ContainsDate(line, value));
+
+    private static PdfConsistencyCheck SearchAmount(DocumentText text, string term, string name, string noun, IssueSeverity severity, decimal value)
+        => Search(text, term, name, noun, severity, value.ToString(CultureInfo.InvariantCulture),
+            line => ValueSearch.ContainsAmount(line, value));
+
+    /// <summary>The field as <see cref="PdfConsistencyOutcome.Found"/> on the first page with a match, or as not found.</summary>
+    private static PdfConsistencyCheck Search(
+        DocumentText text,
+        string term,
+        string name,
+        string noun,
+        IssueSeverity severity,
+        string xmlValue,
+        Func<string, bool> matches,
+        bool several = false)
+    {
+        foreach (var page in text.Pages)
+        {
+            if (page.Lines.Any(matches))
+            {
+                return new PdfConsistencyCheck
+                {
+                    Term = term,
+                    Name = name,
+                    Outcome = PdfConsistencyOutcome.Found,
+                    Severity = severity,
+                    XmlValue = xmlValue,
+                    Page = page.Number,
+                };
+            }
+        }
+
+        var message = several
+            ? $"{term}: the PDF shows none of the {noun} {xmlValue} of the invoice XML."
+            : $"{term}: the PDF does not show the {noun} {xmlValue} of the invoice XML.";
+        return new PdfConsistencyCheck
+        {
+            Term = term,
+            Name = name,
+            Outcome = PdfConsistencyOutcome.NotFound,
+            Severity = severity,
+            XmlValue = xmlValue,
+            Id = $"PDF-{term}-NOTFOUND",
+            Message = message,
+        };
+    }
+
+    /// <summary>
+    /// Turns a not-found check into a mismatch when the text shows a candidate that is none of the invoice's own values:
+    /// the first such candidate, by page, line and position.
+    /// </summary>
+    private static PdfConsistencyCheck WithMismatch(
+        PdfConsistencyCheck check,
+        DocumentText text,
+        string noun,
+        Func<string, IReadOnlyList<TextCandidate>> candidates,
+        HashSet<string> own)
+    {
+        foreach (var page in text.Pages)
+        {
+            foreach (var line in page.Lines)
+            {
+                foreach (var candidate in candidates(line))
+                {
+                    if (!own.Contains(candidate.Value))
+                    {
+                        return check with
+                        {
+                            Outcome = PdfConsistencyOutcome.Mismatch,
+                            Id = $"PDF-{check.Term}-MISMATCH",
+                            Message = string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"{check.Term}: the PDF shows the {noun} {candidate.Value} on page {page.Number}; the invoice XML has {check.XmlValue}."),
+                            PdfValue = candidate.Value,
+                            Page = page.Number,
+                        };
+                    }
+                }
+            }
+        }
+
+        return check;
+    }
+
+    /// <summary>The values in upper case without the given separators, as candidates spell them.</summary>
+    private static HashSet<string> Compact(IEnumerable<string?> values, string separators)
+        => new(
+            values.Where(HasText).Select(x => string.Concat(x!.Where(c => !separators.Contains(c, StringComparison.Ordinal))).ToUpperInvariant()),
+            StringComparer.Ordinal);
+
+    private static bool HasText([NotNullWhen(true)] string? value) => !string.IsNullOrWhiteSpace(value);
+
+    private static PdfConsistencyReport NotCheckable(PdfConsistencyNotCheckableReason reason, string notice) => new()
+    {
+        Status = PdfConsistencyStatus.NotCheckable,
+        NotCheckableReason = reason,
+        Notices = [notice],
+    };
+
+    /// <summary>"page 2", "pages 2 and 3", "pages 2, 3 and 5".</summary>
+    private static string PagesPhrase(ValueList<int> pages)
+        => (pages.Count == 1 ? "page " : "pages ") + Join(pages.Select(x => x.ToString(CultureInfo.InvariantCulture)).ToList());
+
+    private static string Join(List<string> items) => items.Count switch
+    {
+        0 => string.Empty,
+        1 => items[0],
+        _ => $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}",
+    };
+
+    private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+}
