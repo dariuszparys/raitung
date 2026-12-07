@@ -573,3 +573,38 @@ These amend the tables of "Print forms and matching" in the technical spec of is
   amounts have at most two decimals; a renderer would print the rounded value.
 - **The functions are hand-written scanners, not regular expressions.** The forms depend on the value, so a
   `[GeneratedRegex]` cannot express them, and regular expressions built at run time are not wanted.
+
+### PDF consistency check: page text
+
+These settle what the "Text extraction" section of the technical spec of issue #10 leaves open. The two readability
+thresholds and the rule for image-only pages are recorded with the check itself.
+
+- **Lines are built from the visible letters by Raitung's own grouping, not by `Page.GetWords()`: letters whose
+  baselines differ by at most 0.2 of the font size form a line, and a gap wider than 0.15 of the font size becomes
+  one space.** `GetWords()` also groups invisible letters, returns words rather than lines, and decides by PdfPig's
+  own rules, which may change with a nightly build; the own grouping takes the visible letters only and keeps both
+  numbers named and tested. Lines are at least
+  a font size apart, so 0.2 does not merge them. A space in Lato Bold is 0.243 of the font size and kerning moves
+  letters closer, so 0.15 finds the spaces without splitting words. A missed space joins a value to its label, and an
+  extra space splits an amount; both make a value not found. (user)
+- **One control character, U+FFFD or private-use character makes the whole letter unreliable, and the letter
+  counts once.** A glyph can stand for several characters (a ligature); counting such a letter as unreliable leans
+  towards "not checkable", never towards comparing untrusted text. (user)
+- **When several readability results apply, the first wins: page not readable, then no text, then unreliable
+  text.** A page that was not read at all is the most basic reason, and with fewer than 20 letters a share of
+  unreliable ones says little. (user)
+- **The reader returns its lines normalised with `TextNormalization.Normalize`.** Every caller searches them with
+  the matching functions, which need normalised text; normalising once in the reader means no caller can forget it.
+  (user)
+- **The 10 % rule for unreliable text is kept as specified for now.** The carrier with `/ToUnicode` removed reaches
+  18.2 %, but 34 of its 48 unreliable letters are spaces (the subset font's space glyph has code 2); without them
+  the share is 6.1 %. A generator that places words without drawing spaces can therefore pass as readable, and the
+  comparison then reports values as not found. The sample files of Task 5 decide whether a check of the fonts (a
+  `Type0` font with `Identity-H` and no `/ToUnicode`) is needed. (user)
+- **A page whose reading throws is reported as not readable, and this is tested by a page reader that throws.**
+  With lenient parsing, PdfPig returns an empty page for broken content (a damaged Flate stream, garbage operators,
+  a form that draws itself, a broken font) instead of throwing, so no generated PDF triggers the path. Such a page
+  reads as a page without text. (user)
+- **The crop box test uses the page as displayed: from (0, 0) to `Page.Width` × `Page.Height`.** PdfPig places
+  letters relative to the crop box's lower-left corner after the page's rotation, while `Page.CropBox` is in the
+  unrotated space of the page. For the same reason, text that `/Rotate` turns away from horizontal is not visible.

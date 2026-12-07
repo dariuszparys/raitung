@@ -54,6 +54,51 @@ internal sealed class CarrierPatch : IDisposable
         }
     }
 
+    /// <summary>The references of every object in the file's cross-reference table.</summary>
+    public IEnumerable<IndirectReference> Objects() => _document.Structure.CrossReferenceTable.ObjectOffsets.Keys;
+
+    /// <summary>The references of every page, in order.</summary>
+    public IEnumerable<IndirectReference> Pages()
+    {
+        var pending = new Stack<IToken>([Catalog.Data["Pages"]]);
+        while (pending.Count > 0)
+        {
+            var reference = ((IndirectReferenceToken)pending.Pop()).Data;
+            var dictionary = (DictionaryToken)Get(reference)!;
+            if (dictionary.Data.TryGetValue("Kids", out var kids))
+            {
+                var array = kids is IndirectReferenceToken kidsReference ? (ArrayToken)Get(kidsReference.Data)! : (ArrayToken)kids;
+                foreach (var kid in array.Data.Reverse())
+                {
+                    pending.Push(kid);
+                }
+
+                continue;
+            }
+
+            yield return reference;
+        }
+    }
+
+    /// <summary>
+    /// Puts a content stream in front of the content of every page. Unlike <see cref="AppendToFirstPage"/>, it does not
+    /// isolate the new stream: its graphics and text state carry over into the page's own content.
+    /// </summary>
+    public void PrependToPages(string content)
+    {
+        var stream = Builder.AddObject(new StreamToken(DictionaryToken.Empty, Encoding.ASCII.GetBytes(content)));
+        foreach (var pageReference in Pages().ToList())
+        {
+            var page = (DictionaryToken)Get(pageReference)!;
+            var contents = page.Data["Contents"] switch
+            {
+                ArrayToken array => new ArrayToken([stream, .. array.Data]),
+                var single => new ArrayToken([stream, single]),
+            };
+            Builder.ReplaceObject(pageReference, page.With("Contents", contents));
+        }
+    }
+
     /// <summary>Appends a content stream to the first page, with extra resources merged into the page's own.</summary>
     public void AppendToFirstPage(string content, Func<DictionaryToken, DictionaryToken>? resources = null)
     {
