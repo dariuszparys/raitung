@@ -13,7 +13,8 @@ approach can be agreed before you write the code.
 
 ## Build and test
 
-1. Download the test inputs that are not in the repository (the CEN EN 16931 rules and the XRechnung test suite):
+1. Download the test inputs that are not in the repository (the CEN EN 16931 rules, the XRechnung test suite and the
+   hybrid PDF samples of ZUGFeRD/corpus):
 
    ```bash
    just fetch-test-inputs

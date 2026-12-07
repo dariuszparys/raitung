@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  # CEN rules (EUPL-1.2) and the XRechnung test suite: downloaded once, checked against pinned SHA-256 and handed to
-  # every test job; never committed. The download script needs curl, unzip and python3, so it runs on Linux only.
+  # CEN rules (EUPL-1.2), the XRechnung test suite and the hybrid PDF samples of ZUGFeRD/corpus: downloaded once,
+  # checked against pinned SHA-256 and handed to every test job; never committed. The download script needs curl, unzip and python3, so it runs on Linux only.
   test-inputs:
     runs-on: ubuntu-latest
     steps:

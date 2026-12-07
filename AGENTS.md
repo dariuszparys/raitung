@@ -29,7 +29,7 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 Run the recipes in `justfile`; it lists the exact commands if `just` isn't installed.
 
 ```bash
-just fetch-test-inputs   # once: CEN rules and XRechnung test suite into .tools/ (without them some tests skip)
+just fetch-test-inputs   # once: CEN rules, XRechnung test suite, hybrid PDF samples into .tools/ (without them some tests skip)
 just build               # warnings are errors
 just test
 ```

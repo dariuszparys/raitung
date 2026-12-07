@@ -5,8 +5,12 @@
 #   .tools/oracle/xr-testsuite/          XRechnung test suite 2026-08-31 (Apache-2.0)
 #   .tools/corpora/<corpus>/             cii-/ubl-xr-testsuite, cii-/ubl-xr-mutants, cii-/ubl-cen-examples
 #                                        (built by eng/oracle/corpora.py fetched)
-# Every download is checked against the SHA-256 pinned here or in eng/fetch-cen-rules.sh. Running it again only
-# rebuilds the corpora. The oracle tools themselves come from eng/oracle/fetch-oracles.sh.
+#   .tools/corpora/hybrid-samples/       ZUGFeRD/corpus at 02d4b5684738cb2d9faac2cec6599dc0e86c16d5: the PDFs listed in
+#                                        eng/hybrid-samples.sha256, from XML-Rechnung/FX/ and ZUGFeRDv2/correct/
+#                                        (repository licence Apache-2.0; the FeRD samples carry FeRD's usage terms)
+# Every download is checked against the SHA-256 pinned here or in eng/fetch-cen-rules.sh; for the hybrid samples,
+# whose GitHub archive has no stable bytes, every PDF is checked against eng/hybrid-samples.sha256. Running it again
+# only rebuilds the corpora. The oracle tools themselves come from eng/oracle/fetch-oracles.sh.
 #
 # Usage: eng/fetch-test-inputs.sh
 # Needs curl, unzip and python3.
@@ -16,6 +20,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 tools="$root/.tools"
 testsuite_url=https://github.com/itplr-kosit/xrechnung-testsuite/releases/download/v2026-08-31/xrechnung-3.0.2-testsuite-2026-08-31.zip
 testsuite_sha256=1e81ef7563e0fa04c0e0b0631318a7e0843a3c0beb57d83ef95ac0c4a095e3d7
+hybrid_samples_commit=02d4b5684738cb2d9faac2cec6599dc0e86c16d5
+hybrid_samples_url="https://github.com/ZUGFeRD/corpus/archive/$hybrid_samples_commit.zip"
+hybrid_samples_manifest="$root/eng/hybrid-samples.sha256"
 
 sha256_of() {
   if command -v sha256sum > /dev/null 2>&1; then
@@ -56,8 +63,55 @@ fetch_zip() {
   echo "$label: verified (sha256 $expected) and unpacked to $dest"
 }
 
+# fetch_hybrid_samples <label> <url> <destination directory>
+# GitHub keeps the file contents of a commit archive but not its bytes, so the archive itself is not pinned: every
+# PDF taken from it is checked against eng/hybrid-samples.sha256, and the folder counts as current while it records
+# that manifest's SHA-256 (so a changed selection is fetched again).
+fetch_hybrid_samples() {
+  label=$1 url=$2 dest=$3
+  expected=$(sha256_of "$hybrid_samples_manifest")
+  if [ -f "$dest/.sha256" ] && [ "$(cat "$dest/.sha256")" = "$expected" ]; then
+    echo "$label: present in $dest (manifest sha256 $expected)"
+    return 0
+  fi
+  parent=$(dirname "$dest")
+  mkdir -p "$parent"
+  work=$(mktemp -d "$parent/.fetch.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT TERM
+  echo "$label: downloading $url"
+  if ! curl -fsSL --retry 3 -o "$work/archive.zip" "$url"; then
+    echo "$label: download failed" >&2
+    exit 1
+  fi
+  mkdir "$work/unpacked" "$work/out"
+  if ! unzip -q "$work/archive.zip" -d "$work/unpacked"; then
+    echo "$label: unpacking failed" >&2
+    exit 1
+  fi
+  # The archive holds one folder, named after the repository and the commit; it is looked up, not assumed.
+  set -- "$work/unpacked"/*/
+  if [ $# -ne 1 ] || [ ! -d "$1" ]; then
+    echo "$label: expected exactly one folder in the archive" >&2
+    exit 1
+  fi
+  if ! python3 -I "$root/eng/hybrid_samples.py" extract "$1" "$work/out"; then
+    echo "$label: the PDFs failed the check against $hybrid_samples_manifest" >&2
+    exit 1
+  fi
+  echo "$expected" > "$work/out/.sha256"
+  rm -rf "$dest"
+  mv "$work/out" "$dest"
+  rm -rf "$work"
+  trap - EXIT INT TERM
+  echo "$label: verified against $hybrid_samples_manifest and unpacked to $dest"
+}
+
 sh "$root/eng/fetch-cen-rules.sh" "$tools/rules/cen-1.3.16"
 fetch_zip "XRechnung test suite 2026-08-31" "$testsuite_url" "$testsuite_sha256" "$tools/oracle/xr-testsuite"
 
 echo "Building the fetched corpora in $tools/corpora"
 python3 -I "$root/eng/oracle/corpora.py" fetched
+
+# Last, because the oracle corpora above do not need it.
+fetch_hybrid_samples "ZUGFeRD/corpus hybrid samples ($hybrid_samples_commit)" "$hybrid_samples_url" "$tools/corpora/hybrid-samples"
