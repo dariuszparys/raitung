@@ -137,10 +137,13 @@ public static class HybridPdf
     /// the PDF and the XML are equal. The check has these limits:
     /// </para>
     /// <list type="bullet">
-    /// <item><description>Scans, text converted to outlines, and fonts without a Unicode mapping are not checkable.
-    /// When a warning-tier value is missing and a page shows images without text, the report is not checkable, because
-    /// the value may stand on that page. A page without text and without images (blank, or with content that cannot be
-    /// read) is compared like any other page.</description></item>
+    /// <item><description>A PDF whose text is all scanned, converted to outlines, or in fonts without a Unicode
+    /// mapping is not checkable. When a warning-tier value is missing and a page shows images without text, the report
+    /// is not checkable, because the value may stand on that page.</description></item>
+    /// <item><description>A page that shows neither text nor images does not count as such a page: a blank page, a
+    /// page whose text is converted to outlines or not drawn, and a page whose damaged content the parser skips without
+    /// failing are compared like any other page. A value printed only there is not found, and the report is
+    /// inconsistent.</description></item>
     /// <item><description>Text that is present but not readable by a person is still read: white text on white, text
     /// hidden behind an image, very small text. Text that is not drawn (rendering mode 3, as in the text layer of a
     /// scan) is ignored.</description></item>

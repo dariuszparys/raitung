@@ -105,7 +105,7 @@ public sealed class ConsistencyRuleTests
         Assert.Equal(PdfConsistencyStatus.NotCheckable, report.Status);
         Assert.Equal(PdfConsistencyNotCheckableReason.NoText, report.NotCheckableReason);
         Assert.Equal(["BT-112"], report.Findings.Select(x => x.Term));
-        Assert.Equal(["BT-112 was not found, and pages 2 and 3 show images and no text, where it may stand."], report.Notices);
+        Assert.Equal(["The BT-112 value of the invoice XML was not found, and pages 2 and 3 show images and no text, where it may stand."], report.Notices);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class ConsistencyRuleTests
         var report = ConsistencyCheck.Check(TestInvoices.Simple(), text);
 
         Assert.Equal(PdfConsistencyNotCheckableReason.NoText, report.NotCheckableReason);
-        Assert.Equal(["BT-1 and BT-112 were not found, and page 2 shows images and no text, where they may stand."], report.Notices);
+        Assert.Equal(["The BT-1 and BT-112 values of the invoice XML were not found, and page 2 shows images and no text, where they may stand."], report.Notices);
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class ConsistencyRuleTests
         var finding = Assert.Single(report.Findings);
         Assert.Equal("BT-115", finding.Term);
         Assert.Equal(IssueSeverity.Information, finding.Severity);
-        Assert.Equal("BT-115: the PDF does not show the amount due 1090.00 of the invoice XML.", finding.Message);
+        Assert.Equal("BT-115: the PDF does not show the amount due for payment 1090.00 of the invoice XML.", finding.Message);
     }
 
     [Fact]

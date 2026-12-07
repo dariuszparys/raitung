@@ -25,6 +25,9 @@ public enum PdfConsistencyNotCheckableReason
     /// </summary>
     UnreliableText,
 
-    /// <summary>The content of a page could not be read.</summary>
+    /// <summary>
+    /// The parser failed on the content of a page. Damaged content that the parser skips without failing reads as an
+    /// empty page, which is compared like any other page.
+    /// </summary>
     PageNotReadable,
 }

@@ -270,7 +270,7 @@ and the CEN rules for that identifier too), pass `Scenarios = ValidationScenario
 PdfConsistencyReport report = HybridPdf.CheckConsistency(hybrid);
 if (!report.IsConsistent)
 {
-    Console.WriteLine($"{report.Status} {report.NotCheckableReason}");
+    Console.WriteLine($"{report.Status} {report.NotCheckableReason}".TrimEnd());
     foreach (PdfConsistencyCheck finding in report.Findings)
     {
         Console.WriteLine($"{finding.Id} ({finding.Severity}): {finding.Message}");
@@ -287,16 +287,19 @@ for invoices in EUR, the total with VAT are warnings; the others are information
 `Consistent`, `Inconsistent` (a warning-tier value is missing, or the PDF shows another IBAN or
 seller VAT identifier, reported as a `Mismatch` with both values and the page) or `NotCheckable`
 with the reason: no invoice attachment, an attachment that is not readable CII, too little or
-untrustworthy text, or a page that cannot be read. Findings have identifiers such as
+untrustworthy text, or a page the parser fails on. Findings have identifiers such as
 `PDF-BT-112-NOTFOUND` and `PDF-BT-84-MISMATCH`.
 
 `Consistent` means that no warning-tier value is missing; it is not proof that the PDF and the XML
 are equal. The check has these limits:
 
-- Scans, text converted to outlines, and fonts without a Unicode mapping are not checkable. When a
-  warning-tier value is missing and a page shows images without text, the report is not checkable,
-  because the value may stand there. A page with neither text nor images (blank, or with content
-  the parser cannot read) is compared like any other page.
+- A PDF whose text is all scanned, converted to outlines, or in fonts without a Unicode mapping is
+  not checkable. When a warning-tier value is missing and a page shows images without text, the
+  report is not checkable, because the value may stand there.
+- A page that shows neither text nor images does not count as such a page: a blank page, a page
+  whose text is converted to outlines or not drawn, and a page whose damaged content the parser
+  skips without failing are compared like any other page. A value printed only there is not found,
+  and the report is `Inconsistent`.
 - Text that is present but not readable by a person is still read: white text on white, text
   hidden behind an image, very small text. Text that is not drawn (the text layer of a scan) is
   ignored.

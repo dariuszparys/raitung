@@ -619,7 +619,9 @@ questions of its implementation plan (issue #13).
   PdfPig and the invoice model, not the validator; `Raitung.Validation` stays untouched, so its verdicts cannot change
   and it stays releasable as stable. (D1, user)
 - **There is no combined call on the validator in this version.** A caller runs `validator.ValidatePdf(pdf)` and
-  `HybridPdf.CheckConsistency(pdf)`; a host combines the two results. (D2, user)
+  `HybridPdf.CheckConsistency(pdf)`; a host combines the two results. The two answer different questions (is the XML
+  valid, does the PDF show it), and a wrapper report on the validator would make `Raitung.Validation.Pdf`'s public
+  API depend on a check whose rules may still change after Task 5. (D2, user)
 - **The invoice number (BT-1), the seller VAT identifier (BT-31), the IBAN (BT-84) and the total with VAT (BT-112)
   are warnings; the dates (BT-2, BT-9), the buyer VAT identifier (BT-48) and the other totals (BT-109, BT-110,
   BT-115) are information. BT-112 is a warning only when the currency (BT-5) is EUR.** These are the values a

@@ -15,8 +15,9 @@ public sealed record PdfConsistencyCheck
     /// <summary>
     /// The field's tier: <see cref="IssueSeverity.Warning"/> for the invoice number (BT-1), the seller VAT identifier
     /// (BT-31), the IBAN (BT-84), and the total with VAT (BT-112) when the currency is EUR;
-    /// <see cref="IssueSeverity.Information"/> for the others. Only a warning-tier field that is not found makes the
-    /// report <see cref="PdfConsistencyStatus.Inconsistent"/>.
+    /// <see cref="IssueSeverity.Information"/> for the others. Only a warning-tier field whose outcome is not
+    /// <see cref="PdfConsistencyOutcome.Found"/> makes the report <see cref="PdfConsistencyStatus.Inconsistent"/>, or
+    /// <see cref="PdfConsistencyStatus.NotCheckable"/> when a page shows images and no text.
     /// </summary>
     public required IssueSeverity Severity { get; init; }
 

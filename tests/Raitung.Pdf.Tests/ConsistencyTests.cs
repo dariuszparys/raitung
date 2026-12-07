@@ -1,6 +1,5 @@
 using System.Text;
 using Raitung.Cii;
-using Raitung.Pdf.Internal;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
 using UglyToad.PdfPig.Writer;
@@ -45,9 +44,7 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
         Assert.All(report.Checks, check => Assert.Equal(PdfConsistencyOutcome.Found, check.Outcome));
         Assert.Empty(report.Findings);
         Assert.Empty(report.Notices);
-        Assert.Subset(report.Checks.Select(x => x.Term).ToHashSet(), new HashSet<string> { "BT-1", "BT-2", "BT-31", "BT-109", "BT-112" });
-        Assert.Equal(invoice.PaymentInstructions?.CreditTransfers.Any(x => x.Iban is not null) == true, report.Checks.Any(x => x.Term == "BT-84"));
-        Assert.Equal(invoice.Buyer.VatIdentifier is not null, report.Checks.Any(x => x.Term == "BT-48"));
+        Assert.Equal(ExpectedTerms(invoice), report.Checks.Select(x => x.Term));
     }
 
     [Theory]
@@ -82,7 +79,7 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
                 Severity = IssueSeverity.Warning,
                 XmlValue = "1190.00",
                 Id = "PDF-BT-112-NOTFOUND",
-                Message = "BT-112: the PDF does not show the total with VAT 1190.00 of the invoice XML.",
+                Message = "BT-112: the PDF does not show the invoice total amount with VAT 1190.00 of the invoice XML.",
             },
             finding);
         Assert.Empty(report.Notices);
@@ -293,14 +290,20 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
         Assert.Equal(PdfConsistencyNotCheckableReason.UnreliableText, report.NotCheckableReason);
         Assert.Empty(report.Checks);
         output.WriteLine(Assert.Single(report.Notices));
+    }
 
-        // Not asserted: the share of the rendered invoice carrier without /ToUnicode, reported in the pull request.
-        foreach (var style in new[] { CarrierStyle.German, CarrierStyle.English })
-        {
-            using var carrier = Carrier.Open(CarrierFactory.WithoutUnicodeMapping(InvoiceCarrier.Render(TestInvoices.Simple(), style)));
-            var text = PageTextReader.Read(carrier);
-            output.WriteLine($"rendered {style}: {text.Readability}, {text.Pages.Sum(x => x.UnreliableLetters)} of {text.VisibleLetters} visible letters unreliable");
-        }
+    [Theory]
+    [MemberData(nameof(Styles))]
+    public void Rendered_invoice_without_unicode_mapping_is_not_checkable(CarrierStyle style)
+    {
+        var invoice = TestInvoices.Simple();
+        var carrier = CarrierFactory.WithoutUnicodeMapping(InvoiceCarrier.Render(invoice, style));
+
+        var report = Check(carrier, invoice, checkCarrier: false);
+
+        Assert.Equal(PdfConsistencyStatus.NotCheckable, report.Status);
+        Assert.Equal(PdfConsistencyNotCheckableReason.UnreliableText, report.NotCheckableReason);
+        output.WriteLine(Assert.Single(report.Notices));
     }
 
     [Theory]
@@ -315,7 +318,7 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
         Assert.Equal(PdfConsistencyNotCheckableReason.NoText, report.NotCheckableReason);
         Assert.Equal(PdfConsistencyOutcome.NotFound, Term(report, "BT-112").Outcome);
         Assert.Equal(["BT-112"], report.Findings.Select(x => x.Term));
-        Assert.Equal(["BT-112 was not found, and page 2 shows images and no text, where it may stand."], report.Notices);
+        Assert.Equal(["The BT-112 value of the invoice XML was not found, and page 2 shows images and no text, where it may stand."], report.Notices);
     }
 
     [Theory]
@@ -338,6 +341,24 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
 
         Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(bytes));
         Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(new MemoryStream(bytes)));
+    }
+
+    [Fact]
+    public void Pdf_that_needs_a_password_throws()
+    {
+        var pdf = CarrierFactory.Encrypt(Hybrid(CarrierFactory.Simple(), TestInvoices.Simple()), userPassword: "secret");
+
+        var exception = Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(pdf));
+        Assert.Equal(PdfProblemKind.Encrypted, Assert.Single(exception.Problems).Kind);
+    }
+
+    [Fact]
+    public void Encrypted_pdf_with_an_empty_password_is_checked()
+    {
+        var invoice = TestInvoices.Simple();
+        var pdf = CarrierFactory.Encrypt(Hybrid(InvoiceCarrier.Render(invoice, CarrierStyle.German), invoice), userPassword: string.Empty);
+
+        Assert.Equal(PdfConsistencyStatus.Consistent, HybridPdf.CheckConsistency(pdf).Status);
     }
 
     [Fact]
@@ -380,6 +401,26 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
 
     private static Invoice WithGross(Invoice invoice, decimal gross)
         => invoice with { Totals = invoice.Totals with { TaxInclusiveTotal = gross, AmountDue = gross } };
+
+    /// <summary>The terms of the fields the invoice has, in report order.</summary>
+    private static List<string> ExpectedTerms(Invoice invoice)
+    {
+        var totals = invoice.Totals;
+        (string Term, bool Present)[] fields =
+        [
+            ("BT-1", true),
+            ("BT-2", true),
+            ("BT-9", invoice.PaymentDueDate is not null),
+            ("BT-31", invoice.Seller.VatIdentifier is not null),
+            ("BT-48", invoice.Buyer.VatIdentifier is not null),
+            ("BT-84", invoice.PaymentInstructions?.CreditTransfers.Any(x => x.Iban is not null) == true),
+            ("BT-109", true),
+            ("BT-110", totals.VatTotal is not null),
+            ("BT-112", true),
+            ("BT-115", totals.AmountDue != totals.TaxInclusiveTotal),
+        ];
+        return [.. fields.Where(x => x.Present).Select(x => x.Term)];
+    }
 
     private static PdfConsistencyCheck Term(PdfConsistencyReport report, string term) => report.Checks.Single(x => x.Term == term);
 

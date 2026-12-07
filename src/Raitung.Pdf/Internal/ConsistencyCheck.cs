@@ -87,7 +87,7 @@ internal static class ConsistencyCheck
                 Checks = checks,
                 Notices =
                 [
-                    $"{Join(missing)} {(missing.Count == 1 ? "was" : "were")} not found, and {PagesPhrase(imageOnly)} {(imageOnly.Count == 1 ? "shows" : "show")} images and no text, where {(missing.Count == 1 ? "it" : "they")} may stand.",
+                    $"The {Join(missing)} {(missing.Count == 1 ? "value" : "values")} of the invoice XML {(missing.Count == 1 ? "was" : "were")} not found, and {PagesPhrase(imageOnly)} {(imageOnly.Count == 1 ? "shows" : "show")} images and no text, where {(missing.Count == 1 ? "it" : "they")} may stand.",
                 ],
             };
         }
@@ -117,7 +117,7 @@ internal static class ConsistencyCheck
                 line => ValueSearch.ContainsIdentifier(line, invoice.Number)));
         }
 
-        checks.Add(SearchDate(text, "BT-2", "Invoice issue date", "issue date", invoice.IssueDate));
+        checks.Add(SearchDate(text, "BT-2", "Invoice issue date", "invoice issue date", invoice.IssueDate));
         if (invoice.PaymentDueDate is { } due)
         {
             checks.Add(SearchDate(text, "BT-9", "Payment due date", "payment due date", due));
@@ -153,17 +153,17 @@ internal static class ConsistencyCheck
                 : WithMismatch(check, text, "IBAN", ValueSearch.IbanCandidates, Compact(own, " ")));
         }
 
-        checks.Add(SearchAmount(text, "BT-109", "Invoice total amount without VAT", "total without VAT", IssueSeverity.Information, totals.TaxExclusiveTotal));
+        checks.Add(SearchAmount(text, "BT-109", "Invoice total amount without VAT", "invoice total amount without VAT", IssueSeverity.Information, totals.TaxExclusiveTotal));
         if (totals.VatTotal is { } vat)
         {
-            checks.Add(SearchAmount(text, "BT-110", "Invoice total VAT amount", "VAT total", IssueSeverity.Information, vat));
+            checks.Add(SearchAmount(text, "BT-110", "Invoice total VAT amount", "invoice total VAT amount", IssueSeverity.Information, vat));
         }
 
         var grossSeverity = string.Equals(invoice.CurrencyCode, "EUR", StringComparison.Ordinal) ? IssueSeverity.Warning : IssueSeverity.Information;
-        checks.Add(SearchAmount(text, "BT-112", "Invoice total amount with VAT", "total with VAT", grossSeverity, totals.TaxInclusiveTotal));
+        checks.Add(SearchAmount(text, "BT-112", "Invoice total amount with VAT", "invoice total amount with VAT", grossSeverity, totals.TaxInclusiveTotal));
         if (totals.AmountDue != totals.TaxInclusiveTotal)
         {
-            checks.Add(SearchAmount(text, "BT-115", "Amount due for payment", "amount due", IssueSeverity.Information, totals.AmountDue));
+            checks.Add(SearchAmount(text, "BT-115", "Amount due for payment", "amount due for payment", IssueSeverity.Information, totals.AmountDue));
         }
 
         return [.. checks];
