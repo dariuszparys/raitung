@@ -53,6 +53,17 @@ public sealed class ConformanceExportTests
             Write($"{name}.pdf", HybridPdf.Create(CarrierFactory.Simple(), invoice(), options), "valid");
         }
 
+        // Rendered carriers of the consistency check: both matching styles, and one whose visible IBAN differs from its
+        // embedded XML (veraPDF and Mustang accept it; HybridPdf.CheckConsistency flags it).
+        var simpleInvoice = TestInvoices.Simple();
+        Write("consistency-german.pdf", HybridPdf.Create(InvoiceCarrier.Render(simpleInvoice, CarrierStyle.German), simpleInvoice, options), "valid");
+        Write("consistency-english.pdf", HybridPdf.Create(InvoiceCarrier.Render(simpleInvoice, CarrierStyle.English), simpleInvoice, options), "valid");
+        var wrongIban = simpleInvoice with
+        {
+            PaymentInstructions = simpleInvoice.PaymentInstructions! with { CreditTransfers = [new CreditTransfer { Iban = "DE89370400440532013000" }] },
+        };
+        Write("consistency-mismatch-iban.pdf", HybridPdf.Create(InvoiceCarrier.Render(wrongIban, CarrierStyle.German), simpleInvoice, options), "valid");
+
         // Negative probes: the gate must report these as failures, or it does not detect anything.
         Write("probe-no-xml.pdf", CarrierFactory.Simple(), "invalid");
         var wrongTotal = TestInvoices.Simple() is var simple
