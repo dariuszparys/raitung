@@ -2,8 +2,6 @@ using System.IO.Compression;
 using System.Text;
 using Raitung.Cii;
 using Raitung.CodeLists;
-using Raitung.Pdf;
-using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
 using static Raitung.Validation.Tests.InvoiceValidatorTests;
 
@@ -123,17 +121,6 @@ public sealed class CenRulesTests
         Assert.True(report.IsValid, Describe(report));
         Assert.Same(ValidationScenarios.En16931Cii, report.Scenario);
         Assert.Equal([new RuleSetResult("CEN EN 16931 CII", "1.3.16", RuleSetState.Completed)], report.RuleSets);
-    }
-
-    [Fact]
-    public void A_hybrid_invoice_is_valid_in_the_KoSIT_EN16931_scenario()
-    {
-        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
-
-        var report = WithCen(ValidationScenarios.KoSit).ValidatePdf(HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Full()));
-
-        Assert.True(report.IsValid, Describe(report));
-        Assert.Equal("factur-x.xml", report.AttachmentName);
     }
 
     [Fact]

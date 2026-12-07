@@ -142,6 +142,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   dependency.** It is Apache-2.0 and managed; the package uses its parser and its public token writer, and the AOT
   sample publishes with them without warnings.
 - **All five packages share the prerelease version in `Directory.Build.props`.** The PDF package depends on a PdfPig nightly.
+  *Superseded after the first prerelease: there are six packages, and the two that depend on PdfPig take their
+  own prerelease suffix; see "After the first prerelease" below.*
 - **QuestPDF and PdfPig's own writer are test tooling only**: they generate the difficult carriers. QuestPDF is
   proprietary (Community licence) and never a library dependency; PDFsharp is not used at all.
 - **PdfPig is referenced with an exact version range, `[0.1.17-alpha-202611292238-b740a]`** (decided after the first
@@ -371,7 +373,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   lazily; embedded rule sets are compiled once per process and flag**: a bad file fails at load, and the default
   path costs nothing extra.
 - **`ValidatePdf` validates the embedded XML only** and reports a PDF that cannot be read or carries no invoice as a
-  format finding; PDF/A conformance is veraPDF's job (see M2).
+  format finding; PDF/A conformance is veraPDF's job (see M2). *The methods moved to `Raitung.Validation.Pdf`
+  unchanged, see "After the first prerelease" below.*
 - **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
   the writer, the engine or AOT compatibility breaks `just publish-sample`.
 
@@ -519,3 +522,24 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   e-invoicing products and companies; Raitung was free on NuGet, npm, PyPI and GitHub and had no match in TMview
   or the WIPO Global Brand Database. Packages, namespaces, assemblies, resource names and the `RAITUNG_*` test
   variables all carry the new name. (user)
+
+## After the first prerelease
+
+### Package split and versions
+
+- **PDF validation is its own package, `Raitung.Validation.Pdf`, so that `Raitung.Validation` carries no PdfPig
+  dependency and can be released as stable.** The two `ValidatePdf` methods are extension methods on
+  `InvoiceValidator` in the namespace `Raitung.Validation`, so `validator.ValidatePdf(pdf)` compiles unchanged once
+  the caller references the new package. Callers must add that reference; the break is accepted while the version is
+  an alpha. (user)
+- **`Raitung.Validation.Pdf` builds its failure reports from the public report types; there is no
+  `InternalsVisibleTo` from `Raitung.Validation` to it.** The two packages may be versioned separately, and internal
+  coupling across packages fails at run time. A test fails if the `Raitung.Validation` assembly references
+  `Raitung.Pdf` or PdfPig.
+- **All six packages share `VersionPrefix`; `Raitung.Pdf` and `Raitung.Validation.Pdf` take their prerelease
+  suffix from `PdfVersionSuffix`, the other four from `VersionSuffix`.** NuGet refuses a stable package that depends
+  on a prerelease one, so the suffixes must be separable: clearing `VersionSuffix` releases the four packages as
+  stable while the two PDF-dependent ones stay prereleases until PdfPig ships a stable version. A release tag names
+  the version of the core packages. `eng/test_packages.py` checks every package against its own version, every
+  `Raitung*` dependency against the version of the package it names, and that no stable package has a prerelease
+  dependency. (user)

@@ -11,6 +11,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <VersionPrefix>1.0.0</VersionPrefix>
     <VersionSuffix>alpha.1</VersionSuffix>
+    <!-- Packages that depend on the PdfPig nightly stay prereleases until PdfPig ships a stable version. -->
+    <PdfVersionSuffix>alpha.1</PdfVersionSuffix>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Authors>Dariusz Parys</Authors>
@@ -21,6 +23,11 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <!-- NuGet refuses a stable package that depends on a prerelease one, so these two take their own suffix. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Validation.Pdf'">
+    <VersionSuffix>$(PdfVersionSuffix)</VersionSuffix>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">

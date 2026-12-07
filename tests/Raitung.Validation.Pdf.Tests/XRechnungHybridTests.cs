@@ -1,8 +1,9 @@
 using Raitung.Pdf;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
+using Raitung.Validation.Tests;
 
-namespace Raitung.Validation.Tests;
+namespace Raitung.Validation.Pdf.Tests;
 
 /// <summary>
 /// An XRechnung in CII embedded in a PDF/A-3 (attachment <c>xrechnung.xml</c>) validates like the XML itself. The

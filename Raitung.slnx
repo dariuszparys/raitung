@@ -6,6 +6,7 @@
     <Project Path="src/Raitung.Pdf/Raitung.Pdf.csproj" />
     <Project Path="src/Raitung.Schematron/Raitung.Schematron.csproj" />
     <Project Path="src/Raitung.Ubl/Raitung.Ubl.csproj" />
+    <Project Path="src/Raitung.Validation.Pdf/Raitung.Validation.Pdf.csproj" />
     <Project Path="src/Raitung.Validation/Raitung.Validation.csproj" />
     <Project Path="src/Raitung/Raitung.csproj" />
   </Folder>
@@ -14,6 +15,7 @@
     <Project Path="tests/Raitung.Schematron.Tests/Raitung.Schematron.Tests.csproj" />
     <Project Path="tests/Raitung.Tests/Raitung.Tests.csproj" />
     <Project Path="tests/Raitung.Ubl.Tests/Raitung.Ubl.Tests.csproj" />
+    <Project Path="tests/Raitung.Validation.Pdf.Tests/Raitung.Validation.Pdf.Tests.csproj" />
     <Project Path="tests/Raitung.Validation.Tests/Raitung.Validation.Tests.csproj" />
   </Folder>
 </Solution>

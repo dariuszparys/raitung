@@ -23,10 +23,13 @@ and checks.
 
 ## Status
 
-The five NuGet packages target .NET 10 and share prerelease version `1.0.0-alpha.1`.
+The six NuGet packages target .NET 10 and are prereleases at version `1.0.0-alpha.1`.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
-hybrid PDFs, or `Raitung.Validation` for invoice validation. `Raitung.Schematron`
-can also be used independently.
+hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
+validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
+
+`Raitung.Pdf` and `Raitung.Validation.Pdf` depend on a nightly build of PdfPig and stay
+prereleases until PdfPig ships a stable version. The other four packages do not depend on PdfPig.
 
 The core package includes:
 
@@ -75,8 +78,7 @@ Its findings match Saxon's on every document of the test corpora (see "Oracle" b
 `document()` reads only files supplied with the rules; a construct the engine does not implement
 is an error when the rules are loaded, never a silent pass.
 
-`src/Raitung.Validation` (a prerelease because it depends on the PDF package) validates
-e-invoices in CII and UBL, also from a hybrid PDF:
+`src/Raitung.Validation` validates e-invoices in CII and UBL:
 
 - the format first: well-formedness and the XSD of the scenario; a format error ends the
   validation;
@@ -91,6 +93,11 @@ e-invoices in CII and UBL, also from a hybrid PDF:
 With `ValidationScenarios.KoSit` it gives the KoSIT validator's verdict on every document of the
 test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bundled; see
 [CEN rules](#cen-rules).
+
+`src/Raitung.Validation.Pdf` (a prerelease while its PdfPig dependency is a nightly) adds
+`ValidatePdf` to the validator: it extracts the invoice from a hybrid PDF and validates the XML.
+The PDF/A conformance of the container is not checked. It is Native AOT-compatible and depends on
+the validation package and the PDF package.
 
 Not done yet: the Peppol BIS rules, and writing the terms of the XRechnung extension (documents that
 use it are read, without those terms). The feasibility spikes for M2 and M3 are under `spike/`; they
@@ -220,7 +227,7 @@ and names the attachment `xrechnung.xml`.
 using Raitung.Validation;
 
 var validator = new InvoiceValidator();                         // the rules for Factur-X are embedded
-InvoiceValidationReport result = validator.Validate(xml);       // or ValidatePdf(hybrid)
+InvoiceValidationReport result = validator.Validate(xml);       // a byte[] or a Stream
 foreach (ValidationFinding finding in result.Findings)
 {
     Console.WriteLine(finding);                                 // kind, severity, rule ID, message
@@ -235,6 +242,16 @@ as a finding with outcome `Error`), or when a rule set the scenario needs was no
 `result.RuleSets` tells which rule sets ran, and `result.Notices` lists, among others, every place
 where the Saxon-compatible evaluation changed a result (`InvoiceValidatorOptions.SaxonCompatible`
 turns it off).
+
+To validate the invoice inside a hybrid PDF, install `Raitung.Validation.Pdf`. It adds
+`ValidatePdf` to the validator, in the same namespace:
+
+```csharp
+InvoiceValidationReport fromPdf = validator.ValidatePdf(hybrid);    // the embedded XML only
+```
+
+`fromPdf.AttachmentName` is the file name of the attachment. A PDF that cannot be read or has no
+invoice attachment gives an invalid report with one format finding.
 
 By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X EN 16931 profile
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
