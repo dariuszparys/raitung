@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Validation of EN 16931 e-invoices embedded in hybrid PDFs (Factur-X, ZUGFeRD, XRechnung attachment) for .NET: extracts the invoice XML and validates it with Raitung.Validation, also from hybrid PDFs created by other tools.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;facturx;zugferd;xrechnung;validation;pdfa</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Raitung.Pdf/Raitung.Pdf.csproj" />
+    <ProjectReference Include="../Raitung.Validation/Raitung.Validation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>

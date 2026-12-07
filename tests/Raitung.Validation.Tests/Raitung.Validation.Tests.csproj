@@ -10,8 +10,6 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
-    <!-- Test tooling only: renders the carrier PDFs of the M2 tests (Community licence). Never a library dependency. -->
-    <PackageReference Include="QuestPDF" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,10 +21,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The sample invoices of the core tests and the carriers of the PDF tests: the M1 and M2 outputs must validate. -->
+    <!-- The sample invoices of the core tests: the M1 output must validate. -->
     <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
     <Compile Include="../Raitung.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />
-    <Compile Include="../Raitung.Pdf.Tests/Carriers/*.cs" Link="Shared/Carriers/%(Filename)%(Extension)" />
     <None Include="../Raitung.Tests/Fixtures/full-en16931.xml" Link="Fixtures/full-en16931.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -1,8 +1,6 @@
 using System.Text;
 using Raitung.Cii;
 using Raitung.CodeLists;
-using Raitung.Pdf;
-using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
 
 namespace Raitung.Validation.Tests;
@@ -13,8 +11,6 @@ public sealed class InvoiceValidatorTests
     private static readonly InvoiceValidator Validator = new();
 
     public static TheoryData<string> GeneratedNames => TestInvoices.GeneratedNames;
-
-    public static TheoryData<string> CarrierNames => CarrierFactory.AcceptedNames;
 
     [Theory]
     [MemberData(nameof(GeneratedNames))]
@@ -50,41 +46,6 @@ public sealed class InvoiceValidatorTests
         var report = Validator.Validate(File.ReadAllBytes(TestInputs.FixturePath("full-en16931.xml")));
 
         Assert.True(report.IsValid, Describe(report));
-    }
-
-    [Theory]
-    [MemberData(nameof(CarrierNames))]
-    public void Hybrid_invoices_are_valid(string carrier)
-    {
-        var invoices = TestInvoices.Generated.Values.ToList();
-        var index = CarrierFactory.Accepted.ToList().FindIndex(c => c.Name == carrier);
-        var pdf = HybridPdf.Create(CarrierFactory.Get(carrier).Create(), invoices[index % invoices.Count]());
-
-        var report = Validator.ValidatePdf(pdf);
-
-        Assert.True(report.IsValid, Describe(report));
-        Assert.Equal("factur-x.xml", report.AttachmentName);
-        Assert.Same(ValidationScenarios.FacturXEn16931, report.Scenario);
-    }
-
-    [Fact]
-    public void A_pdf_without_an_invoice_is_a_format_error()
-    {
-        var report = Validator.ValidatePdf(CarrierFactory.Simple());
-
-        Assert.Equal(ValidationStatus.Invalid, report.Status);
-        var finding = Assert.Single(report.FormatFindings);
-        Assert.Contains("no invoice attachment", finding.Message, StringComparison.Ordinal);
-        Assert.Null(report.Scenario);
-    }
-
-    [Fact]
-    public void Bytes_that_are_no_pdf_are_a_format_error()
-    {
-        var report = Validator.ValidatePdf(Encoding.ASCII.GetBytes("not a PDF"));
-
-        Assert.Equal(ValidationStatus.Invalid, report.Status);
-        Assert.Single(report.FormatFindings);
     }
 
     [Fact]
@@ -265,10 +226,8 @@ public sealed class InvoiceValidatorTests
     public void Streams_give_the_same_report()
     {
         var xml = CiiWriter.ToBytes(TestInvoices.Simple());
-        var pdf = HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple());
 
         Assert.Equal(Validator.Validate(xml), Validator.Validate(new MemoryStream(xml)));
-        Assert.Equal(Validator.ValidatePdf(pdf), Validator.ValidatePdf(new MemoryStream(pdf)));
     }
 
     internal static byte[] CiiTestData(string file) => File.ReadAllBytes(Path.Combine(TestInputs.CorpusDirectory("cii-testdata")!, file));
