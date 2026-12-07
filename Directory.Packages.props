@@ -7,7 +7,7 @@
   <ItemGroup>
     <!-- Nightly build: the incremental-update support Raitung.Pdf relies on is not in a stable release yet. -->
     <!-- An exact version: PdfPig's public API can change in any release below 1.0.0, so Raitung.Pdf is tested with this one only. -->
-    <PackageVersion Include="PdfPig" Version="[0.1.17-alpha-202611292238-b740a]" />
+    <PackageVersion Include="PdfPig" Version="[0.1.17-alpha-202612060029-d6339]" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Test tooling only: generates the carrier PDFs. Proprietary licence (Community), never a library dependency. -->
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
