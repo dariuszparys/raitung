@@ -543,3 +543,33 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   the version of the core packages. `eng/test_packages.py` checks every package against its own version, every
   `Raitung*` dependency against the version of the package it names, and that no stable package has a prerelease
   dependency. (user)
+
+### PDF consistency check: print forms and matching
+
+These amend the tables of "Print forms and matching" in the technical spec of issue #10.
+
+- **For the amount's "no digit before, also not across a separator" rule, only `.`, `,` and `'` count as
+  separators, not a space.** Table rows put amounts next to each other with one space (`1.000,00 190,00 1.190,00`),
+  and these must be found; the cost is that `11 190,00` also matches 190.00. (user)
+- **A VAT ID candidate has an upper-case letter where the invoice's value has a letter and a digit where it has a
+  digit; VAT IDs and IBANs are matched and found in upper case only.** Otherwise a capitalised word such as
+  `DEUTSCHLAND` is a candidate for `DE123456789` and is reported as a mismatch. (user)
+- **The forms go beyond the spec's lists: `,-` with every grouping that goes with a decimal comma (`1190,-`,
+  `1 190,-`, `1'190,-`), the forms with a month name with a two-digit day (`03. Dezember 2026`, `03 December 2026`,
+  `December 03, 2026`), and `Dec 3, 2026`, `3.12.26`, `3/12/2026` and `12/3/2026`.** These are common ways of
+  printing the same values. (user)
+- **Abbreviated month names are the CLDR ones, kept as constants:** German `Jan.`, `Feb.`, `März`, `Apr.`, `Mai`,
+  `Juni`, `Juli`, `Aug.`, `Sept.`, `Okt.`, `Nov.`, `Dez.`; English `Jan` to `Dec` without a dot. They are what
+  .NET would print with culture data, without depending on it. (user)
+- **Where an IBAN candidate could end at more than one space, the longest run that passes the check is taken.**
+  The run after an IBAN can continue into `BIC ...`; a shorter or longer run passes mod 97 only by chance (1 in 97).
+  A run of 15 or more characters does not continue into a group that starts with two letters and two digits, so two
+  IBANs separated by one space are two candidates, not one run that may pass by chance.
+- **An unpadded date (`3.12.2026`) has both day and month unpadded (`3.5.2026`); `3.05.2026` is not a form.** This
+  is how unpadded dates are usually printed, and it keeps the list short.
+- **Month names are compared case-sensitively.** Invoices print them capitalised; the normalisation does not fold
+  case.
+- **An amount with more than two decimals is rounded half away from zero before its forms are built.** EN 16931
+  amounts have at most two decimals; a renderer would print the rounded value.
+- **The functions are hand-written scanners, not regular expressions.** The forms depend on the value, so a
+  `[GeneratedRegex]` cannot express them, and regular expressions built at run time are not wanted.
