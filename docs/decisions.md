@@ -563,6 +563,8 @@ These amend the tables of "Print forms and matching" in the technical spec of is
   .NET would print with culture data, without depending on it. (user)
 - **Where an IBAN candidate could end at more than one space, the longest run that passes the check is taken.**
   The run after an IBAN can continue into `BIC ...`; a shorter or longer run passes mod 97 only by chance (1 in 97).
+  A run of 15 or more characters does not continue into a group that starts with two letters and two digits, so two
+  IBANs separated by one space are two candidates, not one run that may pass by chance.
 - **An unpadded date (`3.12.2026`) has both day and month unpadded (`3.5.2026`); `3.05.2026` is not a form.** This
   is how unpadded dates are usually printed, and it keeps the list short.
 - **Month names are compared case-sensitively.** Invoices print them capitalised; the normalisation does not fold

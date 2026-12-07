@@ -97,7 +97,8 @@ internal static class ValueSearch
     /// <summary>
     /// The IBANs <paramref name="line"/> shows, in order: bounded runs of two upper-case letters, two digits and 11 to
     /// 30 upper-case letters or digits, with single spaces allowed between them, that pass the mod 97-10 check. Where a
-    /// run could end at more than one space, the longest one that passes is taken.
+    /// run could end at more than one space, the longest one that passes is taken; a run of at least 15 characters does
+    /// not continue into a group that starts with two letters and two digits, which begins the next IBAN.
     /// </summary>
     public static IReadOnlyList<TextCandidate> IbanCandidates(string line)
     {
@@ -221,6 +222,12 @@ internal static class ValueSearch
             if (compact.Length > 0 && line[position] == ' ' && position + 1 < line.Length
                 && Iban.IsCharacter(compact.Length, line[position + 1]))
             {
+                // A complete run does not continue into a group that starts like another IBAN.
+                if (compact.Length >= Iban.MinLength && StartsLikeIban(line, position + 1))
+                {
+                    break;
+                }
+
                 position++;
             }
 
@@ -240,6 +247,10 @@ internal static class ValueSearch
 
         return longest;
     }
+
+    private static bool StartsLikeIban(string line, int start) =>
+        start + 3 < line.Length && Iban.IsCharacter(0, line[start]) && Iban.IsCharacter(1, line[start + 1])
+        && Iban.IsCharacter(2, line[start + 2]) && Iban.IsCharacter(3, line[start + 3]);
 
     private static bool IsAmountBounded(string line, int start, int end)
     {
