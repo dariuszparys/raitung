@@ -160,11 +160,12 @@ marked "(user)"; everything else was decided while planning or implementing a mi
 
 ### Writing the update
 
-*Superseded by the switch to Blattkern: Blattkern writes the update, by the rules of its technical spec. What still
-holds: the update is appended, the carrier's bytes stay unchanged, its cross-reference section has the type of the
-carrier's last one, the first half of `/ID` is kept, and the same input gives the same bytes. What changed: the XML is
-embedded uncompressed without `/CheckSum`, the existing name tree is updated rather than rewritten flat, and the
-second half of `/ID` hashes the output written so far. The decisions below record the PdfPig-based writer.*
+*Superseded by the switch to Blattkern: Blattkern writes the update, by the rules of its technical spec, and the
+decisions below record the PdfPig-based writer. Checked on the conformance gate's output: the update is still
+appended to the unchanged carrier with a section of the carrier's type, the first half of `/ID` is kept, the embedded
+files name tree is still rewritten flat with its old nodes replaced by `null`, and the XML stream still has `/Params`
+Size, ModDate and an MD5 `/CheckSum`. What changed: the XML is embedded uncompressed, and Blattkern derives the
+second half of `/ID`.*
 
 - **An own incremental-update writer on PdfPig's public `TokenWriter`, not PdfPig's `PdfIncrementalUpdateBuilder`
   plus a byte patch.** The builder writes a random `/ID` from a private method; patching bytes after the fact (the
@@ -593,7 +594,8 @@ thresholds and the rule for image-only pages are recorded with the check itself.
   baselines differ by at most 0.2 of the font size form a line, and a gap wider than 0.15 of the font size becomes
   one space.** `GetWords()` also groups invisible letters, returns words rather than lines, and decides by PdfPig's
   own rules, which may change with a nightly build; the own grouping takes the visible letters only and keeps both
-  numbers named and tested. Lines are at least
+  numbers named and tested. (Since the switch to Blattkern, the reader gets positioned glyphs only; the grouping is
+  unchanged.) Lines are at least
   a font size apart, so 0.2 does not merge them. A space in Lato Bold is 0.243 of the font size and kerning moves
   letters closer, so 0.15 finds the spaces without splitting words. A missed space joins a value to its label, and an
   extra space splits an amount; both make a value not found. (user)
@@ -629,7 +631,7 @@ questions of its implementation plan (issue #13).
 
 - **The check lives in `Raitung.Pdf` as `HybridPdf.CheckConsistency`, with its own report types
   (`PdfConsistencyReport`, `PdfConsistencyCheck` and three enums), not in `InvoiceValidationReport`.** It needs
-  PdfPig and the invoice model, not the validator; `Raitung.Validation` stays untouched, so its verdicts cannot change
+  the PDF library and the invoice model, not the validator; `Raitung.Validation` stays untouched, so its verdicts cannot change
   and it stays releasable as stable. (D1, user)
 - **There is no combined call on the validator in this version.** A caller runs `validator.ValidatePdf(pdf)` and
   `HybridPdf.CheckConsistency(pdf)`; a host combines the two results. The two answer different questions (is the XML
@@ -666,8 +668,9 @@ questions of its implementation plan (issue #13).
   visible letter, the report is `NotCheckable` with `NoText`; the checks are kept.** The value may stand on the page
   that cannot be read, so the check cannot claim it is missing. A mismatch counts too, as the spec says. (user)
 - **A page with neither visible letters nor images does not count as image-only.** PdfPig reads a damaged page as an
-  empty one, but a blank page, text converted to outlines, all-invisible text and a page turned by `/Rotate` look the
-  same, and the reader cannot tell them apart. They are compared like any other page, so a value printed only there
+  empty one (since the switch to Blattkern, a page Blattkern cannot read is reported as not readable; whether every
+  damaged page is detected was not checked, so the limit stays), but a blank page, text converted to outlines,
+  all-invisible text and a page turned by `/Rotate` look the same, and the reader cannot tell them apart. They are compared like any other page, so a value printed only there
   is reported as not found; this is a documented limit. (user)
 - **When several reasons apply, the invoice reasons come first: `NoInvoice`, `InvoiceNotReadable`, then
   `PageNotReadable`, `NoText`, `UnreliableText` (in the order of "page text"), then the image-only rule.** Without
