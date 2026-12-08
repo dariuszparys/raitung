@@ -34,6 +34,9 @@ internal readonly record struct PlacedLetter(string Value, double StartX, double
 /// <param name="IsReadable"><see langword="false"/> when the page's content could not be read.</param>
 internal sealed record PageText(int Number, ValueList<string> Lines, int VisibleLetters, int UnreliableLetters, int Images, bool IsReadable)
 {
+    /// <summary>A drawn, visible glyph on this page has no Unicode mapping.</summary>
+    public bool HasUnmappedGlyphs { get; init; }
+
     /// <summary>A page with at least one image and no visible letter, such as a scan.</summary>
     public bool IsImageOnly => IsReadable && Images > 0 && VisibleLetters == 0;
 }

@@ -92,6 +92,12 @@ internal static class ConsistencyCheck
             };
         }
 
+        if (missing.Count > 0 && text.Pages.Any(page => page.HasUnmappedGlyphs))
+        {
+            return NotCheckable(PdfConsistencyNotCheckableReason.UnreliableText,
+                $"The visible text contains glyphs without a Unicode mapping. It cannot establish whether the PDF shows {Join(missing)}.");
+        }
+
         return new PdfConsistencyReport
         {
             Status = missing.Count > 0 ? PdfConsistencyStatus.Inconsistent : PdfConsistencyStatus.Consistent,

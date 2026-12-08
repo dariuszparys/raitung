@@ -612,7 +612,12 @@ thresholds and the rule for image-only pages are recorded with the check itself.
   18.2 %, but 34 of its 48 unreliable letters are spaces (the subset font's space glyph has code 2); without them
   the share is 6.1 %. A generator that places words without drawing spaces can therefore pass as readable, and the
   comparison then reports values as not found. The sample files of Task 5 decide whether a check of the fonts (a
-  `Type0` font with `Identity-H` and no `/ToUnicode`) is needed. (user)
+  `Type0` font with `Identity-H` and no `/ToUnicode`) is needed. (user) *Amended by the glyph evidence rule below.*
+- **A missing warning-tier value with any visible unmapped glyph makes the comparison
+  `NotCheckable/UnreliableText`, even below 10 %.** An unresolved Identity-H code or simple-font encoding
+  difference can hide the differing character or extend a seemingly complete invoice number. A mapped printing
+  elsewhere can establish the value. With no mapped match,
+  even a different visible IBAN or VAT identifier cannot establish that the expected one is absent.
 - **A page whose reading throws is reported as not readable, and this is tested by a page reader that throws.**
   With lenient parsing, PdfPig returns an empty page for broken content (a damaged Flate stream, garbage operators,
   a form that draws itself, a broken font) instead of throwing, so no generated PDF triggers the path. Such a page
@@ -736,3 +741,8 @@ questions of its implementation plan (issue #13).
 - **The AOT sample embeds a blank one-page carrier (`carrier.pdf`, from Blattkern's test fixtures) instead of drawing
   one with PdfPig.** The published sample then needs no PDF generator, and with a fixed carrier its hybrid PDF is
   reproducible.
+
+### Stable package versions
+
+- **Raitung 1.0.0 pins Blattkern to `[0.2.0]`.** All six packages can share a stable version, and consumers
+  restore the same PDF backend that passed the invoice conformance checks.

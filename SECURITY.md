@@ -10,8 +10,7 @@ A wrong validation result is a bug, not a vulnerability; report it as an issue.
 
 ## Supported versions
 
-Only the latest published version receives fixes. Raitung is a prerelease; fixes ship in a new prerelease
-version.
+Only the latest published version receives fixes.
 
 ## Report a vulnerability
 

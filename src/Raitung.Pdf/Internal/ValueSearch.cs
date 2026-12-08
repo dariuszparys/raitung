@@ -84,7 +84,7 @@ internal static class ValueSearch
                 start = line.IndexOf(form, start + 1, StringComparison.Ordinal))
             {
                 var end = start + form.Length;
-                if ((start == 0 || !char.IsDigit(line[start - 1])) && (end == line.Length || !char.IsDigit(line[end])))
+                if ((start == 0 || !IsDigitOrUnknown(line[start - 1])) && (end == line.Length || !IsDigitOrUnknown(line[end])))
                 {
                     return true;
                 }
@@ -257,8 +257,8 @@ internal static class ValueSearch
         if (start > 0)
         {
             var before = line[start - 1];
-            if (char.IsDigit(before)
-                || (AmountSeparatorsBefore.Contains(before, StringComparison.Ordinal) && start > 1 && char.IsDigit(line[start - 2])))
+            if (IsDigitOrUnknown(before)
+                || (AmountSeparatorsBefore.Contains(before, StringComparison.Ordinal) && start > 1 && IsDigitOrUnknown(line[start - 2])))
             {
                 return false;
             }
@@ -267,8 +267,8 @@ internal static class ValueSearch
         if (end < line.Length)
         {
             var after = line[end];
-            if (char.IsDigit(after)
-                || (AmountSeparatorsAfter.Contains(after, StringComparison.Ordinal) && end + 1 < line.Length && char.IsDigit(line[end + 1])))
+            if (IsDigitOrUnknown(after)
+                || (AmountSeparatorsAfter.Contains(after, StringComparison.Ordinal) && end + 1 < line.Length && IsDigitOrUnknown(line[end + 1])))
             {
                 return false;
             }
@@ -282,9 +282,14 @@ internal static class ValueSearch
         : char.IsAsciiLetterUpper(pattern) ? char.IsAsciiLetterUpper(c)
         : c == pattern;
 
-    private static bool IsBoundedBefore(string line, int start) => start == 0 || !char.IsLetterOrDigit(line[start - 1]);
+    // An unmapped glyph could extend a value, so it cannot establish a boundary.
+    private static bool IsDigitOrUnknown(char c) => c == PageTextReader.UnmappedGlyph || char.IsDigit(c);
 
-    private static bool IsBoundedAfter(string line, int end) => end == line.Length || !char.IsLetterOrDigit(line[end]);
+    private static bool IsLetterOrDigitOrUnknown(char c) => c == PageTextReader.UnmappedGlyph || char.IsLetterOrDigit(c);
+
+    private static bool IsBoundedBefore(string line, int start) => start == 0 || !IsLetterOrDigitOrUnknown(line[start - 1]);
+
+    private static bool IsBoundedAfter(string line, int end) => end == line.Length || !IsLetterOrDigitOrUnknown(line[end]);
 
     private static string Compact(string value, string separators)
     {

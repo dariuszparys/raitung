@@ -20,8 +20,8 @@ public enum PdfConsistencyNotCheckableReason
     NoText,
 
     /// <summary>
-    /// More than 10 % of the visible letters cannot be trusted, as with fonts that have no Unicode mapping: their
-    /// characters are glyph codes, not the letters a person sees.
+    /// More than 10 % of the visible letters cannot be trusted, or visible text lacks a Unicode mapping and a
+    /// warning-tier value could not be found in the readable text.
     /// </summary>
     UnreliableText,
 
