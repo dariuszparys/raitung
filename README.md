@@ -183,6 +183,59 @@ whose `Problems` say why; `HybridPdf.Check` returns them without creating anythi
 not a PDF/A validator: run veraPDF on your own carriers once, as the conformance gate below does
 for the test carriers.
 
+#### Embed an existing invoice XML file
+
+Start with a PDF that already displays the invoice and its CII XML file (for example, Factur-X or
+ZUGFeRD 2.x). Save the following .NET 10 file as `HybridInvoice.cs`. It embeds the XML, saves a
+new PDF, then reopens that file to read the invoice number and issue date. It also checks that the
+extracted XML matches the input byte for byte.
+
+```csharp
+#:package Raitung.Pdf@1.0.0
+
+using Raitung.Pdf;
+
+if (args.Length != 3)
+{
+    Console.Error.WriteLine("Usage: HybridInvoice.cs <existing.pdf> <invoice.xml> <output.pdf>");
+    return 1;
+}
+
+var pdfBytes = File.ReadAllBytes(args[0]);
+var xmlBytes = File.ReadAllBytes(args[1]);
+var outputPath = args[2];
+
+// Embed the supplied CII XML bytes in the existing PDF.
+var hybridBytes = HybridPdf.Create(pdfBytes, xmlBytes);
+using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write))
+{
+    output.Write(hybridBytes);
+}
+
+// Reopen the saved PDF and read its invoice attachment.
+using var savedPdf = File.OpenRead(outputPath);
+var embedded = HybridPdf.Extract(savedPdf)
+    ?? throw new InvalidDataException("The saved PDF has no invoice attachment.");
+
+if (!embedded.Xml.Span.SequenceEqual(xmlBytes))
+{
+    throw new InvalidDataException("The extracted XML differs from the input.");
+}
+
+var invoice = embedded.ReadInvoice();
+Console.WriteLine($"Saved {outputPath}");
+Console.WriteLine($"Attachment: {embedded.FileName} ({embedded.Xml.Length} bytes)");
+Console.WriteLine($"Invoice: {invoice.Number}, issued {invoice.IssueDate:yyyy-MM-dd}");
+return 0;
+```
+
+Run it with the .NET 10 SDK. Use a new filename for the output because `FileMode.CreateNew`
+protects existing files from being overwritten.
+
+```sh
+dotnet run --file HybridInvoice.cs -- existing.pdf invoice.xml hybrid.pdf
+```
+
 ### UBL and XRechnung
 
 ```csharp
