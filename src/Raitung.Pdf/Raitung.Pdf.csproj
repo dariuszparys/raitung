@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="PdfPig" />
+    <PackageReference Include="Blattkern" Condition="'$(EnableBlattkernExtraction)' == 'true'" />
   </ItemGroup>
 
   <ItemGroup>

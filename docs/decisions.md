@@ -253,6 +253,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   `/F` against `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) and `xrechnung.xml`
   ignoring case, and prefers that order, then associated files. It returns the bytes; `ReadInvoice()` parses them
   with the CII reader on demand.
+- **The Blattkern extraction pilot admits two PDFs by SHA-256.** Only the pilot's empty carrier and finished invoice
+  have verified parity. Build with `-p:EnableBlattkernExtraction=true` to restore Blattkern from
+  `.tools/blattkern/feed` and enable `HybridPdf.Extract(pdf, preferBlattkern: true, out var usedBlattkern)`.
+  The flag reports which reader handled the input even when extraction returns `null`.
 
 ### Conformance gate
 

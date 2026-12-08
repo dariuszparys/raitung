@@ -56,6 +56,7 @@ def verify(folder):
             assert archive.read(metadata.findtext('{*}readme')) == (root / 'README.md').read_bytes(), package
             for dependency in metadata.findall('.//{*}dependency'):
                 name = dependency.get('id')
+                assert name.casefold() != 'blattkern', f'{package} requires the private extraction pilot package'
                 if name.startswith('Raitung'):
                     # A Raitung dependency carries the version of the package it names, not of the depending one.
                     assert dependency.get('version') == versions[name], (package, dependency.attrib)

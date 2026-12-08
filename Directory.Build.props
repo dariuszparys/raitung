@@ -25,6 +25,12 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(EnableBlattkernExtraction)' == 'true'">
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)eng/blattkern.nuget.config</RestoreConfigFile>
+    <ArtifactsPath>$(MSBuildThisFileDirectory).tools/blattkern/artifacts</ArtifactsPath>
+    <DefineConstants Condition="'$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Pdf.Tests'">$(DefineConstants);RAITUNG_BLATTKERN</DefineConstants>
+  </PropertyGroup>
+
   <!-- NuGet refuses a stable package that depends on a prerelease one, so these two take their own suffix. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Validation.Pdf'">
     <VersionSuffix>$(PdfVersionSuffix)</VersionSuffix>

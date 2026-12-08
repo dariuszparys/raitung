@@ -118,6 +118,25 @@ public static class HybridPdf
     /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
     public static EmbeddedInvoice? Extract(Stream pdf) => Extract(ReadAll(pdf));
 
+#if RAITUNG_BLATTKERN
+    /// <summary>Finds the invoice XML, optionally using Blattkern for the two verified pilot PDFs.</summary>
+    /// <param name="pdf">The PDF.</param>
+    /// <param name="preferBlattkern">Use Blattkern when the PDF matches a verified SHA-256 digest.</param>
+    /// <param name="usedBlattkern">Whether Blattkern read the PDF, including when it found no invoice.</param>
+    /// <returns>The invoice, or <see langword="null"/> when the PDF has no invoice attachment.</returns>
+    public static EmbeddedInvoice? Extract(byte[] pdf, bool preferBlattkern, out bool usedBlattkern)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        EmbeddedInvoice? invoice = null;
+        usedBlattkern = preferBlattkern && BlattkernInvoiceExtractor.TryExtractVerified(pdf, out invoice);
+        return usedBlattkern ? invoice : Extract(pdf);
+    }
+
+    /// <inheritdoc cref="Extract(byte[], bool, out bool)"/>
+    public static EmbeddedInvoice? Extract(Stream pdf, bool preferBlattkern, out bool usedBlattkern)
+        => Extract(ReadAll(pdf), preferBlattkern, out usedBlattkern);
+#endif
+
     /// <summary>Compares the visible text of a hybrid PDF with its embedded invoice.</summary>
     /// <param name="pdf">The PDF.</param>
     /// <returns>The report: consistent, inconsistent with the findings, or not checkable with the reason.</returns>
