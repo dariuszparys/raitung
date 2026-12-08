@@ -7,9 +7,9 @@ updates:
     groups:
       nuget:
         patterns: ['*']
-        # PdfPig is pinned to one exact version: an update is always a pull request of its own, checked by the
-        # conformance job in CI
-        exclude-patterns: ['PdfPig']
+        # Blattkern (the PDF backend) and PdfPig (test tooling) are pinned to one exact version: an update is always a
+        # pull request of its own, checked by the conformance job in CI
+        exclude-patterns: ['Blattkern', 'PdfPig']
 
   - package-ecosystem: github-actions
     directory: /

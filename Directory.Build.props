@@ -11,7 +11,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <VersionPrefix>1.0.0</VersionPrefix>
     <VersionSuffix>alpha.1</VersionSuffix>
-    <!-- Packages that depend on the PdfPig nightly stay prereleases until PdfPig ships a stable version. -->
+    <!-- Packages that depend on Blattkern stay prereleases until Blattkern ships a stable version. -->
     <PdfVersionSuffix>alpha.1</PdfVersionSuffix>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

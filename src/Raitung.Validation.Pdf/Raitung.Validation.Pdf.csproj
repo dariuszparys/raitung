@@ -16,4 +16,9 @@
     <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Reads a PDF stream with the same size limit as Raitung.Pdf; linked because the helper is internal there. -->
+    <Compile Include="../Raitung.Pdf/Internal/PdfStreamInput.cs" Link="Internal/PdfStreamInput.cs" />
+  </ItemGroup>
+
 </Project>

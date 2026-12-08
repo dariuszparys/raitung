@@ -36,7 +36,9 @@ public static class HybridPdf
     /// The XML is not well-formed or not a CII invoice, or its profile is unknown and <see cref="HybridPdfOptions.Profile"/>
     /// is not set.
     /// </exception>
-    /// <exception cref="HybridPdfException">The carrier cannot be read, or the pre-flight check rejects it.</exception>
+    /// <exception cref="HybridPdfException">
+    /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
+    /// </exception>
     public static byte[] Create(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options = null)
         => CreateCore(carrier, invoiceXml, options, checkCarrier: true);
 
@@ -46,7 +48,9 @@ public static class HybridPdf
     /// <param name="options">Options; <see langword="null"/> for the defaults.</param>
     /// <returns>The carrier's bytes followed by the update.</returns>
     /// <exception cref="ArgumentException">The invoice's profile is unknown and <see cref="HybridPdfOptions.Profile"/> is not set.</exception>
-    /// <exception cref="HybridPdfException">The carrier cannot be read, or the pre-flight check rejects it.</exception>
+    /// <exception cref="HybridPdfException">
+    /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
+    /// </exception>
     public static byte[] Create(byte[] carrier, Invoice invoice, HybridPdfOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
@@ -62,11 +66,16 @@ public static class HybridPdf
     /// The XML is not well-formed or not a CII invoice, or its profile is unknown and <see cref="HybridPdfOptions.Profile"/>
     /// is not set.
     /// </exception>
-    /// <exception cref="HybridPdfException">The carrier cannot be read, or the pre-flight check rejects it.</exception>
+    /// <exception cref="HybridPdfException">
+    /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would
+    /// alter); or the carrier is longer than 512 MiB or the XML longer than 64 MiB.
+    /// </exception>
     public static void Create(Stream carrier, Stream invoiceXml, Stream output, HybridPdfOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(output);
-        output.Write(Create(ReadAll(carrier), ReadAll(invoiceXml), options));
+        var carrierBytes = PdfStreamInput.Read(carrier, PdfStreamInput.MaximumPdfBytes);
+        var xmlBytes = PdfStreamInput.Read(invoiceXml, PdfStreamInput.MaximumAttachmentBytes);
+        output.Write(Create(carrierBytes, xmlBytes, options));
     }
 
     /// <summary>
@@ -84,15 +93,7 @@ public static class HybridPdf
     public static ValueList<PdfProblem> Check(byte[] carrier)
     {
         ArgumentNullException.ThrowIfNull(carrier);
-        try
-        {
-            using var opened = Carrier.Open(carrier);
-            return [.. Preflight.Check(opened, out _)];
-        }
-        catch (HybridPdfException exception)
-        {
-            return exception.Problems;
-        }
+        return [.. PreflightAdapter.Check(carrier)];
     }
 
     /// <summary>Finds the invoice XML of a hybrid PDF.</summary>
@@ -108,15 +109,14 @@ public static class HybridPdf
     public static EmbeddedInvoice? Extract(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
-        using var opened = Carrier.Open(pdf);
-        return Extract(opened);
+        return ExtractionAdapter.Extract(pdf);
     }
 
     /// <summary>Finds the invoice XML of a hybrid PDF read from a stream.</summary>
     /// <param name="pdf">The PDF; read to its end.</param>
     /// <returns>The invoice, or <see langword="null"/> when the PDF has no invoice attachment.</returns>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static EmbeddedInvoice? Extract(Stream pdf) => Extract(ReadAll(pdf));
+    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, it needs a password, or it is longer than 512 MiB.</exception>
+    public static EmbeddedInvoice? Extract(Stream pdf) => Extract(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
 
     /// <summary>Compares the visible text of a hybrid PDF with its embedded invoice.</summary>
     /// <param name="pdf">The PDF.</param>
@@ -159,8 +159,15 @@ public static class HybridPdf
     public static PdfConsistencyReport CheckConsistency(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
-        using var opened = Carrier.Open(pdf);
-        return ConsistencyCheck.Run(Extract(opened), () => PageTextReader.Read(opened));
+        try
+        {
+            using var opened = Blattkern.PdfDocument.OpenReadOnlyWithEmptyPassword(pdf);
+            return ConsistencyCheck.Run(ExtractionAdapter.Extract(opened), () => PageTextReader.Read(opened));
+        }
+        catch (Blattkern.PdfException exception)
+        {
+            throw ExtractionAdapter.Failure(exception);
+        }
     }
 
     /// <summary>Compares the visible text of a hybrid PDF read from a stream with its embedded invoice.</summary>
@@ -168,44 +175,9 @@ public static class HybridPdf
     /// <returns>The report, as <see cref="CheckConsistency(byte[])"/> gives it.</returns>
     /// <remarks>See <see cref="CheckConsistency(byte[])"/> for what is compared and the limits.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="pdf"/> is <see langword="null"/>.</exception>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static PdfConsistencyReport CheckConsistency(Stream pdf) => CheckConsistency(ReadAll(pdf));
-
-    private static EmbeddedInvoice? Extract(Carrier opened)
-    {
-        var objects = opened.Objects;
-
-        FileEntry? best = null;
-        var bestRank = int.MaxValue;
-        string? bestName = null;
-        foreach (var attachment in Attachments.Find(objects))
-        {
-            foreach (var name in attachment.Names)
-            {
-                var rank = Attachments.InvoiceNameRank(name);
-                if (rank >= 0 && (rank < bestRank || (rank == bestRank && attachment.IsAssociated && best?.IsAssociated != true)))
-                {
-                    best = attachment;
-                    bestRank = rank;
-                    bestName = name;
-                }
-            }
-        }
-
-        if (best is null || Attachments.Content(objects, best) is not { } xml)
-        {
-            return null;
-        }
-
-        var relationship = objects.Name(best.FileSpecification, "AFRelationship");
-        return new EmbeddedInvoice
-        {
-            FileName = bestName!,
-            Xml = xml,
-            Relationship = Enum.TryParse<AttachmentRelationship>(relationship, ignoreCase: false, out var value) ? value : null,
-            IsAssociatedFile = best.IsAssociated,
-        };
-    }
+    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, it needs a password, or it is longer than 512 MiB.</exception>
+    public static PdfConsistencyReport CheckConsistency(Stream pdf)
+        => CheckConsistency(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
 
     /// <summary>Creates the hybrid invoice, optionally without the pre-flight check (for tests that probe the validators).</summary>
     internal static byte[] CreateCore(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options, bool checkCarrier)
@@ -243,31 +215,23 @@ public static class HybridPdf
             options.Timestamp ?? DateTimeOffset.UtcNow,
             new FacturXMetadata(profile.FacturXDocumentType, fileName, profile.FacturXVersion, profile.FacturXConformanceLevel));
 
-        using var opened = Carrier.Open(carrier);
-        var problems = Preflight.Check(opened, out var last);
-        if (checkCarrier && problems.Count > 0)
+        if (checkCarrier)
         {
-            throw new HybridPdfException(problems);
+            var problems = Check(carrier);
+            if (problems.Count != 0)
+            {
+                throw new HybridPdfException(problems);
+            }
         }
 
-        if (last is null)
+        try
         {
-            throw new HybridPdfException(problems);
+            return WriterAdapter.Write(carrier, invoiceXml, settings);
         }
-
-        return HybridWriter.Write(opened, last, invoiceXml, settings);
-    }
-
-    private static byte[] ReadAll(Stream stream)
-    {
-        ArgumentNullException.ThrowIfNull(stream);
-        if (stream is MemoryStream memory && memory.Position == 0)
+        catch (Blattkern.PdfException exception)
         {
-            return memory.ToArray();
+            throw new HybridPdfException([new PdfProblem(PdfProblemKind.Unreadable,
+                $"The PDF cannot be updated ({exception.Code}): {exception.Message}")], exception);
         }
-
-        using var copy = new MemoryStream();
-        stream.CopyTo(copy);
-        return copy.ToArray();
     }
 }

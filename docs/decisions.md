@@ -140,7 +140,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
 
 - **PdfPig `0.1.17-alpha-202611292238-b740a`, the latest version on nuget.org (a nightly), is the only new
   dependency.** It is Apache-2.0 and managed; the package uses its parser and its public token writer, and the AOT
-  sample publishes with them without warnings.
+  sample publishes with them without warnings. *Superseded by the switch to Blattkern; see "PDF backend: Blattkern"
+  below. PdfPig remains test tooling.*
 - **All five packages share the prerelease version in `Directory.Build.props`.** The PDF package depends on a PdfPig nightly.
   *Superseded after the first prerelease: there are six packages, and the two that depend on PdfPig take their
   own prerelease suffix; see "After the first prerelease" below.*
@@ -152,11 +153,19 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   public API without warning, and the hybrid writer depends on its parser and token writer, so every PdfPig change
   is a deliberate, tested step: Dependabot proposes it as a pull request of its own, the conformance job in CI
   checks it with veraPDF and Mustang, and `eng/test_packages.py` checks the packed range. The cost: consumers get a
-  PdfPig fix only through a Raitung release. (user)
+  PdfPig fix only through a Raitung release. (user) *Superseded by the switch to Blattkern: the same exact pin now
+  applies to Blattkern. PdfPig keeps its exact pin as test tooling.*
 - **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add
   3 KB to every hybrid without a benefit for validation. Listed in THIRD-PARTY-NOTICES.
 
 ### Writing the update
+
+*Superseded by the switch to Blattkern: Blattkern writes the update, by the rules of its technical spec, and the
+decisions below record the PdfPig-based writer. Checked on the conformance gate's output: the update is still
+appended to the unchanged carrier with a section of the carrier's type, the first half of `/ID` is kept, the embedded
+files name tree is still rewritten flat with its old nodes replaced by `null`, and the XML stream still has `/Params`
+Size, ModDate and an MD5 `/CheckSum`. What changed: the XML is embedded uncompressed, and Blattkern derives the
+second half of `/ID`.*
 
 - **An own incremental-update writer on PdfPig's public `TokenWriter`, not PdfPig's `PdfIncrementalUpdateBuilder`
   plus a byte patch.** The builder writes a random `/ID` from a private method; patching bytes after the fact (the
@@ -220,7 +229,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 - **File level**: a header other than `%PDF-1.0` to `%PDF-1.7` plus a binary comment (6.1.2-1); encryption
   (6.1.3-2 and others, `Encrypted`); a damaged last cross-reference section (`Damaged`); a file PdfPig cannot open
-  (`Unreadable`).
+  (`Unreadable`). *Since the switch to Blattkern, Blattkern's carrier inspection supplies the file and content findings
+  and Raitung adds the invoice-name and XMP findings; the kinds are unchanged.*
 - **An existing invoice attachment under any of the four historical names** (`AlreadyHybridInvoice`): a second
   invoice would make the document ambiguous; the caller must start from the original PDF.
 - **Fonts that are used (selected with `Tf` in a content stream) and not embedded** (6.2.11.4.1-1,
@@ -539,7 +549,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **All six packages share `VersionPrefix`; `Raitung.Pdf` and `Raitung.Validation.Pdf` take their prerelease
   suffix from `PdfVersionSuffix`, the other four from `VersionSuffix`.** NuGet refuses a stable package that depends
   on a prerelease one, so the suffixes must be separable: clearing `VersionSuffix` releases the four packages as
-  stable while the two PDF-dependent ones stay prereleases until PdfPig ships a stable version. A release tag names
+  stable while the two PDF-dependent ones stay prereleases until PdfPig ships a stable version (since the switch to
+  Blattkern: until Blattkern does). A release tag names
   the version of the core packages. `eng/test_packages.py` checks every package against its own version, every
   `Raitung*` dependency against the version of the package it names, and that no stable package has a prerelease
   dependency. (user)
@@ -583,7 +594,8 @@ thresholds and the rule for image-only pages are recorded with the check itself.
   baselines differ by at most 0.2 of the font size form a line, and a gap wider than 0.15 of the font size becomes
   one space.** `GetWords()` also groups invisible letters, returns words rather than lines, and decides by PdfPig's
   own rules, which may change with a nightly build; the own grouping takes the visible letters only and keeps both
-  numbers named and tested. Lines are at least
+  numbers named and tested. (Since the switch to Blattkern, the reader gets positioned glyphs only; the grouping is
+  unchanged.) Lines are at least
   a font size apart, so 0.2 does not merge them. A space in Lato Bold is 0.243 of the font size and kerning moves
   letters closer, so 0.15 finds the spaces without splitting words. A missed space joins a value to its label, and an
   extra space splits an amount; both make a value not found. (user)
@@ -604,10 +616,13 @@ thresholds and the rule for image-only pages are recorded with the check itself.
 - **A page whose reading throws is reported as not readable, and this is tested by a page reader that throws.**
   With lenient parsing, PdfPig returns an empty page for broken content (a damaged Flate stream, garbage operators,
   a form that draws itself, a broken font) instead of throwing, so no generated PDF triggers the path. Such a page
-  reads as a page without text. (user)
+  reads as a page without text. (user) *Superseded by the switch to Blattkern: a page is not readable when
+  Blattkern's page evidence carries an error for it, and the test gives the reader such a page.*
 - **The crop box test uses the page as displayed: from (0, 0) to `Page.Width` × `Page.Height`.** PdfPig places
   letters relative to the crop box's lower-left corner after the page's rotation, while `Page.CropBox` is in the
   unrotated space of the page. For the same reason, text that `/Rotate` turns away from horizontal is not visible.
+  *Since the switch to Blattkern, the crop box is Blattkern's displayed crop rectangle, in the same coordinates as its
+  glyphs; the rule is unchanged.*
 
 ### PDF consistency check: the check
 
@@ -616,7 +631,7 @@ questions of its implementation plan (issue #13).
 
 - **The check lives in `Raitung.Pdf` as `HybridPdf.CheckConsistency`, with its own report types
   (`PdfConsistencyReport`, `PdfConsistencyCheck` and three enums), not in `InvoiceValidationReport`.** It needs
-  PdfPig and the invoice model, not the validator; `Raitung.Validation` stays untouched, so its verdicts cannot change
+  the PDF library and the invoice model, not the validator; `Raitung.Validation` stays untouched, so its verdicts cannot change
   and it stays releasable as stable. (D1, user)
 - **There is no combined call on the validator in this version.** A caller runs `validator.ValidatePdf(pdf)` and
   `HybridPdf.CheckConsistency(pdf)`; a host combines the two results. The two answer different questions (is the XML
@@ -653,8 +668,9 @@ questions of its implementation plan (issue #13).
   visible letter, the report is `NotCheckable` with `NoText`; the checks are kept.** The value may stand on the page
   that cannot be read, so the check cannot claim it is missing. A mismatch counts too, as the spec says. (user)
 - **A page with neither visible letters nor images does not count as image-only.** PdfPig reads a damaged page as an
-  empty one, but a blank page, text converted to outlines, all-invisible text and a page turned by `/Rotate` look the
-  same, and the reader cannot tell them apart. They are compared like any other page, so a value printed only there
+  empty one (since the switch to Blattkern, a page Blattkern cannot read is reported as not readable; whether every
+  damaged page is detected was not checked, so the limit stays), but a blank page, text converted to outlines,
+  all-invisible text and a page turned by `/Rotate` look the same, and the reader cannot tell them apart. They are compared like any other page, so a value printed only there
   is reported as not found; this is a documented limit. (user)
 - **When several reasons apply, the invoice reasons come first: `NoInvoice`, `InvoiceNotReadable`, then
   `PageNotReadable`, `NoText`, `UnreliableText` (in the order of "page text"), then the image-only rule.** Without
@@ -678,3 +694,45 @@ questions of its implementation plan (issue #13).
   page, so a neighbouring column could change what a value reads as; the no-break spaces keep QuestPDF from wrapping
   inside a value. A wrong value is printed by rendering a changed copy of the invoice while the unchanged invoice is
   embedded.
+
+### PDF backend: Blattkern
+
+- **`Raitung.Pdf` reads and writes PDFs with Blattkern `0.2.0-alpha.2`, not PdfPig.** Blattkern is the author's own
+  Apache-2.0, dependency-free, Native AOT-compatible PDF library, built for what Raitung needs: embedded files,
+  associated files, catalog XMP, incremental updates, a PDF/A-3 carrier inspection and positioned glyphs. PdfPig was
+  pinned to a nightly because the incremental-update support was not in a stable release (issue #8). (user)
+- **Blattkern stays a package of its own and is not embedded in Raitung.** It has its own release cycle, tests and
+  spec, and other code can use it. (user)
+- **Blattkern is referenced with an exact version range, `[0.2.0-alpha.2]`, as PdfPig was.** Its API can change in
+  any prerelease, so every update is a deliberate, tested step: Dependabot leaves it out of the grouped update, the
+  conformance job checks it, and `eng/test_packages.py` checks the packed range and that no package depends on
+  PdfPig. `Raitung.Pdf` and `Raitung.Validation.Pdf` stay prereleases while Blattkern is one.
+- **Raitung keeps the invoice semantics; Blattkern does the PDF work.** Raitung chooses the invoice among the
+  embedded files (name ranking, then catalog `/AF`, then tree order), builds and merges the XMP, chooses the profile,
+  file name, relationship and timestamp, supplies the fallback sRGB profile, groups glyphs into lines and compares the
+  text. The adapters in `src/Raitung.Pdf/Internal` (`ExtractionAdapter`, `PreflightAdapter`, `WriterAdapter`,
+  `PageTextReader`) are the only code that calls Blattkern.
+- **Reading accepts encrypted PDFs with an empty user password** (`OpenReadOnlyWithEmptyPassword`, Standard security
+  revision 6 with AES-256 only). Extraction, the pre-flight check and the consistency check therefore read such a PDF;
+  the pre-flight check still reports it as `Encrypted`, as PDF/A forbids encryption.
+- **The stream overloads refuse a PDF above 512 MiB and invoice XML above 64 MiB before buffering it**
+  (`PdfStreamInput`); a seekable stream is refused by its length without being read. Refusing early bounds the
+  memory a caller's stream can take. A `MemoryStream` at
+  position 0 is still copied without moving its position, as before. `Raitung.Validation.Pdf` links the same file
+  rather than seeing internals of `Raitung.Pdf`.
+- **A signed carrier is rejected by the pre-flight check as `DigitallySigned`; a linearized carrier gets an ordinary
+  update.** A certification signature, a document timestamp or a signed signature field in any revision (or a
+  signature status that cannot be established) means an appended update would alter a signed document, so Blattkern
+  refuses to write it and its carrier inspection reports it; `Check` and `Create` therefore reject it before writing.
+  A linearized carrier is updated like any other: the result is valid but no longer linearized, which PDF/A-3 does not
+  require. The PdfPig-based writer appended to both, so a signed carrier is the one case it accepted and Raitung now
+  rejects. Blattkern 0.2.0-alpha.1 refused both only at the write, which is why the pin is 0.2.0-alpha.2. (user)
+- **Nine malformed or over-limit test inputs are refused where PdfPig read them** (bad object-stream slots, a freed
+  object shadowing a live one, conflicting hybrid cross-references, cyclic name trees and revision chains, too many
+  revisions, a short cross-reference stream, a name tree deeper than 64 levels, a missing final `%%EOF`). Each is
+  refused with a `HybridPdfException` (or a format error from `ValidatePdf`) that names the cause; the pre-flight
+  check reports the short cross-reference stream as `Damaged`, and it still accepts the freed-object case. Blattkern's
+  comparison against the PdfPig-based implementation lists them in its `integration/README.md`.
+- **The AOT sample embeds a blank one-page carrier (`carrier.pdf`, from Blattkern's test fixtures) instead of drawing
+  one with PdfPig.** The published sample then needs no PDF generator, and with a fixed carrier its hybrid PDF is
+  reproducible.

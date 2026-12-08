@@ -80,4 +80,10 @@ public enum PdfProblemKind
     /// the update cannot give it the relationship and association PDF/A-3 requires (6.8).
     /// </summary>
     UnsupportedAttachment,
+
+    /// <summary>
+    /// The PDF has a certification signature, a document timestamp or a signed signature field in any revision, or its
+    /// signature status cannot be established. An appended update would alter a signed document, so it is refused.
+    /// </summary>
+    DigitallySigned,
 }

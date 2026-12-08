@@ -28,8 +28,9 @@ Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
 
-`Raitung.Pdf` and `Raitung.Validation.Pdf` depend on a nightly build of PdfPig and stay
-prereleases until PdfPig ships a stable version. The other four packages do not depend on PdfPig.
+`Raitung.Pdf` and `Raitung.Validation.Pdf` depend on [Blattkern](https://github.com/dariuszparys/blattkern), a
+PDF library that is itself a prerelease, and stay prereleases until Blattkern ships a stable version. The other four
+packages do not depend on Blattkern.
 
 The core package includes:
 
@@ -54,7 +55,7 @@ element; the reader is tolerant (extensions and unknown elements are skipped). T
 cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
 
-`src/Raitung.Pdf` (a prerelease while its PdfPig dependency is a nightly) turns an existing PDF
+`src/Raitung.Pdf` (a prerelease while its Blattkern dependency is one) turns an existing PDF
 into a PDF/A-3b hybrid invoice (Factur-X / ZUGFeRD 2.x / XRechnung in CII) and extracts the XML
 again:
 
@@ -64,14 +65,14 @@ again:
 - the output is deterministic: with a fixed timestamp, the same input gives the same bytes;
 - a pre-flight check rejects, with typed errors, PDFs that an update cannot make PDF/A-3b (for
   example encrypted PDFs, fonts that are not embedded, CMYK content without a CMYK output intent,
-  JavaScript) and PDFs that already carry an invoice;
+  JavaScript), signed PDFs, which an update would alter, and PDFs that already carry an invoice;
 - extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
   `xrechnung.xml`, in any case, in the embedded files or the associated files.
 - a consistency check compares the visible text of a hybrid PDF with its embedded CII invoice
   (invoice number, dates, VAT identifiers, IBAN and totals) and reports values that are missing
   or different; it does not read scanned pages.
 
-It is Native AOT-compatible and depends on the core package and PdfPig.
+It is Native AOT-compatible and depends on the core package and Blattkern.
 
 `src/Raitung.Schematron` is an ISO Schematron engine with an XPath 2.0 subset and
 `xsl:function`, written in C# without dependencies. Rules are compiled once and can be used from
@@ -97,7 +98,7 @@ With `ValidationScenarios.KoSit` it gives the KoSIT validator's verdict on every
 test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bundled; see
 [CEN rules](#cen-rules).
 
-`src/Raitung.Validation.Pdf` (a prerelease while its PdfPig dependency is a nightly) adds
+`src/Raitung.Validation.Pdf` (a prerelease while its Blattkern dependency is one) adds
 `ValidatePdf` to the validator: it extracts the invoice from a hybrid PDF and validates the XML.
 The PDF/A conformance of the container is not checked, nor whether the PDF shows what the XML
 says; `HybridPdf.CheckConsistency` in the PDF package compares that. It is Native AOT-compatible and depends on

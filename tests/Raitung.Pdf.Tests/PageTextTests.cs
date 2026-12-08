@@ -1,7 +1,6 @@
+using Blattkern;
 using Raitung.Pdf.Internal;
 using Raitung.Pdf.Tests.Carriers;
-using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Tokens;
 
 namespace Raitung.Pdf.Tests;
@@ -9,7 +8,7 @@ namespace Raitung.Pdf.Tests;
 /// <summary>The visible text of a PDF as lines per page, and the judgement whether it can be trusted.</summary>
 public sealed class PageTextTests(ITestOutputHelper output)
 {
-    private static readonly PdfRectangle s_a4 = new(0, 0, 595, 842);
+    private static readonly PdfPageBounds s_a4 = new(0, 0, 595, 842);
 
     [Fact]
     public void Lines_of_a_rendered_carrier_contain_its_invoice_number_and_amount()
@@ -123,11 +122,12 @@ public sealed class PageTextTests(ITestOutputHelper output)
     [Fact]
     public void Page_that_cannot_be_read_is_reported_and_the_others_are_read()
     {
-        using var carrier = Carrier.Open(CarrierFactory.PagesImagesTransparency());
+        using var carrier = PdfDocument.Open(CarrierFactory.PagesImagesTransparency(), TestContext.Current.CancellationToken);
 
+        var pages = carrier.ReadPageEvidence(TestContext.Current.CancellationToken);
         var text = PageTextReader.Read(3, number => number == 2
-            ? throw new InvalidOperationException("Unreadable content.")
-            : carrier.Document.GetPage(number));
+            ? new PdfPageEvidence(2, default, 0, [], 0, PdfErrorCode.MalformedPdf)
+            : pages[number - 1]);
 
         Assert.Equal(TextReadability.PageNotReadable, text.Readability);
         Assert.Equal([2], text.UnreadablePages);
@@ -180,34 +180,34 @@ public sealed class PageTextTests(ITestOutputHelper output)
     public void Control_replacement_and_private_use_characters_are_unreliable(string value, bool expected)
         => Assert.Equal(expected, PageTextReader.IsUnreliable(value));
 
-    public static TheoryData<string, TextRenderingMode, TextOrientation, double, double, bool> VisibilityCases => new()
+    public static TheoryData<string, PdfTextRenderingMode, PdfGlyphOrientation, double, double, bool> VisibilityCases => new()
     {
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, 100, true },
-        { "A", TextRenderingMode.Stroke, TextOrientation.Horizontal, 100, 100, true },
-        { "A", TextRenderingMode.FillClip, TextOrientation.Horizontal, 100, 100, true },
-        { "A", TextRenderingMode.Neither, TextOrientation.Horizontal, 100, 100, false },
-        { "A", TextRenderingMode.NeitherClip, TextOrientation.Horizontal, 100, 100, false },
-        { "", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, 100, false },
-        { " ", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, 100, false },
-        { "\u00A0", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, 100, false },
-        { "\t", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Rotate90, 100, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Rotate180, 100, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Rotate270, 100, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Other, 100, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, -0.1, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, 595.1, 100, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, 842.1, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, 100, -0.1, false },
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, 0, 0, true },
-        { "A", TextRenderingMode.Fill, TextOrientation.Horizontal, 595, 842, true },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, 100, true },
+        { "A", PdfTextRenderingMode.Stroke, PdfGlyphOrientation.Horizontal, 100, 100, true },
+        { "A", PdfTextRenderingMode.FillClip, PdfGlyphOrientation.Horizontal, 100, 100, true },
+        { "A", PdfTextRenderingMode.Neither, PdfGlyphOrientation.Horizontal, 100, 100, false },
+        { "A", PdfTextRenderingMode.NeitherClip, PdfGlyphOrientation.Horizontal, 100, 100, false },
+        { "", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, 100, false },
+        { " ", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, 100, false },
+        { "\u00A0", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, 100, false },
+        { "\t", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Rotate90, 100, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Rotate180, 100, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Rotate270, 100, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Other, 100, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, -0.1, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 595.1, 100, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, 842.1, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 100, -0.1, false },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 0, 0, true },
+        { "A", PdfTextRenderingMode.Fill, PdfGlyphOrientation.Horizontal, 595, 842, true },
     };
 
     [Theory]
     [MemberData(nameof(VisibilityCases))]
     public void Letter_is_visible_when_drawn_not_blank_horizontal_and_inside_the_crop_box(
-        string value, TextRenderingMode mode, TextOrientation orientation, double x, double y, bool expected)
-        => Assert.Equal(expected, PageTextReader.IsVisible(value, mode, orientation, new PdfPoint(x, y), s_a4));
+        string value, PdfTextRenderingMode mode, PdfGlyphOrientation orientation, double x, double y, bool expected)
+        => Assert.Equal(expected, PageTextReader.IsVisible(value, mode, orientation, new PdfPagePoint(x, y), s_a4));
 
     [Fact]
     public void Letters_are_ordered_by_position_not_by_sequence()
@@ -289,7 +289,7 @@ public sealed class PageTextTests(ITestOutputHelper output)
 
     private static DocumentText Read(byte[] pdf)
     {
-        using var carrier = Carrier.Open(pdf);
+        using var carrier = PdfDocument.Open(pdf);
         return PageTextReader.Read(carrier);
     }
 

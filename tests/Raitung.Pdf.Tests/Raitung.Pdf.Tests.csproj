@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Test tooling only: builds and patches carriers and reads the output independently of Blattkern. -->
+    <PackageReference Include="PdfPig" />
     <!-- Test tooling only: renders the carrier PDFs (Community licence). Never referenced by a library project. -->
     <PackageReference Include="QuestPDF" />
   </ItemGroup>

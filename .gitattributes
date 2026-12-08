@@ -6,3 +6,5 @@ src/Raitung.Validation/Rules/** -text
 # UN/CEFACT and OASIS schemas may not be modified; keep them byte for byte.
 src/Raitung/Schemas/UNCEFACT/** -text
 src/Raitung.Validation/Schemas/UBL/** -text
+# PDFs are binary: their cross-reference tables hold byte offsets, so line endings must never change.
+*.pdf binary
