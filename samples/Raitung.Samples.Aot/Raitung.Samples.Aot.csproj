@@ -20,4 +20,9 @@
     <ProjectReference Include="../../src/Raitung.Validation.Pdf/Raitung.Validation.Pdf.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The default carrier: a blank page from Blattkern's test fixtures (fixtures/no-attachment.pdf). -->
+    <EmbeddedResource Include="carrier.pdf" LogicalName="carrier.pdf" />
+  </ItemGroup>
+
 </Project>

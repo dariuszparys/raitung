@@ -6,12 +6,10 @@ using Raitung.Pdf;
 using Raitung.Ubl;
 using Raitung.Validation;
 using Raitung.XRechnung;
-using UglyToad.PdfPig.Core;
-using UglyToad.PdfPig.Writer;
 
 // Usage: Raitung.Samples.Aot [invoice.xml] [hybrid.pdf] [carrier.pdf]
 // Writes the invoice as CII XML and, when a PDF path is given, as a PDF/A-3b hybrid invoice: embedded into the carrier
-// PDF if one is given, otherwise into a generated one, extracted again, and its visible text compared with the XML
+// PDF if one is given, otherwise into the bundled blank page, extracted again, and its visible text compared with the XML
 // (the result is printed, not part of the exit code). Writes the same invoice as an XRechnung in
 // UBL next to the XML (invoice-xrechnung-ubl.xml); with RAITUNG_CEN_RULES set to the directory of the CEN rules
 // (EUPL-1.2, not bundled) the XRechnung must be valid, without them the CEN part cannot be checked.
@@ -126,7 +124,7 @@ var ublOk = xrechnungIssues.Count == 0 && ublRoundTrip && ublValidation.Findings
 var hybridOk = true;
 if (pdfPath is not null)
 {
-    var carrier = carrierPath is null ? GenerateCarrier() : File.ReadAllBytes(carrierPath);
+    var carrier = carrierPath is null ? BundledCarrier() : File.ReadAllBytes(carrierPath);
     var problems = HybridPdf.Check(carrier);
     foreach (var problem in problems)
     {
@@ -138,8 +136,7 @@ if (pdfPath is not null)
         return 1;
     }
 
-    // A fixed timestamp makes the output reproducible: the same carrier and invoice give the same bytes. (The
-    // generated carrier itself is not reproducible: PdfPig gives every new document a random /ID.)
+    // A fixed timestamp makes the output reproducible: the same carrier and invoice give the same bytes.
     var hybrid = HybridPdf.Create(carrier, xml, new HybridPdfOptions { Timestamp = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero) });
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(pdfPath))!);
     File.WriteAllBytes(pdfPath, hybrid);
@@ -152,7 +149,7 @@ if (pdfPath is not null)
     Console.WriteLine($"hybrid validation ({hybridValidation.AttachmentName}): {hybridValidation}");
     hybridOk &= hybridValidation.IsValid;
 
-    // The generated carrier draws no text, so the check reports NotCheckable (NoText); a carrier from a report engine
+    // The bundled carrier draws no text, so the check reports NotCheckable (NoText); a carrier from a report engine
     // is compared field by field. The result does not decide the exit code.
     var consistency = HybridPdf.CheckConsistency(hybrid);
     Console.WriteLine($"consistency check: {consistency.Status}{(consistency.NotCheckableReason is { } reason ? $" ({reason})" : string.Empty)}, {consistency.Findings.Count} findings");
@@ -166,21 +163,13 @@ if (pdfPath is not null)
 var validationOk = validation.IsValid && validation.Findings.All(f => f.Severity == IssueSeverity.Information);
 return report.IsValid && totals.Count == 0 && roundTrip && validationOk && ublOk && hybridOk ? 0 : 1;
 
-// A one-page carrier drawn with vector graphics only. Text needs an embedded font (PDF/A forbids relying on the
-// standard 14 fonts), and this sample ships none; real carriers come from a report engine.
-static byte[] GenerateCarrier()
+// A blank one-page carrier, embedded as a resource (carrier.pdf, from Blattkern's test fixtures). Text needs an
+// embedded font (PDF/A forbids relying on the standard 14 fonts), and this sample ships none; real carriers come from
+// a report engine.
+static byte[] BundledCarrier()
 {
-    var builder = new PdfDocumentBuilder();
-    var page = builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
-    page.SetStrokeColor(40, 70, 120);
-    page.SetTextAndFillColor(40, 70, 120);
-    page.DrawRectangle(new PdfPoint(50, 760), 495, 40, lineWidth: 1, fill: true);
-    page.ResetColor();
-    for (var row = 0; row < 3; row++)
-    {
-        page.DrawLine(new PdfPoint(50, 640 - (row * 24)), new PdfPoint(545, 640 - (row * 24)), lineWidth: 0.5);
-    }
-
-    page.DrawRectangle(new PdfPoint(395, 520), 150, 40, lineWidth: 1);
-    return builder.Build();
+    using var stream = typeof(Program).Assembly.GetManifestResourceStream("carrier.pdf")!;
+    using var buffer = new MemoryStream();
+    stream.CopyTo(buffer);
+    return buffer.ToArray();
 }

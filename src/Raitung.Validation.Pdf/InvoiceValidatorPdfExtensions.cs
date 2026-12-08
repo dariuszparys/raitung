@@ -1,4 +1,5 @@
 using Raitung.Pdf;
+using Raitung.Pdf.Internal;
 
 namespace Raitung.Validation;
 
@@ -45,9 +46,14 @@ public static class InvoiceValidatorPdfExtensions
     {
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(pdf);
-        using var buffer = new MemoryStream();
-        pdf.CopyTo(buffer);
-        return validator.ValidatePdf(buffer.ToArray());
+        try
+        {
+            return validator.ValidatePdf(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes, preserveMemoryPosition: false));
+        }
+        catch (HybridPdfException exception)
+        {
+            return FormatFailure($"The PDF cannot be read: {exception.Message}");
+        }
     }
 
     // The same report InvoiceValidator gives a document that fails its format check before any scenario applies.

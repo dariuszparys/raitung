@@ -1,6 +1,5 @@
 using System.Text;
-using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.Core;
+using Blattkern;
 
 namespace Raitung.Pdf.Internal;
 
@@ -9,8 +8,8 @@ namespace Raitung.Pdf.Internal;
 /// the order in which the content stream draws them, so the lines are built from the letters' positions.
 /// </summary>
 /// <remarks>
-/// A letter is visible when it is drawn (its rendering mode is neither <see cref="TextRenderingMode.Neither"/> nor
-/// <see cref="TextRenderingMode.NeitherClip"/>, as in the text layer of a scan), its text is not white space, it runs
+/// A letter is visible when it is drawn (its rendering mode is neither <see cref="PdfTextRenderingMode.Neither"/> nor
+/// <see cref="PdfTextRenderingMode.NeitherClip"/>, as in the text layer of a scan), its text is not white space, it runs
 /// horizontally, and its baseline starts inside the page's crop box. Text that is present but not readable by a
 /// person, such as white text on white, is still read.
 /// </remarks>
@@ -21,7 +20,7 @@ internal static class PageTextReader
 
     /// <summary>
     /// When more than this percentage of the visible letters is unreliable, the result is
-    /// <see cref="TextReadability.UnreliableText"/>. Without a Unicode mapping PdfPig returns a glyph's code as its
+    /// <see cref="TextReadability.UnreliableText"/>. Without a Unicode mapping the reader can return a glyph's code as its
     /// character, and low codes come out as control characters.
     /// </summary>
     public const int UnreliableLetterPercent = 10;
@@ -40,18 +39,18 @@ internal static class PageTextReader
     public const double WordGap = 0.15;
 
     /// <summary>Reads every page of an opened PDF.</summary>
-    public static DocumentText Read(Carrier carrier)
+    public static DocumentText Read(PdfDocument document)
     {
-        ArgumentNullException.ThrowIfNull(carrier);
-        var document = carrier.Document;
-        return Read(document.NumberOfPages, document.GetPage);
+        ArgumentNullException.ThrowIfNull(document);
+        var evidence = document.ReadPageEvidence();
+        return Read(evidence.Count, number => evidence[number - 1]);
     }
 
     /// <summary>
     /// Reads pages 1 to <paramref name="pageCount"/>. A page whose content cannot be read is recorded as such, and the
     /// next page is read.
     /// </summary>
-    internal static DocumentText Read(int pageCount, Func<int, Page> getPage)
+    internal static DocumentText Read(int pageCount, Func<int, PdfPageEvidence> getPage)
     {
         ArgumentNullException.ThrowIfNull(getPage);
         var pages = new PageText[pageCount];
@@ -90,10 +89,10 @@ internal static class PageTextReader
     }
 
     /// <summary>Whether a letter is visible on a page with the given crop box, in the coordinates of the letter.</summary>
-    internal static bool IsVisible(string? value, TextRenderingMode mode, TextOrientation orientation, PdfPoint start, PdfRectangle cropBox)
-        => mode is not (TextRenderingMode.Neither or TextRenderingMode.NeitherClip)
+    internal static bool IsVisible(string? value, PdfTextRenderingMode mode, PdfGlyphOrientation orientation, PdfPagePoint start, PdfPageBounds cropBox)
+        => mode is not (PdfTextRenderingMode.Neither or PdfTextRenderingMode.NeitherClip)
             && !string.IsNullOrWhiteSpace(value)
-            && orientation == TextOrientation.Horizontal
+            && orientation == PdfGlyphOrientation.Horizontal
             && start.X >= Math.Min(cropBox.Left, cropBox.Right)
             && start.X <= Math.Max(cropBox.Left, cropBox.Right)
             && start.Y >= Math.Min(cropBox.Bottom, cropBox.Top)
@@ -181,46 +180,28 @@ internal static class PageTextReader
         return TextNormalization.Normalize(builder.ToString());
     }
 
-    private static PageText ReadPage(int number, Func<int, Page> getPage)
+    private static PageText ReadPage(int number, Func<int, PdfPageEvidence> getPage)
     {
-        try
-        {
-            var page = getPage(number);
-
-            // PdfPig places letters in the page as displayed: the origin is the crop box's lower-left corner after the
-            // page's rotation, and Width and Height are the crop box's size after it. Page.CropBox itself is in the
-            // unrotated space of the page, so it cannot be compared with the letters directly.
-            var cropBox = new PdfRectangle(0, 0, page.Width, page.Height);
-            var visible = new List<PlacedLetter>();
-            var unreliable = 0;
-            var sequence = 0;
-            foreach (var letter in page.Letters)
-            {
-                if (IsVisible(letter.Value, letter.RenderingMode, letter.TextOrientation, letter.StartBaseLine, cropBox))
-                {
-                    visible.Add(new PlacedLetter(
-                        letter.Value,
-                        letter.StartBaseLine.X,
-                        letter.EndBaseLine.X,
-                        letter.StartBaseLine.Y,
-                        letter.PointSize,
-                        sequence));
-                    if (IsUnreliable(letter.Value))
-                    {
-                        unreliable++;
-                    }
-                }
-
-                sequence++;
-            }
-
-            return new PageText(number, BuildLines(visible), visible.Count, unreliable, page.NumberOfImages, IsReadable: true);
-        }
-#pragma warning disable CA1031 // A page PdfPig cannot read is reported, whatever the parser throws for it.
-        catch (Exception)
-#pragma warning restore CA1031
+        var page = getPage(number);
+        if (page.Error is not null)
         {
             return new PageText(number, [], 0, 0, 0, IsReadable: false);
         }
+
+        var visible = new List<PlacedLetter>();
+        var unreliable = 0;
+        foreach (var glyph in page.Glyphs)
+        {
+            if (IsVisible(glyph.Unicode, glyph.RenderingMode, glyph.Orientation, glyph.Start, page.CropBox))
+            {
+                visible.Add(new PlacedLetter(glyph.Unicode, glyph.Start.X, glyph.End.X, glyph.Start.Y, glyph.PointSize, glyph.Sequence));
+                if (IsUnreliable(glyph.Unicode))
+                {
+                    unreliable++;
+                }
+            }
+        }
+
+        return new PageText(number, BuildLines(visible), visible.Count, unreliable, page.ImageCount, IsReadable: true);
     }
 }

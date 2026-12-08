@@ -12,7 +12,7 @@ internal enum TextReadability
     /// <summary>More than <see cref="PageTextReader.UnreliableLetterPercent"/> % of the visible letters are unreliable.</summary>
     UnreliableText,
 
-    /// <summary>PdfPig could not read a page's content.</summary>
+    /// <summary>A page's content could not be read.</summary>
     PageNotReadable,
 }
 
@@ -31,7 +31,7 @@ internal readonly record struct PlacedLetter(string Value, double StartX, double
 /// <param name="VisibleLetters">The number of visible letters.</param>
 /// <param name="UnreliableLetters">The number of visible letters whose text cannot be trusted.</param>
 /// <param name="Images">The number of images on the page.</param>
-/// <param name="IsReadable"><see langword="false"/> when PdfPig could not read the page's content.</param>
+/// <param name="IsReadable"><see langword="false"/> when the page's content could not be read.</param>
 internal sealed record PageText(int Number, ValueList<string> Lines, int VisibleLetters, int UnreliableLetters, int Images, bool IsReadable)
 {
     /// <summary>A page with at least one image and no visible letter, such as a scan.</summary>
@@ -49,6 +49,6 @@ internal sealed record DocumentText(ValueList<PageText> Pages, TextReadability R
     /// <summary>The numbers of the image-only pages.</summary>
     public ValueList<int> ImageOnlyPages => [.. Pages.Where(x => x.IsImageOnly).Select(x => x.Number)];
 
-    /// <summary>The numbers of the pages PdfPig could not read.</summary>
+    /// <summary>The numbers of the pages whose content could not be read.</summary>
     public ValueList<int> UnreadablePages => [.. Pages.Where(x => !x.IsReadable).Select(x => x.Number)];
 }

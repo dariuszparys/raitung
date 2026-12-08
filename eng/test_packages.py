@@ -4,7 +4,7 @@ import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
-# These depend on PdfPig and take their prerelease suffix from PdfVersionSuffix in Directory.Build.props.
+# These depend on Blattkern and take their prerelease suffix from PdfVersionSuffix in Directory.Build.props.
 PDF_PACKAGES = ('Raitung.Pdf', 'Raitung.Validation.Pdf')
 PACKAGES = ('Raitung', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
 
@@ -24,17 +24,17 @@ def is_prerelease(version):
     return any('-' in bound for bound in version.strip('[]()').split(','))
 
 
-def pinned_pdfpig(root):
-    """The PdfPig version range of Directory.Packages.props, which must name one exact version, like [1.2.3]."""
+def pinned_blattkern(root):
+    """The Blattkern version range of Directory.Packages.props, which must name one exact version, like [1.2.3]."""
     packages = ET.parse(root / 'Directory.Packages.props')
-    pin = packages.find(".//PackageVersion[@Include='PdfPig']").get('Version')
-    assert pin.startswith('[') and pin.endswith(']') and ',' not in pin, f'PdfPig must be pinned to one exact version, not {pin}'
+    pin = packages.find(".//PackageVersion[@Include='Blattkern']").get('Version')
+    assert pin.startswith('[') and pin.endswith(']') and ',' not in pin, f'Blattkern must be pinned to one exact version, not {pin}'
     return pin
 
 
 def verify(folder):
     root = Path(__file__).resolve().parents[1]
-    pdfpig = pinned_pdfpig(root)
+    blattkern = pinned_blattkern(root)
     props = ET.parse(root / 'Directory.Build.props')
     versions = expected_versions(props)
     repository_url = props.findtext('.//RepositoryUrl')
@@ -56,15 +56,17 @@ def verify(folder):
             assert archive.read(metadata.findtext('{*}readme')) == (root / 'README.md').read_bytes(), package
             for dependency in metadata.findall('.//{*}dependency'):
                 name = dependency.get('id')
+                # PdfPig is test tooling only: no shipped package may depend on it.
+                assert name != 'PdfPig', (package, dependency.attrib)
                 if name.startswith('Raitung'):
                     # A Raitung dependency carries the version of the package it names, not of the depending one.
                     assert dependency.get('version') == versions[name], (package, dependency.attrib)
                 # nuget.org refuses a stable package with a prerelease dependency.
                 assert is_prerelease(version) or not is_prerelease(dependency.get('version')), (package, dependency.attrib)
             if package == 'Raitung.Pdf':
-                # A consumer's restore must not pick another PdfPig than the one this package was tested with.
-                declared = [d.get('version') for d in metadata.findall('.//{*}dependency') if d.get('id') == 'PdfPig']
-                assert declared == [pdfpig], (package, declared)
+                # A consumer's restore must not pick another Blattkern than the one this package was tested with.
+                declared = [d.get('version') for d in metadata.findall('.//{*}dependency') if d.get('id') == 'Blattkern']
+                assert declared == [blattkern], (package, declared)
         with ZipFile(folder / f'{package}.{version}.snupkg') as symbols:
             assert f'lib/net10.0/{package}.pdb' in symbols.namelist(), package
         print(f'Verified {package} {version}')
