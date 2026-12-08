@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -43,6 +44,7 @@ internal static partial class CarrierFactory
         new("pdfx-output-intent", PdfXOutputIntent, []),
         new("gray-content", GrayContent, []),
         new("link-with-print-flag", LinkWithPrintFlag, []),
+        new("linearized", Linearized, []),
     ];
 
     /// <summary>The carriers the pre-flight check must reject, with the reason.</summary>
@@ -62,6 +64,7 @@ internal static partial class CarrierFactory
         new("javascript-open-action", JavaScriptOpenAction, [PdfProblemKind.ForbiddenAction]),
         new("link-without-flags", LinkWithoutFlags, [PdfProblemKind.ForbiddenAnnotation]),
         new("xmp-undefined-property", XmpUndefinedProperty, [PdfProblemKind.UndefinedMetadataProperty]),
+        new("certified", Certified, [PdfProblemKind.DigitallySigned]),
     ];
 
     public static IEnumerable<CarrierCase> All => Accepted.Concat(Rejected);
@@ -226,6 +229,63 @@ internal static partial class CarrierFactory
             "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF"u8.ToArray()));
         patch.ChangeCatalog(catalog => catalog.With(NameToken.Metadata, metadata));
     });
+
+    /// <summary>
+    /// A certified carrier: the catalog's /Perms holds a /DocMDP signature. An appended update would alter the certified
+    /// document, so the carrier is refused.
+    /// </summary>
+    public static byte[] Certified() => CarrierPatch.Apply(Simple(), patch =>
+    {
+        var signature = patch.Builder.AddObject(DictionaryToken.Empty.With(NameToken.Type, NameToken.Create("Sig")));
+        patch.ChangeCatalog(catalog => catalog.With("Perms", DictionaryToken.Empty.With("DocMDP", signature)));
+    });
+
+    /// <summary>
+    /// A blank one-page carrier in the linearized layout of ISO 32000-1, Annex F, as "fast web view" writers save it:
+    /// the linearization dictionary and the first-page cross-reference section come first, the catalog is in the main
+    /// section, and the final startxref points to the first-page section, whose /Prev points forward to the main one.
+    /// Hand-written, because none of the test tools writes linearized files.
+    /// </summary>
+    public static byte[] Linearized()
+    {
+        string[] main =
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
+        ];
+
+        // Fixed-width numbers keep every offset the same in the draft and the final layout.
+        string Layout(long length, long mainXref)
+        {
+            var text = new StringBuilder("%PDF-1.7\n%\u00bf\u00f7\u00a2\u00fe\n");
+            var dictionary = text.Length;
+            text.Append(CultureInfo.InvariantCulture,
+                $"4 0 obj\n<< /Linearized 1 /L {length:D10} /H [0 0] /O 3 /E 0 /N 1 /T {mainXref:D10} >>\nendobj\n");
+            var firstXref = text.Length;
+            text.Append(CultureInfo.InvariantCulture, $"xref\n4 1\n{dictionary:D10} 00000 n \ntrailer\n");
+            text.Append(CultureInfo.InvariantCulture,
+                $"<< /Size 5 /Root 1 0 R /Prev {mainXref:D10} /ID [<00112233445566778899AABBCCDDEEFF> <00112233445566778899AABBCCDDEEFF>] >>\nstartxref\n0\n%%EOF\n");
+            var offsets = new List<long>();
+            for (var i = 0; i < main.Length; i++)
+            {
+                offsets.Add(text.Length);
+                text.Append(CultureInfo.InvariantCulture, $"{i + 1} 0 obj\n{main[i]}\nendobj\n");
+            }
+
+            text.Append("xref\n0 4\n0000000000 65535 f \n");
+            foreach (var offset in offsets)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+            }
+
+            text.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size 4 >>\nstartxref\n{firstXref}\n%%EOF\n");
+            return text.ToString();
+        }
+
+        var draft = Layout(0, 0);
+        return Encoding.Latin1.GetBytes(Layout(draft.Length, draft.LastIndexOf("xref\n0 4\n", StringComparison.Ordinal)));
+    }
 
     /// <summary>A PDF 2.0 file header, which PDF/A-3 (based on PDF 1.7) does not allow.</summary>
     public static byte[] Pdf20Header()

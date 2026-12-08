@@ -37,7 +37,7 @@ public static class HybridPdf
     /// is not set.
     /// </exception>
     /// <exception cref="HybridPdfException">
-    /// The carrier cannot be read, the pre-flight check rejects it, or it cannot be updated (a signed or linearized PDF).
+    /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
     /// </exception>
     public static byte[] Create(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options = null)
         => CreateCore(carrier, invoiceXml, options, checkCarrier: true);
@@ -49,7 +49,7 @@ public static class HybridPdf
     /// <returns>The carrier's bytes followed by the update.</returns>
     /// <exception cref="ArgumentException">The invoice's profile is unknown and <see cref="HybridPdfOptions.Profile"/> is not set.</exception>
     /// <exception cref="HybridPdfException">
-    /// The carrier cannot be read, the pre-flight check rejects it, or it cannot be updated (a signed or linearized PDF).
+    /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
     /// </exception>
     public static byte[] Create(byte[] carrier, Invoice invoice, HybridPdfOptions? options = null)
     {
@@ -67,8 +67,8 @@ public static class HybridPdf
     /// is not set.
     /// </exception>
     /// <exception cref="HybridPdfException">
-    /// The carrier cannot be read, the pre-flight check rejects it, or it cannot be updated (a signed or linearized PDF);
-    /// or the carrier is longer than 512 MiB or the XML longer than 64 MiB.
+    /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would
+    /// alter); or the carrier is longer than 512 MiB or the XML longer than 64 MiB.
     /// </exception>
     public static void Create(Stream carrier, Stream invoiceXml, Stream output, HybridPdfOptions? options = null)
     {

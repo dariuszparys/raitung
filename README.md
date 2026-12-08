@@ -65,8 +65,7 @@ again:
 - the output is deterministic: with a fixed timestamp, the same input gives the same bytes;
 - a pre-flight check rejects, with typed errors, PDFs that an update cannot make PDF/A-3b (for
   example encrypted PDFs, fonts that are not embedded, CMYK content without a CMYK output intent,
-  JavaScript) and PDFs that already carry an invoice; signed and linearized PDFs pass the check but
-  are refused when the update is written, as an update would break the signature or the linearization;
+  JavaScript), signed PDFs, which an update would alter, and PDFs that already carry an invoice;
 - extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
   `xrechnung.xml`, in any case, in the embedded files or the associated files.
 - a consistency check compares the visible text of a hybrid PDF with its embedded CII invoice

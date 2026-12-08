@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <!-- The PDF backend of Raitung.Pdf. An exact version: Blattkern is a prerelease whose API can change in any release, so Raitung.Pdf is tested with this one only. -->
-    <PackageVersion Include="Blattkern" Version="[0.2.0-alpha.1]" />
+    <PackageVersion Include="Blattkern" Version="[0.2.0-alpha.2]" />
     <!-- Test tooling only: builds and patches the carrier PDFs and reads the output independently of Blattkern. Never a library dependency. -->
     <!-- Nightly build: the tests' carrier patches use PdfIncrementalUpdateBuilder, which is not in a stable release yet. -->
     <PackageVersion Include="PdfPig" Version="[0.1.17-alpha-202612060029-d6339]" />

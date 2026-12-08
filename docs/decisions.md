@@ -697,13 +697,13 @@ questions of its implementation plan (issue #13).
 
 ### PDF backend: Blattkern
 
-- **`Raitung.Pdf` reads and writes PDFs with Blattkern `0.2.0-alpha.1`, not PdfPig.** Blattkern is the author's own
+- **`Raitung.Pdf` reads and writes PDFs with Blattkern `0.2.0-alpha.2`, not PdfPig.** Blattkern is the author's own
   Apache-2.0, dependency-free, Native AOT-compatible PDF library, built for what Raitung needs: embedded files,
   associated files, catalog XMP, incremental updates, a PDF/A-3 carrier inspection and positioned glyphs. PdfPig was
   pinned to a nightly because the incremental-update support was not in a stable release (issue #8). (user)
 - **Blattkern stays a package of its own and is not embedded in Raitung.** It has its own release cycle, tests and
   spec, and other code can use it. (user)
-- **Blattkern is referenced with an exact version range, `[0.2.0-alpha.1]`, as PdfPig was.** Its API can change in
+- **Blattkern is referenced with an exact version range, `[0.2.0-alpha.2]`, as PdfPig was.** Its API can change in
   any prerelease, so every update is a deliberate, tested step: Dependabot leaves it out of the grouped update, the
   conformance job checks it, and `eng/test_packages.py` checks the packed range and that no package depends on
   PdfPig. `Raitung.Pdf` and `Raitung.Validation.Pdf` stay prereleases while Blattkern is one.
@@ -720,10 +720,13 @@ questions of its implementation plan (issue #13).
   memory a caller's stream can take. A `MemoryStream` at
   position 0 is still copied without moving its position, as before. `Raitung.Validation.Pdf` links the same file
   rather than seeing internals of `Raitung.Pdf`.
-- **Blattkern refuses to update a signed or linearized carrier, and `HybridPdf.Create` reports it as `Unreadable`
-  ("The PDF cannot be updated").** An update would break a certification signature, and a linearized file stops being
-  linearized. The pre-flight check does not report either, so `Check` can pass a carrier that `Create` refuses. The
-  PdfPig-based writer appended to both.
+- **A signed carrier is rejected by the pre-flight check as `DigitallySigned`; a linearized carrier gets an ordinary
+  update.** A certification signature, a document timestamp or a signed signature field in any revision (or a
+  signature status that cannot be established) means an appended update would alter a signed document, so Blattkern
+  refuses to write it and its carrier inspection reports it; `Check` and `Create` therefore reject it before writing.
+  A linearized carrier is updated like any other: the result is valid but no longer linearized, which PDF/A-3 does not
+  require. The PdfPig-based writer appended to both, so a signed carrier is the one case it accepted and Raitung now
+  rejects. Blattkern 0.2.0-alpha.1 refused both only at the write, which is why the pin is 0.2.0-alpha.2. (user)
 - **Nine malformed or over-limit test inputs are refused where PdfPig read them** (bad object-stream slots, a freed
   object shadowing a live one, conflicting hybrid cross-references, cyclic name trees and revision chains, too many
   revisions, a short cross-reference stream, a name tree deeper than 64 levels, a missing final `%%EOF`). Each is
