@@ -140,6 +140,9 @@ public static class HybridPdf
     /// <item><description>A PDF whose text is all scanned, converted to outlines, or in fonts without a Unicode
     /// mapping is not checkable. When a warning-tier value is missing and a page shows images without text, the report
     /// is not checkable, because the value may stand on that page.</description></item>
+    /// <item><description>When visible glyphs lack a Unicode mapping and a warning-tier value cannot be found in
+    /// the readable text, the report gives <see cref="PdfConsistencyNotCheckableReason.UnreliableText"/>.
+    /// A second, fully readable printing can establish the value.</description></item>
     /// <item><description>A page that shows neither text nor images does not count as such a page: a blank page, a
     /// page whose text is converted to outlines or not drawn, and a page whose damaged content the parser skips without
     /// failing are compared like any other page. A value printed only there is not found, and the report is

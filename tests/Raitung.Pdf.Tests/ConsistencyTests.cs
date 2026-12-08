@@ -307,6 +307,34 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData("MIN-1X")]
+    [InlineData("MIN-1")]
+    public void One_unmapped_visible_glyph_hides_the_invoice_number_or_its_boundary(string xmlNumber)
+    {
+        var invoice = TestInvoices.Minimum() with { Number = xmlNumber };
+        var carrier = CarrierFactory.InvoiceWithItalicSuffix(repeatNumber: false);
+        var mapped = Check(carrier, invoice);
+        Assert.Equal(xmlNumber == "MIN-1X" ? PdfConsistencyStatus.Consistent : PdfConsistencyStatus.Inconsistent, mapped.Status);
+
+        var report = Check(CarrierFactory.WithoutUnicodeMapping(carrier, "Italic"), invoice);
+
+        AssertNotCheckable(report, PdfConsistencyNotCheckableReason.UnreliableText,
+            "The visible text contains glyphs without a Unicode mapping. It cannot establish whether the PDF shows BT-1.");
+    }
+
+    [Fact]
+    public void A_second_mapped_printing_establishes_the_invoice_number()
+    {
+        var invoice = TestInvoices.Minimum() with { Number = "MIN-1X" };
+        var carrier = CarrierFactory.InvoiceWithItalicSuffix(repeatNumber: true);
+
+        var report = Check(CarrierFactory.WithoutUnicodeMapping(carrier, "Italic"), invoice);
+
+        Assert.Equal(PdfConsistencyStatus.Consistent, report.Status);
+        Assert.Empty(report.Findings);
+    }
+
+    [Theory]
     [MemberData(nameof(Styles))]
     public void Missing_value_with_a_scanned_page_is_not_checkable(CarrierStyle style)
     {

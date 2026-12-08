@@ -6,6 +6,16 @@ namespace Raitung.Pdf.Tests;
 /// <summary>Normalisation, print forms and bounded matching: one table per kind of value.</summary>
 public sealed class ValueSearchTests
 {
+    [Fact]
+    public void An_unmapped_glyph_cannot_establish_a_numeric_boundary()
+    {
+        var unknown = PageTextReader.UnmappedGlyph;
+        Assert.False(ValueSearch.ContainsDate($"03.12.2026{unknown}", new DateOnly(2026, 12, 3)));
+        Assert.False(ValueSearch.ContainsAmount($"{unknown}.119,00", 119m));
+        Assert.False(ValueSearch.ContainsAmount($"119,00,{unknown}", 119m));
+        Assert.True(ValueSearch.ContainsAmount($"{unknown} 119,00 EUR", 119m));
+    }
+
     [Theory]
     [InlineData("1 190,00", "1 190,00")]
     [InlineData("1 190,00", "1 190,00")]

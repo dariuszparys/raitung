@@ -209,6 +209,24 @@ public sealed class PageTextTests(ITestOutputHelper output)
         string value, PdfTextRenderingMode mode, PdfGlyphOrientation orientation, double x, double y, bool expected)
         => Assert.Equal(expected, PageTextReader.IsVisible(value, mode, orientation, new PdfPagePoint(x, y), s_a4));
 
+    [Theory]
+    [InlineData(PdfTextRenderingMode.Fill, 100, true)]
+    [InlineData(PdfTextRenderingMode.Neither, 100, false)]
+    [InlineData(PdfTextRenderingMode.NeitherClip, 100, false)]
+    [InlineData(PdfTextRenderingMode.Fill, -10, false)]
+    public void Only_visible_unmapped_glyphs_affect_readability(PdfTextRenderingMode mode, double x, bool expected)
+    {
+        var glyph = new PdfPageGlyph("\uFFFD", new(x, 100), new(x + 5, 100), 10, mode, PdfGlyphOrientation.Horizontal, 0)
+        {
+            HasUnicodeMapping = false,
+        };
+        var text = PageTextReader.Read(1, _ => new PdfPageEvidence(1, s_a4, 0, [glyph], 0, null));
+
+        var page = Assert.Single(text.Pages);
+        Assert.Equal(expected, page.HasUnmappedGlyphs);
+        Assert.Equal(expected ? 1 : 0, page.UnreliableLetters);
+    }
+
     [Fact]
     public void Letters_are_ordered_by_position_not_by_sequence()
     {

@@ -23,14 +23,14 @@ and checks.
 
 ## Status
 
-The six NuGet packages target .NET 10 and are prereleases at version `1.0.0-alpha.1`.
+Raitung 1.0.0 provides six NuGet packages for .NET 10.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
 
-`Raitung.Pdf` and `Raitung.Validation.Pdf` depend on [Blattkern](https://github.com/dariuszparys/blattkern), a
-PDF library that is itself a prerelease, and stay prereleases until Blattkern ships a stable version. The other four
-packages do not depend on Blattkern.
+The two PDF packages use [Blattkern 0.2.0](https://github.com/dariuszparys/blattkern).
+If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
+`Raitung.Validation.Pdf`. The method and its namespace are the same.
 
 The core package includes:
 
@@ -55,7 +55,7 @@ element; the reader is tolerant (extensions and unknown elements are skipped). T
 cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
 
-`src/Raitung.Pdf` (a prerelease while its Blattkern dependency is one) turns an existing PDF
+`src/Raitung.Pdf` turns an existing PDF
 into a PDF/A-3b hybrid invoice (Factur-X / ZUGFeRD 2.x / XRechnung in CII) and extracts the XML
 again:
 
@@ -98,7 +98,7 @@ With `ValidationScenarios.KoSit` it gives the KoSIT validator's verdict on every
 test corpora. The CEN EN 16931 rules are licensed under EUPL-1.2 and are not bundled; see
 [CEN rules](#cen-rules).
 
-`src/Raitung.Validation.Pdf` (a prerelease while its Blattkern dependency is one) adds
+`src/Raitung.Validation.Pdf` adds
 `ValidatePdf` to the validator: it extracts the invoice from a hybrid PDF and validates the XML.
 The PDF/A conformance of the container is not checked, nor whether the PDF shows what the XML
 says; `HybridPdf.CheckConsistency` in the PDF package compares that. It is Native AOT-compatible and depends on
@@ -297,6 +297,9 @@ are equal. The check has these limits:
 - A PDF whose text is all scanned, converted to outlines, or in fonts without a Unicode mapping is
   not checkable. When a warning-tier value is missing and a page shows images without text, the
   report is not checkable, because the value may stand there.
+- An individual visible glyph without a Unicode mapping can hide part of an invoice number or
+  amount. If a warning-tier value cannot be found in the readable text, the report returns
+  `NotCheckable` with `UnreliableText`. A second, fully readable printing can establish the value.
 - A page that shows neither text nor images does not count as such a page: a blank page, a page
   whose text is converted to outlines or not drawn, and a page whose damaged content the parser
   skips without failing are compared like any other page. A value printed only there is not found,

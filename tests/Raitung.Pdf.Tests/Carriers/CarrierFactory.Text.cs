@@ -34,15 +34,39 @@ internal static partial class CarrierFactory
     /// </summary>
     public static byte[] InvisibleText(byte[] carrier) => CarrierPatch.Apply(carrier, patch => patch.PrependToPages("3 Tr\n"));
 
-    /// <summary>The carrier with <c>/ToUnicode</c> removed from every font that has one.</summary>
-    public static byte[] WithoutUnicodeMapping(byte[] carrier) => CarrierPatch.Apply(carrier, patch =>
+    /// <summary>A MINIMUM invoice whose number ends in an italic X; only that glyph uses the italic font.</summary>
+    public static byte[] InvoiceWithItalicSuffix(bool repeatNumber) => Document.Create(document => document.Page(page =>
+    {
+        page.Size(PageSizes.A4);
+        page.Margin(40);
+        page.Content().Column(column =>
+        {
+            column.Item().Text(text =>
+            {
+                text.Span("Invoice MIN-1");
+                text.Span("X").Italic();
+            });
+            column.Item().Text("Seller VAT ID DE123456789");
+            column.Item().Text("Invoice date 01.12.2026");
+            column.Item().Text("Net 100,00 EUR. VAT 19,00 EUR. Total 119,00 EUR.");
+            if (repeatNumber)
+            {
+                column.Item().Text("Payment reference MIN-1X");
+            }
+        });
+    })).WithMetadata(new DocumentMetadata { CreationDate = s_created, ModifiedDate = s_created }).GeneratePdf();
+
+    /// <summary>The carrier with <c>/ToUnicode</c> removed from fonts whose base name contains the given text.</summary>
+    public static byte[] WithoutUnicodeMapping(byte[] carrier, string baseFontContains = "") => CarrierPatch.Apply(carrier, patch =>
     {
         var changed = 0;
         foreach (var reference in patch.Objects().ToList())
         {
             if (patch.Get(reference) is DictionaryToken font
                 && font.Data.TryGetValue("Type", out var type) && type is NameToken { Data: "Font" }
-                && font.Data.ContainsKey("ToUnicode"))
+                && font.Data.ContainsKey("ToUnicode")
+                && font.Data.TryGetValue("BaseFont", out var name) && name is NameToken baseFont
+                && baseFont.Data.Contains(baseFontContains, StringComparison.Ordinal))
             {
                 var entries = font.Data
                     .Where(x => x.Key != "ToUnicode")
@@ -52,6 +76,6 @@ internal static partial class CarrierFactory
             }
         }
 
-        Assert.True(changed > 0, "The carrier has no font with /ToUnicode.");
+        Assert.True(changed > 0, "The carrier has no matching font with /ToUnicode.");
     });
 }

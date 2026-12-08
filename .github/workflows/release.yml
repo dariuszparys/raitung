@@ -1,11 +1,11 @@
-# Publishes the six packages to nuget.org when a tag like v1.0.0-alpha.1 is pushed, after the CI workflow has
+# Publishes the six packages to nuget.org when a tag like v1.0.0 is pushed, after the CI workflow has
 # passed on Linux and Windows for that tag. The packages are the ones CI packed on Linux.
 # The tag names the version of the core packages (the version of src/Raitung). Raitung.Pdf and
-# Raitung.Validation.Pdf may carry their own prerelease suffix (PdfVersionSuffix in Directory.Build.props), so a
-# tag like v1.0.0 can publish them as 1.0.0-alpha.1.
+# Raitung.Validation.Pdf may carry their own prerelease suffix (PdfVersionSuffix in Directory.Build.props).
 # Uses nuget.org Trusted Publishing: no API key is stored. Setup (once):
 #   - nuget.org: username menu > Trusted Publishing > policy for owner dariuszparys, repository raitung,
-#     workflow file release.yml, environment release
+#     workflow file release.yml, environment release. The first release of Raitung.Validation.Pdf needs permission
+#     to publish that new package ID as well as new versions of the existing packages.
 #   - GitHub: environment "release" (Settings > Environments, ideally with a required reviewer) and the repository
 #     secret NUGET_USER holding the nuget.org profile name (not the email address)
 name: Release

@@ -15,13 +15,15 @@ namespace Raitung.Pdf.Internal;
 /// </remarks>
 internal static class PageTextReader
 {
+    // Not a legal XML character, so an unmapped glyph can never equal part of an invoice field.
+    internal const char UnmappedGlyph = '\uFFFF';
+
     /// <summary>Below this number of visible letters in the document, the result is <see cref="TextReadability.NoText"/>.</summary>
     public const int MinimumVisibleLetters = 20;
 
     /// <summary>
     /// When more than this percentage of the visible letters is unreliable, the result is
-    /// <see cref="TextReadability.UnreliableText"/>. Without a Unicode mapping the reader can return a glyph's code as its
-    /// character, and low codes come out as control characters.
+    /// <see cref="TextReadability.UnreliableText"/>.
     /// </summary>
     public const int UnreliableLetterPercent = 10;
 
@@ -190,18 +192,24 @@ internal static class PageTextReader
 
         var visible = new List<PlacedLetter>();
         var unreliable = 0;
+        var hasUnmappedGlyphs = false;
         foreach (var glyph in page.Glyphs)
         {
             if (IsVisible(glyph.Unicode, glyph.RenderingMode, glyph.Orientation, glyph.Start, page.CropBox))
             {
-                visible.Add(new PlacedLetter(glyph.Unicode, glyph.Start.X, glyph.End.X, glyph.Start.Y, glyph.PointSize, glyph.Sequence));
-                if (IsUnreliable(glyph.Unicode))
+                var value = glyph.HasUnicodeMapping ? glyph.Unicode : UnmappedGlyph.ToString();
+                visible.Add(new PlacedLetter(value, glyph.Start.X, glyph.End.X, glyph.Start.Y, glyph.PointSize, glyph.Sequence));
+                hasUnmappedGlyphs |= !glyph.HasUnicodeMapping;
+                if (!glyph.HasUnicodeMapping || IsUnreliable(glyph.Unicode))
                 {
                     unreliable++;
                 }
             }
         }
 
-        return new PageText(number, BuildLines(visible), visible.Count, unreliable, page.ImageCount, IsReadable: true);
+        return new PageText(number, BuildLines(visible), visible.Count, unreliable, page.ImageCount, IsReadable: true)
+        {
+            HasUnmappedGlyphs = hasUnmappedGlyphs,
+        };
     }
 }
