@@ -1,9 +1,11 @@
 using System.Globalization;
+using Raitung.XRechnung;
 
 namespace Raitung.Calculation;
 
 /// <summary>
 /// Checks the document totals and the VAT breakdown of an invoice against the EN 16931 rules BR-CO-10 to BR-CO-17.
+/// For the XRechnung extension it checks the amount due against BR-DEX-09.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +21,7 @@ namespace Raitung.Calculation;
 /// </remarks>
 public static class TotalsVerifier
 {
-    /// <summary>Checks BR-CO-10 to BR-CO-17.</summary>
+    /// <summary>Checks BR-CO-10 to BR-CO-17, using BR-DEX-09 for the amount due on an XRechnung extension invoice.</summary>
     /// <param name="invoice">The invoice.</param>
     /// <returns>The violations, as business-rule errors; empty when all rules hold.</returns>
     public static ValueList<ValidationIssue> Verify(Invoice invoice)
@@ -62,9 +64,21 @@ public static class TotalsVerifier
             || totals.TaxInclusiveTotal == totals.TaxExclusiveTotal;
         Check(issues, "BR-CO-15", br15, "Invoice total amount with VAT (BT-112)", taxInclusive, totals.TaxInclusiveTotal);
 
-        // BR-CO-16: Amount due for payment (BT-115) = BT-112 - BT-113 + BT-114.
-        var amountDue = totals.TaxInclusiveTotal - (totals.PrepaidAmount ?? 0m) + (totals.RoundingAmount ?? 0m);
-        Check(issues, "BR-CO-16", totals.AmountDue == amountDue, "Amount due for payment (BT-115)", amountDue, totals.AmountDue);
+        var outstanding = totals.TaxInclusiveTotal - (totals.PrepaidAmount ?? 0m);
+        var rounding = totals.RoundingAmount ?? 0m;
+        const string AmountDueTerm = "Amount due for payment (BT-115)";
+        if (invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier)
+        {
+            // BR-DEX-09 compares both sides before BT-114, rounded to cents.
+            var expected = Amounts.RoundAsSchematron(outstanding + invoice.ThirdPartyPayments.Sum(payment => payment.Amount ?? 0m));
+            var actual = Amounts.RoundAsSchematron(totals.AmountDue - rounding);
+            Check(issues, "BR-DEX-09", actual == expected, AmountDueTerm, expected + rounding, totals.AmountDue);
+        }
+        else
+        {
+            var amountDue = outstanding + rounding;
+            Check(issues, "BR-CO-16", totals.AmountDue == amountDue, AmountDueTerm, amountDue, totals.AmountDue);
+        }
 
         // BR-CO-17: VAT category tax amount (BT-117) = BT-116 × (BT-119 / 100), rounded to two decimals.
         foreach (var entry in invoice.VatBreakdown)

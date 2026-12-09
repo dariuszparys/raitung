@@ -1,6 +1,5 @@
 using Raitung.Validation;
 using Raitung.Validation.Tests;
-using Raitung.XRechnung;
 
 namespace Raitung.Ubl.Tests;
 
@@ -55,25 +54,18 @@ public sealed class UblCorpusTests
         var validator = Validator();
 
         var deviations = new List<string>();
-        var compared = 0;
         foreach (var (file, xml) in documents)
         {
             var invoice = UblReader.Read(xml);
-            if (invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier)
-            {
-                continue;
-            }
-
             var before = validator.Validate(xml);
             var after = validator.Validate(UblWriter.ToBytes(invoice));
-            compared++;
             if (before.Status != after.Status || before.Scenario != after.Scenario)
             {
                 deviations.Add($"  {file}: before {before}, after {after}; errors after: {string.Join("; ", after.Errors.Take(3))}");
             }
         }
 
-        TestContext.Current.TestOutputHelper?.WriteLine($"{corpus}: {compared} of {documents.Count} documents compared (XRechnung extension documents excluded).");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{corpus}: {documents.Count} documents compared.");
         Assert.True(deviations.Count == 0, $"{corpus}: {deviations.Count} verdicts changed by a rewrite:{Environment.NewLine}{string.Join(Environment.NewLine, deviations)}");
     }
 
@@ -98,8 +90,7 @@ public sealed class UblCorpusTests
             read++;
             var rewritten = UblWriter.ToBytes(invoice);
             Assert.Equal(invoice, UblReader.Read(rewritten));
-            var extension = invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier;
-            if (validator is not null && !extension && validator.Validate(xml).IsValid)
+            if (validator is not null && validator.Validate(xml).IsValid)
             {
                 var after = validator.Validate(rewritten);
                 Assert.True(after.IsValid, $"{file}: valid before the rewrite, after: {after}; {string.Join("; ", after.Errors.Take(3))}");

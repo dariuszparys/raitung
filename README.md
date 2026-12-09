@@ -49,9 +49,9 @@ The core package includes:
 The package is trimming- and Native AOT-compatible and has no dependencies.
 
 `src/Raitung.Ubl` writes and reads OASIS UBL 2.1 `Invoice` and `CreditNote` documents with the
-CEN EN 16931 UBL binding: credit note type codes (381 and the others of BR-CL-01) become a
-`CreditNote`, every other type an `Invoice`. The writer is deterministic and never writes an empty
-element; the reader is tolerant (extensions and unknown elements are skipped). The few terms UBL
+CEN EN 16931 UBL binding. Credit note codes become a `CreditNote` and other codes an `Invoice`.
+The writer is deterministic and the reader skips unknown elements. The development version also preserves
+XRechnung extension data and writes type code 81 as `Invoice` for this profile. The few terms UBL
 cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
 
@@ -104,8 +104,7 @@ The PDF/A conformance of the container is not checked, nor whether the PDF shows
 says; `HybridPdf.CheckConsistency` in the PDF package compares that. It is Native AOT-compatible and depends on
 the validation package and the PDF package.
 
-Not done yet: the Peppol BIS rules, and writing the terms of the XRechnung extension (documents that
-use it are read, without those terms). The feasibility spikes for M2 and M3 are under `spike/`; they
+The Peppol BIS rules are still outside the supported scenarios. The feasibility spikes for M2 and M3 are under `spike/`; they
 are throwaway code. Design decisions are in
 [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md).
 
@@ -278,6 +277,16 @@ for XRechnung. `LeitwegId.IsValid` and `LeitwegId.Check` test a Leitweg-ID on it
 
 An XRechnung in CII can also be embedded in a PDF: `HybridPdf.Create` takes the profile from BT-24
 and names the attachment `xrechnung.xml`.
+
+For an **XRechnung extension** invoice (unreleased), call `XRechnungInvoice.PrepareExtension(invoice)` and
+write it with `UblWriter.ToBytes`. Each invoice line can have ordered `SubLines`, and each
+`SubInvoiceLine` can have children of its own. The reader preserves missing quantities and prices
+on sub-lines, as found in the official test suite.
+`Invoice.ThirdPartyPayments` holds payment type, amount and description. The invoice calculator
+includes those amounts in the amount due and counts only top-level lines in document and VAT totals.
+Reading and rewriting an extension invoice preserves these terms and embedded XML attachments.
+The CII and UBL CreditNote writers reject a model with sub-lines or third party payments because
+the XRechnung 3.0.2 binding for those groups is specific to UBL Invoice.
 
 ### Validation
 

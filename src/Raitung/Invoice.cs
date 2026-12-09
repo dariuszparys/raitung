@@ -107,6 +107,9 @@ public sealed record Invoice
     /// <summary>BG-16 Payment instructions.</summary>
     public PaymentInstructions? PaymentInstructions { get; init; }
 
+    /// <summary>BG-DEX-09 Third party payments, added to the amount due on an XRechnung extension invoice.</summary>
+    public ValueList<ThirdPartyPayment> ThirdPartyPayments { get; init; } = [];
+
     /// <summary>BG-20 Document level allowances.</summary>
     public ValueList<DocumentAllowanceCharge> Allowances { get; init; } = [];
 

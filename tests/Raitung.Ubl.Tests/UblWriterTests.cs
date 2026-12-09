@@ -1,11 +1,42 @@
 using System.Text;
+using Raitung.Cii;
 using Raitung.Tests;
+using Raitung.XRechnung;
 
 namespace Raitung.Ubl.Tests;
 
 /// <summary>Where the writer puts the terms whose UBL binding is not one-to-one, and what it refuses to write.</summary>
 public sealed class UblWriterTests
 {
+    [Fact]
+    public void A_third_party_payment_cannot_store_a_currency_without_its_amount()
+    {
+        var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple()) with
+        {
+            ThirdPartyPayments = [new ThirdPartyPayment { CurrencyCode = "USD" }],
+        };
+        var exception = Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(invoice));
+        Assert.Contains("BT-DEX-002", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Writers_reject_a_target_that_would_drop_extension_terms_before_writing(bool subLine)
+    {
+        var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
+        var line = invoice.Lines[0];
+        invoice = subLine
+            ? invoice with { Lines = [line with { SubLines = [new SubInvoiceLine { Id = "1.1", Item = line.Item, VatCategoryCode = line.VatCategoryCode }] }] }
+            : invoice with { ThirdPartyPayments = [new ThirdPartyPayment { Type = "Fee", Amount = 5m, Description = "Survey" }] };
+
+        using var output = new MemoryStream();
+        Assert.Throws<InvalidOperationException>(() => CiiWriter.Write(invoice, output));
+        Assert.Throws<InvalidOperationException>(() => UblWriter.Write(invoice with { TypeCode = "381" }, output));
+        Assert.Throws<InvalidOperationException>(() => UblWriter.Write(XRechnungInvoice.Prepare(invoice), output));
+        Assert.Equal(0, output.Length);
+    }
+
     [Fact]
     public void An_invoice_carries_due_date_and_project_reference_in_their_own_elements()
     {

@@ -7,16 +7,18 @@ namespace Raitung.XRechnung;
 /// Helps produce an XRechnung 3.0 (the German CIUS of EN 16931, version 3.0.2) from the model: <see cref="Prepare"/>
 /// sets the specification identifier (BT-24) and the business process (BT-23), <see cref="Check"/> reports the data
 /// XRechnung demands beyond EN 16931 before the invoice is written. Both syntaxes carry the same model, so an invoice
-/// prepared here can be written as CII or as UBL.
+/// prepared with <see cref="Prepare"/> can be written as CII or as UBL. <see cref="PrepareExtension"/> selects the
+/// XRechnung extension, whose sub invoice lines and third party payments are bound to UBL Invoice.
 /// </summary>
 /// <remarks>
-/// <see cref="Check"/> mirrors the BR-DE rules (without those of the CVD CIUS and the extension), BR-TMP-2 and the
+/// <see cref="Check"/> mirrors the BR-DE rules (excluding CVD), BR-TMP-2 and the
 /// Peppol rules on the presence of data (R001, R005, R010, R020, R061) that the XRechnung Schematron 2.6.0 (for
 /// XRechnung 3.0.2) applies, with their rule identifiers and severities: fatal rules give
 /// <see cref="IssueSeverity.Error"/>, warnings <see cref="IssueSeverity.Warning"/> and information
 /// <see cref="IssueSeverity.Information"/>. It is a check of the data, not a validation: the EN 16931 rules,
 /// calculations and code lists stay with <c>Raitung.Validation</c>. It adds one warning of its own without rule
 /// identifier: a buyer reference (BT-10) that has the form of a Leitweg-ID but wrong check digits.
+/// For the extension it also checks attachment MIME types, sub-line sums and third party payment fields.
 /// </remarks>
 public static partial class XRechnungInvoice
 {
@@ -24,8 +26,7 @@ public static partial class XRechnungInvoice
     public static InvoiceProfile Profile => InvoiceProfiles.XRechnung;
 
     /// <summary>
-    /// The specification identifier of the XRechnung extension. Documents with it are read like any other; this
-    /// library does not write the extension's additional terms (sub invoice lines, third party payments).
+    /// BT-24 specification identifier of the XRechnung extension.
     /// </summary>
     public const string ExtensionSpecificationIdentifier =
         "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0";
@@ -58,12 +59,19 @@ public static partial class XRechnungInvoice
     /// </summary>
     /// <param name="invoice">The invoice.</param>
     /// <returns>The invoice with BT-24 and BT-23 set.</returns>
-    public static Invoice Prepare(Invoice invoice)
+    public static Invoice Prepare(Invoice invoice) => PrepareProfile(invoice, Profile.SpecificationIdentifier);
+
+    /// <summary>Sets BT-24 to the XRechnung extension and fills in the default billing process (BT-23) when absent.</summary>
+    /// <param name="invoice">The invoice to prepare.</param>
+    /// <returns>The invoice with the extension identifier and billing process set.</returns>
+    public static Invoice PrepareExtension(Invoice invoice) => PrepareProfile(invoice, ExtensionSpecificationIdentifier);
+
+    private static Invoice PrepareProfile(Invoice invoice, string specificationIdentifier)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         return invoice with
         {
-            SpecificationIdentifier = Profile.SpecificationIdentifier,
+            SpecificationIdentifier = specificationIdentifier,
             BusinessProcessType = string.IsNullOrWhiteSpace(invoice.BusinessProcessType)
                 ? Profile.BusinessProcessType
                 : invoice.BusinessProcessType,
@@ -223,7 +231,52 @@ public static partial class XRechnungInvoice
             });
         }
 
+        if (invoice.SpecificationIdentifier == ExtensionSpecificationIdentifier)
+        {
+            foreach (var document in invoice.SupportingDocuments)
+            {
+                if (document.Attachment is { } attachment)
+                {
+                    Add(attachment.MimeCode == "application/xml" || CodeLists.CodeLists.MimeCodes.Contains(attachment.MimeCode),
+                        "BR-DEX-01", Error, $"Attachment '{attachment.FileName}' has an unsupported MIME type (BT-125).");
+                }
+            }
+
+            Add(SubLineTotalsMatch(invoice), "BR-DEX-02", Warning, "Each parent line net amount (BT-131) should equal the sum of its direct sub-lines.");
+            foreach (var thirdParty in invoice.ThirdPartyPayments)
+            {
+                Add(HasText(thirdParty.Type), "BR-DEX-10", Error, "The third party payment type (BT-DEX-001) must be given.");
+                Add(thirdParty.Amount is not null, "BR-DEX-11", Error, "The third party payment amount (BT-DEX-002) must be given.");
+                Add(HasText(thirdParty.Description), "BR-DEX-12", Error, "The third party payment description (BT-DEX-003) must be given.");
+                Add(thirdParty.Amount is not { Scale: > 2 }, "BR-DEX-13", Error, "The third party payment amount (BT-DEX-002) may have at most two decimal places.");
+                Add(thirdParty.Amount is not null && (thirdParty.CurrencyCode is null || thirdParty.CurrencyCode == invoice.CurrencyCode),
+                    "BR-DEX-14", Error, "The third party payment amount (BT-DEX-002) must carry the invoice currency (BT-5).");
+            }
+        }
+
         return issues.ToValueList();
+    }
+
+    private static bool SubLineTotalsMatch(Invoice invoice)
+    {
+        var parents = new Stack<InvoiceLineBase>(invoice.Lines.Where(line => line.SubLines.Count > 0));
+        while (parents.TryPop(out var parent))
+        {
+            if (parent.NetAmount != parent.SubLines.Sum(child => child.NetAmount))
+            {
+                return false;
+            }
+
+            foreach (var child in parent.SubLines)
+            {
+                if (child.SubLines.Count > 0)
+                {
+                    parents.Push(child);
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

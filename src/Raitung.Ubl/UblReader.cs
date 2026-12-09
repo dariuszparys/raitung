@@ -1,6 +1,9 @@
+using System.Runtime.CompilerServices;
 using System.Xml;
+using System.Xml.Linq;
 using Raitung.CodeLists;
 using Raitung.Ubl.Internal;
+using Raitung.XRechnung;
 
 namespace Raitung.Ubl;
 
@@ -8,9 +11,9 @@ namespace Raitung.Ubl;
 /// <remarks>
 /// <para>
 /// The reader follows the CEN EN 16931 UBL syntax binding and is tolerant: inside each parent it accepts child
-/// elements in any order, skips elements it does not know (extensions, <c>cac:SubInvoiceLine</c>,
-/// <c>cac:PrepaidPayment</c> and everything else EN 16931 does not use), and takes the first occurrence where UBL
-/// allows several but EN 16931 one. It does not validate.
+/// elements in any order, skips unknown elements and takes the first occurrence where UBL allows several but
+/// EN 16931 one. For an XRechnung extension Invoice it also reads sub invoice lines and third party payments.
+/// It does not validate.
 /// </para>
 /// <para>
 /// It fails with an <see cref="InvoiceReadException"/> only when the model cannot be built: the document is not
@@ -96,6 +99,7 @@ public static class UblReader
         private Delivery? _delivery;
         private readonly List<PaymentMeansData> _paymentMeans = [];
         private string? _paymentTerms;
+        private readonly List<ThirdPartyPayment> _thirdPartyPayments = [];
         private readonly List<DocumentAllowanceCharge> _allowances = [];
         private readonly List<DocumentAllowanceCharge> _charges = [];
         private readonly List<TaxTotalData> _taxTotals = [];
@@ -114,12 +118,28 @@ public static class UblReader
 
             _creditNote = r.LocalName == "CreditNote";
             var root = Position();
+            List<XElement>? beforeCustomization = null;
             Children(name =>
             {
                 switch (name)
                 {
+                    case "cac:InvoiceLine" or "cac:PrepaidPayment" when !_creditNote && _customization is null:
+                        // UBL normally puts BT-24 first. Keep out-of-order elements until their profile is known.
+                        using (var subtree = r.ReadSubtree())
+                        {
+                            (beforeCustomization ??= []).Add(XElement.Load(subtree, LoadOptions.SetLineInfo));
+                        }
+
+                        r.Skip();
+                        break;
                     case "cbc:CustomizationID":
                         _customization = Token();
+                        if (_customization is not null && beforeCustomization is not null)
+                        {
+                            ReadBeforeCustomization(beforeCustomization);
+                            beforeCustomization = null;
+                        }
+
                         break;
                     case "cbc:ProfileID":
                         _profile = Token();
@@ -210,6 +230,9 @@ public static class UblReader
                     case "cac:PaymentTerms":
                         PaymentTermsElement();
                         break;
+                    case "cac:PrepaidPayment" when !_creditNote && _customization == XRechnungInvoice.ExtensionSpecificationIdentifier:
+                        _thirdPartyPayments.Add(ThirdPartyPaymentValue());
+                        break;
                     case "cac:AllowanceCharge":
                         var (isCharge, item) = DocumentAllowanceChargeValue();
                         (isCharge ? _charges : _allowances).Add(item);
@@ -222,7 +245,7 @@ public static class UblReader
                         break;
                     case "cac:InvoiceLine":
                     case "cac:CreditNoteLine":
-                        _lines.Add(Line());
+                        _lines.Add((InvoiceLine)Line(isSubLine: false));
                         break;
                     default:
                         r.Skip();
@@ -231,6 +254,24 @@ public static class UblReader
             });
 
             return BuildInvoice(root);
+        }
+
+        private void ReadBeforeCustomization(List<XElement> elements)
+        {
+            foreach (var element in elements)
+            {
+                using var xml = element.CreateReader();
+                xml.MoveToContent();
+                var reader = new Reader(xml) { _customization = _customization };
+                if (element.Name.LocalName == "InvoiceLine")
+                {
+                    _lines.Add((InvoiceLine)reader.Line(isSubLine: false));
+                }
+                else if (_customization == XRechnungInvoice.ExtensionSpecificationIdentifier)
+                {
+                    _thirdPartyPayments.Add(reader.ThirdPartyPaymentValue());
+                }
+            }
         }
 
         private Invoice BuildInvoice(Position root)
@@ -279,6 +320,9 @@ public static class UblReader
                 Delivery = _delivery,
                 InvoicingPeriod = _invoicingPeriod,
                 PaymentInstructions = BuildPaymentInstructions(),
+                ThirdPartyPayments = _thirdPartyPayments
+                    .Select(payment => payment.CurrencyCode == currency ? payment with { CurrencyCode = null } : payment)
+                    .ToValueList(),
                 Allowances = _allowances.ToValueList(),
                 Charges = _charges.ToValueList(),
                 Totals = new DocumentTotals
@@ -708,7 +752,8 @@ public static class UblReader
             {
                 if (name == "cbc:ID")
                 {
-                    id ??= IdValue();
+                    var identifier = IdValue();
+                    id ??= identifier;
                 }
                 else
                 {
@@ -1097,6 +1142,34 @@ public static class UblReader
             }
         });
 
+        private ThirdPartyPayment ThirdPartyPaymentValue()
+        {
+            string? type = null;
+            decimal? amount = null;
+            string? currency = null;
+            string? description = null;
+            Children(element =>
+            {
+                switch (element)
+                {
+                    case "cbc:ID":
+                        type = Token();
+                        break;
+                    case "cbc:PaidAmount":
+                        currency = NullIfEmpty(r.GetAttribute("currencyID"));
+                        amount = DecimalValue();
+                        break;
+                    case "cbc:InstructionID":
+                        description = TextValue();
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            return new ThirdPartyPayment { Type = type, Amount = amount, CurrencyCode = currency, Description = description };
+        }
+
         private (bool IsCharge, DocumentAllowanceCharge Item) DocumentAllowanceChargeValue()
         {
             var data = AllowanceChargeData();
@@ -1147,7 +1220,8 @@ public static class UblReader
                         reasonCode = Token();
                         break;
                     case "cbc:AllowanceChargeReason":
-                        reason ??= TextValue();
+                        var allowanceReason = TextValue();
+                        reason ??= allowanceReason;
                         break;
                     case "cbc:MultiplierFactorNumeric":
                         percentage = DecimalValue();
@@ -1200,7 +1274,8 @@ public static class UblReader
                         reasonCode = Token();
                         break;
                     case "cbc:TaxExemptionReason":
-                        reason ??= TextValue();
+                        var exemptionReason = TextValue();
+                        reason ??= exemptionReason;
                         break;
                     default:
                         r.Skip();
@@ -1312,7 +1387,7 @@ public static class UblReader
             return totals;
         }
 
-        private InvoiceLine Line()
+        private InvoiceLineBase Line(bool isSubLine)
         {
             var position = Position();
             string? id = null;
@@ -1326,6 +1401,7 @@ public static class UblReader
             Identifier? objectId = null;
             var allowances = new List<LineAllowanceCharge>();
             var charges = new List<LineAllowanceCharge>();
+            List<SubInvoiceLine>? subLines = null;
             ItemData? item = null;
             PriceDetails? price = null;
             Children(element =>
@@ -1336,7 +1412,8 @@ public static class UblReader
                         id = Token();
                         break;
                     case "cbc:Note":
-                        note ??= TextValue();
+                        var lineNote = TextValue();
+                        note ??= lineNote;
                         break;
                     case "cbc:InvoicedQuantity":
                     case "cbc:CreditedQuantity":
@@ -1358,7 +1435,8 @@ public static class UblReader
                         {
                             if (child == "cbc:LineID")
                             {
-                                orderLine ??= TextValue();
+                                var reference = TextValue();
+                                orderLine ??= reference;
                             }
                             else
                             {
@@ -1371,7 +1449,8 @@ public static class UblReader
                         {
                             if (child == "cbc:ID")
                             {
-                                objectId ??= IdValue();
+                                var reference = IdValue();
+                                objectId ??= reference;
                             }
                             else
                             {
@@ -1389,6 +1468,14 @@ public static class UblReader
                     case "cac:Price":
                         price = PriceValue();
                         break;
+                    case "cac:SubInvoiceLine" when !_creditNote && _customization == XRechnungInvoice.ExtensionSpecificationIdentifier:
+                        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                        {
+                            throw Error("The invoice line hierarchy (BG-DEX-01) is too deeply nested to read.");
+                        }
+
+                        (subLines ??= []).Add((SubInvoiceLine)Line(isSubLine: true));
+                        break;
                     default:
                         r.Skip();
                         break;
@@ -1397,12 +1484,23 @@ public static class UblReader
 
             var lineId = id ?? throw Error("The invoice line has no cbc:ID (BT-126).", position);
             var itemData = item ?? throw Error($"Line '{lineId}' has no cac:Item (BG-31).", position);
-            return new InvoiceLine
+            var category = itemData.CategoryCode
+                ?? throw Error($"Line '{lineId}' has no cac:ClassifiedTaxCategory/cbc:ID (BT-151).", position);
+            var lineItem = itemData.Item ?? throw Error($"Line '{lineId}' has no cac:Item/cbc:Name (BT-153).", position);
+            InvoiceLineBase line = isSubLine
+                ? new SubInvoiceLine { Id = lineId, Item = lineItem, VatCategoryCode = category, Quantity = quantity, Price = price }
+                : new InvoiceLine
+                {
+                    Id = lineId,
+                    Item = lineItem,
+                    VatCategoryCode = category,
+                    Quantity = quantity ?? throw Error($"Line '{lineId}' has no invoiced quantity (BT-129).", position),
+                    Price = price ?? throw Error($"Line '{lineId}' has no cac:Price (BG-29).", position),
+                };
+            return line with
             {
-                Id = lineId,
                 Note = note,
                 ObjectIdentifier = objectId,
-                Quantity = quantity ?? throw Error($"Line '{lineId}' has no invoiced quantity (BT-129).", position),
                 UnitCode = unitCode,
                 NetAmount = netAmount ?? throw Error($"Line '{lineId}' has no cbc:LineExtensionAmount (BT-131).", position),
                 PurchaseOrderLineReference = orderLine,
@@ -1410,11 +1508,8 @@ public static class UblReader
                 Period = period,
                 Allowances = allowances.ToValueList(),
                 Charges = charges.ToValueList(),
-                Price = price ?? throw Error($"Line '{lineId}' has no cac:Price (BG-29).", position),
-                VatCategoryCode = itemData.CategoryCode
-                    ?? throw Error($"Line '{lineId}' has no cac:ClassifiedTaxCategory/cbc:ID (BT-151).", position),
                 VatRate = itemData.Rate,
-                Item = itemData.Item ?? throw Error($"Line '{lineId}' has no cac:Item/cbc:Name (BT-153).", position),
+                SubLines = subLines?.ToValueList() ?? [],
             };
         }
 
@@ -1435,7 +1530,8 @@ public static class UblReader
                 switch (element)
                 {
                     case "cbc:Description":
-                        description ??= TextValue();
+                        var itemDescription = TextValue();
+                        description ??= itemDescription;
                         break;
                     case "cbc:Name":
                         name = TextValue();
@@ -1597,7 +1693,8 @@ public static class UblReader
                         end = DateValue();
                         break;
                     case "cbc:DescriptionCode":
-                        code ??= Token();
+                        var descriptionCode = Token();
+                        code ??= descriptionCode;
                         break;
                     default:
                         r.Skip();

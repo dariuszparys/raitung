@@ -1,5 +1,6 @@
 using System.Text;
 using Raitung.Tests;
+using Raitung.XRechnung;
 
 namespace Raitung.Ubl.Tests;
 
@@ -20,6 +21,34 @@ public sealed class UblReaderTests
             .Replace("</cac:InvoiceLine>", "<cac:SubInvoiceLine><cbc:ID>1.1</cbc:ID></cac:SubInvoiceLine></cac:InvoiceLine>", StringComparison.Ordinal);
 
         Assert.Equal(TestInvoices.Simple(), Read(text));
+    }
+
+    [Fact]
+    public void A_sub_line_keeps_the_first_note_description_and_referenced_order_line()
+    {
+        var invoice = XRechnungInvoice.PrepareExtension(TestInvoices.Simple());
+        var xml = Encoding.UTF8.GetString(UblWriter.ToBytes(invoice)).Replace("</cac:InvoiceLine>", """
+            <cac:SubInvoiceLine>
+              <cbc:ID>1.1</cbc:ID>
+              <cbc:Note>Survey</cbc:Note>
+              <cbc:Note>Field work</cbc:Note>
+              <cbc:LineExtensionAmount currencyID="EUR">1000.00</cbc:LineExtensionAmount>
+              <cac:OrderLineReference><cbc:LineID>2</cbc:LineID></cac:OrderLineReference>
+              <cac:OrderLineReference><cbc:LineID>3</cbc:LineID></cac:OrderLineReference>
+              <cac:Item>
+                <cbc:Description>Boundary survey</cbc:Description>
+                <cbc:Description>Site measurement</cbc:Description>
+                <cbc:Name>Site survey</cbc:Name>
+                <cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID></cac:ClassifiedTaxCategory>
+              </cac:Item>
+            </cac:SubInvoiceLine>
+            </cac:InvoiceLine>
+            """, StringComparison.Ordinal);
+
+        var child = Assert.Single(Assert.Single(Read(xml).Lines).SubLines);
+        Assert.Equal("Survey", child.Note);
+        Assert.Equal("Boundary survey", child.Item.Description);
+        Assert.Equal("2", child.PurchaseOrderLineReference);
     }
 
     [Fact]
