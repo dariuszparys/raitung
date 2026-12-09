@@ -12,10 +12,10 @@ test:
     dotnet test --solution Raitung.slnx
 
 # Publish the sample app with Native AOT and run it: writes the XML, a hybrid PDF and an XRechnung in UBL (fails on any
-# AOT or trimming warning); with the CEN rules in .tools (just fetch-cen-rules) the XRechnung must be valid
+# AOT or trimming warning); checks XRechnung and Peppol Billing when their rules are present in .tools
 publish-sample:
     dotnet publish samples/Raitung.Samples.Aot -c Release -o samples/Raitung.Samples.Aot/bin/publish -p:TreatWarningsAsErrors=true
-    RAITUNG_CEN_RULES="$([ -d .tools/rules/cen-1.3.16 ] && echo .tools/rules/cen-1.3.16)" ./samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot eng/out/aot-sample.xml eng/out/aot-sample.pdf
+    RAITUNG_CEN_RULES="$([ -d .tools/rules/cen-1.3.16 ] && echo .tools/rules/cen-1.3.16)" RAITUNG_PEPPOL_RULES="$([ -d .tools/rules/peppol-3.0.22 ] && echo .tools/rules/peppol-3.0.22)" ./samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot eng/out/aot-sample.xml eng/out/aot-sample.pdf
 
 # Validate the generated sample invoices with Mustang in Docker (run publish-sample first to include the AOT sample)
 mustang:
@@ -34,6 +34,10 @@ pack:
 fetch-cen-rules:
     sh eng/fetch-cen-rules.sh
 
+# Download the two UBL Schematron files for Peppol BIS Billing 3.0.22, checking their release fingerprints
+fetch-peppol-rules:
+    sh eng/fetch-peppol-rules.sh
+
 # Download the test inputs that are not checked in (CEN rules, XRechnung test suite, hybrid PDF samples) and build the fetched corpora
 fetch-test-inputs:
     sh eng/fetch-test-inputs.sh
@@ -43,7 +47,7 @@ fetch-test-inputs:
 update-hybrid-samples:
     RAITUNG_UPDATE_HYBRID_SAMPLES=1 dotnet run --project tests/Raitung.Pdf.Tests -- -class Raitung.Pdf.Tests.HybridSampleCorpusTests
 
-# Download the oracle tools (KoSIT validator and configuration, Mustang, XRechnung Schematron) into .tools/oracle
+# Download the oracle tools and rules (KoSIT, Mustang, XRechnung and Peppol) into .tools/
 fetch-oracles:
     sh eng/oracle/fetch-oracles.sh
 

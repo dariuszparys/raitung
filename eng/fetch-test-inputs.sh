@@ -3,14 +3,16 @@
 # git-ignored .tools/ of the repository:
 #   .tools/rules/cen-1.3.16/{cii,ubl}/   CEN EN 16931 validation artefacts 1.3.16 (EUPL-1.2), via eng/fetch-cen-rules.sh
 #   .tools/oracle/xr-testsuite/          XRechnung test suite 2026-08-31 (Apache-2.0)
+#   .tools/rules/peppol-3.0.22/          pinned CEN and OpenPeppol UBL rules
+#   .tools/oracle/peppol-3.0.22/         upstream UBL examples and scoped unit tests (examples/, unit-UBL-*/)
+#   .tools/corpora/peppol-examples/      complete UBL documents from the Peppol examples directory
 #   .tools/corpora/<corpus>/             cii-/ubl-xr-testsuite, cii-/ubl-xr-mutants, cii-/ubl-cen-examples
 #                                        (built by eng/oracle/corpora.py fetched)
 #   .tools/corpora/hybrid-samples/       ZUGFeRD/corpus at 02d4b5684738cb2d9faac2cec6599dc0e86c16d5: the PDFs listed in
 #                                        eng/hybrid-samples.sha256, from XML-Rechnung/FX/ and ZUGFeRDv2/correct/
 #                                        (repository licence Apache-2.0; the FeRD samples carry FeRD's usage terms)
-# Every download is checked against the SHA-256 pinned here or in eng/fetch-cen-rules.sh; for the hybrid samples,
-# whose GitHub archive has no stable bytes, every PDF is checked against eng/hybrid-samples.sha256. Running it again
-# only rebuilds the corpora. The oracle tools themselves come from eng/oracle/fetch-oracles.sh.
+# Downloads are SHA-256 pinned. For GitHub commit archives, the checks cover the selected Peppol XML and hybrid
+# PDFs, so recompression by GitHub preserves the pin. The oracle tools themselves come from eng/oracle/fetch-oracles.sh.
 #
 # Usage: eng/fetch-test-inputs.sh
 # Needs curl, unzip and python3.
@@ -23,6 +25,8 @@ testsuite_sha256=1e81ef7563e0fa04c0e0b0631318a7e0843a3c0beb57d83ef95ac0c4a095e3d
 hybrid_samples_commit=02d4b5684738cb2d9faac2cec6599dc0e86c16d5
 hybrid_samples_url="https://github.com/ZUGFeRD/corpus/archive/$hybrid_samples_commit.zip"
 hybrid_samples_manifest="$root/eng/hybrid-samples.sha256"
+peppol_commit=38d693d71d28d813781323a6ca97324edcc4d239
+peppol_fixtures_sha256=35336172c2be716078c9de1378f431ad9beb2c446d77ca726345446a4bd11047
 
 sha256_of() {
   if command -v sha256sum > /dev/null 2>&1; then
@@ -108,6 +112,8 @@ fetch_hybrid_samples() {
 }
 
 sh "$root/eng/fetch-cen-rules.sh" "$tools/rules/cen-1.3.16"
+sh "$root/eng/fetch-peppol-rules.sh"
+python3 -I "$root/eng/peppol_fixtures.py" "$peppol_commit" "$peppol_fixtures_sha256" "$tools/oracle/peppol-3.0.22"
 fetch_zip "XRechnung test suite 2026-08-31" "$testsuite_url" "$testsuite_sha256" "$tools/oracle/xr-testsuite"
 
 echo "Building the fetched corpora in $tools/corpora"

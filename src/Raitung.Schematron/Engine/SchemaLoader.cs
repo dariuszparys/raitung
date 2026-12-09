@@ -27,7 +27,13 @@ internal sealed class SchemaLoader
     private readonly Dictionary<string, int> _globalIndexes = new(StringComparer.Ordinal);
     private readonly FunctionLibrary _functions = new(Functions.Standard);
 
-    private SchemaLoader(SchematronResources resources) => _resources = resources;
+    private readonly bool _recoverMatchErrors;
+
+    private SchemaLoader(SchematronResources resources, SchematronOptions options)
+    {
+        _resources = resources;
+        _recoverMatchErrors = options.RecoverMatchErrors && options.SaxonCompatible;
+    }
 
     /// <summary>An element of the schema with includes resolved; <see cref="File"/> is the rule file it comes from.</summary>
     private sealed record Node(XElement Element, string File, List<Node> Children)
@@ -76,7 +82,7 @@ internal sealed class SchemaLoader
 
     public static CompiledSchema Load(SchematronResources resources, string path, Stream? content, SchematronOptions options)
     {
-        var loader = new SchemaLoader(resources);
+        var loader = new SchemaLoader(resources, options);
         var schema = loader.Compile(path, content, options);
         if (loader._errors.Count > 0 || schema is null)
         {
@@ -504,7 +510,9 @@ internal sealed class SchemaLoader
         {
             try
             {
-                match = RulePattern.ToMatchExpression(contextExpression);
+                match = RulePattern.ToMatchExpression(_recoverMatchErrors
+                    ? RulePattern.RecoverPredicateErrors(contextExpression, contextSource!)
+                    : contextExpression);
             }
             catch (XPathStaticException e)
             {

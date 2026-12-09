@@ -10,10 +10,13 @@ public sealed record InvoiceValidatorOptions
     /// </summary>
     public CenRules? CenRules { get; init; }
 
+    /// <summary>The paired UBL rule files used by <see cref="ValidationScenarios.PeppolBilling"/>.</summary>
+    public PeppolBillingRules? PeppolBillingRules { get; init; }
+
     /// <summary>
-    /// The scenarios to choose from, in order; the first whose syntax and specification identifier (BT-24) match
-    /// the document applies. <see cref="ValidationScenarios.Default"/> unless set; use
-    /// <see cref="ValidationScenarios.KoSit"/> to check exactly as the KoSIT validator does.
+    /// The scenarios to choose from, in order. The first matching scenario applies. The default is
+    /// <see cref="ValidationScenarios.Default"/>. Select <see cref="ValidationScenarios.KoSit"/> to match the
+    /// KoSIT validator or <see cref="ValidationScenarios.PeppolBilling"/> when expecting a Peppol UBL document.
     /// </summary>
     public ValueList<ValidationScenario> Scenarios { get; init; } = ValidationScenarios.Default;
 

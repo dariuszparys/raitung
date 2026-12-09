@@ -15,6 +15,9 @@ public sealed record SchematronOptions
     /// <see cref="SchematronResult.Notices"/>.
     /// </summary>
     public bool SaxonCompatible { get; init; } = true;
+
+    // The XSLT used by the Peppol oracle recovers from dynamic errors in rule-match predicates.
+    internal bool RecoverMatchErrors { get; init; }
 }
 
 /// <summary>What happened to one assertion at one node.</summary>

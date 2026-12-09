@@ -90,6 +90,8 @@ is an error when the rules are loaded, never a silent pass.
   the FeRD rules for the Factur-X / ZUGFeRD profiles MINIMUM to EXTENDED, and the scenarios of the
   KoSIT configuration for XRechnung 3.0.2 (CEN EN 16931 1.3.16 plus XRechnung 2.6.0 rules, with the
   KoSIT severity overrides);
+- an opt-in Peppol BIS Billing check for UBL 2.1 Invoice and CreditNote using OpenPeppol's paired
+  EN 16931 and Peppol billing rules from release 3.0.22;
 - a report with a status (valid, invalid, or not checkable with the reason), format findings apart
   from business-rule findings, and per finding the rule ID, severity (from the rule's flag, as the
   KoSIT validator derives it), outcome, location, line and message.
@@ -104,7 +106,7 @@ The PDF/A conformance of the container is not checked, nor whether the PDF shows
 says; `HybridPdf.CheckConsistency` in the PDF package compares that. It is Native AOT-compatible and depends on
 the validation package and the PDF package.
 
-The Peppol BIS rules are still outside the supported scenarios. The feasibility spikes for M2 and M3 are under `spike/`; they
+The feasibility spikes for M2 and M3 are under `spike/`; they
 are throwaway code. Design decisions are in
 [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md).
 
@@ -324,6 +326,52 @@ By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X 
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
 and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
 
+### Validate a Peppol BIS Billing document
+
+When an incoming UBL Invoice or CreditNote is intended for Peppol BIS Billing, choose
+`ValidationScenarios.PeppolBilling`. It selects the UBL schema by the root element and checks
+the specification identifier (BT-24) and business process identifier (BT-23) against the rules.
+The scope is the invoice XML. Peppol transport and envelope validation are separate from this check.
+
+From the repository root, run `just fetch-peppol-rules`. It downloads the two rules from the
+[OpenPeppol 3.0.22 release](https://github.com/OpenPEPPOL/peppol-bis-invoice-3/releases/tag/3.0.22)
+and verifies their hashes. For a deployed application, supply `CEN-EN16931-UBL.sch` and
+`PEPPOL-EN16931-UBL.sch` from that release in the same directory.
+
+```csharp
+using Raitung.Validation;
+
+var validator = new InvoiceValidator(new InvoiceValidatorOptions
+{
+    Scenarios = ValidationScenarios.PeppolBilling,
+    PeppolBillingRules = PeppolBillingRules.FromDirectory(".tools/rules/peppol-3.0.22"),
+});
+using var invoice = File.OpenRead("invoice.xml");
+var report = validator.Validate(invoice);
+Console.WriteLine(report.Status);
+if (report.Status == ValidationStatus.NotCheckable)
+{
+    Console.WriteLine(report.NotCheckableReason);
+}
+foreach (var finding in report.Errors)
+{
+    Console.WriteLine($"{finding.Source} {finding.RuleId} {finding.Location}: {finding.Message}");
+}
+foreach (var rules in report.RuleSets)
+{
+    Console.WriteLine($"{rules.Name} {rules.Version} {rules.State}");
+}
+```
+
+The loader checks the SHA-256 of each file and throws `InvalidDataException` if it differs from
+the pinned release. The report lists each rule set's version and state. A format error stops
+validation before either rule set runs. If only one file is supplied, validation runs that layer
+and marks the other `NotSupplied`. If a rule cannot be evaluated, the report returns
+`NotCheckable` with reason `RuleErrors`, even when another rule reports a fatal finding.
+Otherwise, a fatal finding gives `Invalid`. If the available rules pass, a missing layer gives
+`NotCheckable` with reason `RulesNotSupplied`.
+Leave `PeppolBillingRules` unset to run the UBL schema check alone.
+
 ### Consistency of a hybrid PDF
 
 `ValidatePdf` validates the XML only. Whether the PDF shows the same invoice is a separate check in
@@ -415,10 +463,13 @@ just build
 just test
 ```
 
-To publish the sample with Native AOT and run it (it also writes and validates an XRechnung in UBL,
-with the CEN rules if `just fetch-cen-rules` has put them into `.tools/`):
+To publish the sample with Native AOT and run it, use the commands below. The sample writes a
+Factur-X hybrid PDF, an XRechnung and a Peppol BIS Billing invoice. The two fetch steps provide
+the rules for the UBL validations.
 
 ```bash
+just fetch-cen-rules
+just fetch-peppol-rules
 just publish-sample
 ```
 
@@ -440,28 +491,25 @@ just conformance
 
 ### Oracle
 
-The Schematron engine and the validation package are tested against the reference
-implementations: Saxon-HE 12.8 in the KoSIT validator 1.6.3 (the CEN, FeRD and XRechnung rules)
-and the KoSIT validator's own verdicts. Their results are checked in as expectations under
-`tests/oracle/expected/`, so the tests need neither Docker nor Java. Some inputs are not checked
-in: the CEN rules and examples (EUPL-1.2), the XRechnung test suite and the hybrid PDF samples of
-ZUGFeRD/corpus. Without them the tests that
-need them are skipped with a message saying what to fetch:
+The oracle runs Saxon-HE 12.8 on the CEN, FeRD, XRechnung and Peppol rules. The Peppol check compares
+both rule sets separately, using the ISO Schematron compiler to produce the reference stylesheets.
+The XRechnung tests also compare the KoSIT validator's verdicts. Tests use saved expectations under
+`tests/oracle/expected/` and can run without Docker or Java. Download the CEN and Peppol rules and
+examples, XRechnung test suite and hybrid PDF samples to run the tests that depend on these inputs.
 
 ```bash
-just fetch-test-inputs    # CEN rules 1.3.16, XRechnung test suite, hybrid PDF samples, fetched corpora (into .tools/)
+just fetch-test-inputs    # pinned rule files, test suites and sample documents in .tools/
 just test
 ```
 
-That runs everything except two groups. The comparison with the KoSIT `scenarios.xml` needs the
-KoSIT configuration (`just fetch-oracles`). The expectations for the CEN example invoices name
-EUPL-1.2 files, so they are not checked in either: generate them locally (into
-`.tools/oracle/expected/`) with the oracles in Docker. The same recipes regenerate all expectations
-after a corpus or a rule version changes:
+The comparison with KoSIT's `scenarios.xml` needs `just fetch-oracles`. For the CEN and Peppol
+upstream examples, generate expectations locally in `.tools/oracle/expected/` with the oracles
+in Docker. Run `just oracle-refresh` to refresh all corpora, or pass their names to refresh a subset.
+For example, the following commands refresh both Peppol corpora.
 
 ```bash
 just fetch-oracles
-just oracle-refresh       # or: just oracle-refresh cii-cen-examples ubl-cen-examples
+just oracle-refresh peppol-billing peppol-examples
 ```
 
 The library's own output is one of the corpora: the sample invoices written as CII and as UBL,

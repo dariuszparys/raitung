@@ -38,8 +38,7 @@ public enum NotCheckableReason
     RuleErrors,
 
     /// <summary>
-    /// A rule set of the scenario was not supplied (the CEN EN 16931 rules, see <see cref="CenRules"/>) and the rule
-    /// sets that ran found no error.
+    /// A rule set of the scenario was not supplied and the rule sets that ran found no error.
     /// </summary>
     RulesNotSupplied,
 }
@@ -66,7 +65,7 @@ public enum RuleSetState
     /// <summary>The rule set ran, but at least one rule raised a dynamic error.</summary>
     CompletedWithErrors,
 
-    /// <summary>The rule set was not supplied (the CEN EN 16931 rules, see <see cref="CenRules"/>).</summary>
+    /// <summary>The caller did not supply this rule set.</summary>
     NotSupplied,
 
     /// <summary>The rule set did not run because the document failed the format check.</summary>

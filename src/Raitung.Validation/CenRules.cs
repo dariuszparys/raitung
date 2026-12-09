@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
+using Raitung.Validation.Internal;
 using Raitung.Schematron;
 
 namespace Raitung.Validation;
@@ -26,9 +26,9 @@ public sealed class CenRules
 
     // SHA-256 of the preprocessed Schematron files of release 1.3.16.
     private const string CiiSha256 = "54e0dc6d06cd7f17d268bb9696ff56f58d386ee28961c9bbef0a56718c400c89";
-    private const string UblSha256 = "268d4f7a2688676695e6c69cba6fba69a6802604fee12cb544a6b30ff09555a3";
+    internal const string Ubl1316Sha256 = "268d4f7a2688676695e6c69cba6fba69a6802604fee12cb544a6b30ff09555a3";
 
-    private CenRules(CenRuleFile? cii, CenRuleFile? ubl)
+    private CenRules(RuleFile? cii, RuleFile? ubl)
     {
         if (cii is null && ubl is null)
         {
@@ -51,9 +51,9 @@ public sealed class CenRules
     /// <summary>Whether UBL rules were given.</summary>
     public bool HasUbl => Ubl is not null;
 
-    internal CenRuleFile? Cii { get; }
+    internal RuleFile? Cii { get; }
 
-    internal CenRuleFile? Ubl { get; }
+    internal RuleFile? Ubl { get; }
 
     /// <summary>
     /// Loads the rules from unpacked release archives: <c>&lt;directory&gt;/cii/schematron/preprocessed/</c> and
@@ -76,8 +76,8 @@ public sealed class CenRules
         }
 
         return new CenRules(
-            cii is null ? null : CenRuleFile.Load(File.ReadAllBytes(cii), CiiFile, CiiSha256),
-            ubl is null ? null : CenRuleFile.Load(File.ReadAllBytes(ubl), UblFile, UblSha256));
+            cii is null ? null : RuleFile.Load(File.ReadAllBytes(cii), CiiFile, CiiSha256, TestedVersion),
+            ubl is null ? null : RuleFile.Load(File.ReadAllBytes(ubl), UblFile, Ubl1316Sha256, TestedVersion));
     }
 
     /// <summary>Loads the rules from the release archives as downloaded (<c>en16931-cii-1.3.16.zip</c>, <c>en16931-ubl-1.3.16.zip</c>).</summary>
@@ -87,8 +87,8 @@ public sealed class CenRules
     /// <exception cref="InvalidDataException">An archive does not contain the preprocessed Schematron file.</exception>
     /// <exception cref="SchematronLoadException">A rule file cannot be compiled.</exception>
     public static CenRules FromArchives(Stream? ciiArchive, Stream? ublArchive) => new(
-        ciiArchive is null ? null : CenRuleFile.Load(FromArchive(ciiArchive, CiiFile), CiiFile, CiiSha256),
-        ublArchive is null ? null : CenRuleFile.Load(FromArchive(ublArchive, UblFile), UblFile, UblSha256));
+        ciiArchive is null ? null : RuleFile.Load(FromArchive(ciiArchive, CiiFile), CiiFile, CiiSha256, TestedVersion),
+        ublArchive is null ? null : RuleFile.Load(FromArchive(ublArchive, UblFile), UblFile, Ubl1316Sha256, TestedVersion));
 
     /// <summary>Loads the rules from the preprocessed Schematron files themselves (single files without includes).</summary>
     /// <param name="cii">The CII file (<c>EN16931-CII-validation-preprocessed.sch</c>), or <see langword="null"/>.</param>
@@ -96,8 +96,8 @@ public sealed class CenRules
     /// <returns>The rules.</returns>
     /// <exception cref="SchematronLoadException">A rule file cannot be compiled.</exception>
     public static CenRules FromSchematron(Stream? cii, Stream? ubl) => new(
-        cii is null ? null : CenRuleFile.Load(ReadAll(cii), CiiFile, CiiSha256),
-        ubl is null ? null : CenRuleFile.Load(ReadAll(ubl), UblFile, UblSha256));
+        cii is null ? null : RuleFile.Load(RuleFile.ReadAll(cii), CiiFile, CiiSha256, TestedVersion),
+        ubl is null ? null : RuleFile.Load(RuleFile.ReadAll(ubl), UblFile, Ubl1316Sha256, TestedVersion));
 
     private static string? Find(string directory, string syntax, string file)
     {
@@ -122,47 +122,6 @@ public sealed class CenRules
         var entry = zip.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/').EndsWith("schematron/preprocessed/" + file, StringComparison.Ordinal))
             ?? throw new InvalidDataException($"The archive does not contain schematron/preprocessed/{file}.");
         using var stream = entry.Open();
-        return ReadAll(stream);
-    }
-
-    private static byte[] ReadAll(Stream stream)
-    {
-        ArgumentNullException.ThrowIfNull(stream);
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return buffer.ToArray();
-    }
-}
-
-/// <summary>One preprocessed CEN Schematron file, compiled on first use for each evaluation mode.</summary>
-internal sealed class CenRuleFile
-{
-    private readonly Lazy<SchematronSchema> _saxon;
-    private readonly Lazy<SchematronSchema> _specification;
-
-    private CenRuleFile(byte[] content, string path, string? version)
-    {
-        Version = version;
-        _saxon = new Lazy<SchematronSchema>(() => Load(content, path, saxonCompatible: true));
-        _specification = new Lazy<SchematronSchema>(() => Load(content, path, saxonCompatible: false));
-    }
-
-    public string? Version { get; }
-
-    /// <summary>Compiles the file at once in the default mode, so a broken file fails when it is supplied.</summary>
-    public static CenRuleFile Load(byte[] content, string path, string pinnedSha256)
-    {
-        var version = Convert.ToHexStringLower(SHA256.HashData(content)) == pinnedSha256 ? CenRules.TestedVersion : null;
-        var file = new CenRuleFile(content, path, version);
-        _ = file.Schema(saxonCompatible: true);
-        return file;
-    }
-
-    public SchematronSchema Schema(bool saxonCompatible) => saxonCompatible ? _saxon.Value : _specification.Value;
-
-    private static SchematronSchema Load(byte[] content, string path, bool saxonCompatible)
-    {
-        using var stream = new MemoryStream(content, writable: false);
-        return SchematronSchema.Load(stream, SchematronResources.Empty, path, new SchematronOptions { SaxonCompatible = saxonCompatible });
+        return RuleFile.ReadAll(stream);
     }
 }
