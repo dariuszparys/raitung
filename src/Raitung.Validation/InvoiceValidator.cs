@@ -6,14 +6,13 @@ namespace Raitung.Validation;
 
 /// <summary>
 /// Validates e-invoices (CII and UBL): the format first (well-formedness and XSD; a format error ends the
-/// validation), then the Schematron rule sets of the scenario the document's specification identifier (BT-24)
-/// selects.
+/// validation), then the Schematron rule sets of the selected scenario.
 /// </summary>
 /// <remarks>
 /// The package Raitung.Validation.Pdf adds <c>ValidatePdf</c> for the invoice embedded in a hybrid PDF.
 /// The verdict follows the KoSIT validator: a finding is an error when its rule's flag says <c>fatal</c> or
 /// <c>error</c> or nothing, unless the scenario's custom levels say otherwise; any error makes the document invalid.
-/// Rules are compiled once per process (or per <see cref="CenRules"/> instance) and an instance is thread-safe.
+/// Rules are compiled once per process or caller-supplied rule instance. The validator is thread-safe.
 /// </remarks>
 public sealed class InvoiceValidator
 {
@@ -78,7 +77,7 @@ public sealed class InvoiceValidator
             if (source.Resolve(_options) is not { } schema)
             {
                 ruleSets.Add(new RuleSetResult(source.Name, null, RuleSetState.NotSupplied));
-                notices.Add($"The {source.Name} rules were not supplied (InvoiceValidatorOptions.CenRules, EUPL-1.2, release {CenRules.TestedVersion}); the document cannot be found valid without them.");
+                notices.Add($"The {source.Name} rules were not supplied ({source.SupplyHint}); the document cannot be found valid without them.");
                 continue;
             }
 

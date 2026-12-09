@@ -296,7 +296,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   "not checkable"**: Saxon aborts the whole run and the KoSIT validator then reports a processing error and
   rejects; per-rule errors keep every other result while still never passing the document.
 - **The engine runs the CEN and KoSIT XRechnung UBL rules already in M3**, with real pattern matching for rule
-  contexts, verified against the oracle; Peppol BIS rules are out of scope.
+  contexts, verified against the oracle. Peppol BIS Billing support followed M3 (see below).
 - **Own engine in C#, no third-party package (SaxonCS-HE rejected); where Saxon departs from the specification the
   engine follows Saxon and reports a notice.** (user)
 
@@ -387,6 +387,17 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   unchanged, see "After the first prerelease" below.*
 - **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
   the writer, the engine or AOT compatibility breaks `just publish-sample`.
+
+### Peppol BIS Billing validation
+
+- **Callers select `ValidationScenarios.PeppolBilling` for UBL Invoice and CreditNote.** Selecting by document
+  root lets the published rules report an absent or incorrect specification or business process identifier.
+- **The caller supplies the two UBL Schematron files from OpenPeppol release 3.0.22.** Pinning and reporting
+  the pair prevents changes in another validation scenario's rules from changing the Peppol verdict.
+- **Peppol's Saxon-compatible mode records a notice when a match predicate raises a recoverable XPath error.**
+  Saxon skips that candidate and continues. An error in an assertion still makes the document not checkable.
+- **Peppol validation checks the billing document.** Envelope rules require additional input from the transport
+  layer and have a separate Schematron.
 
 ## M4: UBL (`Raitung.Ubl`) and XRechnung
 

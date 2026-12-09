@@ -54,7 +54,7 @@ public sealed class ValidationScenario
     /// <summary>The syntax (root element) the scenario applies to.</summary>
     public InvoiceSyntax Syntax { get; }
 
-    /// <summary>The specification identifiers (BT-24) that select the scenario; compared exactly, without trimming.</summary>
+    /// <summary>The specification identifiers (BT-24) that select the scenario. Empty when the syntax alone selects it.</summary>
     public ValueList<string> SpecificationIdentifiers { get; }
 
     /// <summary>The schema that checks the format.</summary>
@@ -296,6 +296,18 @@ public static class ValidationScenarios
     [
         FacturXMinimum, FacturXBasicWl, FacturXBasic, FacturXEn16931, FacturXExtended,
         .. KoSit.Where(s => s != En16931Cii),
+    ];
+
+    /// <summary>
+    /// OpenPeppol BIS Billing 3.0.22 for UBL 2.1 Invoice and CreditNote. The root selects the scenario so that
+    /// the rules can diagnose missing or incorrect identifiers. Supply the rules through <see cref="InvoiceValidatorOptions.PeppolBillingRules"/>.
+    /// </summary>
+    public static ValueList<ValidationScenario> PeppolBilling { get; } =
+    [
+        new("Peppol BIS Billing (UBL Invoice)", InvoiceSyntax.UblInvoice, [], "true()", FormatCheck.UblInvoice,
+            [RuleSource.PeppolCen, RuleSource.PeppolBilling]),
+        new("Peppol BIS Billing (UBL CreditNote)", InvoiceSyntax.UblCreditNote, [], "true()", FormatCheck.UblCreditNote,
+            [RuleSource.PeppolCen, RuleSource.PeppolBilling]),
     ];
 
     private static ValidationScenario FacturX(InvoiceProfile profile, string rules)

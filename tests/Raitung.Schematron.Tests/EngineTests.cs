@@ -74,6 +74,29 @@ public sealed class EngineTests
     }
 
     [Fact]
+    public void Peppol_match_errors_skip_only_the_candidate_and_assertion_errors_still_fire()
+    {
+        var schema = Schema("""
+            <pattern>
+              <rule context="item[xs:integer(@n) gt 1] | item[@override]">
+                <report id="match" test="true()"/>
+                <assert id="value" test="xs:integer(@n) gt 1"/>
+              </rule>
+            </pattern>
+            """);
+        const string xml = """<root><item n="bad"/><item n="2"/><item n="bad" override="yes"/></root>""";
+        var result = Run(schema, xml, options: new SchematronOptions { RecoverMatchErrors = true });
+        Assert.Equal(["Reported:match", "Reported:match", "Error:value"], Ids(result));
+        Assert.Equal(["/root[1]/item[2]", "/root[1]/item[3]", "/root[1]/item[3]"], result.Findings.Select(f => f.Location));
+        Assert.Equal("FORG0001", result.Findings[2].ErrorCode);
+        Assert.Contains("FORG0001", Assert.Single(result.Notices), StringComparison.Ordinal);
+
+        var strict = Run(schema, xml);
+        Assert.Null(Assert.Single(strict.Findings).Id);
+        Assert.True(strict.HasErrors);
+    }
+
+    [Fact]
     public void Rule_contexts_match_attributes_text_and_the_root()
     {
         var result = Run(Schema("""

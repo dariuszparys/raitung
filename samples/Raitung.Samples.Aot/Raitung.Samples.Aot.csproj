@@ -2,8 +2,8 @@
 
   <!--
     Writes, validates (XSD and Schematron) and reads back one invoice, embeds it into a PDF/A-3b hybrid invoice,
-    extracts and validates it again, and writes, validates and reads back the same invoice as an XRechnung in UBL;
-    published with Native AOT to prove the packages are AOT-safe.
+    extracts and validates it again, and writes the invoice as XRechnung and Peppol BIS Billing UBL.
+    Published with Native AOT to exercise the validation scenarios and both writers.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

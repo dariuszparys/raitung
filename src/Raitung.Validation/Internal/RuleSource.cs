@@ -2,18 +2,31 @@ using Raitung.Schematron;
 
 namespace Raitung.Validation.Internal;
 
-/// <summary>A Schematron rule set of a scenario: embedded in this assembly, or supplied at run time (CEN).</summary>
+/// <summary>A Schematron rule set of a scenario, embedded in this assembly or supplied by the caller.</summary>
 internal abstract class RuleSource
 {
     private const string RulesPrefix = "Raitung.Validation/Rules/";
 
-    private RuleSource(string name) => Name = name;
+    private RuleSource(string name, string? supplyHint = null)
+    {
+        Name = name;
+        SupplyHint = supplyHint;
+    }
 
     public string Name { get; }
 
-    public static RuleSource CenCii { get; } = new Cen("CEN EN 16931 CII", ubl: false);
+    public string? SupplyHint { get; }
 
-    public static RuleSource CenUbl { get; } = new Cen("CEN EN 16931 UBL", ubl: true);
+    private const string CenSupply = $"InvoiceValidatorOptions.CenRules, EUPL-1.2, release {CenRules.TestedVersion}";
+    private const string PeppolSupply = $"InvoiceValidatorOptions.PeppolBillingRules, OpenPeppol release {PeppolBillingRules.TestedVersion}";
+
+    public static RuleSource CenCii { get; } = new Supplied("CEN EN 16931 CII", CenSupply, o => o.CenRules?.Cii);
+
+    public static RuleSource CenUbl { get; } = new Supplied("CEN EN 16931 UBL", CenSupply, o => o.CenRules?.Ubl);
+
+    public static RuleSource PeppolCen { get; } = new Supplied("CEN EN 16931 UBL", PeppolSupply, o => o.PeppolBillingRules?.Cen);
+
+    public static RuleSource PeppolBilling { get; } = new Supplied("Peppol BIS Billing UBL", PeppolSupply, o => o.PeppolBillingRules?.Peppol);
 
     public static RuleSource XRechnungCii { get; } = new Embedded("XRechnung CII", "2.6.0", "xrechnung/", "cii/XRechnung-CII-validation.sch");
 
@@ -49,12 +62,10 @@ internal abstract class RuleSource
             options.SaxonCompatible ? _saxon.Value : _specification.Value;
     }
 
-    private sealed class Cen(string name, bool ubl) : RuleSource(name)
+    private sealed class Supplied(string name, string supplyHint, Func<InvoiceValidatorOptions, RuleFile?> file) : RuleSource(name, supplyHint)
     {
-        public override string? Version(InvoiceValidatorOptions options) => Rules(options)?.Version;
+        public override string? Version(InvoiceValidatorOptions options) => file(options)?.Version;
 
-        public override SchematronSchema? Resolve(InvoiceValidatorOptions options) => Rules(options)?.Schema(options.SaxonCompatible);
-
-        private CenRuleFile? Rules(InvoiceValidatorOptions options) => ubl ? options.CenRules?.Ubl : options.CenRules?.Cii;
+        public override SchematronSchema? Resolve(InvoiceValidatorOptions options) => file(options)?.Schema(options.SaxonCompatible);
     }
 }

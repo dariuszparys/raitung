@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Validation of EN 16931 e-invoices for .NET: XSD plus the official Schematron rules (Factur-X / ZUGFeRD profiles by FeRD, XRechnung by KoSIT, and the CEN EN 16931 rules supplied at run time) for CII and UBL, with a classified report whose verdicts match the KoSIT validator.</Description>
+    <Description>Validate CII and UBL e-invoices with XSD and Schematron. Supports Factur-X / ZUGFeRD, KoSIT XRechnung, EN 16931 and opt-in Peppol BIS Billing for UBL Invoice and CreditNote. Reports each rule's source, severity and location.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;validation;schematron</PackageTags>
+    <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;peppol;validation;schematron</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
