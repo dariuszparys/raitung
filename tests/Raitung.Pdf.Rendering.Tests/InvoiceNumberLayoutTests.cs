@@ -40,4 +40,23 @@ public sealed class InvoiceNumberLayoutTests
         Assert.Equal(1, check.Page);
         Assert.Equal(PdfConsistencyStatus.Consistent, report.Status);
     }
+
+    [Fact]
+    public void A_wrapped_invoice_number_moves_to_the_next_page_when_the_letterhead_fills_the_first()
+    {
+        var source = RendererFixtures.GermanInvoice();
+        var invoice = source with
+        {
+            Number = new string('Q', 125),
+            Seller = source.Seller with { AdditionalLegalInformation = string.Join('\n', Enumerable.Repeat("Register", 48)) },
+        };
+
+        var pdf = InvoicePdfRenderer.Render(invoice);
+        var report = HybridPdf.CheckConsistency(pdf);
+
+        var number = Assert.Single(report.Checks, check => check.Term == "BT-1");
+        Assert.Equal(PdfConsistencyOutcome.Found, number.Outcome);
+        Assert.Equal(2, number.Page);
+        Assert.Equal(PdfConsistencyStatus.Consistent, report.Status);
+    }
 }

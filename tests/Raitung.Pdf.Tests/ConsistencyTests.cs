@@ -206,6 +206,43 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(300, 60, PdfConsistencyOutcome.NotFound)]
+    [InlineData(82, 60, PdfConsistencyOutcome.NotFound)]
+    [InlineData(300, 300, PdfConsistencyOutcome.Found)]
+    public void Other_table_cells_do_not_extend_the_column_of_a_wrapped_invoice_number(
+        double prefixX, double continuationX, PdfConsistencyOutcome expected)
+    {
+        var invoice = TestInvoices.Simple() with { Number = "INV-123" };
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var page = builder.AddPage(PageSize.A4);
+        // The three digits are 16.68 pt wide. At x=82 the gap between the cells is only 5.32 pt.
+        page.AddText("999", 10, new PdfPoint(60, 700), font);
+        page.AddText("INV-", 10, new PdfPoint(prefixX, 700), font);
+        page.AddText("123", 10, new PdfPoint(continuationX, 685), font);
+        page.AddText("Customer reference", 10, new PdfPoint(continuationX + 22, 685), font);
+
+        var report = Check(builder.Build(), invoice, checkCarrier: false);
+
+        Assert.Equal(expected, Term(report, "BT-1").Outcome);
+    }
+
+    [Fact]
+    public void Spaces_used_to_pad_table_cells_do_not_extend_a_wrapped_invoice_number()
+    {
+        var invoice = TestInvoices.Simple() with { Number = "INV-123" };
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var page = builder.AddPage(PageSize.A4);
+        page.AddText("999             INV-", 10, new PdfPoint(60, 700), font);
+        page.AddText("123             Customer reference", 10, new PdfPoint(60, 685), font);
+
+        var report = Check(builder.Build(), invoice, checkCarrier: false);
+
+        Assert.Equal(PdfConsistencyOutcome.NotFound, Term(report, "BT-1").Outcome);
+    }
+
+    [Theory]
     [MemberData(nameof(Styles))]
     public void Value_on_a_later_page_reports_that_page(CarrierStyle style)
     {

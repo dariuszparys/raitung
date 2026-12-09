@@ -576,8 +576,9 @@ These amend the tables of "Print forms and matching" in the technical spec of is
 
 - **A complete invoice number (BT-1) may span consecutive visible lines on one page.** Long document numbers
   can wrap even in a full-width header. Matching keeps the identifier boundaries at both ends and follows each
-  continuation from the end of one line to the start of the next. The lines must overlap horizontally and their
-  baselines must be at most two font sizes apart. Dates, VAT identifiers, IBANs and totals use
+  continuation within the same column so that adjacent table rows cannot supply unrelated pieces of BT-1.
+  The text runs on either side of the wrap must overlap horizontally, and their baselines must be
+  at most two font sizes apart. Dates, VAT identifiers, IBANs and totals use
   individual lines so neighbouring rows remain distinct.
 
 - **For the amount's "no digit before, also not across a separator" rule, only `.`, `,` and `'` count as
@@ -785,3 +786,7 @@ questions of its implementation plan (issue #13).
   identify the document, check how the amount due was calculated and then find the details for settlement.
   The first-page address window follows the dimensions in the
   [Deutsche Post Form B diagram, page 8](https://www.deutschepost.de/dam/dpag/images/P_p/postschule/unterrichtsmaterialien/dp-post-und-schule-themenheft-geschaeftsbriefe-022021.pdf#page=8).
+- **Fit the complete recipient address before adding the optional return address.** A wrapped name or extra street
+  line can otherwise push the destination country below the envelope window.
+- **Keep a wrapped invoice number on one page whenever it fits.** The PDF consistency check reads BT-1 within a
+  single page, including when a long seller letterhead leaves too little room for the subject.

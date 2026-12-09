@@ -149,8 +149,9 @@ internal sealed partial class InvoiceLayout
         const double postalWidth = 77 * Millimetre;
         const double senderX = 340;
         const double senderWidth = Right - senderX;
-        const double addressSize = 11;
         const double returnSize = 7;
+        const double windowTop = Height - 46 * Millimetre;
+        const double windowBottom = Height - 89 * Millimetre;
 
         var senderName = Field(seller, "Name");
         var recipient = Field(buyer, "Name");
@@ -174,19 +175,29 @@ internal sealed partial class InvoiceLayout
             }
         }
 
-        var recipientTop = Height - 61 * Millimetre + Metrics(addressSize).Ascent;
-        var postalTop = recipientTop;
-        var postal = Columns(addressSize, new Cell(postalX, postalWidth, recipient.Value, Source: recipient.Source));
-        if (ReturnAddress(senderName.Value, sellerAddress, returnSize, postalWidth) is { } returnAddress)
-        {
-            postalTop = Height - 46 * Millimetre;
-            var line = Columns(returnSize, new Cell(postalX, postalWidth, returnAddress, Source: senderName.Source))[0];
-            postal.Insert(0, line with { SpaceAfter = postalTop - LineHeight(returnSize) - recipientTop });
-        }
         var domesticGermany = Field(sellerAddress, "CountryCode").Value == "DE";
-        foreach (var (value, source) in PostalLines(buyerAddress, domesticGermany, uppercaseCountry: true))
+        var destination = PostalLines(buyerAddress, domesticGermany, uppercaseCountry: true)
+            .Prepend((Value: recipient.Value, Source: recipient.Source)).ToArray();
+        var normalLineLimit = (int)((windowTop - windowBottom) / LineHeight(Subheading));
+        var needsSmallerType = destination.SelectMany(part => Wrap(part.Value, Subheading, postalWidth)).Skip(normalLineLimit).Any();
+        var addressSize = needsSmallerType ? Body : Subheading;
+        var postal = new List<LayoutLine>();
+        foreach (var (value, source) in destination)
         {
             postal.AddRange(Columns(addressSize, new Cell(postalX, postalWidth, value, Source: source)));
+        }
+
+        // Keep short addresses on their usual baseline. Lift taller blocks until the last line clears
+        // the lower edge. An address taller than the whole window continues from the top at body size.
+        var normalTop = Height - 61 * Millimetre + Metrics(addressSize).Ascent;
+        var recipientTop = Math.Min(windowTop, Math.Max(normalTop, windowBottom + BlockHeight(postal)));
+        var postalTop = recipientTop;
+        if (recipientTop <= windowTop - LineHeight(returnSize)
+            && ReturnAddress(senderName.Value, sellerAddress, returnSize, postalWidth) is { } returnAddress)
+        {
+            postalTop = windowTop;
+            var line = Columns(returnSize, new Cell(postalX, postalWidth, returnAddress, Source: senderName.Source))[0];
+            postal.Insert(0, line with { SpaceAfter = postalTop - LineHeight(returnSize) - recipientTop });
         }
         DrawLetterColumns(postal, postalTop, sender, _top);
         _top = Math.Min(_top - 14, Height - 94 * Millimetre);
@@ -259,9 +270,15 @@ internal sealed partial class InvoiceLayout
         // full-width line at a legible size and preserve it across line breaks when necessary.
         if (Wrap(number.Value, Title, Right - numberX).Skip(1).Any())
         {
-            DrawBlock(Columns(Title, new Cell(Left, Right - Left, _title)));
+            var title = Columns(Title, new Cell(Left, Right - Left, _title));
             var size = Wrap(number.Value, Subheading, Right - Left).Skip(1).Any() ? Body : Subheading;
-            DrawBlock(Columns(size, new Cell(Left, Right - Left, number.Value, Source: number.Source)));
+            var numberLines = Columns(size, new Cell(Left, Right - Left, number.Value, Source: number.Source));
+            var numberHeight = BlockHeight(numberLines);
+            KeepTogether(BlockHeight(title) + numberHeight);
+            DrawBlock(title);
+            // Even if the title and number together exceed a page, the number alone may fit.
+            KeepTogether(numberHeight);
+            DrawBlock(numberLines);
         }
         else
         {
@@ -280,6 +297,14 @@ internal sealed partial class InvoiceLayout
         }
         DrawBlock(Columns(Body, [.. metadata]));
         _top -= 8;
+
+        void KeepTogether(double height)
+        {
+            if (height > _top - Bottom && height <= ContinuationCapacity)
+            {
+                NewPage();
+            }
+        }
     }
 
     private static bool IsDeliveryDateOnly(DisplayRow row) => row.Property == "Delivery" && row.Children.Count == 0

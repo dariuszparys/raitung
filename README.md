@@ -447,7 +447,8 @@ are equal. The check has these limits:
   ignored.
 - An invoice number may wrap across consecutive visible lines on the same page. For example,
   `INV-123` can match `INV-` at the end of one line and `123` at the start of the next.
-  The two lines must overlap horizontally and their baselines must be at most two font sizes apart.
+  The text runs containing the fragments must overlap horizontally, and their baselines must be at
+  most two font sizes apart. Text in neighbouring table cells does not extend either run.
   A letter or digit immediately before or after the complete number makes it part of a longer
   identifier and prevents a match. Dates, VAT identifiers, IBANs and totals each need to appear on one line.
 - Rotated text (including all text on a page turned by `/Rotate`) and amounts without decimals

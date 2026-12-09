@@ -5,9 +5,12 @@ The A4 template takes a Factur-X EN 16931 `Invoice` in German (default) or Engli
 Paths start at `Invoice`. An index `i` selects a group in the order supplied by the caller. Each occurrence keeps its own fields, so a preceding invoice date belongs to its reference and a BIC belongs to its account. Layout can select the `Lines` rows and the `NetAmount` field on each row in either language.
 
 On the first page the seller appears in the letterhead, and the buyer's name and address appear in the
-postal window. The window omits the country on domestic German mail. Buyer tax and contact details
-appear outside the window. The document type and number form the subject below the address. A delivery
-with only a date appears alongside the issue date. Additional delivery details have their own section.
+postal window. The renderer moves a tall address up and uses smaller type when needed. If the address still
+exceeds the window, the remaining lines continue below it so the full destination prints. The return
+address appears when there is room above the recipient. The window omits the country on domestic German
+mail. Buyer tax and contact details appear outside the window. The document type and number form the
+subject below the address. A delivery with only a date appears alongside the issue date. Additional
+delivery details have their own section.
 
 The mapper checks the profile (BT-24) and document type before selecting a template. An unsupported profile diagnostic retains the caller's exact `SpecificationIdentifier`. On a supported invoice, the mapper collects missing display values and unsupported financial terms, including XRechnung third-party payments (BG-DEX-09) and sublines (BG-DEX-01). Each diagnostic names its model path. Layout receives rows only after these checks succeed.
 

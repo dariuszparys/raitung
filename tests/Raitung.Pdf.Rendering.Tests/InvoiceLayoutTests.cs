@@ -181,6 +181,39 @@ public sealed class InvoiceLayoutTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void The_complete_wrapped_recipient_address_fits_in_the_first_page_window(int nameLines)
+    {
+        const string namePart = "Gemeinschaftspraxis-Musterhausen";
+        const double ptPerMm = 72 / 25.4;
+        var source = RendererFixtures.GermanInvoice();
+        var buyer = source.Buyer with
+        {
+            Name = string.Join(" ", Enumerable.Repeat(namePart, nameLines)),
+            Address = new PostalAddress
+            {
+                Line1 = "Einkauf", Line2 = "Gebäude A", Line3 = "Beispielweg 5", PostCode = "8001",
+                City = "Zürich", CountrySubdivision = "Kanton Zürich", CountryCode = "CH",
+            },
+        };
+        var page = ReadPages(InvoicePdfRenderer.Render(source with { Buyer = buyer }))[0];
+        string[] expected = [.. Enumerable.Repeat(namePart, nameLines), "Einkauf", "Gebäude A", "Beispielweg 5",
+            "8001 Zürich", "Kanton Zürich", "SCHWEIZ"];
+        var runs = page.Where(run => expected.Contains(run.Text)).ToArray();
+        Assert.Equal(expected, runs.Select(run => run.Text));
+        AssertPrintOrder(runs);
+        Assert.All(runs, run =>
+        {
+            Assert.InRange(run.Left / ptPerMm, 20, 105);
+            Assert.InRange(run.Right / ptPerMm, 20, 105);
+            Assert.InRange(297 - run.Top / ptPerMm, 45, 90);
+            Assert.InRange(297 - run.Bottom / ptPerMm, 45, 90);
+        });
+    }
+
+    [Theory]
     [InlineData(InvoicePdfLanguage.German, "HUR", "10 Std.", "58", "Zahlungsart", "SEPA-Überweisung")]
     [InlineData(InvoicePdfLanguage.English, "HUR", "10 h", "58", "Payment method", "SEPA credit transfer")]
     [InlineData(InvoicePdfLanguage.German, "XBX", "10 XBX", "42", "Zahlungsart", "42")]
