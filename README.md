@@ -181,8 +181,11 @@ byte[] englishPdf = InvoicePdfRenderer.Render(invoice, new InvoicePdfRenderOptio
 });
 ```
 
-The renderer preserves supplied amounts and party text. Long line items continue across pages
-under repeated table headings. The embedded Lato font works offline, including under Native AOT.
+The first page uses a business-letter layout. The seller's letterhead and the buyer's postal
+address come above the invoice or credit-note heading. The item table leads into the VAT
+breakdown, totals and amount due. Payment terms and bank details follow. The renderer preserves
+supplied amounts and party text. Long line items continue across pages under repeated table
+headings. The embedded Lato font works offline, including under Native AOT.
 The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestamp` to override it.
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports

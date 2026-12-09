@@ -8,12 +8,13 @@ internal sealed partial class InvoiceLayout
     // ISO A4 in PDF points. Positions below are measured from the left and bottom of the sheet.
     private const double Width = 210 * 72 / 25.4;
     private const double Height = 297 * 72 / 25.4;
-    private const double Left = 54;
+    private const double Millimetre = 72 / 25.4;
+    private const double Left = 20 * Millimetre;
     private const double Right = Width - 42;
     private const double Bottom = 51;
     private const double Body = 9;
     private const double Subheading = 11;
-    private const double Title = 24;
+    private const double Title = 20;
     private const double Gutter = 10;
     private readonly PdfDocumentBuilder _document = new();
     private readonly PdfFontHandle _font;
@@ -61,7 +62,7 @@ internal sealed partial class InvoiceLayout
         foreach (var group in root.Children)
         {
             if (group.Property is not ("Buyer" or "Seller" or "Lines" or "Allowances" or "Charges" or "VatBreakdown"
-                or "Totals" or "Payee" or "PaymentInstructions"))
+                or "Totals" or "Payee" or "PaymentInstructions") && !IsDeliveryDateOnly(group))
             {
                 WriteGroup(group);
             }
@@ -74,79 +75,51 @@ internal sealed partial class InvoiceLayout
         }
 
         WriteVat(root);
-        var paymentFields = root.Fields.Where(field => field.Property is "PaymentTerms" or "PaymentDueDate").ToList();
-        if (paymentFields.Count > 0)
-        {
-            WriteSection(Label("Zahlung", "Payment"), paymentFields.SelectMany(field => FieldLines(field)).ToList());
-        }
+        WriteTotals(root);
+        WritePayment(root);
+    }
 
-        foreach (var payment in root.Children.Where(row => row.Property is "Payee" or "PaymentInstructions"))
-        {
-            WriteGroup(payment);
-        }
-
+    private void WriteTotals(DisplayRow root)
+    {
         var totals = root.Children.Single(row => row.Property == "Totals");
         _source = totals.Source;
-        var totalLines = new List<LayoutLine>();
+        var lineNet = Field(totals, "LineNetTotal");
+        var net = Field(totals, "TaxExclusiveTotal");
+        var sameNet = lineNet.Value == net.Value && root.Children.All(row => row.Property is not ("Allowances" or "Charges"));
+        const double totalLeft = 252;
+        const double valueX = 428;
+        var lines = new List<LayoutLine>();
         foreach (var field in totals.Fields)
         {
-            _source = field.Source;
-            var size = field.Property == "AmountDue" ? Subheading : Body;
-            totalLines.AddRange(Columns(size, new(Left, 270, field.Label), new(Left + 280, Right - Left - 280, field.Value, true)));
+            if (field.Property == "LineNetTotal" && sameNet)
+            {
+                continue;
+            }
+
+            var isBalance = field.Property == "AmountDue";
+            var size = isBalance ? Subheading : Body;
+            var wide = Wrap(field.Value, size, Right - valueX).Skip(1).Any();
+            var x = wide ? Left : totalLeft;
+            var valueLeft = wide ? totalLeft : valueX;
+            var row = Columns(size, new(x, valueLeft - x - Gutter, field.Label),
+                new(valueLeft, Right - valueLeft, field.Value, true, field.Source));
+            if (isBalance)
+            {
+                row[0] = row[0] with { RuleFrom = x };
+            }
+            lines.AddRange(row);
         }
-        WriteSection(totals.Label, totalLines);
+        WriteSection(totals.Label, lines, totalLeft);
     }
 
     private void WriteDocumentHeader(DisplayRow root)
     {
-        // The left column starts in the recipient address window. Identity and address precede the other party data.
-        var number = Field(root, "Number");
-        var date = Field(root, "IssueDate");
-        var currency = Field(root, "CurrencyCode");
-        const double numberWidth = 205;
-        if (Wrap(number.Value, Subheading, numberWidth).Skip(1).Any())
-        {
-            // A full-width header keeps a long invoice number together. Use the body size when it gives the
-            // number more room, then wrap any remaining overflow at the printable edge.
-            var size = Wrap(number.Value, Subheading, Right - Left).Skip(1).Any() ? Body : Subheading;
-            DrawBlock(Columns(Body, new Cell(Left, Right - Left, number.Label)));
-            DrawBlock(Columns(size, new Cell(Left, Right - Left, number.Value, Source: number.Source)));
-            DrawBlock(Columns(Body, new(Left, numberWidth, date.Label), new(275, Right - 275, currency.Label)));
-            DrawBlock(Columns(Subheading, new(Left, numberWidth, date.Value, Source: date.Source),
-                new(275, Right - 275, currency.Value, Source: currency.Source)));
-        }
-        else
-        {
-            DrawBlock(Columns(Body, new(Left, numberWidth, number.Label), new(275, 130, date.Label), new(425, Right - 425, currency.Label)));
-            DrawBlock(Columns(Subheading, new(Left, numberWidth, number.Value, Source: number.Source),
-                new(275, 130, date.Value, Source: date.Source), new(425, Right - 425, currency.Value, Source: currency.Source)));
-        }
-        _top = Math.Min(_top - 8, Height - 126);
-
         var buyer = root.Children.Single(row => row.Property == "Buyer");
         var seller = root.Children.Single(row => row.Property == "Seller");
-        const double sellerX = 315;
-        const double buyerWidth = sellerX - Left - 22;
-        const double sellerWidth = Right - sellerX;
-        DrawBlock(Columns(Subheading, new(Left, buyerWidth, buyer.Label), new(sellerX, sellerWidth, seller.Label)));
-        var buyerLines = PartyLines(buyer, Left, buyerWidth);
-        var sellerLines = PartyLines(seller, sellerX, sellerWidth);
-        var partyLines = new List<LayoutLine>();
-        for (var i = 0; i < Math.Max(buyerLines.Count, sellerLines.Count); i++)
-        {
-            var runs = new List<Run>();
-            if (i < buyerLines.Count)
-            {
-                runs.AddRange(buyerLines[i].Runs);
-            }
-            if (i < sellerLines.Count)
-            {
-                runs.AddRange(sellerLines[i].Runs);
-            }
-            partyLines.Add(new(Body, runs));
-        }
-        DrawBlock(partyLines);
-        _top -= 6;
+        var buyerAddress = buyer.Children.Single(row => row.Property == "Address");
+        var sellerAddress = seller.Children.Single(row => row.Property == "Address");
+        WriteLetterhead(seller, sellerAddress, buyer, buyerAddress);
+        WriteSubject(root);
 
         var references = root.Fields.Where(field => field.Property is not ("Number" or "IssueDate" or "CurrencyCode"
             or "PaymentTerms" or "PaymentDueDate")).SelectMany(field => FieldLines(field)).ToList();
@@ -154,41 +127,163 @@ internal sealed partial class InvoiceLayout
         {
             WriteSection(Label("Belegangaben", "Document details"), references);
         }
+
+        // Tax and contact details belong to the buyer, but are outside the postal address.
+        var buyerDetails = buyer.Fields.Where(field => field.Property != "Name").SelectMany(field => FieldLines(field)).ToList();
+        foreach (var child in buyer.Children.Where(row => row.Property != "Address"))
+        {
+            buyerDetails.AddRange(Columns(Body, new Cell(Left, Right - Left, child.Label)));
+            AddGroupFields(buyerDetails, child, Left + Gutter);
+        }
+        if (buyerDetails.Count > 0)
+        {
+            WriteSection(Label("Kundendaten", "Customer details"), buyerDetails);
+        }
     }
 
-    private List<LayoutLine> PartyLines(DisplayRow party, double x, double width)
+    private void WriteLetterhead(DisplayRow seller, DisplayRow sellerAddress, DisplayRow buyer, DisplayRow buyerAddress)
     {
-        var lines = new List<LayoutLine>();
-        void Add(string text, string source) => lines.AddRange(Columns(Body, new Cell(x, width, text, Source: source)));
-        var name = Field(party, "Name");
-        Add(name.Value, name.Source);
-        var address = party.Children.Single(row => row.Property == "Address");
-        foreach (var field in address.Fields)
+        // Form-B-style window at (20, 45) mm from the top left. The text is inset 5 mm. Only the return
+        // address and postal destination occupy the window. Company details use the separate right column.
+        const double postalX = 25 * Millimetre;
+        const double postalWidth = 77 * Millimetre;
+        const double senderX = 340;
+        const double senderWidth = Right - senderX;
+        const double addressSize = 11;
+        const double returnSize = 7;
+
+        var senderName = Field(seller, "Name");
+        var recipient = Field(buyer, "Name");
+        var sender = Columns(18, new Cell(senderX, senderWidth, senderName.Value, Source: senderName.Source));
+        sender[^1] = sender[^1] with { SpaceAfter = 4 };
+        foreach (var (value, source) in PostalLines(sellerAddress, omitDomesticGermany: false, uppercaseCountry: false))
         {
-            // The common postal form joins the postcode and city, keeping an absent postcode or city valid.
-            if (field.Property == "PostCode" && address.Fields.FirstOrDefault(item => item.Property == "City") is { } city)
+            sender.AddRange(Columns(Body, new Cell(senderX, senderWidth, value, Source: source)));
+        }
+        sender[^1] = sender[^1] with { SpaceAfter = 4 };
+        foreach (var field in seller.Fields.Where(field => field.Property != "Name"))
+        {
+            sender.AddRange(Columns(Body, new Cell(senderX, senderWidth, field.Label + "  " + field.Value, Source: field.Source)));
+        }
+        foreach (var child in seller.Children.Where(row => row.Property != "Address"))
+        {
+            sender.AddRange(Columns(Body, new Cell(senderX, senderWidth, child.Label)));
+            foreach (var field in child.Fields)
             {
-                Add(field.Value + " " + city.Value, field.Source);
+                sender.AddRange(Columns(Body, new Cell(senderX, senderWidth, field.Label + "  " + field.Value, Source: field.Source)));
+            }
+        }
+
+        var recipientTop = Height - 61 * Millimetre + Metrics(addressSize).Ascent;
+        var postalTop = recipientTop;
+        var postal = Columns(addressSize, new Cell(postalX, postalWidth, recipient.Value, Source: recipient.Source));
+        if (ReturnAddress(senderName.Value, sellerAddress, returnSize, postalWidth) is { } returnAddress)
+        {
+            postalTop = Height - 46 * Millimetre;
+            var line = Columns(returnSize, new Cell(postalX, postalWidth, returnAddress, Source: senderName.Source))[0];
+            postal.Insert(0, line with { SpaceAfter = postalTop - LineHeight(returnSize) - recipientTop });
+        }
+        var domesticGermany = Field(sellerAddress, "CountryCode").Value == "DE";
+        foreach (var (value, source) in PostalLines(buyerAddress, domesticGermany, uppercaseCountry: true))
+        {
+            postal.AddRange(Columns(addressSize, new Cell(postalX, postalWidth, value, Source: source)));
+        }
+        DrawLetterColumns(postal, postalTop, sender, _top);
+        _top = Math.Min(_top - 14, Height - 94 * Millimetre);
+    }
+
+    // This optional duplicate has exactly one postal line. The letterhead keeps the full seller details.
+    private string? ReturnAddress(string name, DisplayRow address, double size, double width)
+    {
+        if (Wrap(name, size, width).Skip(1).Any())
+        {
+            return null;
+        }
+        var result = name;
+        var street = address.Fields.FirstOrDefault(field => field.Property == "Line1")?.Value;
+        foreach (var part in new[] { street, PostalLocality(address) })
+        {
+            if (!string.IsNullOrEmpty(part))
+            {
+                var candidate = result + " · " + part;
+                if (!Wrap(candidate, size, width).Skip(1).Any())
+                {
+                    result = candidate;
+                }
+            }
+        }
+        return result;
+    }
+
+    private IEnumerable<(string Value, string Source)> PostalLines(DisplayRow address, bool omitDomesticGermany, bool uppercaseCountry)
+    {
+        for (var index = 0; index < address.Fields.Count; index++)
+        {
+            var field = address.Fields[index];
+            if (field.Property == "CountryCode")
+            {
+                if (field.Value == "DE" && omitDomesticGermany)
+                {
+                    continue;
+                }
+                var country = field.Value switch
+                {
+                    "DE" => Label("Deutschland", "Germany"),
+                    "AT" => Label("Österreich", "Austria"),
+                    "CH" => Label("Schweiz", "Switzerland"),
+                    _ => field.Value,
+                };
+                yield return (uppercaseCountry ? country.ToUpperInvariant() : country, field.Source);
+            }
+            else if (field.Property == "PostCode")
+            {
+                yield return (PostalLocality(address), field.Source);
             }
             else if (field.Property != "City" || address.Fields.All(item => item.Property != "PostCode"))
             {
-                Add(field.Value, field.Source);
+                yield return (field.Value, field.Source);
             }
         }
-        foreach (var field in party.Fields.Where(field => field.Property != "Name"))
-        {
-            Add(field.Label + "  " + field.Value, field.Source);
-        }
-        foreach (var child in party.Children.Where(child => child.Property != "Address"))
-        {
-            Add(child.Label, child.Source);
-            foreach (var field in child.Fields)
-            {
-                Add(field.Label + "  " + field.Value, field.Source);
-            }
-        }
-        return lines;
     }
+
+    private static string PostalLocality(DisplayRow address) =>
+        string.Join(" ", address.Fields.Where(field => field.Property is "PostCode" or "City").Select(field => field.Value));
+
+    private void WriteSubject(DisplayRow root)
+    {
+        var number = Field(root, "Number");
+        var date = Field(root, "IssueDate");
+        var titleWidth = _document.MeasureText(_font, Title, _title).Advance + 2;
+        var numberX = Left + titleWidth + Gutter;
+        // An ordinary number shares the subject line with the document type. Give a long BT-1 its own
+        // full-width line at a legible size and preserve it across line breaks when necessary.
+        if (Wrap(number.Value, Title, Right - numberX).Skip(1).Any())
+        {
+            DrawBlock(Columns(Title, new Cell(Left, Right - Left, _title)));
+            var size = Wrap(number.Value, Subheading, Right - Left).Skip(1).Any() ? Body : Subheading;
+            DrawBlock(Columns(size, new Cell(Left, Right - Left, number.Value, Source: number.Source)));
+        }
+        else
+        {
+            DrawBlock(Columns(Title, new(Left, titleWidth, _title), new(numberX, Right - numberX, number.Value, Source: number.Source)));
+        }
+        _top -= 4;
+        var metadata = new List<Cell>
+        {
+            new(Left, 79, date.Label), new(141, 96, date.Value, Source: date.Source),
+        };
+        if (root.Children.FirstOrDefault(IsDeliveryDateOnly) is { } delivery)
+        {
+            var field = delivery.Fields[0];
+            metadata.Add(new(287, 72, field.Label));
+            metadata.Add(new(363, Right - 363, field.Value, Source: field.Source));
+        }
+        DrawBlock(Columns(Body, [.. metadata]));
+        _top -= 8;
+    }
+
+    private static bool IsDeliveryDateOnly(DisplayRow row) => row.Property == "Delivery" && row.Children.Count == 0
+        && row.Fields.Count == 1 && row.Fields[0].Property == "ActualDeliveryDate";
 
     private void WriteGroup(DisplayRow group)
     {

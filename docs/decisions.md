@@ -781,3 +781,7 @@ questions of its implementation plan (issue #13).
   Blattkern `[0.4.0]` measures and draws the same font on every host, including Native AOT without installed fonts.
 - **Pass the supplied invoice and an explicit timestamp to `HybridPdf.Create`.** The visible rows and the CII
   use the same stored values. Midnight UTC on the issue date makes the default as reproducible as an explicit timestamp.
+- **Use the postal address, subject, items, totals and payment details as the reading order.** A recipient can
+  identify the document, check how the amount due was calculated and then find the details for settlement.
+  The first-page address window follows the dimensions in the
+  [Deutsche Post Form B diagram, page 8](https://www.deutschepost.de/dam/dpag/images/P_p/postschule/unterrichtsmaterialien/dp-post-und-schule-themenheft-geschaeftsbriefe-022021.pdf#page=8).

@@ -7,8 +7,8 @@ namespace Raitung.Pdf.Rendering;
 internal sealed partial class InvoiceLayout
 {
     private sealed record Cell(double X, double Width, string Text, bool AlignRight = false, string? Source = null);
-    private sealed record Run(double X, string Text);
-    private sealed record LayoutLine(double Size, List<Run> Runs);
+    private sealed record Run(double X, string Text, string Source);
+    private sealed record LayoutLine(double Size, List<Run> Runs, double SpaceAfter = 0, double? RuleFrom = null);
 
     private const double TopMargin = 37;
     private int _preparedLines;
@@ -20,16 +20,18 @@ internal sealed partial class InvoiceLayout
         _page = _document.AddPage(Width, Height);
         _pageNumber++;
         _top = Height - TopMargin;
-        var titleSize = _pageNumber == 1 ? Title : Subheading;
-        Draw(Columns(titleSize, new Cell(Left, Right - Left, _title))[0]);
-        _top -= 7;
+        if (_pageNumber > 1)
+        {
+            Draw(Columns(Subheading, new Cell(Left, Right - Left, _title))[0]);
+            _top -= 7;
+        }
         var pageNumber = Label("Seite ", "Page ") + _pageNumber.ToString(CultureInfo.InvariantCulture);
         var pageNumberWidth = _document.MeasureText(_font, Body, pageNumber).Advance;
         _page.DrawLine(Left, Bottom - 10, Right, Bottom - 10, 0.45);
         _page.DrawText(_font, Body, pageNumber, Right - pageNumberWidth, Bottom - 24);
     }
 
-    private void WriteSection(string heading, List<LayoutLine> lines)
+    private void WriteSection(string heading, List<LayoutLine> lines, double headingX = Left)
     {
         if (lines.Count == 0)
         {
@@ -39,19 +41,19 @@ internal sealed partial class InvoiceLayout
         var headingHeight = LineHeight(Subheading) + 6;
         var required = headingHeight + BlockHeight(lines);
         var available = _top - Bottom;
-        if (available < headingHeight + LineHeight(lines[0].Size) || (required > available && required <= ContinuationCapacity))
+        if (available < headingHeight + RowHeight(lines[0]) || (required > available && required <= ContinuationCapacity))
         {
             NewPage();
         }
-        DrawHeading(heading);
-        DrawBlock(lines, () => DrawHeading(heading + Label(" (Fortsetzung)", " (continued)")));
+        DrawHeading(heading, headingX);
+        DrawBlock(lines, () => DrawHeading(heading + Label(" (Fortsetzung)", " (continued)"), headingX));
         _top -= 4;
     }
 
-    private void DrawHeading(string heading)
+    private void DrawHeading(string heading, double x = Left)
     {
         _top -= 4;
-        Draw(Columns(Subheading, new Cell(Left, Right - Left, heading))[0]);
+        Draw(Columns(Subheading, new Cell(x, Right - x, heading))[0]);
         _top -= 2;
     }
 
@@ -65,11 +67,11 @@ internal sealed partial class InvoiceLayout
     {
         foreach (var line in lines)
         {
-            if (_top - LineHeight(line.Size) < Bottom)
+            if (_top - RowHeight(line) < Bottom)
             {
                 NewPage();
                 onContinuation?.Invoke();
-                if (_top - LineHeight(line.Size) < Bottom)
+                if (_top - RowHeight(line) < Bottom)
                 {
                     throw new InvoicePdfRenderException($"A line at {_source} cannot fit below its continuation header on a fresh page.");
                 }
@@ -78,18 +80,56 @@ internal sealed partial class InvoiceLayout
         }
     }
 
+    // Both columns have their own vertical origin. A long address or company history can continue without
+    // moving the recipient out of the first page's window or drawing on the other column.
+    private void DrawLetterColumns(List<LayoutLine> postal, double postalTop, List<LayoutLine> sender, double senderTop)
+    {
+        var recipientIndex = 0;
+        var senderIndex = 0;
+        while (true)
+        {
+            postalTop = DrawColumn(postal, ref recipientIndex, postalTop);
+            senderTop = DrawColumn(sender, ref senderIndex, senderTop);
+            if (recipientIndex == postal.Count && senderIndex == sender.Count)
+            {
+                _top = Math.Min(postalTop, senderTop);
+                return;
+            }
+            NewPage();
+            postalTop = senderTop = _top;
+        }
+
+        double DrawColumn(List<LayoutLine> lines, ref int index, double top)
+        {
+            _top = top;
+            while (index < lines.Count && _top - RowHeight(lines[index]) >= Bottom)
+            {
+                Draw(lines[index++]);
+            }
+            return _top;
+        }
+    }
+
     private void Draw(LayoutLine line)
     {
+        if (line.RuleFrom is { } x)
+        {
+            _top -= 2;
+            _page.DrawLine(x, _top, Right, _top, 0.6);
+            _top -= 5;
+        }
         var metrics = Metrics(line.Size);
         var baseline = _top - metrics.Ascent;
         foreach (var run in line.Runs)
         {
+            _source = run.Source;
             _page.DrawText(_font, line.Size, run.Text, run.X, baseline);
         }
-        _top -= LineHeight(line.Size);
+        _top -= LineHeight(line.Size) + line.SpaceAfter;
     }
 
-    private double BlockHeight(List<LayoutLine> lines) => lines.Sum(line => LineHeight(line.Size));
+    private double BlockHeight(List<LayoutLine> lines) => lines.Sum(RowHeight);
+    private double RowHeight(LayoutLine line) => LineHeight(line.Size) + line.SpaceAfter + (line.RuleFrom.HasValue ? 7 : 0);
     private double LineHeight(double size)
     {
         var metrics = Metrics(size);
@@ -129,7 +169,7 @@ internal sealed partial class InvoiceLayout
                 if (text.Length != 0)
                 {
                     var x = cell.AlignRight ? cell.X + cell.Width - _document.MeasureText(_font, size, text).Advance : cell.X;
-                    lines[index].Runs.Add(new(x, text));
+                    lines[index].Runs.Add(new(x, text, _source));
                 }
                 index++;
             }

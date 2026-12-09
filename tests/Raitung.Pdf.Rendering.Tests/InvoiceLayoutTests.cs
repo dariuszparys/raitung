@@ -13,20 +13,51 @@ public sealed class InvoiceLayoutTests
     {
         var pdf = InvoicePdfRenderer.Render(RendererFixtures.GermanInvoice());
         var page = Assert.Single(ReadPages(pdf));
-        var buyer = SingleRun(page, "Beispielbüro AG");
-        var seller = SingleRun(page, "Musterwerk GmbH");
-        Assert.True(buyer.Left < seller.Left && buyer.Baseline > 600);
-        Assert.InRange(SingleRun(page, "80331 München").Left, buyer.Left - 1, buyer.Left + 1);
-        Assert.Contains(page, run => run.Text == "Rechnung");
+        AssertAddressWindowAndSubject(page, "Rechnung", "RE-2026-1209", "09.12.2026");
         AssertValue(page, "Lieferdatum", "07.12.2026");
         var item = RowAt(page, SingleRun(page, "A1"));
         Assert.Contains("Büromöbel", item);
-        Assert.Contains("10 C62", item);
+        Assert.Contains("10 Stück", item);
+        Assert.Contains("19 %", item);
         Assert.Contains("120,00 EUR", item);
         Assert.Contains("1.200,00 EUR", item);
+        AssertValue(page, "Zahlungsart", "SEPA-Überweisung");
+        Assert.DoesNotContain(page, run => run.Text == "Summe der Positionsnettobeträge");
+        AssertValue(page, "Nettobetrag", "1.200,00 EUR");
+        AssertPrintOrder(SingleRun(page, "A1"), SingleRun(page, "Steuerpflichtig (S)"),
+            SingleRun(page, "Bruttobetrag"), SingleRun(page, "Zahlbetrag"), SingleRun(page, "DE02 1203 0000 0000 2020 51"));
         AssertValue(page, "Bruttobetrag", "1.428,00 EUR");
         AssertValue(page, "Bereits gezahlt", "100,00 EUR");
         AssertValue(page, "Zahlbetrag", "1.328,00 EUR");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_long_sender_address_keeps_the_recipient_on_its_postal_baseline(bool longName)
+    {
+        var invoice = RendererFixtures.GermanInvoice();
+        const string recipient = "Beispielbüro AG";
+        var reference = SingleRun(ReadPages(InvoicePdfRenderer.Render(invoice))[0], recipient);
+        var name = longName ? new string('W', 140) : invoice.Seller.Name;
+        var street = new string('Q', 220);
+        var seller = invoice.Seller with { Name = name, Address = invoice.Seller.Address! with { Line1 = street } };
+        var firstPage = ReadPages(InvoicePdfRenderer.Render(invoice with { Seller = seller }))[0];
+        var buyer = SingleRun(firstPage, recipient);
+        Assert.Equal(reference.Baseline, buyer.Baseline);
+        Assert.Equal(reference.Left, buyer.Left);
+
+        var returnLines = firstPage.Where(run => run.Left == buyer.Left && run.Baseline > buyer.Baseline).ToArray();
+        if (longName)
+        {
+            Assert.Empty(returnLines);
+            Assert.Equal(name, string.Concat(firstPage.Where(run => run.Text.All(c => c == 'W')).Select(run => run.Text)));
+        }
+        else
+        {
+            Assert.Equal("Musterwerk GmbH · 10115 Berlin", Assert.Single(returnLines).Text);
+        }
+        Assert.Equal(street, string.Concat(firstPage.Where(run => run.Text.All(c => c == 'Q')).Select(run => run.Text)));
     }
 
     [Fact]
@@ -36,6 +67,7 @@ public sealed class InvoiceLayoutTests
         var pages = ReadPages(InvoicePdfRenderer.Render(invoice, new InvoicePdfRenderOptions { Language = InvoicePdfLanguage.English }));
         Assert.True(pages.Count > 1);
         var all = pages.SelectMany(page => page).ToArray();
+        AssertAddressWindowAndSubject(pages[0], "Credit note", "CN-2026-1209", "9 December 2026");
         Assert.Equal(invoice.Lines.Select(line => line.Id), all.Where(run => invoice.Lines.Any(line => line.Id == run.Text)).Select(run => run.Text));
         double? priceRight = null;
         double? netRight = null;
@@ -47,9 +79,8 @@ public sealed class InvoiceLayoutTests
             var price = line.Price.NetPrice.ToString("N3", CultureInfo.InvariantCulture) + " GBP";
             var amount = Money(line.NetAmount);
             Assert.Contains(line.Item.Name, row);
-            Assert.Contains("-2 C62", row);
+            Assert.Contains("-2 pcs", row);
             Assert.Contains(price, row);
-            Assert.Contains(line.VatCategoryCode!, row);
             Assert.Contains(line.VatRate!.Value.ToString(CultureInfo.InvariantCulture) + " %", row);
             Assert.Contains(amount, row);
             var cells = page.Where(run => run.Baseline == id.Baseline).ToArray();
@@ -67,9 +98,9 @@ public sealed class InvoiceLayoutTests
         for (var n = firstItem.Page; n <= lastItem.Page; n++)
         {
             var page = pages[n - 1];
-            var header = SingleRun(page, "Unit price");
+            var header = SingleRun(page, "Net unit price");
             var row = RowAt(page, header);
-            foreach (var name in new[] { "Line", "Item", "Quantity", "VAT", "Net" })
+            foreach (var name in new[] { "Line", "Item", "Quantity", "VAT", "Net amount" })
             {
                 Assert.Contains(name, row);
             }
@@ -93,18 +124,106 @@ public sealed class InvoiceLayoutTests
         {
             var basis = SingleRun(all, Money(vat.TaxableAmount!.Value));
             var row = RowAt(pages[basis.Page - 1], basis);
-            Assert.Contains(vat.CategoryCode!, row);
+            Assert.Contains("Taxable (S)", row);
             Assert.Contains(vat.Rate!.Value.ToString(CultureInfo.InvariantCulture) + " %", row);
             Assert.Contains(Money(vat.TaxAmount!.Value), row);
         }
 
-        var accountValues = all.Where(run => invoice.PaymentInstructions!.CreditTransfers.Any(account =>
-            run.Text == account.Iban || run.Text == account.AccountName)).Select(run => run.Text);
-        Assert.Equal(["DE02120300000000202051", "Northern receipts", "DE75512108001245126199", "Southern receipts"], accountValues);
+        var firstIban = SingleRun(all, "DE02 1203 0000 0000 2020 51");
+        var secondIban = SingleRun(all, "DE75 5121 0800 1245 1261 99");
+        AssertPrintOrder(SingleRun(all, "Bank account 1"), firstIban, SingleRun(all, "Northern receipts"),
+            SingleRun(all, "Bank account 2"), secondIban, SingleRun(all, "Southern receipts"));
+        AssertValue(all, "Payment method", "Bank transfer");
+        AssertValue(all, "Sum of line net amounts", Money(invoice.Totals.LineNetTotal!.Value));
+        AssertValue(all, "Net total", Money(invoice.Totals.TaxExclusiveTotal));
+        AssertPrintOrder(lastItem, SingleRun(all, Money(invoice.VatBreakdown[0].TaxableAmount!.Value)),
+            SingleRun(all, "Gross total"), SingleRun(all, "Amount due"), firstIban, secondIban);
         AssertValue(all, "Gross total", Money(invoice.Totals.TaxInclusiveTotal));
         AssertValue(all, "Prepaid amount", Money(invoice.Totals.PrepaidAmount!.Value));
         AssertValue(all, "Rounding amount", Money(invoice.Totals.RoundingAmount!.Value));
         AssertValue(all, "Amount due", Money(invoice.Totals.AmountDue));
+    }
+
+    [Theory]
+    [InlineData("1200.001", "1.200,001 EUR")]
+    [InlineData("1200.0000", "1.200,0000 EUR")]
+    public void Separate_net_subtotals_preserve_distinct_values_and_visible_decimal_precision(
+        string lineTotal, string expected)
+    {
+        var source = RendererFixtures.GermanInvoice();
+        var invoice = source with
+        {
+            Totals = source.Totals with { LineNetTotal = decimal.Parse(lineTotal, CultureInfo.InvariantCulture) },
+        };
+        var runs = ReadPages(InvoicePdfRenderer.Render(invoice)).SelectMany(page => page).ToArray();
+        AssertValue(runs, "Summe der Positionsnettobeträge", expected);
+        AssertValue(runs, "Nettobetrag", "1.200,00 EUR");
+    }
+
+    [Theory]
+    [InlineData(InvoicePdfLanguage.German, "SCHWEIZ")]
+    [InlineData(InvoicePdfLanguage.English, "SWITZERLAND")]
+    public void The_international_postal_address_ends_with_the_destination_on_its_own_line(
+        InvoicePdfLanguage language, string destination)
+    {
+        var source = RendererFixtures.GermanInvoice();
+        var buyer = source.Buyer with
+        {
+            Address = source.Buyer.Address! with { PostCode = "8001", City = "Zürich", CountryCode = "CH" },
+        };
+        var pdf = InvoicePdfRenderer.Render(source with { Buyer = buyer }, new InvoicePdfRenderOptions { Language = language });
+        var page = ReadPages(pdf)[0];
+        var town = SingleRun(page, "8001 Zürich");
+        var country = SingleRun(page, destination);
+        AssertPrintOrder(town, country);
+        Assert.InRange(town.Baseline - country.Baseline, 8, 18);
+        Assert.Equal(town.Left, country.Left);
+    }
+
+    [Theory]
+    [InlineData(InvoicePdfLanguage.German, "HUR", "10 Std.", "58", "Zahlungsart", "SEPA-Überweisung")]
+    [InlineData(InvoicePdfLanguage.English, "HUR", "10 h", "58", "Payment method", "SEPA credit transfer")]
+    [InlineData(InvoicePdfLanguage.German, "XBX", "10 XBX", "42", "Zahlungsart", "42")]
+    [InlineData(InvoicePdfLanguage.English, "XBX", "10 XBX", "42", "Payment method", "42")]
+    public void Printed_units_and_payment_means_use_the_readers_language_and_preserve_unmapped_codes(
+        InvoicePdfLanguage language, string unit, string quantity, string method, string label, string payment)
+    {
+        var source = RendererFixtures.GermanInvoice();
+        var invoice = source with
+        {
+            Lines = [source.Lines[0] with { UnitCode = unit }],
+            PaymentInstructions = source.PaymentInstructions! with { TypeCode = method },
+        };
+        var pdf = InvoicePdfRenderer.Render(invoice, new InvoicePdfRenderOptions { Language = language });
+        var all = ReadPages(pdf).SelectMany(page => page).ToArray();
+        Assert.Contains(quantity, RowAt(all, SingleRun(all, invoice.Lines[0].Id)), StringComparison.Ordinal);
+        AssertValue(all, label, payment);
+        var embedded = HybridPdf.Extract(pdf)!.ReadInvoice();
+        Assert.Equal(unit, embedded.Lines[0].UnitCode);
+        Assert.Equal(method, embedded.PaymentInstructions!.TypeCode);
+    }
+
+    [Fact]
+    public void Existing_IBAN_spacing_and_proprietary_account_identifiers_keep_the_supplied_text()
+    {
+        var source = RendererFixtures.GermanInvoice();
+        const string iban = "DE02 12030000 0000 2020 51";
+        const string accountId = "REF123456789";
+        var invoice = source with
+        {
+            PaymentInstructions = source.PaymentInstructions! with
+            {
+                TypeCode = "30",
+                CreditTransfers = [new CreditTransfer { Iban = iban }, new CreditTransfer { ProprietaryId = accountId }],
+            },
+        };
+        var pdf = InvoicePdfRenderer.Render(invoice);
+        var all = ReadPages(pdf).SelectMany(page => page).ToArray();
+        AssertPrintOrder(SingleRun(all, "Bankverbindung 1"), SingleRun(all, iban),
+            SingleRun(all, "Bankverbindung 2"), SingleRun(all, accountId));
+        var embedded = HybridPdf.Extract(pdf)!.ReadInvoice();
+        Assert.Equal(iban, embedded.PaymentInstructions!.CreditTransfers[0].Iban);
+        Assert.Equal(accountId, embedded.PaymentInstructions.CreditTransfers[1].ProprietaryId);
     }
 
     [Fact]
@@ -138,8 +257,8 @@ public sealed class InvoiceLayoutTests
     }
 
     [Theory]
-    [InlineData(38, 1)]
-    [InlineData(39, 2)]
+    [InlineData(33, 1)]
+    [InlineData(34, 2)]
     public void The_last_fitting_row_stays_on_the_page_and_one_more_baseline_moves_it_whole(int count, int expectedPage)
     {
         var source = RendererFixtures.GermanInvoice();
@@ -162,6 +281,50 @@ public sealed class InvoiceLayoutTests
     {
         var field = SingleRun(runs, label);
         Assert.Contains(value, RowAt(runs, field), StringComparison.Ordinal);
+    }
+
+    private static void AssertAddressWindowAndSubject(Run[] page, string title, string number, string issueDate)
+    {
+        const double ptPerMm = 72 / 25.4;
+        const double height = 297 * ptPerMm;
+        var seller = SingleRun(page, "Musterwerk GmbH");
+        var returnAddress = Assert.Single(page, run =>
+            run.Text.Contains("Musterwerk GmbH", StringComparison.Ordinal) &&
+            run.Text.Contains("Musterstraße 4", StringComparison.Ordinal) &&
+            run.Text.Contains("10115 Berlin", StringComparison.Ordinal));
+        var buyer = SingleRun(page, "Beispielbüro AG");
+        var street = SingleRun(page, "Beispielweg 5");
+        var town = SingleRun(page, "80331 München");
+        Assert.True(seller.Left > 105 * ptPerMm);
+        Assert.InRange((height - returnAddress.Baseline) / ptPerMm, 45, 54);
+        Assert.InRange((height - buyer.Baseline) / ptPerMm, 55, 66);
+        foreach (var line in new[] { returnAddress, buyer, street, town })
+        {
+            Assert.InRange(line.Left / ptPerMm, 20, 26);
+            Assert.True(line.Right <= 105 * ptPerMm);
+            Assert.True((height - line.Bottom) / ptPerMm < 90);
+        }
+        Assert.Equal(buyer.Left, street.Left);
+        Assert.Equal(buyer.Left, town.Left);
+        var subject = SingleRun(page, title);
+        AssertPrintOrder(seller, returnAddress, buyer, street, town, subject);
+        var documentNumber = SingleRun(page, number);
+        Assert.Equal(subject.Baseline, documentNumber.Baseline);
+        Assert.True(subject.Right < documentNumber.Left);
+        AssertPrintOrder(subject, SingleRun(page, issueDate));
+        Assert.DoesNotContain(page, run => run.Text == "DE" && run.Left < 105 * ptPerMm &&
+            run.Baseline < buyer.Baseline && run.Baseline > subject.Baseline);
+    }
+
+    private static void AssertPrintOrder(params Run[] runs)
+    {
+        for (var i = 1; i < runs.Length; i++)
+        {
+            var earlier = runs[i - 1];
+            var later = runs[i];
+            Assert.True(earlier.Page < later.Page || (earlier.Page == later.Page && earlier.Baseline > later.Baseline),
+                $"'{earlier.Text}' must appear above '{later.Text}' or on an earlier page.");
+        }
     }
 
     private static List<Run[]> ReadPages(byte[] bytes)
