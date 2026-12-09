@@ -23,7 +23,8 @@ and checks.
 
 ## Status
 
-Raitung 1.1.0 provides six NuGet packages for .NET 10.
+Raitung 1.2.0 provides six NuGet packages for .NET 10 and adds opt-in Peppol BIS Billing
+3.0.22 validation for UBL invoices and credit notes.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
@@ -50,7 +51,7 @@ The package is trimming- and Native AOT-compatible and has no dependencies.
 
 `src/Raitung.Ubl` writes and reads OASIS UBL 2.1 `Invoice` and `CreditNote` documents with the
 CEN EN 16931 UBL binding. Credit note codes become a `CreditNote` and other codes an `Invoice`.
-The writer is deterministic and the reader skips unknown elements. Raitung 1.1.0 preserves
+The writer is deterministic and the reader skips unknown elements. Since 1.1.0, Raitung preserves
 XRechnung extension data and writes type code 81 as `Invoice` for this profile. The few terms UBL
 cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
@@ -192,7 +193,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.1.0
+#:package Raitung.Pdf@1.2.0
 
 using Raitung.Pdf;
 
