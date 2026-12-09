@@ -750,3 +750,5 @@ questions of its implementation plan (issue #13).
 
 - **Raitung 1.0.0 pins Blattkern to `[0.2.0]`.** All six packages can share a stable version, and consumers
   restore the same PDF backend that passed the invoice conformance checks.
+- **Raitung 1.1.0 pins Blattkern to `[0.3.0]`.** Consumers get the same stream decoding behavior exercised by the
+  hybrid invoice corpus and conformance checks.

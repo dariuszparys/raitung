@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <!-- Pin the PDF backend to the version verified by the hybrid-invoice conformance gate. -->
-    <PackageVersion Include="Blattkern" Version="[0.2.0]" />
+    <PackageVersion Include="Blattkern" Version="[0.3.0]" />
     <!-- Test tooling only: builds and patches the carrier PDFs and reads the output independently of Blattkern. Never a library dependency. -->
     <!-- Nightly build: the tests' carrier patches use PdfIncrementalUpdateBuilder, which is not in a stable release yet. -->
     <PackageVersion Include="PdfPig" Version="[0.1.17-alpha-202612060029-d6339]" />

@@ -23,12 +23,12 @@ and checks.
 
 ## Status
 
-Raitung 1.0.0 provides six NuGet packages for .NET 10.
+Raitung 1.1.0 provides six NuGet packages for .NET 10.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
 
-The two PDF packages use [Blattkern 0.2.0](https://github.com/dariuszparys/blattkern).
+The two PDF packages use [Blattkern 0.3.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.3.0).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -50,7 +50,7 @@ The package is trimming- and Native AOT-compatible and has no dependencies.
 
 `src/Raitung.Ubl` writes and reads OASIS UBL 2.1 `Invoice` and `CreditNote` documents with the
 CEN EN 16931 UBL binding. Credit note codes become a `CreditNote` and other codes an `Invoice`.
-The writer is deterministic and the reader skips unknown elements. The development version also preserves
+The writer is deterministic and the reader skips unknown elements. Raitung 1.1.0 preserves
 XRechnung extension data and writes type code 81 as `Invoice` for this profile. The few terms UBL
 cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
@@ -190,7 +190,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.0.0
+#:package Raitung.Pdf@1.1.0
 
 using Raitung.Pdf;
 
@@ -278,7 +278,7 @@ for XRechnung. `LeitwegId.IsValid` and `LeitwegId.Check` test a Leitweg-ID on it
 An XRechnung in CII can also be embedded in a PDF: `HybridPdf.Create` takes the profile from BT-24
 and names the attachment `xrechnung.xml`.
 
-For an **XRechnung extension** invoice (unreleased), call `XRechnungInvoice.PrepareExtension(invoice)` and
+For an **XRechnung extension** invoice, call `XRechnungInvoice.PrepareExtension(invoice)` and
 write it with `UblWriter.ToBytes`. Each invoice line can have ordered `SubLines`, and each
 `SubInvoiceLine` can have children of its own. The reader preserves missing quantities and prices
 on sub-lines, as found in the official test suite.
