@@ -574,6 +574,12 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 These amend the tables of "Print forms and matching" in the technical spec of issue #10.
 
+- **A complete invoice number (BT-1) may span consecutive visible lines on one page.** Long document numbers
+  can wrap even in a full-width header. Matching keeps the identifier boundaries at both ends and follows each
+  continuation from the end of one line to the start of the next. The lines must overlap horizontally and their
+  baselines must be at most two font sizes apart. Dates, VAT identifiers, IBANs and totals use
+  individual lines so neighbouring rows remain distinct.
+
 - **For the amount's "no digit before, also not across a separator" rule, only `.`, `,` and `'` count as
   separators, not a space.** Table rows put amounts next to each other with one space (`1.000,00 190,00 1.190,00`),
   and these must be found; the cost is that `11 190,00` also matches 190.00. (user)

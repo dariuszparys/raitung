@@ -119,8 +119,9 @@ internal static class ConsistencyCheck
 
         if (HasText(invoice.Number))
         {
+            var matches = ValueSearch.IdentifierMatcher(invoice.Number);
             checks.Add(Search(text, "BT-1", "Invoice number", "invoice number", IssueSeverity.Warning, invoice.Number,
-                line => ValueSearch.ContainsIdentifier(line, invoice.Number)));
+                page => matches(page.TextForInvoiceNumber())));
         }
 
         checks.Add(SearchDate(text, "BT-2", "Invoice issue date", "invoice issue date", invoice.IssueDate));
@@ -134,7 +135,7 @@ internal static class ConsistencyCheck
         {
             string?[] own = [sellerVat, invoice.Buyer.VatIdentifier, invoice.TaxRepresentative?.VatIdentifier];
             var check = Search(text, Bt31, "Seller VAT identifier", "seller VAT identifier", IssueSeverity.Warning, sellerVat,
-                line => ValueSearch.ContainsVatId(line, sellerVat));
+                page => page.Lines.Any(line => ValueSearch.ContainsVatId(line, sellerVat)));
             checks.Add(check.Outcome == PdfConsistencyOutcome.Found
                 ? check
                 : WithMismatch(check, text, "VAT identifier", line => ValueSearch.VatIdCandidates(line, sellerVat), Compact(own, " .")));
@@ -144,7 +145,7 @@ internal static class ConsistencyCheck
         if (HasText(buyerVat))
         {
             checks.Add(Search(text, "BT-48", "Buyer VAT identifier", "buyer VAT identifier", IssueSeverity.Information, buyerVat,
-                line => ValueSearch.ContainsVatId(line, buyerVat)));
+                page => page.Lines.Any(line => ValueSearch.ContainsVatId(line, buyerVat))));
         }
 
         var payment = invoice.PaymentInstructions;
@@ -153,7 +154,7 @@ internal static class ConsistencyCheck
         {
             var own = ibans.Append(payment!.DirectDebit?.DebitedAccountIdentifier);
             var check = Search(text, Bt84, "Payment account identifier", ibans.Count == 1 ? "IBAN" : "IBANs", IssueSeverity.Warning,
-                string.Join(", ", ibans), line => ibans.Any(iban => ValueSearch.ContainsIban(line, iban)), several: ibans.Count > 1);
+                string.Join(", ", ibans), page => page.Lines.Any(line => ibans.Any(iban => ValueSearch.ContainsIban(line, iban))), several: ibans.Count > 1);
             checks.Add(check.Outcome == PdfConsistencyOutcome.Found
                 ? check
                 : WithMismatch(check, text, "IBAN", ValueSearch.IbanCandidates, Compact(own, " ")));
@@ -177,11 +178,11 @@ internal static class ConsistencyCheck
 
     private static PdfConsistencyCheck SearchDate(DocumentText text, string term, string name, string noun, DateOnly value)
         => Search(text, term, name, noun, IssueSeverity.Information, value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            line => ValueSearch.ContainsDate(line, value));
+            page => page.Lines.Any(line => ValueSearch.ContainsDate(line, value)));
 
     private static PdfConsistencyCheck SearchAmount(DocumentText text, string term, string name, string noun, IssueSeverity severity, decimal value)
         => Search(text, term, name, noun, severity, value.ToString(CultureInfo.InvariantCulture),
-            line => ValueSearch.ContainsAmount(line, value));
+            page => page.Lines.Any(line => ValueSearch.ContainsAmount(line, value)));
 
     /// <summary>The field as <see cref="PdfConsistencyOutcome.Found"/> on the first page with a match, or as not found.</summary>
     private static PdfConsistencyCheck Search(
@@ -191,12 +192,12 @@ internal static class ConsistencyCheck
         string noun,
         IssueSeverity severity,
         string xmlValue,
-        Func<string, bool> matches,
+        Func<PageText, bool> matches,
         bool several = false)
     {
         foreach (var page in text.Pages)
         {
-            if (page.Lines.Any(matches))
+            if (matches(page))
             {
                 return new PdfConsistencyCheck
                 {

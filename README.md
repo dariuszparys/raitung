@@ -442,8 +442,13 @@ are equal. The check has these limits:
 - Text that is present but not readable by a person is still read: white text on white, text
   hidden behind an image, very small text. Text that is not drawn (the text layer of a scan) is
   ignored.
-- Values that wrap across lines, rotated text (also all text on a page turned by `/Rotate`), and
-  amounts without decimals other than `1.190,-` are not found.
+- An invoice number may wrap across consecutive visible lines on the same page. For example,
+  `INV-123` can match `INV-` at the end of one line and `123` at the start of the next.
+  The two lines must overlap horizontally and their baselines must be at most two font sizes apart.
+  A letter or digit immediately before or after the complete number makes it part of a longer
+  identifier and prevents a match. Dates, VAT identifiers, IBANs and totals each need to appear on one line.
+- Rotated text (including all text on a page turned by `/Rotate`) and amounts without decimals
+  other than `1.190,-` are not found.
 - A value is searched anywhere in the text, not next to its label: a total of 119,00 is found if
   any other field prints 119,00.
 - Only CII attachments are compared; a UBL attachment is not checkable.

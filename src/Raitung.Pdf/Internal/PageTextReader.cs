@@ -123,7 +123,7 @@ internal static class PageTextReader
     /// Builds the lines of a page from its visible letters: letters on one baseline form a line, from left to right,
     /// with one space at each word gap. The lines run from top to bottom and are normalised.
     /// </summary>
-    internal static ValueList<string> BuildLines(IEnumerable<PlacedLetter> letters)
+    internal static ValueList<string> BuildLines(IEnumerable<PlacedLetter> letters, List<int>? blockStarts = null)
     {
         ArgumentNullException.ThrowIfNull(letters);
 
@@ -136,6 +136,7 @@ internal static class PageTextReader
 
         var lines = new List<string>();
         var line = new List<PlacedLetter>();
+        LineBounds? previous = null;
         foreach (var letter in ordered)
         {
             if (line.Count > 0)
@@ -143,7 +144,7 @@ internal static class PageTextReader
                 var first = line[0];
                 if (first.BaselineY - letter.BaselineY > BaselineTolerance * Math.Max(first.Size, letter.Size))
                 {
-                    lines.Add(Join(line));
+                    FinishLine();
                     line.Clear();
                 }
             }
@@ -153,13 +154,30 @@ internal static class PageTextReader
 
         if (line.Count > 0)
         {
-            lines.Add(Join(line));
+            FinishLine();
         }
 
         return [.. lines];
+
+        void FinishLine()
+        {
+            lines.Add(Join(line, out var bounds));
+            if (previous is { } above && !above.CanWrapTo(bounds))
+            {
+                blockStarts?.Add(lines.Count - 1);
+            }
+            previous = bounds;
+        }
     }
 
-    private static string Join(List<PlacedLetter> line)
+    private readonly record struct LineBounds(double Left, double Right, double Baseline, double Size)
+    {
+        // A wrap returns to the same horizontal area on the next baseline. Allow double-spaced text.
+        public bool CanWrapTo(LineBounds next) =>
+            Baseline - next.Baseline <= 2 * Math.Max(Size, next.Size) && Left < next.Right && next.Left < Right;
+    }
+
+    private static string Join(List<PlacedLetter> line, out LineBounds bounds)
     {
         var builder = new StringBuilder();
         PlacedLetter? previous = null;
@@ -167,6 +185,8 @@ internal static class PageTextReader
         // The gap is measured from the right-most end so far, so that a narrow glyph drawn over a wider one, such as a
         // separate accent, does not open a gap inside a word.
         var end = double.NegativeInfinity;
+        var left = double.PositiveInfinity;
+        var size = 0d;
         foreach (var letter in line.OrderBy(x => x.StartX).ThenBy(x => x.Sequence))
         {
             if (previous is { } before && letter.StartX - end > WordGap * Math.Max(before.Size, letter.Size))
@@ -177,8 +197,11 @@ internal static class PageTextReader
             builder.Append(letter.Value);
             previous = letter;
             end = Math.Max(end, letter.EndX);
+            left = Math.Min(left, letter.StartX);
+            size = Math.Max(size, letter.Size);
         }
 
+        bounds = new(left, end, line[0].BaselineY, size);
         return TextNormalization.Normalize(builder.ToString());
     }
 
@@ -207,8 +230,10 @@ internal static class PageTextReader
             }
         }
 
-        return new PageText(number, BuildLines(visible), visible.Count, unreliable, page.ImageCount, IsReadable: true)
+        var blockStarts = new List<int>();
+        return new PageText(number, BuildLines(visible, blockStarts), visible.Count, unreliable, page.ImageCount, IsReadable: true)
         {
+            BlockStarts = [.. blockStarts],
             HasUnmappedGlyphs = hasUnmappedGlyphs,
         };
     }

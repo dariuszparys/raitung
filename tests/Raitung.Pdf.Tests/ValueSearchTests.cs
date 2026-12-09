@@ -50,7 +50,8 @@ public sealed class ValueSearchTests
     [InlineData("RE-2026-0001", "", false)]
     public void Identifier_matches_without_regard_to_white_space_and_case(string line, string value, bool expected)
     {
-        Assert.Equal(expected, ValueSearch.ContainsIdentifier(TextNormalization.Normalize(line), value));
+        var matches = ValueSearch.IdentifierMatcher(value);
+        Assert.Equal(expected, matches(TextNormalization.Normalize(line)));
     }
 
     [Theory]

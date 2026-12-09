@@ -22,16 +22,22 @@ public sealed class InvoiceNumberLayoutTests
     }
 
     [Fact]
-    public void An_invoice_number_wider_than_the_printable_page_is_wrapped_and_preserved()
+    public void The_consistency_check_finds_the_complete_invoice_number_across_multiple_baselines()
     {
-        var number = new string('W', 220);
+        var number = string.Concat(Enumerable.Repeat("QXZZQ", 58));
         var pdf = InvoicePdfRenderer.Render(RendererFixtures.GermanInvoice() with { Number = number });
         using var document = PdfDocument.Open(pdf);
-        var parts = document.GetPages(TestContext.Current.CancellationToken).SelectMany(page => page.Letters.GroupBy(letter => letter.TextSequence))
-            .Select(letters => string.Concat(letters.Select(letter => letter.Value)))
-            .Where(text => text.Length > 0 && text.All(character => character == 'W')).ToArray();
+        var lines = document.GetPage(1, TestContext.Current.CancellationToken).Letters.GroupBy(letter => letter.StartBaseLine.Y)
+            .OrderByDescending(line => line.Key)
+            .Select(line => string.Concat(line.OrderBy(letter => letter.StartBaseLine.X).Select(letter => letter.Value)))
+            .Where(text => text.All(c => c is 'Q' or 'X' or 'Z')).ToArray();
+        Assert.True(lines.Length >= 3);
+        Assert.Equal(number, string.Concat(lines));
 
-        Assert.True(parts.Length > 1);
-        Assert.Equal(number, string.Concat(parts));
+        var report = HybridPdf.CheckConsistency(pdf);
+        var check = Assert.Single(report.Checks, item => item.Term == "BT-1");
+        Assert.Equal(PdfConsistencyOutcome.Found, check.Outcome);
+        Assert.Equal(1, check.Page);
+        Assert.Equal(PdfConsistencyStatus.Consistent, report.Status);
     }
 }

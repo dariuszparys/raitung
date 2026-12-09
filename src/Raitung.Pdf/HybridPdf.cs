@@ -150,8 +150,11 @@ public static class HybridPdf
     /// <item><description>Text that is present but not readable by a person is still read: white text on white, text
     /// hidden behind an image, very small text. Text that is not drawn (rendering mode 3, as in the text layer of a
     /// scan) is ignored.</description></item>
-    /// <item><description>Values that wrap across lines, rotated text (also all text on a page turned by
-    /// <c>/Rotate</c>), and amounts without decimals other than <c>1.190,-</c> are not found.</description></item>
+    /// <item><description>The invoice number (BT-1) may continue from the end of one visible line to the start
+    /// of the next on the same page. A letter or digit touching either end of the complete number prevents a match.
+    /// Dates, VAT identifiers, IBANs and totals each need to appear on one line.</description></item>
+    /// <item><description>Rotated text (including all text on a page turned by <c>/Rotate</c>) and amounts without
+    /// decimals other than <c>1.190,-</c> are not found.</description></item>
     /// <item><description>A value is searched anywhere in the text, not next to its label: a total of 119,00 is
     /// found if any other field prints 119,00.</description></item>
     /// <item><description>Only CII attachments are compared; a UBL attachment is not checkable.</description></item>

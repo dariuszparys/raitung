@@ -2,6 +2,9 @@ using System.Text;
 using Raitung.Cii;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
 using UglyToad.PdfPig.Writer;
 
 namespace Raitung.Pdf.Tests;
@@ -179,6 +182,27 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
         Assert.Equal("BT-1", finding.Term);
         Assert.Equal(PdfConsistencyOutcome.NotFound, finding.Outcome);
         Assert.Equal("PDF-BT-1-NOTFOUND", finding.Id);
+    }
+
+    [Theory]
+    [InlineData(70, 680, PdfConsistencyOutcome.Found)]
+    [InlineData(70, 600, PdfConsistencyOutcome.NotFound)]
+    [InlineData(330, 680, PdfConsistencyOutcome.NotFound)]
+    public void Adjacent_invoice_number_fragments_need_overlapping_columns_and_nearby_baselines(
+        double secondX, double secondY, PdfConsistencyOutcome expected)
+    {
+        var invoice = TestInvoices.Simple() with { Number = "ORDER-Q7-4815" };
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var page = builder.AddPage(PageSize.A4);
+        page.AddText("Document: ORDER-Q7-", 10, new PdfPoint(60, 700), font);
+        page.AddText("4815 (customer copy)", 10, new PdfPoint(secondX, secondY), font);
+
+        // The standard font makes the glyph positions independent of the renderer's bundled font and layout.
+        var report = Check(builder.Build(), invoice, checkCarrier: false);
+        var number = Term(report, "BT-1");
+        Assert.Equal(expected, number.Outcome);
+        Assert.Equal(expected == PdfConsistencyOutcome.Found ? 1 : (int?)null, number.Page);
     }
 
     [Theory]

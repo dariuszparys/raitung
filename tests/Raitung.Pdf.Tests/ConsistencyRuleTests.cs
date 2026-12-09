@@ -256,6 +256,56 @@ public sealed class ConsistencyRuleTests
     }
 
     [Fact]
+    public void Invoice_number_is_found_on_the_first_page_with_adjacent_wrapped_fragments()
+    {
+        var invoice = TestInvoices.Simple() with { Number = "ORDER–Q7-4815" };
+        var text = Text(["See next page"], ["Document: order-", "q 7-", "4815 (original)"], ["ORDER-Q7-4815"]);
+
+        var check = Term(ConsistencyCheck.Check(invoice, text), "BT-1");
+
+        Assert.Equal(PdfConsistencyOutcome.Found, check.Outcome);
+        Assert.Equal(2, check.Page);
+    }
+
+    [Fact]
+    public void Invoice_number_fragments_cannot_skip_intervening_text_or_cross_a_page_break()
+    {
+        var invoice = TestInvoices.Simple() with { Number = "ORDER-Q7-4815" };
+        var separated = Text(["ORDER-", "Customer reference", "Q7-", "4815"]);
+        var acrossPages = Text(["ORDER-", "Q7-"], ["4815"]);
+        foreach (var text in new[] { separated, acrossPages })
+        {
+            var check = Term(ConsistencyCheck.Check(invoice, text), "BT-1");
+            Assert.Equal(PdfConsistencyOutcome.NotFound, check.Outcome);
+            Assert.Null(check.Page);
+        }
+    }
+
+    [Theory]
+    [InlineData("XORDER-", "4815")]
+    [InlineData("ORDER-", "48159")]
+    [InlineData("\uFFFFORDER-", "4815")]
+    [InlineData("ORDER-", "4815\uFFFF")]
+    public void A_wrapped_number_inside_a_longer_identifier_is_not_found(string first, string last)
+    {
+        var invoice = TestInvoices.Simple() with { Number = "ORDER-Q7-4815" };
+        var report = ConsistencyCheck.Check(invoice, Text([first, "Q7-", last]));
+        Assert.Equal(PdfConsistencyOutcome.NotFound, Term(report, "BT-1").Outcome);
+    }
+
+    [Fact]
+    public void Dates_VAT_numbers_account_numbers_and_amounts_stay_line_local()
+    {
+        var invoice = TestInvoices.Simple();
+        var text = Text(["03.12.", "2026", "DE1234", "56789", "DE0212030000", "0000202051", "1.190,", "00"]);
+
+        var report = ConsistencyCheck.Check(invoice, text);
+
+        Assert.All(["BT-2", "BT-31", "BT-84", "BT-112"], term =>
+            Assert.Equal(PdfConsistencyOutcome.NotFound, Term(report, term).Outcome));
+    }
+
+    [Fact]
     public void Mismatch_reports_the_first_foreign_candidate()
     {
         var lines = Without(s_simple, "IBAN");

@@ -106,8 +106,8 @@ internal sealed partial class InvoiceLayout
         const double numberWidth = 205;
         if (Wrap(number.Value, Subheading, numberWidth).Skip(1).Any())
         {
-            // BT-1 is compared on one visible line. Use the full printable width before wrapping it. At body
-            // size even longer numbers remain readable; a number wider than that must continue on another line.
+            // A full-width header keeps a long invoice number together. Use the body size when it gives the
+            // number more room, then wrap any remaining overflow at the printable edge.
             var size = Wrap(number.Value, Subheading, Right - Left).Skip(1).Any() ? Body : Subheading;
             DrawBlock(Columns(Body, new Cell(Left, Right - Left, number.Label)));
             DrawBlock(Columns(size, new Cell(Left, Right - Left, number.Value, Source: number.Source)));
