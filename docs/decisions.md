@@ -771,3 +771,7 @@ questions of its implementation plan (issue #13).
   See the [document and payment fields](rendering-document-fields.md) and [financial fields](rendering-financial-fields.md).
 - **Reject an overlength card number before layout and report only its field path**, so a full card number cannot reach
   the printable row or the diagnostic through BT-87.
+- **Ship the A4 template and its pinned Lato Regular font in the optional `Raitung.Pdf.Rendering` package.**
+  Blattkern `[0.4.0]` measures and draws the same font on every host, including Native AOT without installed fonts.
+- **Pass the supplied invoice and an explicit timestamp to `HybridPdf.Create`.** The visible rows and the CII
+  use the same stored values. Midnight UTC on the issue date makes the default as reproducible as an explicit timestamp.

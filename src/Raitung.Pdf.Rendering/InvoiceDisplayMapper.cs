@@ -2,8 +2,6 @@ using Raitung.CodeLists;
 
 namespace Raitung.Pdf.Rendering;
 
-internal enum DisplayLanguage { German, English }
-
 internal sealed record DisplayField(string Property, string Source, string Label, string Value);
 
 // Layout selects rows and columns by property. The full source path distinguishes occurrences in diagnostics.
@@ -32,10 +30,10 @@ internal sealed class InvoiceDisplayException(IReadOnlyList<DisplayProblem> prob
 
 internal static partial class InvoiceDisplayMapper
 {
-    public static DisplayRow Map(Invoice invoice, DisplayLanguage language = DisplayLanguage.German)
+    public static DisplayRow Map(Invoice invoice, InvoicePdfLanguage language = InvoicePdfLanguage.German)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        if (language is not (DisplayLanguage.German or DisplayLanguage.English))
+        if (language is not (InvoicePdfLanguage.German or InvoicePdfLanguage.English))
         {
             throw new ArgumentOutOfRangeException(nameof(language));
         }
@@ -48,8 +46,8 @@ internal static partial class InvoiceDisplayMapper
 
         var heading = invoice.TypeCode switch
         {
-            InvoiceTypeCodes.CommercialInvoice => language == DisplayLanguage.German ? "Rechnung" : "Invoice",
-            InvoiceTypeCodes.CreditNote => language == DisplayLanguage.German ? "Gutschrift" : "Credit note",
+            InvoiceTypeCodes.CommercialInvoice => language == InvoicePdfLanguage.German ? "Rechnung" : "Invoice",
+            InvoiceTypeCodes.CreditNote => language == InvoicePdfLanguage.German ? "Gutschrift" : "Credit note",
             _ => null,
         };
         if (heading is null)

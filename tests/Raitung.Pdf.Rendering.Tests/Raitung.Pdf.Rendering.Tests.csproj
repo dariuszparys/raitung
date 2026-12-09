@@ -8,8 +8,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="PdfPig" />
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Raitung.Pdf.Rendering/Raitung.Pdf.Rendering.csproj" />
+    <ProjectReference Include="../../src/Raitung.Validation.Pdf/Raitung.Validation.Pdf.csproj" />
     <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
     <None Include="../Raitung.Tests/Fixtures/full-en16931.xml" Link="Fixtures/full-en16931.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

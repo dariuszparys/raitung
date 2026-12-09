@@ -8,3 +8,7 @@ src/Raitung/Schemas/UNCEFACT/** -text
 src/Raitung.Validation/Schemas/UBL/** -text
 # PDFs are binary: their cross-reference tables hold byte offsets, so line endings must never change.
 *.pdf binary
+*.ttf binary
+*.pbm binary
+# Preserve the upstream font licence, including its original whitespace.
+src/Raitung.Pdf.Rendering/Resources/OFL.txt -text -whitespace

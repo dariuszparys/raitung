@@ -14,6 +14,7 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 | `src/Raitung` | Model, calculation, code lists, CII reader and writer, XSD validation |
 | `src/Raitung.Ubl` | UBL reader and writer |
 | `src/Raitung.Pdf` | Hybrid PDF: turns an existing PDF into PDF/A-3b with the invoice XML, and extracts it |
+| `src/Raitung.Pdf.Rendering` | A4 invoice and credit note layout, with embedded font and German or English labels |
 | `src/Raitung.Schematron` | Schematron and XPath 2.0 engine |
 | `src/Raitung.Validation` | Validation with the CEN, FeRD and XRechnung rules |
 | `src/Raitung.Validation.Pdf` | Validation of the invoice embedded in a hybrid PDF; the only link between validation and PDF |

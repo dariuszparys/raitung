@@ -1,11 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- The display projection is internal until the A4 layout and public renderer are available. -->
-    <IsPackable>false</IsPackable>
+    <Description>Render Factur-X EN 16931 invoices and credit notes as German or English A4 PDF/A-3b documents with embedded CII XML.</Description>
     <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;facturx;zugferd;pdfa</PackageTags>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Raitung/Raitung.csproj" />
+    <PackageReference Include="Blattkern" />
+    <ProjectReference Include="../Raitung.Pdf/Raitung.Pdf.csproj" />
+    <EmbeddedResource Include="Resources/Lato-Regular.ttf" LogicalName="Raitung.Pdf.Rendering/Lato-Regular.ttf" />
+    <None Update="Resources/OFL.txt" Pack="true" PackagePath="licenses/Lato/OFL.txt" />
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
     <InternalsVisibleTo Include="Raitung.Pdf.Rendering.Tests" />
   </ItemGroup>
+  <Target Name="VerifyBundledFont" BeforeTargets="GenerateNuspec">
+    <VerifyFileHash File="$(MSBuildProjectDirectory)/Resources/Lato-Regular.ttf" Algorithm="SHA256"
+                    Hash="d636e4683231f931eda222d588e944d082bfd3bdba02f928bee461c0f185b251" />
+  </Target>
 </Project>

@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 # These depend on Blattkern and take their prerelease suffix from PdfVersionSuffix in Directory.Build.props.
-PDF_PACKAGES = ('Raitung.Pdf', 'Raitung.Validation.Pdf')
+PDF_PACKAGES = ('Raitung.Pdf', 'Raitung.Validation.Pdf', 'Raitung.Pdf.Rendering')
 PACKAGES = ('Raitung', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
 
 
@@ -63,10 +63,16 @@ def verify(folder):
                     assert dependency.get('version') == versions[name], (package, dependency.attrib)
                 # nuget.org refuses a stable package with a prerelease dependency.
                 assert is_prerelease(version) or not is_prerelease(dependency.get('version')), (package, dependency.attrib)
-            if package == 'Raitung.Pdf':
+            if package in ('Raitung.Pdf', 'Raitung.Pdf.Rendering'):
                 # A consumer's restore must not pick another Blattkern than the one this package was tested with.
                 declared = [d.get('version') for d in metadata.findall('.//{*}dependency') if d.get('id') == 'Blattkern']
                 assert declared == [blattkern], (package, declared)
+            if package == 'Raitung.Pdf.Rendering':
+                resources = root / 'src' / package / 'Resources'
+                font = (resources / 'Lato-Regular.ttf').read_bytes()
+                assert font in archive.read(f'lib/net10.0/{package}.dll'), 'Packed renderer lacks the pinned font'
+                assert archive.read('licenses/Lato/OFL.txt') == (resources / 'OFL.txt').read_bytes(), package
+                assert archive.read('THIRD-PARTY-NOTICES') == (root / 'THIRD-PARTY-NOTICES').read_bytes(), package
         with ZipFile(folder / f'{package}.{version}.snupkg') as symbols:
             assert f'lib/net10.0/{package}.pdb' in symbols.namelist(), package
         print(f'Verified {package} {version}')

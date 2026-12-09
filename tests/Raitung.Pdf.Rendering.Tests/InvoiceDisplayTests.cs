@@ -21,7 +21,7 @@ public sealed class InvoiceDisplayTests
             TypeCode = typeCode,
             Lines = [source.Lines[0] with { Item = source.Lines[0].Item with { Description = description } }, .. source.Lines.Skip(1)],
         };
-        var display = InvoiceDisplayMapper.Map(invoice, english ? DisplayLanguage.English : DisplayLanguage.German);
+        var display = InvoiceDisplayMapper.Map(invoice, english ? InvoicePdfLanguage.English : InvoicePdfLanguage.German);
 
         Assert.Equal(heading, display.Label);
         Assert.Equal(date, Field(display, "IssueDate").Value);
@@ -122,7 +122,7 @@ public sealed class InvoiceDisplayTests
     public void English_credit_note_keeps_every_signed_row_and_the_full_unit_price()
     {
         var invoice = TestInvoices.CreditNote() with { CurrencyCode = "GBP" };
-        var display = InvoiceDisplayMapper.Map(invoice, DisplayLanguage.English);
+        var display = InvoiceDisplayMapper.Map(invoice, InvoicePdfLanguage.English);
 
         Assert.Equal("Credit note", display.Label);
         AssertValues(Row(display, "PrecedingInvoices[0]"), ("Number", "RE-2026-0001"), ("IssueDate", "1 December 2026"));
@@ -152,7 +152,7 @@ public sealed class InvoiceDisplayTests
             VatBreakdown = [source.VatBreakdown[0] with { TaxAmount = 188.76m }],
             Totals = source.Totals with { PrepaidAmount = 0m, RoundingAmount = null, AmountDue = 0m },
         };
-        var display = InvoiceDisplayMapper.Map(invoice, DisplayLanguage.English);
+        var display = InvoiceDisplayMapper.Map(invoice, InvoicePdfLanguage.English);
         var totals = Row(display, "Totals");
 
         AssertValues(Row(display, "Lines[0]"), ("Quantity", "10.00"), ("Price.NetPrice", "100.00 EUR"), ("NetAmount", "999.01 EUR"));
@@ -183,7 +183,7 @@ public sealed class InvoiceDisplayTests
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
             var german = InvoiceDisplayMapper.Map(invoice);
-            var english = InvoiceDisplayMapper.Map(invoice, DisplayLanguage.English);
+            var english = InvoiceDisplayMapper.Map(invoice, InvoicePdfLanguage.English);
 
             Assert.Equal("0,0000000000000000000000000100 EUR", Field(german, "Lines[0].Price.NetPrice").Value);
             Assert.Equal("0.0000000000000000000000000100 EUR", Field(english, "Lines[0].Price.NetPrice").Value);
