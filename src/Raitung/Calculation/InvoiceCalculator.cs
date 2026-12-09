@@ -1,4 +1,5 @@
 using Raitung.CodeLists;
+using Raitung.XRechnung;
 
 namespace Raitung.Calculation;
 
@@ -10,11 +11,13 @@ namespace Raitung.Calculation;
 /// <para>
 /// Every amount is rounded to two decimals where EN 16931 defines it (<see cref="Amounts.Round"/>); sums are exact sums
 /// of rounded amounts. That keeps the result consistent with the rules BR-CO-10 to BR-CO-17, which
-/// <see cref="TotalsVerifier"/> checks.
+/// <see cref="TotalsVerifier"/> checks. Only top-level lines contribute to document and VAT totals.
+/// XRechnung extension sub-lines retain their stored amounts.
 /// </para>
 /// <para>
 /// Inputs that cannot be derived are taken from the invoice passed in: the paid amount (BT-113), the rounding amount
-/// (BT-114), the VAT total in accounting currency (BT-111), and the exemption reasons (BT-120, BT-121) of existing VAT
+/// (BT-114), third party payments (BT-DEX-002) on XRechnung extension invoices, the VAT total in accounting currency
+/// (BT-111), and the exemption reasons (BT-120, BT-121) of existing VAT
 /// breakdown entries with the same category (and rate, for categories that are split by rate).
 /// </para>
 /// </remarks>
@@ -45,7 +48,10 @@ public static class InvoiceCalculator
         var vatTotal = Sum(breakdown.Select(entry => entry.TaxAmount ?? 0m));
         var taxInclusive = Amounts.Round(taxExclusive + vatTotal);
         var previous = invoice.Totals;
-        var amountDue = Amounts.Round(taxInclusive - (previous.PrepaidAmount ?? 0m) + (previous.RoundingAmount ?? 0m));
+        var thirdPartyTotal = invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier
+            ? invoice.ThirdPartyPayments.Sum(payment => payment.Amount ?? 0m)
+            : 0m;
+        var amountDue = Amounts.Round(taxInclusive - (previous.PrepaidAmount ?? 0m) + (previous.RoundingAmount ?? 0m) + thirdPartyTotal);
 
         var totals = new DocumentTotals
         {

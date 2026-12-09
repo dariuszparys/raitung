@@ -65,6 +65,25 @@ public sealed record DirectDebit
     public string? DebitedAccountIdentifier { get; init; }
 }
 
+/// <summary>BG-DEX-09 Third party payment on a UBL XRechnung extension invoice.</summary>
+public sealed record ThirdPartyPayment
+{
+    /// <summary>BT-DEX-001 Third party payment type.</summary>
+    public string? Type { get; init; }
+
+    /// <summary>BT-DEX-002 Third party payment amount. This amount contributes to BT-115.</summary>
+    public decimal? Amount { get; init; }
+
+    /// <summary>
+    /// Currency of BT-DEX-002 when it differs from the invoice currency (BT-5).
+    /// BR-DEX-14 requires the invoice currency, represented by <see langword="null"/>.
+    /// </summary>
+    public string? CurrencyCode { get; init; }
+
+    /// <summary>BT-DEX-003 Third party payment description.</summary>
+    public string? Description { get; init; }
+}
+
 /// <summary>A document level allowance (BG-20) or charge (BG-21).</summary>
 public sealed record DocumentAllowanceCharge
 {

@@ -1,8 +1,32 @@
 namespace Raitung;
 
 /// <summary>BG-25 Invoice line.</summary>
-public sealed record InvoiceLine
+public sealed record InvoiceLine : InvoiceLineBase
 {
+    /// <summary>BT-129 Invoiced quantity.</summary>
+    public required decimal Quantity { get; init; }
+
+    /// <summary>BG-29 Price details.</summary>
+    public required PriceDetails Price { get; init; }
+}
+
+/// <summary>BG-DEX-01 Sub invoice line of an XRechnung extension invoice.</summary>
+public sealed record SubInvoiceLine : InvoiceLineBase
+{
+    /// <summary>BT-129 Invoiced quantity, when supplied for this sub line.</summary>
+    public decimal? Quantity { get; init; }
+
+    /// <summary>BG-DEX-07 Sub invoice line price details, when supplied.</summary>
+    public PriceDetails? Price { get; init; }
+}
+
+/// <summary>Business terms shared by an invoice line (BG-25) and a sub invoice line (BG-DEX-01).</summary>
+public abstract record InvoiceLineBase
+{
+    private protected InvoiceLineBase()
+    {
+    }
+
     /// <summary>BT-126 Invoice line identifier.</summary>
     public required string Id { get; init; }
 
@@ -12,13 +36,10 @@ public sealed record InvoiceLine
     /// <summary>BT-128 Invoice line object identifier, with its scheme (UNTDID 1153).</summary>
     public Identifier? ObjectIdentifier { get; init; }
 
-    /// <summary>BT-129 Invoiced quantity.</summary>
-    public required decimal Quantity { get; init; }
-
     /// <summary>BT-130 Invoiced quantity unit of measure code (UN/ECE Recommendation 20/21).</summary>
     public string? UnitCode { get; init; }
 
-    /// <summary>BT-131 Invoice line net amount. Computed by <see cref="Calculation.InvoiceCalculator"/>.</summary>
+    /// <summary>BT-131 Invoice line net amount. The calculator computes this for top-level invoice lines.</summary>
     public decimal NetAmount { get; init; }
 
     /// <summary>BT-132 Referenced purchase order line reference.</summary>
@@ -36,9 +57,6 @@ public sealed record InvoiceLine
     /// <summary>BG-28 Invoice line charges.</summary>
     public ValueList<LineAllowanceCharge> Charges { get; init; } = [];
 
-    /// <summary>BG-29 Price details.</summary>
-    public required PriceDetails Price { get; init; }
-
     /// <summary>BT-151 Invoiced item VAT category code (UNTDID 5305); part of BG-30.</summary>
     public required string VatCategoryCode { get; init; }
 
@@ -47,6 +65,9 @@ public sealed record InvoiceLine
 
     /// <summary>BG-31 Item information.</summary>
     public required Item Item { get; init; }
+
+    /// <summary>BG-DEX-01 Direct sub invoice lines, in document order.</summary>
+    public ValueList<SubInvoiceLine> SubLines { get; init; } = [];
 }
 
 /// <summary>An invoice line allowance (BG-27) or charge (BG-28).</summary>

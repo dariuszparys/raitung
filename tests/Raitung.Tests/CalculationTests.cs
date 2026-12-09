@@ -1,5 +1,6 @@
 using Raitung.Calculation;
 using Raitung.CodeLists;
+using Raitung.XRechnung;
 
 namespace Raitung.Tests;
 
@@ -60,6 +61,47 @@ public sealed class CalculationTests
             },
             invoice.Totals);
         Assert.Equal([new VatBreakdown { TaxableAmount = 1000.00m, TaxAmount = 190.00m, CategoryCode = "S", Rate = 19m }], invoice.VatBreakdown);
+    }
+
+    [Fact]
+    public void XRechnung_extension_adds_signed_third_party_payments_to_only_the_amount_due()
+    {
+        var original = TestInvoices.Simple();
+        var invoice = original with
+        {
+            SpecificationIdentifier = XRechnungInvoice.ExtensionSpecificationIdentifier,
+            Totals = original.Totals with { PrepaidAmount = 20m, RoundingAmount = 0.01m },
+            ThirdPartyPayments =
+            [
+                new ThirdPartyPayment { Type = "Fee", Amount = 50m, Description = "Survey" },
+                new ThirdPartyPayment { Type = "Refund", Amount = -3.25m, Description = "Correction" },
+            ],
+        };
+
+        var result = InvoiceCalculator.Calculate(invoice);
+
+        Assert.Equal(invoice.Totals with { AmountDue = 1216.76m }, result.Totals);
+        Assert.Equal(original.VatBreakdown, result.VatBreakdown);
+        Assert.Equal(invoice.ThirdPartyPayments, result.ThirdPartyPayments);
+        Assert.Empty(TotalsVerifier.Verify(result));
+        var incorrect = result with { Totals = result.Totals with { AmountDue = 1170.01m } };
+        Assert.Equal("BR-DEX-09", Assert.Single(TotalsVerifier.Verify(incorrect)).RuleId);
+    }
+
+    [Fact]
+    public void Sub_lines_preserve_their_amounts_and_are_counted_through_their_parent()
+    {
+        var original = XRechnungInvoice.PrepareExtension(TestInvoices.Simple());
+        var parent = original.Lines[0];
+        var child = new SubInvoiceLine { Id = "1.1", Item = parent.Item, VatCategoryCode = parent.VatCategoryCode, NetAmount = parent.NetAmount };
+        var invoice = original with { Lines = [parent with { SubLines = [child] }] };
+
+        var result = InvoiceCalculator.Calculate(invoice);
+
+        Assert.Equal(original.Totals, result.Totals);
+        Assert.Equal(original.VatBreakdown, result.VatBreakdown);
+        Assert.Equal(child, Assert.Single(result.Lines[0].SubLines));
+        Assert.Empty(TotalsVerifier.Verify(result));
     }
 
     [Fact]

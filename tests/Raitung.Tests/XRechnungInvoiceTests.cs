@@ -27,6 +27,61 @@ public sealed class XRechnungInvoiceTests
         Assert.Equal("urn:example:process", invoice.BusinessProcessType);
     }
 
+    [Fact]
+    public void Preparing_the_extension_sets_its_identifier_and_preserves_a_custom_process()
+    {
+        var extension = XRechnungInvoice.PrepareExtension(TestInvoices.Simple());
+        Assert.Equal(XRechnungInvoice.ExtensionSpecificationIdentifier, extension.SpecificationIdentifier);
+        Assert.Equal(XRechnungInvoice.Profile.BusinessProcessType, extension.BusinessProcessType);
+        Assert.Equal("urn:example:process", XRechnungInvoice.PrepareExtension(extension with { BusinessProcessType = "urn:example:process" }).BusinessProcessType);
+    }
+
+    [Fact]
+    public void Extension_checks_preserve_payment_precision_and_check_its_required_fields()
+    {
+        var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple()) with
+        {
+            ThirdPartyPayments =
+            [
+                new ThirdPartyPayment(),
+                new ThirdPartyPayment { Type = "Fee", Amount = 2.000m, CurrencyCode = "USD", Description = "Survey" },
+            ],
+        };
+        Assert.Equal(["BR-DEX-10", "BR-DEX-11", "BR-DEX-12", "BR-DEX-14", "BR-DEX-13", "BR-DEX-14"], RuleIds(invoice));
+    }
+
+    [Fact]
+    public void Extension_checks_compare_each_parent_with_its_direct_children()
+    {
+        var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
+        var line = invoice.Lines[0];
+        var leaf = new SubInvoiceLine { Id = "1.1.1", NetAmount = line.NetAmount - 1m, Item = line.Item, VatCategoryCode = line.VatCategoryCode };
+        var group = leaf with { Id = "1.1", NetAmount = line.NetAmount, SubLines = [leaf] };
+        var issue = Assert.Single(XRechnungInvoice.Check(invoice with { Lines = [line with { SubLines = [group] }] }));
+        Assert.Equal("BR-DEX-02", issue.RuleId);
+        Assert.Equal(IssueSeverity.Warning, issue.Severity);
+
+        group = group with { SubLines = [leaf with { NetAmount = line.NetAmount }] };
+        Assert.Empty(XRechnungInvoice.Check(invoice with { Lines = [line with { SubLines = [group] }] }));
+    }
+
+    [Theory]
+    [InlineData("application/xml", true)]
+    [InlineData("application/pdf", true)]
+    [InlineData("text/html", false)]
+    public void Extension_checks_the_attachment_mime_type(string mime, bool allowed)
+    {
+        var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple()) with
+        {
+            SupportingDocuments = [new SupportingDocument
+            {
+                Reference = "schedule",
+                Attachment = new Attachment { MimeCode = mime, FileName = "schedule", Content = "test"u8.ToArray() },
+            }],
+        };
+        Assert.Equal(allowed ? [] : ["BR-DEX-01"], RuleIds(invoice));
+    }
+
     [Theory]
     [MemberData(nameof(XRechnungInvoices.GeneratedNames), MemberType = typeof(XRechnungInvoices))]
     public void The_xrechnung_samples_pass_the_check(string name)

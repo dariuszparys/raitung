@@ -407,7 +407,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 - **An invoice whose type code (BT-3) is in the BR-CL-01 credit note list (81, 83, 261, 262, 296, 308, 381, 396,
   420, 458, 502, 503, 532) is written as a UBL `CreditNote`, every other one as `Invoice`**: BR-CL-01 is what the
-  CEN rules accept in `cbc:CreditNoteTypeCode`; 81 is allowed in both and taken as a credit note.
+  CEN rules accept in `cbc:CreditNoteTypeCode`. Code 81 is allowed in both. It defaults to a credit note and
+  becomes an invoice for the XRechnung extension because that is the extension scenario supported by KoSIT.
 - **Signs are written as they are in the model, never flipped**: the binding has no sign conversion, and a credit
   note with negative quantities in CII is the same credit note in UBL.
 - **A `CreditNote` follows the XSD's own element order and places BT-9 in the first `cac:PaymentMeans/cbc:PaymentDueDate`
@@ -456,15 +457,18 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **An element without content (empty or only white space) is read as absent**: the writer never writes one, so a
   read document rewrites to the same model (the CEN example `guide-example2.xml` has an empty `cbc:LineID`); a
   required term that is empty is reported as missing.
-- **The XRechnung extension (`#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0`) is only read tolerantly**:
-  its additional terms (sub invoice lines, third party payments) are skipped and BT-24 is kept as read; nothing in
-  the library writes them, so a rewritten extension document is not expected to keep its verdict.
+- **XRechnung extension UBL invoices expose ordered sub invoice lines and third party payments as typed records**
+  so callers can edit a header or an individual term without losing the extension data. The reader selects this
+  binding by BT-24. CII and UBL CreditNote reject these groups because the full 3.0.2 binding is specific to UBL Invoice.
+- **Sub-lines carry their own nullable quantity and price** because KoSIT's construction invoices omit either
+  term on intermediate lines. Writers preserve stored amounts. BR-DEX-02 compares each parent with its immediate
+  children, document and VAT totals count only top-level lines, and BR-DEX-09 adds third party payments to BT-115.
 
 ### XRechnung
 
 - **Producing an XRechnung is a profile choice plus a check: `XRechnungInvoice.Prepare` sets BT-24 to the CIUS
   identifier and, when empty, BT-23 to the Peppol billing process; `XRechnungInvoice.Check` reports the BR-DE rules
-  (without the CVD and extension ones), BR-TMP-2 and the Peppol rules on presence of data (R001, R005, R010, R020,
+  (excluding CVD), BR-TMP-2 and the Peppol rules on presence of data (R001, R005, R010, R020,
   R061) of the XRechnung Schematron 2.6.0 with their IDs and flags (fatal → error)**: it catches missing data before
   writing; the real verdict still comes from `Raitung.Validation`, which runs all rules on the written
   document. The Peppol consistency rules (R040 to R046, R053 to R055, R110, R111, R120, R121, R130) are left to the
@@ -500,8 +504,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   and the CEN examples; for the rule test data, random and mutated documents a valid document must stay valid and
   any other may fail with `InvoiceReadException` only**: those corpora break the XSD or required terms on purpose,
   and a rewrite drops some errors (duplicate elements) by construction.
-- **XRechnung extension documents are recognised by their BT-24 value, not their file name, and are left out of the
-  verdict comparison**: see the reader decision above.
+- **The UBL corpus verdict comparison includes XRechnung extension invoices, and targeted tests compare
+  the original and rewritten extension fields in XML** because an invoice can still validate after losing data.
 - **The conformance gate embeds the three XRechnung samples as CII hybrids (`xrechnung.xml`, conformance level
   XRECHNUNG) next to the Factur-X ones**: veraPDF and Mustang 2.26.0 (which applies its XRechnung rules) pass them,
   and the validator finds them valid with the CEN rules; no change to `Raitung.Pdf` was needed, the profile

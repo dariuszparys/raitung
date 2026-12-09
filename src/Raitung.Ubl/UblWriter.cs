@@ -1,7 +1,9 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Xml;
 using Raitung.CodeLists;
 using Raitung.Ubl.Internal;
+using Raitung.XRechnung;
 
 namespace Raitung.Ubl;
 
@@ -12,14 +14,16 @@ namespace Raitung.Ubl;
 /// <remarks>
 /// <para>
 /// The document is a <c>CreditNote</c> when the invoice type code (BT-3) is a credit note code
-/// (<see cref="UblDocumentTypes.IsCreditNote"/>), otherwise an <c>Invoice</c>. Amounts are written with the sign they
-/// have in the model; EN 16931 gives them the same meaning in both documents and both syntaxes.
+/// (<see cref="UblDocumentTypes.IsCreditNote"/>), otherwise an <c>Invoice</c>. Code 81 can denote either type.
+/// The XRechnung extension binds it to <c>Invoice</c>.
+/// Amounts keep the sign they have in the model.
 /// </para>
 /// <para>
 /// The writer writes the model as it is and does not recalculate. The output is deterministic: UTF-8 without byte order
 /// mark, <c>\n</c> line ends, two spaces of indentation, the UBL namespace as default namespace and the fixed prefixes
-/// <c>cac</c> and <c>cbc</c>, invariant number formatting. It never writes an empty element: text that is empty or only
-/// white space counts as absent, and a group whose children are all absent is left out.
+/// <c>cac</c> and <c>cbc</c>, invariant number formatting. Empty or whitespace-only text counts as absent.
+/// An explicit third party payment is retained even when its required business terms are missing,
+/// so validation can report the incomplete group.
 /// </para>
 /// <para>
 /// Where the model holds data that UBL cannot carry, or lacks an element the UBL schema requires, the writer throws an
@@ -86,8 +90,26 @@ public static class UblWriter
         private const string Cbc = UblNamespaces.Cbc;
         private const string Vat = "VAT";
 
-        private readonly bool _creditNote = UblDocumentTypes.IsCreditNote(invoice.TypeCode);
+        private readonly bool _creditNote = WritesCreditNote(invoice);
         private readonly List<Element> _open = [];
+
+        private static bool WritesCreditNote(Invoice invoice)
+        {
+            var extension = invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier;
+            // BR-CL-01 permits either document for code 81. KoSIT binds the UBL extension to Invoice.
+            if (extension && invoice.TypeCode.Trim() == "81")
+            {
+                return false;
+            }
+
+            var creditNote = UblDocumentTypes.IsCreditNote(invoice.TypeCode);
+            if ((!extension || creditNote) && (invoice.ThirdPartyPayments.Count > 0 || invoice.Lines.Any(line => line.SubLines.Count > 0)))
+            {
+                throw new InvalidOperationException("Sub invoice lines (BG-DEX-01) and third party payments (BG-DEX-09) require a UBL Invoice with the XRechnung extension identifier (BT-24).");
+            }
+
+            return creditNote;
+        }
 
         public void WriteDocument()
         {
@@ -181,6 +203,20 @@ public static class UblWriter
                 End();
             }
 
+            foreach (var thirdParty in invoice.ThirdPartyPayments)
+            {
+                if (thirdParty.CurrencyCode is not null && thirdParty.Amount is null)
+                {
+                    throw new InvalidOperationException("A third party payment currency requires a payment amount (BT-DEX-002).");
+                }
+
+                Start("PrepaidPayment", required: true);
+                Text("ID", thirdParty.Type);
+                Amount("PaidAmount", thirdParty.Amount, thirdParty.CurrencyCode);
+                Text("InstructionID", thirdParty.Description);
+                End();
+            }
+
             foreach (var allowance in invoice.Allowances)
             {
                 DocumentAllowanceCharge(allowance, isCharge: false);
@@ -195,7 +231,7 @@ public static class UblWriter
             MonetaryTotal();
             foreach (var line in invoice.Lines)
             {
-                Line(line);
+                Line(_creditNote ? "CreditNoteLine" : "InvoiceLine", line, line.Quantity, line.Price);
             }
 
             w.WriteEndElement();
@@ -549,15 +585,23 @@ public static class UblWriter
             End();
         }
 
-        private void Line(InvoiceLine line)
+        private void Line(string element, InvoiceLineBase line, decimal? quantity, PriceDetails? price)
         {
-            Start(_creditNote ? "CreditNoteLine" : "InvoiceLine");
+            Start(element);
             Text("ID", line.Id);
             Text("Note", line.Note);
-            Start(_creditNote ? "CreditedQuantity" : "InvoicedQuantity", Cbc);
-            Attribute("unitCode", line.UnitCode);
-            Content(UblFormat.Decimal(line.Quantity));
-            End();
+            if (quantity is { } value)
+            {
+                Start(_creditNote ? "CreditedQuantity" : "InvoicedQuantity", Cbc);
+                Attribute("unitCode", line.UnitCode);
+                Content(UblFormat.Decimal(value));
+                End();
+            }
+            else if (line.UnitCode is not null)
+            {
+                throw new InvalidOperationException($"Line '{line.Id}' has a quantity unit (BT-130) without a quantity (BT-129).");
+            }
+
             Amount("LineExtensionAmount", line.NetAmount);
             Text("AccountingCost", line.BuyerAccountingReference);
             if (line.Period is { } period)
@@ -594,11 +638,25 @@ public static class UblWriter
             }
 
             Item(line);
-            Price(line);
+            if (price is not null)
+            {
+                Price(price, line.Id);
+            }
+
+            if (line.SubLines.Count > 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            {
+                throw new InvalidOperationException("The invoice line hierarchy (BG-DEX-01) is too deeply nested to write.");
+            }
+
+            foreach (var child in line.SubLines)
+            {
+                Line("SubInvoiceLine", child, child.Quantity, child.Price);
+            }
+
             End();
         }
 
-        private void Item(InvoiceLine line)
+        private void Item(InvoiceLineBase line)
         {
             var item = line.Item;
             Start("Item", required: true);
@@ -646,9 +704,8 @@ public static class UblWriter
             End();
         }
 
-        private void Price(InvoiceLine line)
+        private void Price(PriceDetails price, string lineId)
         {
-            var price = line.Price;
             Start("Price");
             Amount("PriceAmount", price.NetPrice);
             if (price.BaseQuantity is { } baseQuantity)
@@ -661,7 +718,7 @@ public static class UblWriter
             else if (price.BaseQuantityUnitCode is not null)
             {
                 throw new InvalidOperationException(
-                    $"Line '{line.Id}' has an item price base quantity unit (BT-150) without a base quantity (BT-149); UBL cannot carry it alone.");
+                    $"Line '{lineId}' has an item price base quantity unit (BT-150) without a base quantity (BT-149); UBL cannot carry it alone.");
             }
 
             if (price.PriceDiscount is not null || price.GrossPrice is not null)

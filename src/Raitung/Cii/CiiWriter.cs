@@ -39,6 +39,11 @@ public static class CiiWriter
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(output);
+        if (invoice.ThirdPartyPayments.Count > 0 || invoice.Lines.Any(line => line.SubLines.Count > 0))
+        {
+            throw new InvalidOperationException("XRechnung sub invoice lines (BG-DEX-01) and third party payments (BG-DEX-09) can only be written as UBL Invoice.");
+        }
+
         using var writer = XmlWriter.Create(output, s_settings);
         new Writer(writer).WriteInvoice(invoice);
     }

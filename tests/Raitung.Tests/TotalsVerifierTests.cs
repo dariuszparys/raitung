@@ -1,4 +1,5 @@
 using Raitung.Calculation;
+using Raitung.XRechnung;
 
 namespace Raitung.Tests;
 
@@ -79,6 +80,22 @@ public sealed class TotalsVerifierTests
         invoice = invoice with { Totals = invoice.Totals with { AmountDue = 185.62m } };
 
         Assert.Equal(["BR-CO-16"], TotalsVerifier.Verify(invoice).Select(issue => issue.RuleId));
+    }
+
+    [Fact]
+    public void BR_DEX_09_compares_amounts_before_the_rounding_adjustment_to_the_nearest_cent()
+    {
+        var invoice = TestInvoices.Simple();
+        invoice = invoice with
+        {
+            SpecificationIdentifier = XRechnungInvoice.ExtensionSpecificationIdentifier,
+            ThirdPartyPayments = [new ThirdPartyPayment { Amount = 5m }],
+            Totals = invoice.Totals with { RoundingAmount = 0.005m, AmountDue = 1195m },
+        };
+
+        Assert.Empty(TotalsVerifier.Verify(invoice));
+        var wrong = invoice with { Totals = invoice.Totals with { AmountDue = 1195.01m } };
+        Assert.Equal("BR-DEX-09", Assert.Single(TotalsVerifier.Verify(wrong)).RuleId);
     }
 
     [Theory]
