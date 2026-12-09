@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Test names are sentences with underscores (CA1707). -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/Raitung.Pdf.Rendering/Raitung.Pdf.Rendering.csproj" />
+    <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
+    <None Include="../Raitung.Tests/Fixtures/full-en16931.xml" Link="Fixtures/full-en16931.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

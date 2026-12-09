@@ -3,6 +3,7 @@
     <Project Path="samples/Raitung.Samples.Aot/Raitung.Samples.Aot.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Raitung.Pdf.Rendering/Raitung.Pdf.Rendering.csproj" />
     <Project Path="src/Raitung.Pdf/Raitung.Pdf.csproj" />
     <Project Path="src/Raitung.Schematron/Raitung.Schematron.csproj" />
     <Project Path="src/Raitung.Ubl/Raitung.Ubl.csproj" />
@@ -11,6 +12,7 @@
     <Project Path="src/Raitung/Raitung.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Raitung.Pdf.Rendering.Tests/Raitung.Pdf.Rendering.Tests.csproj" />
     <Project Path="tests/Raitung.Pdf.Tests/Raitung.Pdf.Tests.csproj" />
     <Project Path="tests/Raitung.Schematron.Tests/Raitung.Schematron.Tests.csproj" />
     <Project Path="tests/Raitung.Tests/Raitung.Tests.csproj" />

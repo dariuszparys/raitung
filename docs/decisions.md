@@ -763,3 +763,9 @@ questions of its implementation plan (issue #13).
   restore the same PDF backend that passed the invoice conformance checks.
 - **Raitung 1.1.0 pins Blattkern to `[0.3.0]`.** Consumers get the same stream decoding behavior exercised by the
   hybrid invoice corpus and conformance checks.
+
+### A4 invoice renderer
+
+- **Project display rows directly from the supplied invoice before page layout.** Keeping each value with its source
+  and its line, VAT row or account lets layout use the same stored amounts and text as the embedded CII.
+  See the [document and payment fields](rendering-document-fields.md) and [financial fields](rendering-financial-fields.md).

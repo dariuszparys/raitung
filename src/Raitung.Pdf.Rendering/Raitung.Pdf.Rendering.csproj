@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The display projection is internal until the A4 layout and public renderer are available. -->
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Raitung/Raitung.csproj" />
+    <InternalsVisibleTo Include="Raitung.Pdf.Rendering.Tests" />
+  </ItemGroup>
+</Project>
