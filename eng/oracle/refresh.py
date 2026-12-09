@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -44,6 +45,15 @@ KOSIT_SCENARIOS = KOSIT_CONFIG + "/scenarios.xml"
 MUSTANG_JAR = ".tools/oracle/mustang/Mustang-CLI-2.26.0.jar"
 FERD = ".tools/oracle/mustang/res/xslt/ZF_250"
 DRIVER = "eng/oracle/run-rules.xsl"
+PEPPOL_RULES = ".tools/rules/peppol-3.0.22"
+PEPPOL_LAYERS = {
+    "peppol-cen-ubl": ("cen-ubl", "CEN-EN16931-UBL.sch", "268d4f7a2688676695e6c69cba6fba69a6802604fee12cb544a6b30ff09555a3"),
+    "peppol-ubl": ("peppol-ubl", "PEPPOL-EN16931-UBL.sch", "f637444fab75a6da7e5004f94a6de8e71383ef5658dafe6c68925103b17ea148"),
+}
+ISO_COMPILER = {
+    "iso_svrl_for_xslt2.xsl": "a3a497c2e792700575111bce2bc646c435edc5296334c16a29fc7a114c2fa951",
+    "iso_schematron_skeleton_for_saxon.xsl": "3fa57d52a633d2f73214e85f22005a40db3a6c9f7d7917c73e3ed5a6973c0787",
+}
 
 CII, UBL = "cii", "ubl"
 
@@ -63,6 +73,8 @@ RULESETS = {
     "xr-ubl": (UBL, KOSIT_CONFIG + "/resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl",
                "XRechnung 3.0.2 Schematron 2.6.0, KoSIT configuration XRechnung 3.0.2 (2026-08-31)"),
 }
+for key, (_, source, _) in PEPPOL_LAYERS.items():
+    RULESETS[key] = (UBL, f".tools/oracle/work/saxon/{key}.xsl", f"OpenPeppol 3.0.22, {source}")
 
 ROOTS = {
     "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice": CII,
@@ -97,6 +109,8 @@ CORPORA = [
     Corpus("ubl-xr-mutants", ".tools/corpora/ubl-xr-mutants", COMMITTED_EXPECTED, False),
     Corpus("cii-cen-examples", ".tools/corpora/cii-cen-examples", PRIVATE_EXPECTED, False),
     Corpus("ubl-cen-examples", ".tools/corpora/ubl-cen-examples", PRIVATE_EXPECTED, False),
+    Corpus("peppol-billing", "tests/oracle/corpora/peppol-billing", COMMITTED_EXPECTED, True),
+    Corpus("peppol-examples", ".tools/corpora/peppol-examples", PRIVATE_EXPECTED, False),
 ]
 
 # Error codes that point at the set-up, not at the document: static errors, unreadable resources, fn:transform itself.
@@ -163,10 +177,43 @@ def docker(arguments, log):
 
 # --- Saxon over the rule sets ---
 
+def compile_peppol():
+    """Compile both raw upstream schemas independently of the managed Schematron engine."""
+    compiler = WORK / "compiler"
+    compiler.mkdir()
+    with zipfile.ZipFile(REPO / MUSTANG_JAR) as jar:
+        for name, digest in ISO_COMPILER.items():
+            contents = jar.read("external/schematron/20100710-xslt2/" + name)
+            if hashlib.sha256(contents).hexdigest() != digest:
+                raise InfrastructureError(f"unexpected ISO Schematron compiler bytes: {name}")
+            (compiler / name).write_bytes(contents)
+    for key, (_, name, digest) in PEPPOL_LAYERS.items():
+        source = Path(PEPPOL_RULES) / name
+        if not (REPO / source).is_file() or sha256(REPO / source) != digest:
+            raise InfrastructureError(f"{source} is missing or differs from 3.0.22; run just fetch-peppol-rules")
+        log = WORK / "saxon" / f"{key}.compile.log"
+        code = docker(["java", "-cp", str(CONTAINER_REPO / KOSIT_JAR), "net.sf.saxon.Transform",
+                       f"-s:{CONTAINER_REPO / source.as_posix()}",
+                       f"-xsl:{CONTAINER_WORK}/compiler/iso_svrl_for_xslt2.xsl",
+                       f"-o:{CONTAINER_WORK}/saxon/{key}.xsl", "allow-foreign=true"], log)
+        if code:
+            raise InfrastructureError(f"compilation of {source} failed; see {log}")
+
+
+def applies(ruleset, corpus):
+    return (ruleset in PEPPOL_LAYERS) == corpus.name.startswith("peppol-")
+
+
+def layer_name(ruleset):
+    return PEPPOL_LAYERS[ruleset][0] if ruleset in PEPPOL_LAYERS else ruleset
+
+
 def saxon_task(ruleset, corpora):
     syntax, stylesheet, _ = RULESETS[ruleset]
     jobs = []
     for corpus in corpora:
+        if not applies(ruleset, corpus):
+            continue
         for name, doc_syntax, path in corpus.documents:
             if doc_syntax == syntax:
                 relative = path.relative_to(REPO).as_posix()
@@ -201,15 +248,15 @@ def read_saxon(ruleset, rows, problems):
             aborts_per_corpus[corpus] += 1
             if abort.startswith(INFRASTRUCTURE_ERRORS):
                 problems.append(f"{ruleset} on {corpus}/{file}: {abort} {run.get('description', '')[:300]}")
-            target.append((file, ruleset, "abort", abort or "?", "", ""))
+            target.append((file, layer_name(ruleset), "abort", abort or "?", "", ""))
             continue
         hits = list(run)
-        target.append((file, ruleset, "run", str(len(hits)), "", ""))
+        target.append((file, layer_name(ruleset), "run", str(len(hits)), "", ""))
         for hit in hits:
             location = normalize_location(hit.get("location", ""))
             if not LOCATION.match(location):
                 problems.append(f"{ruleset} on {corpus}/{file}: unexpected location {hit.get('location')!r}")
-            target.append((file, ruleset, "hit", hit.get("id") or "(no id)", hit.get("flag", ""), location))
+            target.append((file, layer_name(ruleset), "hit", hit.get("id") or "(no id)", hit.get("flag", ""), location))
     for corpus, count in runs_per_corpus.items():
         if count > 1 and aborts_per_corpus[corpus] == count:
             problems.append(f"{ruleset} aborted on every document of {corpus}")
@@ -366,12 +413,19 @@ def header(corpus, generated):
         f"# Saxon-HE 12.8 from {KOSIT_JAR} via {DRIVER}, Docker image {IMAGE}.",
     ]
     for name, (syntax, stylesheet, origin) in RULESETS.items():
-        if syntax in syntaxes:
-            lines.append(f"# Rule set {name}: {stylesheet} (sha256 {sha256(REPO / stylesheet)}; {origin})")
-    lines.append(f"# Rule set kosit: KoSIT validator 1.6.3, -s {KOSIT_SCENARIOS} (sha256 "
-                 f"{sha256(REPO / KOSIT_SCENARIOS)}) -r {KOSIT_CONFIG}; id = recommendation, flag = scenario, "
-                 "location = result of the XSD step")
-    lines.append("# Kinds: run (id = number of hits), hit, abort (id = error code), kosit.")
+        if syntax in syntaxes and applies(name, corpus):
+            lines.append(f"# Rule set {layer_name(name)}: {stylesheet} (sha256 {sha256(REPO / stylesheet)}; {origin})")
+    if corpus.name.startswith("peppol-"):
+        for name, (_, source, digest) in PEPPOL_LAYERS.items():
+            lines.append(f"# Source {layer_name(name)}: {source} (sha256 {digest})")
+        lines.append("# ISO Schematron 20100710-xslt2 from Mustang 2.26.0, allow-foreign=true: "
+                     + ", ".join(f"{name} (sha256 {digest})" for name, digest in ISO_COMPILER.items()))
+    else:
+        lines.append(f"# Rule set kosit: KoSIT validator 1.6.3, -s {KOSIT_SCENARIOS} (sha256 "
+                     f"{sha256(REPO / KOSIT_SCENARIOS)}) -r {KOSIT_CONFIG}; id = recommendation, flag = scenario, "
+                     "location = result of the XSD step")
+    kinds = "# Kinds: run (id = number of hits), hit, abort (id = error code)"
+    lines.append(kinds + ("." if corpus.name.startswith("peppol-") else ", kosit."))
     lines.append(f"# Generated: {generated}")
     lines.append("# " + "\t".join(["file", "ruleset", "kind", "id", "flag", "location"]))
     return lines
@@ -402,9 +456,10 @@ def summarize(corpus, rows, mustang):
     kosit = collections.Counter(row[3] for row in entries if row[2] == "kosit")
     rulesets = sorted({row[1] for row in entries if row[1] != "kosit"})
     parts = [f"{len(corpus.documents)} files", f"{len(rulesets)} rule sets", f"{kinds['run']} runs",
-             f"{kinds['hit']} hits", f"{kinds['abort']} aborts",
-             "KoSIT " + ", ".join(f"{key} {kosit[key]}" for key in ("accept", "reject", "no-scenario", "error")
-                                  if kosit[key] or key in ("accept", "reject"))]
+             f"{kinds['hit']} hits", f"{kinds['abort']} aborts"]
+    if kosit:
+        parts.append("KoSIT " + ", ".join(f"{key} {kosit[key]}" for key in ("accept", "reject", "no-scenario", "error")
+                                          if kosit[key] or key in ("accept", "reject")))
     if corpus.name in mustang:
         counter = mustang[corpus.name]
         comparable = counter["agree"] + counter["disagree"]
@@ -431,7 +486,11 @@ def main(argv):
     if missing:
         print(f"refresh: inputs missing for {', '.join(missing)} (run eng/fetch-test-inputs.sh)", file=sys.stderr)
         return 2
-    for tool in (KOSIT_JAR, KOSIT_SCENARIOS, MUSTANG_JAR, DRIVER) + tuple(r[1] for r in RULESETS.values()):
+    regular = [c for c in selected if not c.name.startswith("peppol-")]
+    tools = [KOSIT_JAR, MUSTANG_JAR, DRIVER]
+    if regular:
+        tools.extend([KOSIT_SCENARIOS] + [rule[1] for key, rule in RULESETS.items() if key not in PEPPOL_LAYERS])
+    for tool in tools:
         if not (REPO / tool).exists():
             print(f"refresh: {tool} is missing (run eng/oracle/fetch-oracles.sh)", file=sys.stderr)
             return 2
@@ -447,14 +506,18 @@ def main(argv):
         if WORK.exists():
             shutil.rmtree(WORK)
         (WORK / "saxon").mkdir(parents=True)
+        if len(regular) < len(selected):
+            compile_peppol()
 
         tasks = {}
         for ruleset in RULESETS:
             task = saxon_task(ruleset, selected)
             if task:
                 tasks[ruleset] = task
-        kosit_run, kosit_mapping = kosit_task(selected)
-        tasks["kosit"] = kosit_run
+        kosit_mapping = {}
+        if regular:
+            kosit_run, kosit_mapping = kosit_task(regular)
+            tasks["kosit"] = kosit_run
         mustang_mapping = {}
         if not args.no_mustang:
             mustang_run, mustang_mapping = mustang_task(selected)
@@ -478,7 +541,8 @@ def main(argv):
         for ruleset in RULESETS:
             if ruleset in tasks:
                 read_saxon(ruleset, rows, problems)
-        read_kosit(kosit_mapping, rows, problems)
+        if kosit_mapping:
+            read_kosit(kosit_mapping, rows, problems)
         mustang = read_mustang(mustang_mapping, rows, problems) if mustang_mapping else {}
         if problems:
             for problem in problems:
