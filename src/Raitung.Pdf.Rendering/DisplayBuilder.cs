@@ -47,6 +47,33 @@ internal sealed class DisplayBuilder(string rowProperty, string source, string l
         Text(property, de, en, string.IsNullOrWhiteSpace(value.SchemeId) ? value.Value : $"{value.Value} [{value.SchemeId}]");
     }
 
+    public void CardNumber(string? value)
+    {
+        const string property = nameof(PaymentCard.PrimaryAccountNumber);
+        // BR-51 counts characters after XPath normalize-space. Keep the supplied text for an accepted number.
+        var length = 0;
+        var pendingSpace = false;
+        foreach (var character in value.AsSpan().EnumerateRunes())
+        {
+            if (character.Value is ' ' or '\t' or '\r' or '\n')
+            {
+                pendingSpace = length > 0;
+                continue;
+            }
+
+            length += pendingSpace ? 2 : 1;
+            if (length > 10)
+            {
+                problems.Add(new(DisplayProblemKind.CardNumberTooLong, Path(property)));
+                return;
+            }
+
+            pendingSpace = false;
+        }
+
+        Text(property, "Kartennummer", "Card number", value, required: true);
+    }
+
     public void Date(string property, string de, string en, DateOnly? value, bool required = false) =>
         Text(property, de, en, value?.ToString(language == DisplayLanguage.German ? "dd.MM.yyyy" : "d MMMM yyyy",
             CultureInfo.InvariantCulture), required);

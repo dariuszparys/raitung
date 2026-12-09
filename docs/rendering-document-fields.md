@@ -42,7 +42,7 @@ The optional groups are **Projekt / Project**, **Vorausgegangene Rechnung / Prec
 
 ## Parties, addresses and delivery
 
-The **Verkäufer / Seller** and **Käufer / Buyer** groups are required. The seller needs at least one of BT-29, BT-30 or BT-31. The buyer address window uses `Buyer.Name` and the `Buyer.Address` group in address-field order. The seller, tax representative and delivery location have their own address groups. Text such as a trading name, district or street name is preserved in both languages.
+The **Verkäufer / Seller** and **Käufer / Buyer** groups are required. The seller needs at least one of BT-29, BT-30 or BT-31. When a line, document allowance or document charge uses VAT category K (intra-community supply), the invoice also needs the buyer’s VAT identifier (BT-48) and either the seller’s (BT-31) or its tax representative’s (BT-63). The buyer address window uses `Buyer.Name` and the `Buyer.Address` group in address-field order. The seller, tax representative and delivery location have their own address groups. Text such as a trading name, district or street name is preserved in both languages.
 
 | EN 16931 | Model property | German label | English label | Format | Presence |
 | --- | --- | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ The **Verkäufer / Seller** and **Käufer / Buyer** groups are required. The sel
 | BT-28 / 45 | `Seller.TradingName` / `Buyer.TradingName` | Handelsname | Trading name | Text | Optional |
 | BT-29 / 46 | `Seller.Identifiers[i]` / `Buyer.Identifiers[i]` | Kennung | Identifier | ID | Optional, repeated |
 | BT-30 / 47 | `Seller.LegalRegistrationIdentifier` / `Buyer.LegalRegistrationIdentifier` | Registernummer | Legal registration identifier | ID | Optional |
-| BT-31 / 48 | `Seller.VatIdentifier` / `Buyer.VatIdentifier` | USt-IdNr. | VAT identifier | Text | Shown when supplied |
+| BT-31 / 48 | `Seller.VatIdentifier` / `Buyer.VatIdentifier` | USt-IdNr. | VAT identifier | Text | Required under the party identification rules above |
 | BT-32 | `Seller.TaxRegistrationIdentifier` | Steuernummer | Tax registration identifier | Text | Shown when supplied |
 | BT-33 | `Seller.AdditionalLegalInformation` | Rechtliche Angaben | Additional legal information | Text | Optional |
 | BT-34 / 49 | `Seller.ElectronicAddress` / `Buyer.ElectronicAddress` | Elektronische Adresse | Electronic address | ID | Optional, requires scheme when present |
@@ -98,7 +98,7 @@ Each address group has the heading **Anschrift / Address**. Prefix the following
 | BT-84 | `PaymentInstructions.CreditTransfers[i].ProprietaryId` | Kontokennung | Account identifier | Text | IBAN or proprietary ID required per account |
 | BT-85 | `PaymentInstructions.CreditTransfers[i].AccountName` | Kontobezeichnung | Account name | Text | Optional |
 | BT-86 | `PaymentInstructions.CreditTransfers[i].ServiceProviderIdentifier` | BIC | BIC | Text | Optional |
-| BT-87 | `PaymentInstructions.Card.PrimaryAccountNumber` | Kartennummer | Card number | Text | Required in group |
+| BT-87 | `PaymentInstructions.Card.PrimaryAccountNumber` | Kartennummer | Card number | Truncated card number, up to 10 characters after XML whitespace normalization (BR-51) | Required in group |
 | BT-88 | `PaymentInstructions.Card.HolderName` | Karteninhaber | Cardholder | Text | Optional |
 | BT-89 | `PaymentInstructions.DirectDebit.MandateReference` | Mandatsreferenz | Mandate reference | Text | Shown when supplied |
 | BT-90 | `PaymentInstructions.DirectDebit.CreditorIdentifier` | Gläubiger-ID | Creditor identifier | Text | Shown when supplied |

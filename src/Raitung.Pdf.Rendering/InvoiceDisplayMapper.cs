@@ -9,7 +9,7 @@ internal sealed record DisplayField(string Property, string Source, string Label
 // Layout selects rows and columns by property. The full source path distinguishes occurrences in diagnostics.
 internal sealed record DisplayRow(string Property, string Source, string Label, ValueList<DisplayField> Fields, ValueList<DisplayRow> Children);
 
-internal enum DisplayProblemKind { UnsupportedProfile, UnsupportedDocumentType, UnsupportedFinancialTerm, MissingValue }
+internal enum DisplayProblemKind { UnsupportedProfile, UnsupportedDocumentType, UnsupportedFinancialTerm, MissingValue, CardNumberTooLong }
 
 internal sealed record DisplayProblem(DisplayProblemKind Kind, string Source, string? SuppliedValue = null)
 {
@@ -19,6 +19,7 @@ internal sealed record DisplayProblem(DisplayProblemKind Kind, string Source, st
         DisplayProblemKind.UnsupportedDocumentType => $"{Source} '{SuppliedValue}' is unsupported. The template accepts 380 and 381.",
         DisplayProblemKind.UnsupportedFinancialTerm => $"The template cannot display the financial term {Source}.",
         DisplayProblemKind.MissingValue => $"A required display value is missing at {Source}.",
+        DisplayProblemKind.CardNumberTooLong => $"The card number at {Source} must contain at most 10 characters after whitespace normalization.",
         _ => throw new InvalidOperationException(),
     };
 }

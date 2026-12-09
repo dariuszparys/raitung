@@ -52,8 +52,11 @@ internal static partial class InvoiceDisplayMapper
             row.Text("Attachment.FileName", "Dateiname", "File name", document.Attachment?.FileName, required: document.Attachment is not null);
         }
 
-        AddParty(root, invoice.Seller, seller: true);
-        AddParty(root, invoice.Buyer, seller: false);
+        var requiresVatIdentifiers = invoice.Lines.Any(line => line.VatCategoryCode == VatCategoryCodes.IntraCommunitySupply)
+            || invoice.Allowances.Any(allowance => allowance.VatCategoryCode == VatCategoryCodes.IntraCommunitySupply)
+            || invoice.Charges.Any(charge => charge.VatCategoryCode == VatCategoryCodes.IntraCommunitySupply);
+        AddParty(root, invoice.Seller, seller: true, requireVatIdentifier: requiresVatIdentifiers && invoice.TaxRepresentative is null);
+        AddParty(root, invoice.Buyer, seller: false, requireVatIdentifier: requiresVatIdentifiers);
         if (invoice.TaxRepresentative is { } representative)
         {
             var row = root.Group("TaxRepresentative", "Steuervertreter", "Tax representative");
@@ -83,7 +86,7 @@ internal static partial class InvoiceDisplayMapper
         }
     }
 
-    private static void AddParty(DisplayBuilder root, Party? party, bool seller)
+    private static void AddParty(DisplayBuilder root, Party? party, bool seller, bool requireVatIdentifier)
     {
         var property = seller ? "Seller" : "Buyer";
         if (party is null)
@@ -103,7 +106,7 @@ internal static partial class InvoiceDisplayMapper
 
         row.Identifier("LegalRegistrationIdentifier", "Registernummer", "Legal registration identifier", party.LegalRegistrationIdentifier);
         row.Text("VatIdentifier", "USt-IdNr.", "VAT identifier", party.VatIdentifier,
-            required: seller && party.Identifiers.Count == 0 && party.LegalRegistrationIdentifier is null);
+            required: requireVatIdentifier || (seller && party.Identifiers.Count == 0 && party.LegalRegistrationIdentifier is null));
         if (seller)
         {
             row.Text("TaxRegistrationIdentifier", "Steuernummer", "Tax registration identifier", party.TaxRegistrationIdentifier);
@@ -190,7 +193,7 @@ internal static partial class InvoiceDisplayMapper
         if (payment.Card is { } card)
         {
             var row = instructions.Group("Card", "Zahlungskarte", "Payment card");
-            row.Text("PrimaryAccountNumber", "Kartennummer", "Card number", card.PrimaryAccountNumber, required: true);
+            row.CardNumber(card.PrimaryAccountNumber);
             row.Text("HolderName", "Karteninhaber", "Cardholder", card.HolderName);
         }
 

@@ -769,3 +769,5 @@ questions of its implementation plan (issue #13).
 - **Project display rows directly from the supplied invoice before page layout.** Keeping each value with its source
   and its line, VAT row or account lets layout use the same stored amounts and text as the embedded CII.
   See the [document and payment fields](rendering-document-fields.md) and [financial fields](rendering-financial-fields.md).
+- **Reject an overlength card number before layout and report only its field path**, so a full card number cannot reach
+  the printable row or the diagnostic through BT-87.

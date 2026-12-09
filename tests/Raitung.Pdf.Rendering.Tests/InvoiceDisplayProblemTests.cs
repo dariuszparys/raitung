@@ -1,3 +1,4 @@
+using Raitung.CodeLists;
 using Raitung.Tests;
 
 namespace Raitung.Pdf.Rendering.Tests;
@@ -73,6 +74,42 @@ public sealed class InvoiceDisplayProblemTests
         };
         AssertMissing(invoice, "Delivery.Address", "Delivery.ActualDeliveryDate");
         AssertMissing(invoice with { InvoicingPeriod = source.InvoicingPeriod }, "Delivery.Address");
+    }
+
+    [Fact]
+    public void Intra_community_lines_allowances_and_charges_each_require_party_VAT_identifiers()
+    {
+        var source = TestInvoices.Full();
+        var invoice = source with
+        {
+            Seller = source.Seller with { VatIdentifier = null },
+            Buyer = source.Buyer with { VatIdentifier = " " },
+            TaxRepresentative = null,
+        };
+        const string category = VatCategoryCodes.IntraCommunitySupply;
+        var line = invoice.Lines[1] with { VatCategoryCode = category, VatRate = 0m };
+        var allowance = invoice.Allowances[0] with { VatCategoryCode = category, VatRate = 0m };
+        var charge = invoice.Charges[0] with { VatCategoryCode = category, VatRate = 0m };
+
+        AssertMissing(invoice with { Lines = [invoice.Lines[0], line] }, "Seller.VatIdentifier", "Buyer.VatIdentifier");
+        AssertMissing(invoice with { Allowances = [allowance] }, "Seller.VatIdentifier", "Buyer.VatIdentifier");
+        AssertMissing(invoice with { Charges = [charge] }, "Seller.VatIdentifier", "Buyer.VatIdentifier");
+    }
+
+    [Fact]
+    public void Tax_representative_can_supply_the_VAT_identifier_for_the_seller_only()
+    {
+        var source = TestInvoices.Full();
+        var invoice = source with
+        {
+            Lines = [source.Lines[0] with { VatCategoryCode = VatCategoryCodes.IntraCommunitySupply, VatRate = 0m }],
+            Seller = source.Seller with { VatIdentifier = null },
+        };
+        InvoiceDisplayMapper.Map(invoice);
+        InvoiceDisplayMapper.Map(invoice with { Seller = source.Seller, TaxRepresentative = null });
+
+        AssertMissing(invoice with { Buyer = source.Buyer with { VatIdentifier = null } }, "Buyer.VatIdentifier");
+        AssertMissing(invoice with { TaxRepresentative = source.TaxRepresentative! with { VatIdentifier = " " } }, "TaxRepresentative.VatIdentifier");
     }
 
     [Fact]
