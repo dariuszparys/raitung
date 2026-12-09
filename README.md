@@ -366,8 +366,10 @@ foreach (var rules in report.RuleSets)
 The loader checks the SHA-256 of each file and throws `InvalidDataException` if it differs from
 the pinned release. The report lists each rule set's version and state. A format error stops
 validation before either rule set runs. If only one file is supplied, validation runs that layer
-and marks the other `NotSupplied`. A failed fatal rule makes the invoice `Invalid`. If the
-available rules pass, the missing layer gives `NotCheckable` with reason `RulesNotSupplied`.
+and marks the other `NotSupplied`. If a rule cannot be evaluated, the report returns
+`NotCheckable` with reason `RuleErrors`, even when another rule reports a fatal finding.
+Otherwise, a fatal finding gives `Invalid`. If the available rules pass, a missing layer gives
+`NotCheckable` with reason `RulesNotSupplied`.
 Leave `PeppolBillingRules` unset to run the UBL schema check alone.
 
 ### Consistency of a hybrid PDF

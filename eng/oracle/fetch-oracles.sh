@@ -5,7 +5,8 @@
 #   mustang/Mustang-CLI-2.26.0.jar         Mustang-CLI 2.26.0
 #   mustang/res/                           the FeRD rules (Factur-X 1.09.2) exactly as Mustang 2.26.0 runs them
 #   xr-schematron/                         XRechnung Schematron 2.6.0 (the sources of the XRechnung XSLT)
-# and pulls the Docker image eclipse-temurin:21-jre. Every download is checked against the SHA-256 pinned below.
+# It also fetches the paired Peppol UBL rules into .tools/rules/ and pulls the Docker image eclipse-temurin:21-jre.
+# The downloaded tools and rules are checked against their pinned SHA-256 digests.
 # Running it again skips what is already present and verified.
 #
 # Usage: eng/oracle/fetch-oracles.sh
@@ -84,6 +85,7 @@ unpack "Mustang-CLI 2.26.0 resources" "$oracle/mustang/Mustang-CLI-2.26.0.jar" "
   'schematron/ZF_250/*' 'xslt/ZF_250/*' 'xslt/en16931schematron/*' 'schema/ZF_250/*'
 download "XRechnung Schematron 2.6.0" "$xr_schematron_url" "$xr_schematron_sha256" "$oracle/downloads/xr-schematron.zip"
 unpack "XRechnung Schematron 2.6.0" "$oracle/downloads/xr-schematron.zip" "$xr_schematron_sha256" "$oracle/xr-schematron"
+sh "$root/eng/fetch-peppol-rules.sh"
 
 echo "Docker image $image"
 docker pull -q "$image"

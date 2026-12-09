@@ -47,7 +47,7 @@ fetch-test-inputs:
 update-hybrid-samples:
     RAITUNG_UPDATE_HYBRID_SAMPLES=1 dotnet run --project tests/Raitung.Pdf.Tests -- -class Raitung.Pdf.Tests.HybridSampleCorpusTests
 
-# Download the oracle tools (KoSIT validator and configuration, Mustang, XRechnung Schematron) into .tools/oracle
+# Download the oracle tools and rules (KoSIT, Mustang, XRechnung and Peppol) into .tools/
 fetch-oracles:
     sh eng/oracle/fetch-oracles.sh
 

@@ -28,16 +28,24 @@ public sealed class PeppolRuleUnitTests
                     foreach (var expected in test.Element(Vefa + "assert")!.Elements().Where(e => e.Name != Vefa + "description"))
                     {
                         var findings = result.Findings.Where(f => f.Id == expected.Value).ToList();
+                        var expectedCount = (int?)expected.Attribute("number");
                         var matches = expected.Name.LocalName switch
                         {
                             "success" => findings.Count == 0,
-                            "error" => findings.Any(f => f.Outcome == SchematronOutcome.Failed && f.Flag == "fatal"),
-                            "warning" => findings.Any(f => f.Outcome == SchematronOutcome.Failed && f.Flag == "warning"),
+                            "error" => MatchesFailureCount("fatal"),
+                            "warning" => MatchesFailureCount("warning"),
                             _ => throw new InvalidDataException($"Unknown VEFA assertion {expected.Name}."),
                         };
                         if (!matches)
                         {
-                            mismatches.Add($"{Path.GetFileName(file)}: expected {expected.Name.LocalName} for {expected.Value}, got [{string.Join(", ", findings.Select(f => $"{f.Outcome} {f.Flag} {f.ErrorCode}"))}].");
+                            var expectation = expectedCount.HasValue ? $"{expectedCount} {expected.Name.LocalName}" : expected.Name.LocalName;
+                            mismatches.Add($"{Path.GetFileName(file)}: expected {expectation} for {expected.Value}, got [{string.Join(", ", findings.Select(f => $"{f.Outcome} {f.Flag} {f.ErrorCode}"))}].");
+                        }
+
+                        bool MatchesFailureCount(string flag)
+                        {
+                            var actual = findings.Count(f => f.Outcome == SchematronOutcome.Failed && f.Flag == flag);
+                            return expectedCount.HasValue ? actual == expectedCount.Value : actual > 0;
                         }
                     }
 
