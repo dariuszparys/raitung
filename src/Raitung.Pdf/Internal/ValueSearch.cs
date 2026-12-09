@@ -5,9 +5,8 @@ namespace Raitung.Pdf.Internal;
 internal readonly record struct TextCandidate(int Start, int End, string Value);
 
 /// <summary>
-/// Decides whether a value of the invoice XML occurs in one line of page text, and finds the IBANs and VAT IDs a line
-/// shows. The line must have been normalised with <see cref="TextNormalization.Normalize"/>. A match lies within the
-/// line and is bounded by the rule of its kind:
+/// Locates values of the invoice XML in normalised visible text. BT-1 may span consecutive lines on a page.
+/// Other fields are searched on one line. Each value is bounded by the rule of its kind:
 /// <list type="table">
 /// <listheader><term>Kind</term><description>Form in the text, and the bound</description></listheader>
 /// <item><term>Identifier</term><description>The value, without regard to white space and letter case; no letter
@@ -31,12 +30,12 @@ internal static class ValueSearch
 
     private const string AmountSeparatorsAfter = ".,";
 
-    /// <summary>Whether the identifier <paramref name="value"/> (BT-1) occurs in <paramref name="line"/>.</summary>
-    public static bool ContainsIdentifier(string line, string value)
+    /// <summary>Prepares a bounded BT-1 matcher once for all pages of the document.</summary>
+    public static Func<string, bool> IdentifierMatcher(string value)
     {
-        ArgumentNullException.ThrowIfNull(line);
         var pattern = Compact(TextNormalization.Normalize(value), " ").ToUpperInvariant();
-        return ContainsSpaced(line, pattern, " ", (k, c) => char.ToUpperInvariant(c) == pattern[k]);
+        return text => text.Length >= pattern.Length &&
+            ContainsSpaced(text, pattern, " ", (k, c) => char.ToUpperInvariant(c) == pattern[k]);
     }
 
     /// <summary>Whether the VAT ID <paramref name="value"/> (BT-31, BT-48) occurs in <paramref name="line"/>.</summary>

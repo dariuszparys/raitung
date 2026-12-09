@@ -3,13 +3,13 @@
 #
 # 1. Writes the hybrid invoices made from the generated carrier set, plus negative probes, to eng/out/pdf/files
 #    (tests/Raitung.Pdf.Tests, ConformanceExportTests), with a manifest of what each file must do.
-# 2. Adds the hybrid invoice of the AOT sample app, if it has been published (just publish-sample).
+# 2. Adds both invoices from the packed renderer, checks their rendered pages, and includes the AOT sample if published.
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
 # 4. Fails unless every "valid" file passes both validators without a Mustang warning and every "invalid" file
 #    (a negative probe) gets the expected rejection: Mustang for an invoice probe, while a rejected carrier must
 #    fail veraPDF on the clause the check names.
 #
-# Needs: .NET SDK 10 and Docker. veraPDF runs as verapdf/cli, Mustang in eclipse-temurin:21-jre; no local Java is
+# Needs: .NET SDK 10, Python, Poppler and Docker. veraPDF runs as verapdf/cli, Mustang in eclipse-temurin:21-jre; no local Java is
 # needed. The Mustang jar is downloaded to eng/.tools on the first run.
 set -euo pipefail
 
@@ -33,6 +33,19 @@ if [ ! -s "$files/manifest.tsv" ]; then
   echo "the export wrote no manifest"
   exit 1
 fi
+
+# CI passes the very same files compared across all three hosts. Local runs exercise a fresh package build.
+rendered="${1:-}"
+if [ -z "$rendered" ]; then
+  rendered="$out/rendered"
+  dotnet pack "$root/Raitung.slnx" -c Release -o "$out/packages"
+  python3 -I "$root/eng/qualify_renderer.py" "$out/packages" "$rendered"
+fi
+for name in rendered-invoice-de.pdf rendered-credit-note-en.pdf; do
+  cp "$rendered/$name" "$files/$name"
+  printf '%s\tvalid\t\n' "$name" >> "$files/manifest.tsv"
+done
+python3 -I "$root/eng/check_rendered_pages.py" "$files" "$reports/pages"
 
 sample="$root/samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot"
 if [ -x "$sample" ]; then

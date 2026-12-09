@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Raitung.Pdf.Rendering;
 
-internal sealed class DisplayBuilder(string rowProperty, string source, string label, DisplayLanguage language, List<DisplayProblem> problems)
+internal sealed class DisplayBuilder(string rowProperty, string source, string label, InvoicePdfLanguage language, List<DisplayProblem> problems)
 {
     private static readonly NumberFormatInfo s_germanNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
     private readonly List<DisplayField> _fields = [];
@@ -75,7 +75,7 @@ internal sealed class DisplayBuilder(string rowProperty, string source, string l
     }
 
     public void Date(string property, string de, string en, DateOnly? value, bool required = false) =>
-        Text(property, de, en, value?.ToString(language == DisplayLanguage.German ? "dd.MM.yyyy" : "d MMMM yyyy",
+        Text(property, de, en, value?.ToString(language == InvoicePdfLanguage.German ? "dd.MM.yyyy" : "d MMMM yyyy",
             CultureInfo.InvariantCulture), required);
 
     public void Number(string property, string de, string en, decimal? value, bool required = false) =>
@@ -105,12 +105,12 @@ internal sealed class DisplayBuilder(string rowProperty, string source, string l
         if (value is { } number)
         {
             var format = "N" + Math.Max(minimumScale, number.Scale).ToString(CultureInfo.InvariantCulture);
-            var numbers = language == DisplayLanguage.German ? s_germanNumbers : NumberFormatInfo.InvariantInfo;
+            var numbers = language == InvoicePdfLanguage.German ? s_germanNumbers : NumberFormatInfo.InvariantInfo;
             text = number.ToString(format, numbers) + suffix;
         }
         Text(property, de, en, text, required);
     }
 
     private string Path(string property) => source.Length == 0 ? property : source + "." + property;
-    private string Label(string de, string en) => language == DisplayLanguage.German ? de : en;
+    private string Label(string de, string en) => language == InvoicePdfLanguage.German ? de : en;
 }

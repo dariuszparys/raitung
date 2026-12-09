@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Raitung.Pdf.Internal;
 
 /// <summary>Whether the visible text of a document can be compared with its invoice, and if not, why.</summary>
@@ -34,6 +36,30 @@ internal readonly record struct PlacedLetter(string Value, double StartX, double
 /// <param name="IsReadable"><see langword="false"/> when the page's content could not be read.</param>
 internal sealed record PageText(int Number, ValueList<string> Lines, int VisibleLetters, int UnreliableLetters, int Images, bool IsReadable)
 {
+    /// <summary>Indices of lines separated from the preceding line by a column or a vertical gap.</summary>
+    public ValueList<int> BlockStarts { get; init; } = [];
+
+    /// <summary>Joins neighbouring lines for BT-1. A space can occur inside an identifier, a newline cannot.</summary>
+    public string TextForInvoiceNumber()
+    {
+        var text = new StringBuilder();
+        var block = 0;
+        for (var i = 0; i < Lines.Count; i++)
+        {
+            if (block < BlockStarts.Count && i == BlockStarts[block])
+            {
+                text.Append('\n');
+                block++;
+            }
+            else if (i > 0)
+            {
+                text.Append(' ');
+            }
+            text.Append(Lines[i].AsSpan().Trim(' '));
+        }
+        return text.ToString();
+    }
+
     /// <summary>A drawn, visible glyph on this page has no Unicode mapping.</summary>
     public bool HasUnmappedGlyphs { get; init; }
 

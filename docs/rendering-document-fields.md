@@ -4,6 +4,14 @@ The A4 template takes a Factur-X EN 16931 `Invoice` in German (default) or Engli
 
 Paths start at `Invoice`. An index `i` selects a group in the order supplied by the caller. Each occurrence keeps its own fields, so a preceding invoice date belongs to its reference and a BIC belongs to its account. Layout can select the `Lines` rows and the `NetAmount` field on each row in either language.
 
+On the first page the seller appears in the letterhead, and the buyer's name and address appear in the
+postal window. The renderer moves a tall address up and uses smaller type when needed. If the address still
+exceeds the window, the remaining lines continue below it so the full destination prints. The return
+address appears when there is room above the recipient. The window omits the country on domestic German
+mail. Buyer tax and contact details appear outside the window. The document type and number form the
+subject below the address. A delivery with only a date appears alongside the issue date. Additional
+delivery details have their own section.
+
 The mapper checks the profile (BT-24) and document type before selecting a template. An unsupported profile diagnostic retains the caller's exact `SpecificationIdentifier`. On a supported invoice, the mapper collects missing display values and unsupported financial terms, including XRechnung third-party payments (BG-DEX-09) and sublines (BG-DEX-01). Each diagnostic names its model path. Layout receives rows only after these checks succeed.
 
 The format column uses **text** for the supplied text or code (including leading zeroes), **ID** for `Identifier.Value` followed by ` [SchemeId]` when a scheme is supplied, and **date** for `dd.MM.yyyy` in German or the day, English month name and four-digit year in English. A supplied ID needs a value. An optional field is omitted when absent. A field marked “required in group” is needed whenever its parent group is present.
@@ -103,5 +111,10 @@ Each address group has the heading **Anschrift / Address**. Prefix the following
 | BT-89 | `PaymentInstructions.DirectDebit.MandateReference` | Mandatsreferenz | Mandate reference | Text | Shown when supplied |
 | BT-90 | `PaymentInstructions.DirectDebit.CreditorIdentifier` | Gläubiger-ID | Creditor identifier | Text | Shown when supplied |
 | BT-91 | `PaymentInstructions.DirectDebit.DebitedAccountIdentifier` | Belastetes Konto | Debited account | Text | Shown when supplied |
+
+The printed payment details follow the amount due. A recognized payment means uses its name in the
+selected language, for example **SEPA-Überweisung** or **SEPA credit transfer** for code 58.
+Other codes appear as supplied. A compact IBAN is printed in groups of four for copying from paper.
+The embedded CII carries the original payment means code and account identifier.
 
 Transfer codes 30 and 58 require a payment account. CII can carry a remittance reference, mandate reference or creditor identifier independently of a payment means.

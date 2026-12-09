@@ -92,8 +92,10 @@ internal static class PageTextReader
 
     /// <summary>Whether a letter is visible on a page with the given crop box, in the coordinates of the letter.</summary>
     internal static bool IsVisible(string? value, PdfTextRenderingMode mode, PdfGlyphOrientation orientation, PdfPagePoint start, PdfPageBounds cropBox)
+        => !string.IsNullOrWhiteSpace(value) && IsOnPage(mode, orientation, start, cropBox);
+
+    private static bool IsOnPage(PdfTextRenderingMode mode, PdfGlyphOrientation orientation, PdfPagePoint start, PdfPageBounds cropBox)
         => mode is not (PdfTextRenderingMode.Neither or PdfTextRenderingMode.NeitherClip)
-            && !string.IsNullOrWhiteSpace(value)
             && orientation == PdfGlyphOrientation.Horizontal
             && start.X >= Math.Min(cropBox.Left, cropBox.Right)
             && start.X <= Math.Max(cropBox.Left, cropBox.Right)
@@ -123,7 +125,8 @@ internal static class PageTextReader
     /// Builds the lines of a page from its visible letters: letters on one baseline form a line, from left to right,
     /// with one space at each word gap. The lines run from top to bottom and are normalised.
     /// </summary>
-    internal static ValueList<string> BuildLines(IEnumerable<PlacedLetter> letters)
+    internal static ValueList<string> BuildLines(IEnumerable<PlacedLetter> letters, List<int>? blockStarts = null,
+        ILookup<double, PlacedLetter>? writtenSpaces = null)
     {
         ArgumentNullException.ThrowIfNull(letters);
 
@@ -136,6 +139,7 @@ internal static class PageTextReader
 
         var lines = new List<string>();
         var line = new List<PlacedLetter>();
+        TextRunBounds? previousEnd = null;
         foreach (var letter in ordered)
         {
             if (line.Count > 0)
@@ -143,7 +147,7 @@ internal static class PageTextReader
                 var first = line[0];
                 if (first.BaselineY - letter.BaselineY > BaselineTolerance * Math.Max(first.Size, letter.Size))
                 {
-                    lines.Add(Join(line));
+                    FinishLine();
                     line.Clear();
                 }
             }
@@ -153,32 +157,90 @@ internal static class PageTextReader
 
         if (line.Count > 0)
         {
-            lines.Add(Join(line));
+            FinishLine();
         }
 
         return [.. lines];
+
+        void FinishLine()
+        {
+            IEnumerable<PlacedLetter> contents = line;
+            if (writtenSpaces is not null)
+            {
+                contents = contents.Concat(line.Select(glyph => glyph.BaselineY).Distinct().SelectMany(y => writtenSpaces[y]));
+            }
+            lines.Add(Join(contents, line[0].BaselineY, out var firstRun, out var lastRun));
+            if (previousEnd is { } above && !above.CanWrapTo(firstRun))
+            {
+                blockStarts?.Add(lines.Count - 1);
+            }
+            previousEnd = lastRun;
+        }
     }
 
-    private static string Join(List<PlacedLetter> line)
+    private readonly record struct TextRunBounds(double Left, double Right, double Baseline, double Size)
+    {
+        // A wrap returns to the same horizontal area on the next baseline. Allow double-spaced text.
+        public bool CanWrapTo(TextRunBounds next) =>
+            Baseline - next.Baseline <= 2 * Math.Max(Size, next.Size) && Left < next.Right && next.Left < Right;
+    }
+
+    private static string Join(IEnumerable<PlacedLetter> line, double baseline, out TextRunBounds firstRun, out TextRunBounds lastRun)
     {
         var builder = new StringBuilder();
         PlacedLetter? previous = null;
 
         // The gap is measured from the right-most end so far, so that a narrow glyph drawn over a wider one, such as a
         // separate accent, does not open a gap inside a word.
+        TextRunBounds? first = null;
         var end = double.NegativeInfinity;
+        var spaceEnd = end;
+        var spaces = 0;
+        var left = double.PositiveInfinity;
+        var size = 0d;
         foreach (var letter in line.OrderBy(x => x.StartX).ThenBy(x => x.Sequence))
         {
-            if (previous is { } before && letter.StartX - end > WordGap * Math.Max(before.Size, letter.Size))
+            if (string.IsNullOrWhiteSpace(letter.Value))
             {
-                builder.Append(' ');
+                // One written word space can bridge adjacent words. Padding, an em space or a space
+                // positioned in a table gutter cannot extend the text run from the left-hand cell.
+                spaces += letter.Value.Length;
+                if (Math.Abs(letter.StartX - end) <= WordGap * letter.Size && letter.EndX - letter.StartX <= letter.Size / 2)
+                {
+                    spaceEnd = Math.Max(spaceEnd, letter.EndX);
+                }
+                continue;
+            }
+
+            if (previous is { } before)
+            {
+                var gap = letter.StartX - end;
+                var wordGap = WordGap * Math.Max(before.Size, letter.Size);
+                if (gap > wordGap)
+                {
+                    builder.Append(' ');
+                    // Across baselines, only join runs touching the break. An inferred space between
+                    // separately positioned words can be the gap between adjacent table cells.
+                    if (spaces != 1 || Math.Abs(letter.StartX - spaceEnd) > wordGap)
+                    {
+                        first ??= new(left, end, baseline, size);
+                        left = letter.StartX;
+                        size = 0;
+                    }
+                }
             }
 
             builder.Append(letter.Value);
             previous = letter;
             end = Math.Max(end, letter.EndX);
+            spaceEnd = end;
+            spaces = 0;
+            left = Math.Min(left, letter.StartX);
+            size = Math.Max(size, letter.Size);
         }
 
+        lastRun = new(left, end, baseline, size);
+        firstRun = first ?? lastRun;
         return TextNormalization.Normalize(builder.ToString());
     }
 
@@ -191,24 +253,40 @@ internal static class PageTextReader
         }
 
         var visible = new List<PlacedLetter>();
+        var writtenSpaces = new List<PlacedLetter>();
         var unreliable = 0;
         var hasUnmappedGlyphs = false;
         foreach (var glyph in page.Glyphs)
         {
-            if (IsVisible(glyph.Unicode, glyph.RenderingMode, glyph.Orientation, glyph.Start, page.CropBox))
+            if (!IsOnPage(glyph.RenderingMode, glyph.Orientation, glyph.Start, page.CropBox))
             {
-                var value = glyph.HasUnicodeMapping ? glyph.Unicode : UnmappedGlyph.ToString();
-                visible.Add(new PlacedLetter(value, glyph.Start.X, glyph.End.X, glyph.Start.Y, glyph.PointSize, glyph.Sequence));
-                hasUnmappedGlyphs |= !glyph.HasUnicodeMapping;
-                if (!glyph.HasUnicodeMapping || IsUnreliable(glyph.Unicode))
+                continue;
+            }
+
+            var value = glyph.HasUnicodeMapping ? glyph.Unicode : UnmappedGlyph.ToString();
+            var letter = new PlacedLetter(value, glyph.Start.X, glyph.End.X, glyph.Start.Y, glyph.PointSize, glyph.Sequence);
+            if (string.IsNullOrWhiteSpace(glyph.Unicode))
+            {
+                if (glyph.HasUnicodeMapping && glyph.Unicode.Length > 0)
                 {
-                    unreliable++;
+                    writtenSpaces.Add(letter);
                 }
+                continue;
+            }
+
+            visible.Add(letter);
+            hasUnmappedGlyphs |= !glyph.HasUnicodeMapping;
+            if (!glyph.HasUnicodeMapping || IsUnreliable(glyph.Unicode))
+            {
+                unreliable++;
             }
         }
 
-        return new PageText(number, BuildLines(visible), visible.Count, unreliable, page.ImageCount, IsReadable: true)
+        var blockStarts = new List<int>();
+        var lines = BuildLines(visible, blockStarts, writtenSpaces.ToLookup(glyph => glyph.BaselineY));
+        return new PageText(number, lines, visible.Count, unreliable, page.ImageCount, IsReadable: true)
         {
+            BlockStarts = [.. blockStarts],
             HasUnmappedGlyphs = hasUnmappedGlyphs,
         };
     }

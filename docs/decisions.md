@@ -574,6 +574,13 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 These amend the tables of "Print forms and matching" in the technical spec of issue #10.
 
+- **A complete invoice number (BT-1) may span consecutive visible lines on one page.** Long document numbers
+  can wrap even in a full-width header. Matching keeps the identifier boundaries at both ends and follows each
+  continuation within the same column so that adjacent table rows cannot supply unrelated pieces of BT-1.
+  The text runs on either side of the wrap must overlap horizontally, and their baselines must be
+  at most two font sizes apart. Dates, VAT identifiers, IBANs and totals use
+  individual lines so neighbouring rows remain distinct.
+
 - **For the amount's "no digit before, also not across a separator" rule, only `.`, `,` and `'` count as
   separators, not a space.** Table rows put amounts next to each other with one space (`1.000,00 190,00 1.190,00`),
   and these must be found; the cost is that `11 190,00` also matches 190.00. (user)
@@ -771,3 +778,15 @@ questions of its implementation plan (issue #13).
   See the [document and payment fields](rendering-document-fields.md) and [financial fields](rendering-financial-fields.md).
 - **Reject an overlength card number before layout and report only its field path**, so a full card number cannot reach
   the printable row or the diagnostic through BT-87.
+- **Ship the A4 template and its pinned Lato Regular font in the optional `Raitung.Pdf.Rendering` package.**
+  Blattkern `[0.4.0]` measures and draws the same font on every host, including Native AOT without installed fonts.
+- **Pass the supplied invoice and an explicit timestamp to `HybridPdf.Create`.** The visible rows and the CII
+  use the same stored values. Midnight UTC on the issue date makes the default as reproducible as an explicit timestamp.
+- **Use the postal address, subject, items, totals and payment details as the reading order.** A recipient can
+  identify the document, check how the amount due was calculated and then find the details for settlement.
+  The first-page address window follows the dimensions in the
+  [Deutsche Post Form B diagram, page 8](https://www.deutschepost.de/dam/dpag/images/P_p/postschule/unterrichtsmaterialien/dp-post-und-schule-themenheft-geschaeftsbriefe-022021.pdf#page=8).
+- **Fit the complete recipient address before adding the optional return address.** A wrapped name or extra street
+  line can otherwise push the destination country below the envelope window.
+- **Keep a wrapped invoice number on one page whenever it fits.** The PDF consistency check reads BT-1 within a
+  single page, including when a long seller letterhead leaves too little room for the subject.

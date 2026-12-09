@@ -1,7 +1,7 @@
 # A4 invoice field map for lines, adjustments, VAT and totals
 
 Paths are relative to the group named above each table. Indices follow the zero-based order of the model's lists.
-In both languages, text and codes retain their supplied spelling. Quantities, prices and percentages retain
+The display rows preserve the supplied text and codes. Quantities, prices and percentages retain
 their decimal scale. Monetary amounts have at least two decimal places and retain any additional places.
 The German and English formats for the same amount are `1.346,90 EUR` and `1,346.90 EUR`. Both prices and
 amounts carry the currency code from `Invoice.CurrencyCode` (BT-5) except where indicated. Date examples are
@@ -10,7 +10,9 @@ amounts carry the currency code from `Invoice.CurrencyCode` (BT-5) except where 
 ## Lines and items
 
 Each `Invoice.Lines[i]` (BG-25, *Position* / *Line*) owns its item, price details and adjustments. At least
-one line is required. The unit codes are the supplied UN/ECE codes. An omitted price basis stays absent.
+one line is required. The item table prints familiar units beside the quantity, for example `10 Stück`
+or `10 pcs` for `C62`. A unit without a display name uses its supplied UN/ECE code. An omitted price
+basis stays absent.
 
 | Term | Source within line | German | English | Format | Presence |
 | --- | --- | --- | --- | --- | --- |
@@ -92,6 +94,8 @@ At least one VAT row is required. Exemptions use the supplied text, code or both
 
 `Invoice.Totals` (BG-22, *Summen* / *Totals*) supplies every value below. An absent optional total is
 omitted. A stored zero appears, including the amount due when the invoice has been paid in full.
+When the line net total and net total have the same printed value and there are no document
+adjustments, one net total covers both. Adjustments or different values require separate rows.
 
 | Term | Source within totals | German | English | Format | Presence |
 | --- | --- | --- | --- | --- | --- |

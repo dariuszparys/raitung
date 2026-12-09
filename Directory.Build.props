@@ -9,7 +9,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <VersionPrefix>1.2.0</VersionPrefix>
+    <VersionPrefix>1.3.0</VersionPrefix>
     <VersionSuffix />
     <PdfVersionSuffix />
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -24,8 +24,8 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
-  <!-- NuGet refuses a stable package that depends on a prerelease one, so these two take their own suffix. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Validation.Pdf'">
+  <!-- The packages that depend on the PDF backend take their own prerelease suffix. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Validation.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Pdf.Rendering'">
     <VersionSuffix>$(PdfVersionSuffix)</VersionSuffix>
   </PropertyGroup>
 

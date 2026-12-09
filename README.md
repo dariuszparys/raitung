@@ -23,13 +23,13 @@ and checks.
 
 ## Status
 
-Raitung 1.2.0 provides six NuGet packages for .NET 10 and adds opt-in Peppol BIS Billing
-3.0.22 validation for UBL invoices and credit notes.
+Raitung targets .NET 10. Version 1.2.0 introduced opt-in Peppol BIS Billing 3.0.22 validation
+for UBL invoices and credit notes. The 1.3.0 source adds an optional A4 invoice renderer.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
 
-The two PDF packages use [Blattkern 0.3.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.3.0).
+The 1.3.0 PDF packages use [Blattkern 0.4.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.4.0).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -166,6 +166,33 @@ writer omits all three. Setting BT-24 alone does not convert a detailed invoice 
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
 
 ### Hybrid PDF
+
+With the optional `Raitung.Pdf.Rendering` package, the calculated invoice above supplies both the
+visible A4 pages and the embedded `factur-x.xml`. The template supports Factur-X EN 16931
+commercial invoices (380) and credit notes (381).
+
+```csharp
+using Raitung.Pdf.Rendering;
+
+byte[] germanPdf = InvoicePdfRenderer.Render(invoice);
+byte[] englishPdf = InvoicePdfRenderer.Render(invoice, new InvoicePdfRenderOptions
+{
+    Language = InvoicePdfLanguage.English,
+});
+```
+
+The first page uses a business-letter layout. The seller's letterhead and the buyer's postal
+address come above the invoice or credit-note heading. The item table leads into the VAT
+breakdown, totals and amount due. Payment terms and bank details follow. The renderer preserves
+supplied amounts and party text. Long line items continue across pages under repeated table
+headings. The embedded Lato font works offline, including under Native AOT.
+The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestamp` to override it.
+A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
+For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
+printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.4.0/docs/PAGE-WRITING.md)
+
+To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
 ```csharp
 using Raitung.Pdf;
@@ -418,8 +445,14 @@ are equal. The check has these limits:
 - Text that is present but not readable by a person is still read: white text on white, text
   hidden behind an image, very small text. Text that is not drawn (the text layer of a scan) is
   ignored.
-- Values that wrap across lines, rotated text (also all text on a page turned by `/Rotate`), and
-  amounts without decimals other than `1.190,-` are not found.
+- An invoice number may wrap across consecutive visible lines on the same page. For example,
+  `INV-123` can match `INV-` at the end of one line and `123` at the start of the next.
+  The text runs containing the fragments must overlap horizontally, and their baselines must be at
+  most two font sizes apart. Text in neighbouring table cells does not extend either run.
+  A letter or digit immediately before or after the complete number makes it part of a longer
+  identifier and prevents a match. Dates, VAT identifiers, IBANs and totals each need to appear on one line.
+- Rotated text (including all text on a page turned by `/Rotate`) and amounts without decimals
+  other than `1.190,-` are not found.
 - A value is searched anywhere in the text, not next to its label: a total of 119,00 is found if
   any other field prints 119,00.
 - Only CII attachments are compared; a UBL attachment is not checkable.
@@ -451,7 +484,8 @@ A complete example that publishes with Native AOT is in
 ## Requirements
 
 - .NET SDK 10
-- Docker, for the external validators (Mustang, veraPDF, KoSIT). They are test tools only.
+- Docker for the external validators (Mustang, veraPDF, KoSIT), and Poppler's `pdftoppm` for the
+  conformance gate's visual checks. These are test tools only.
 - [just](https://github.com/casey/just), optional, to run the recipes in `justfile`
 
 ## Build and test
@@ -480,8 +514,9 @@ To check the generated sample invoices with the Mustang validator in Docker:
 just mustang
 ```
 
-To run the conformance gate for hybrid PDFs: every hybrid invoice made from the generated test
-carriers (Factur-X and XRechnung in CII, and the AOT sample's, if published) must pass veraPDF
+To run the conformance gate for hybrid PDFs: the rendered German invoice and English credit note
+and every hybrid invoice made from the generated test carriers (Factur-X and XRechnung in CII,
+and the AOT sample's, if published) must pass veraPDF
 (PDF/A-3b) and Mustang, and
 every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
 the first run. CI runs the gate on every pull request and before every release.
@@ -540,5 +575,5 @@ test and submit changes. Report vulnerabilities privately as described in
 
 Apache-2.0. See [LICENSE](https://github.com/dariuszparys/raitung/blob/main/LICENSE) and [NOTICE](https://github.com/dariuszparys/raitung/blob/main/NOTICE). The bundled Factur-X XSDs, the FeRD and XRechnung Schematron rules
 and the code list data are Apache-2.0; the UN/CEFACT and OASIS UBL schemas are redistributed under
-their owners' notices; the bundled sRGB ICC profile is CC0; see
+their owners' notices. The bundled sRGB ICC profile is CC0 and the renderer's Lato font is SIL OFL 1.1. See
 [THIRD-PARTY-NOTICES](https://github.com/dariuszparys/raitung/blob/main/THIRD-PARTY-NOTICES). The CEN EN 16931 rules (EUPL-1.2) are not included.
