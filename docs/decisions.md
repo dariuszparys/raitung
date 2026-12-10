@@ -401,6 +401,12 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Peppol validation checks the billing document.** Envelope rules require additional input from the transport
   layer and have a separate Schematron.
 
+### Standards compatibility table
+
+- **Use one row per scenario and tested rule version, with the first supported Raitung version.** Releases with
+  identical coverage share the row. When support ends, record the last supported version. When a default changes,
+  name the release that changed it alongside the relevant scenario.
+
 ## M4: UBL (`Raitung.Ubl`) and XRechnung
 
 ### Packages
