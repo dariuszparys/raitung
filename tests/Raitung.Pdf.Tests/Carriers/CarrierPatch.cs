@@ -35,6 +35,14 @@ internal sealed class CarrierPatch : IDisposable
 
     public IToken? Get(IndirectReference reference) => _document.Structure.TokenScanner.Get(reference)?.Data;
 
+    public DictionaryToken ResourceDictionary(DictionaryToken resources, string category) =>
+        resources.Data.GetValueOrDefault(category) switch
+        {
+            IndirectReferenceToken r => (DictionaryToken)Get(r.Data)!,
+            DictionaryToken d => d,
+            _ => DictionaryToken.Empty,
+        };
+
     /// <summary>The reference of the first page.</summary>
     public IndirectReference FirstPage()
     {

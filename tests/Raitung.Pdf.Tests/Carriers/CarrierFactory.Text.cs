@@ -1,3 +1,4 @@
+using System.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -33,13 +34,43 @@ internal static partial class CarrierFactory
             var resourceName = $"InvoiceFont{font.Data.ObjectNumber}";
             patch.AppendToFirstPage($"q BT /{resourceName} 16 Tf 50 50 Td (RE-2026-0001) Tj ET Q\n", resources =>
             {
-                var fonts = resources.Data.GetValueOrDefault("Font") switch
-                {
-                    IndirectReferenceToken r => (DictionaryToken)patch.Get(r.Data)!,
-                    DictionaryToken d => d,
-                    _ => DictionaryToken.Empty,
-                };
+                var fonts = patch.ResourceDictionary(resources, "Font");
                 return resources.With("Font", fonts.With(resourceName, font));
+            });
+        });
+
+    /// <summary>A page that shows one byte using a simple TrueType font with an explicit one-entry width table.</summary>
+    public static byte[] WithOneGlyph(string encoding, byte code, IToken width, bool selectUnused = false, string? unicode = null) =>
+        CarrierPatch.Apply(Simple(), patch =>
+        {
+            var font = DictionaryToken.Empty.With("Type", NameToken.Font).With("Subtype", NameToken.Create("TrueType"))
+                .With("BaseFont", NameToken.Create(LatoName)).With("Encoding", NameToken.Create(encoding))
+                .With("FirstChar", new NumericToken(code)).With("LastChar", new NumericToken(code))
+                .With("Widths", new ArrayToken([width]));
+            if (unicode is not null)
+            {
+                var cmap = $"""
+                    /CIDInit /ProcSet findresource begin 12 dict begin begincmap
+                    /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+                    /CMapName /RaitungTest def /CMapType 2 def
+                    1 begincodespacerange <00> <FF> endcodespacerange
+                    1 beginbfchar <{code:X2}> <{unicode}> endbfchar
+                    endcmap CMapName currentdict /CMap defineresource pop end end
+                    """;
+                font = font.With("ToUnicode", patch.Builder.AddObject(new StreamToken(DictionaryToken.Empty, Encoding.ASCII.GetBytes(cmap))));
+            }
+
+            var used = patch.Builder.AddObject(font);
+            var select = selectUnused ? "/Unused 10 Tf " : "";
+            patch.AppendToFirstPage($"q BT {select}/Used 16 Tf 50 50 Td <{code:X2}> Tj ET Q\n", resources =>
+            {
+                var fonts = patch.ResourceDictionary(resources, "Font");
+                if (selectUnused)
+                {
+                    fonts = fonts.With("Unused", patch.Builder.AddObject(font));
+                }
+
+                return resources.With("Font", fonts.With("Used", used));
             });
         });
 

@@ -109,6 +109,20 @@ internal static partial class CarrierFactory
         patch.Builder.ReplaceObject(page, ((DictionaryToken)patch.Get(page)!).With("AA", additional));
     });
 
+    /// <summary>A page that draws a Form through an XObject resource named AA, with FT as a second name for the Form.</summary>
+    public static byte[] ActionLikeResourceNames() => CarrierPatch.Apply(PageAdditionalAction(), patch =>
+    {
+        var box = new ArrayToken([new NumericToken(0), new NumericToken(0), new NumericToken(80), new NumericToken(80)]);
+        var form = patch.Builder.AddObject(new StreamToken(DictionaryToken.Empty.With("Type", NameToken.Xobject)
+            .With("Subtype", NameToken.Create("Form")).With("BBox", box).With("Resources", DictionaryToken.Empty),
+            "0 g 0 0 80 80 re f\n"u8.ToArray()));
+        patch.AppendToFirstPage("q 1 0 0 1 30 30 cm /AA Do Q\n", resources =>
+        {
+            var xobjects = patch.ResourceDictionary(resources, "XObject");
+            return resources.With("XObject", patch.Builder.AddObject(xobjects.With("FT", form).With("AA", form)));
+        });
+    });
+
     /// <summary>A link annotation without /F, as many writers leave it.</summary>
     public static byte[] LinkWithoutFlags() => WithLink(flags: null);
 

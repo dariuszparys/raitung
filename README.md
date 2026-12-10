@@ -31,7 +31,7 @@ hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
 renderer. `Raitung.Schematron` can also be used independently.
 
-The PDF packages use [Blattkern 0.5.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.5.0).
+The PDF packages use [Blattkern 0.5.1](https://github.com/dariuszparys/blattkern).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -243,8 +243,8 @@ in it is the permitted `NextPage` navigation.
 | --- | --- |
 | `PdfRepairs.Interpolate` | Sets `/Interpolate` to `false` on image XObjects. A viewer may show sharper pixels when scaling the image. The appended revision contains another copy of the encoded image, increasing the file size. |
 | `PdfRepairs.AnnotationFlags` | Sets the print bit on indirect page annotations that lack it, except pop-ups. The annotation can now appear on paper. Other flag bits are preserved. |
-| `PdfRepairs.Actions` | Removes JavaScript and Launch actions from the catalog’s `/OpenAction` and indirect page annotations’ `/A`. Removes the entire additional-actions dictionary (`/AA`) from the catalog, pages, indirect page annotations and indirect form fields with `/FT`. Opening the document, activating an annotation or triggering a form event can therefore lose its associated behaviour. |
-| `PdfRepairs.EmbedTrueTypeFonts` | Adds a font descriptor and the full supplied TrueType program to the appended revision. Setting `FontResolver` enables this flag automatically. |
+| `PdfRepairs.Actions` | Removes JavaScript and Launch actions from the catalog’s `/OpenAction` and indirect page annotations’ `/A`. Removes the entire additional-actions dictionary (`/AA`) from the catalog, pages, indirect page annotations and indirect fields in the AcroForm field tree. Opening the document, activating an annotation or triggering a form event can therefore lose its associated behaviour. |
+| `PdfRepairs.EmbedTrueTypeFonts` | Embeds the full supplied TrueType program. A viewer that substituted a different font for the original invoice may display different glyph shapes in the hybrid. Setting `FontResolver` enables this flag automatically. |
 
 ```csharp
 var options = new HybridPdfOptions

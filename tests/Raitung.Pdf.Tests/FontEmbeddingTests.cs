@@ -3,6 +3,7 @@ using Raitung.Cii;
 using Raitung.Pdf.Internal;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
+using UglyToad.PdfPig.Tokens;
 
 namespace Raitung.Pdf.Tests;
 
@@ -43,7 +44,6 @@ public sealed class FontEmbeddingTests
 
     [Theory]
     [InlineData(PdfProblemKind.FontUnavailable)]
-    [InlineData(PdfProblemKind.FontEmbeddingForbidden)]
     [InlineData(PdfProblemKind.IncompatibleFontMetrics)]
     [InlineData(PdfProblemKind.IncompatibleFontMapping)]
     [InlineData(PdfProblemKind.UnsupportedFont)]
@@ -53,11 +53,6 @@ public sealed class FontEmbeddingTests
         var carrier = CarrierFactory.WithTrueTypeNumber(CarrierFactory.LinkWithPrintFlag(), name,
             zeroWidth: kind == PdfProblemKind.IncompatibleFontMetrics ? 900 : 580);
         var font = CarrierFactory.ResolveLato(CarrierFactory.LatoName)!;
-        if (kind == PdfProblemKind.FontEmbeddingForbidden)
-        {
-            RestrictEmbedding(font);
-        }
-
         var options = s_options with
         {
             FontResolver = _ => kind switch
@@ -75,6 +70,64 @@ public sealed class FontEmbeddingTests
         Assert.Equal(1, refusal.Page);
         var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), options));
         Assert.Equal(problems, error.Problems);
+    }
+
+    [Theory]
+    [InlineData(0x0002)] // Restricted License Embedding
+    [InlineData(0x0200)] // Bitmap embedding only
+    public void Forbidden_outline_embedding_identifies_the_font_and_writes_nothing(ushort fsType)
+    {
+        var carrier = CarrierFactory.UnembeddedTrueType();
+        var font = CarrierFactory.ResolveLato(CarrierFactory.LatoName)!;
+        SetEmbeddingPermissions(font, fsType);
+        var options = s_options with { FontResolver = _ => font };
+
+        var problems = HybridPdf.Check(carrier, options);
+        var refusal = Assert.Single(problems, p => p.Kind == PdfProblemKind.FontEmbeddingForbidden);
+        Assert.Equal(CarrierFactory.LatoName, refusal.BaseFont);
+        Assert.True(refusal.ObjectNumber > 0);
+        Assert.Equal(0, refusal.Generation);
+        Assert.Equal(1, refusal.Page);
+        using var input = new MemoryStream(carrier);
+        using var xml = new MemoryStream(CiiWriter.ToBytes(TestInvoices.Simple()));
+        using var output = new MemoryStream();
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Create(input, xml, output, options));
+        Assert.Equal(problems, error.Problems);
+        Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public void MacRoman_currency_with_a_matching_ToUnicode_map_can_be_embedded()
+    {
+        var carrier = CarrierFactory.WithOneGlyph("MacRomanEncoding", 0xDB, new NumericToken(580), unicode: "00A4");
+        Assert.Empty(HybridPdf.Check(carrier, s_options));
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options);
+        Assert.Equal(CarrierFactory.LatoName, Assert.Single(result.AppliedRepairs).BaseFont);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(result.Pdf);
+        Assert.Contains("¤", pdf.GetPage(1, TestContext.Current.CancellationToken).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_ToUnicode_map_cannot_make_an_undefined_MacRoman_byte_embeddable()
+    {
+        var carrier = CarrierFactory.WithOneGlyph("MacRomanEncoding", 0xBD, new NumericToken(808), unicode: "03A9");
+        AssertFontRefusal(carrier, PdfProblemKind.IncompatibleFontMapping);
+    }
+
+    [Fact]
+    public void A_nonnumeric_width_is_reported_on_its_font_dictionary()
+    {
+        var carrier = CarrierFactory.WithOneGlyph("WinAnsiEncoding", 0x30, NameToken.Create("bad-width"));
+        AssertFontRefusal(carrier, PdfProblemKind.IncompatibleFontMetrics);
+    }
+
+    [Fact]
+    public void Only_the_font_that_shows_text_needs_embedding()
+    {
+        var carrier = CarrierFactory.WithOneGlyph("WinAnsiEncoding", 0x30, new NumericToken(580), selectUnused: true);
+        Assert.Empty(HybridPdf.Check(carrier, s_options));
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options);
+        Assert.Equal(CarrierFactory.LatoName, Assert.Single(result.AppliedRepairs).BaseFont);
     }
 
     [Fact]
@@ -103,9 +156,21 @@ public sealed class FontEmbeddingTests
         Assert.Equal(0, output.Length);
     }
 
-    private static void RestrictEmbedding(byte[] font)
+    private static void AssertFontRefusal(byte[] carrier, PdfProblemKind expected)
     {
-        // Set the OS/2 fsType field to Restricted License Embedding in this test's private copy.
+        var problems = HybridPdf.Check(carrier, s_options);
+        var refusal = Assert.Single(problems, p => p.Kind == expected);
+        Assert.Equal(CarrierFactory.LatoName, refusal.BaseFont);
+        Assert.True(refusal.ObjectNumber > 0);
+        Assert.Equal(0, refusal.Generation);
+        Assert.Equal(1, refusal.Page);
+        Assert.DoesNotContain(problems, p => p.Kind == PdfProblemKind.Unreadable);
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Create(carrier, TestInvoices.Simple(), s_options));
+        Assert.Equal(problems, error.Problems);
+    }
+
+    private static void SetEmbeddingPermissions(byte[] font, ushort fsType)
+    {
         int tables = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
         for (var i = 0; i < tables; i++)
         {
@@ -113,7 +178,7 @@ public sealed class FontEmbeddingTests
             if (entry[..4].SequenceEqual("OS/2"u8))
             {
                 int offset = BinaryPrimitives.ReadInt32BigEndian(entry[8..]);
-                BinaryPrimitives.WriteUInt16BigEndian(font.AsSpan(offset + 8), 2);
+                BinaryPrimitives.WriteUInt16BigEndian(font.AsSpan(offset + 8), fsType);
                 return;
             }
         }

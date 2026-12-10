@@ -60,6 +60,24 @@ public sealed class RepairTests
     }
 
     [Fact]
+    public void Removing_a_page_action_preserves_the_XObject_drawn_by_AA_Do()
+    {
+        var carrier = CarrierFactory.ActionLikeResourceNames();
+        using var source = UglyToad.PdfPig.PdfDocument.Open(carrier);
+        var page = source.GetPage(1, TestContext.Current.CancellationToken);
+
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options with { Repairs = PdfRepairs.Actions });
+        var repair = Assert.Single(result.AppliedRepairs);
+        Assert.Equal(PdfRepairs.Actions, repair.Kind);
+        Assert.Equal(1, repair.Page);
+        using var hybrid = UglyToad.PdfPig.PdfDocument.Open(result.Pdf);
+        var repairedPage = hybrid.GetPage(1, TestContext.Current.CancellationToken);
+        Assert.False(repairedPage.Dictionary.Data.ContainsKey("AA"));
+        Assert.NotEmpty(page.Paths);
+        Assert.Equal(page.Paths.Count, repairedPage.Paths.Count);
+    }
+
+    [Fact]
     public void The_report_identifies_both_the_catalog_and_the_retired_indirect_action()
     {
         var carrier = CarrierFactory.LaunchOpenAction();
