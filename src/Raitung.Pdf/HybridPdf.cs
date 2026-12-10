@@ -16,9 +16,9 @@ namespace Raitung.Pdf;
 /// associated file. The carrier's bytes stay unchanged.
 /// </para>
 /// <para>
-/// The library adds what PDF/A-3b needs but does not repair content: a pre-flight check rejects carriers whose content
-/// breaks PDF/A-3b in ways an update cannot fix (see <see cref="Check(byte[])"/>). The output is deterministic: with
-/// <see cref="HybridPdfOptions.Timestamp"/> set, the same input gives the same bytes.
+/// A pre-flight check rejects carriers whose content breaks PDF/A-3b. Callers can opt into dictionary repairs with
+/// <see cref="HybridPdfOptions.Repairs"/>. With <see cref="HybridPdfOptions.Timestamp"/> set, the same input gives
+/// the same bytes.
 /// </para>
 /// <para>
 /// <see cref="CheckConsistency(byte[])"/> compares the visible text of a hybrid invoice with its embedded XML and
@@ -40,7 +40,13 @@ public static class HybridPdf
     /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
     /// </exception>
     public static byte[] Create(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options = null)
-        => CreateCore(carrier, invoiceXml, options, checkCarrier: true);
+        => CreateWithReport(carrier, invoiceXml, options).Pdf;
+
+    /// <summary>Creates a hybrid invoice from CII XML and reports each carrier repair that was applied.</summary>
+    /// <inheritdoc cref="Create(byte[], byte[], HybridPdfOptions?)"/>
+    /// <returns>The finished PDF and its applied repairs. The repair list is empty when no objects needed changing.</returns>
+    public static HybridPdfResult CreateWithReport(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options = null)
+        => CreateWithReportCore(carrier, invoiceXml, options, checkCarrier: true);
 
     /// <summary>Turns a PDF into a hybrid invoice carrying the invoice, written with <see cref="CiiWriter"/>.</summary>
     /// <param name="carrier">The PDF that shows the invoice.</param>
@@ -52,9 +58,15 @@ public static class HybridPdf
     /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
     /// </exception>
     public static byte[] Create(byte[] carrier, Invoice invoice, HybridPdfOptions? options = null)
+        => CreateWithReport(carrier, invoice, options).Pdf;
+
+    /// <summary>Writes the invoice as CII XML and creates a hybrid invoice with a report of the carrier repairs.</summary>
+    /// <inheritdoc cref="Create(byte[], Invoice, HybridPdfOptions?)"/>
+    /// <returns>The finished PDF and its applied repairs.</returns>
+    public static HybridPdfResult CreateWithReport(byte[] carrier, Invoice invoice, HybridPdfOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        return Create(carrier, CiiWriter.ToBytes(invoice), options);
+        return CreateWithReport(carrier, CiiWriter.ToBytes(invoice), options);
     }
 
     /// <summary>Turns a PDF into a hybrid invoice carrying the given CII XML, reading and writing streams.</summary>
@@ -92,14 +104,16 @@ public static class HybridPdf
     /// </remarks>
     public static ValueList<PdfProblem> Check(byte[] carrier) => Check(carrier, null);
 
-    /// <summary>Checks a carrier using the same parser limit as <see cref="Create(byte[], byte[], HybridPdfOptions?)"/>.</summary>
+    /// <summary>Checks whether the carrier passes pre-flight with the selected repairs and parser limit.</summary>
     /// <param name="carrier">The PDF.</param>
-    /// <param name="options">Only <see cref="HybridPdfOptions.MaximumParsedValues"/> applies to pre-flight.</param>
-    /// <returns>The problems found by <see cref="Check(byte[])"/>.</returns>
+    /// <param name="options">The parser limit and dictionary repairs to use for pre-flight.</param>
+    /// <returns>Empty when the carrier passes. On failure, lists the original problems and any additional findings
+    /// discovered while applying the selected repairs.</returns>
     public static ValueList<PdfProblem> Check(byte[] carrier, HybridPdfOptions? options)
     {
         ArgumentNullException.ThrowIfNull(carrier);
-        return [.. PreflightAdapter.Check(carrier, options?.GetParserOptions())];
+        var preflight = PreflightAdapter.Prepare(carrier, options?.GetParserOptions(), options?.GetCarrierRepairs() ?? default);
+        return [.. preflight.Problems];
     }
 
     /// <summary>Finds the invoice XML of a hybrid PDF.</summary>
@@ -207,6 +221,9 @@ public static class HybridPdf
 
     /// <summary>Creates the hybrid invoice, optionally without the pre-flight check (for tests that probe the validators).</summary>
     internal static byte[] CreateCore(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options, bool checkCarrier)
+        => CreateWithReportCore(carrier, invoiceXml, options, checkCarrier).Pdf;
+
+    private static HybridPdfResult CreateWithReportCore(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options, bool checkCarrier)
     {
         ArgumentNullException.ThrowIfNull(carrier);
         ArgumentNullException.ThrowIfNull(invoiceXml);
@@ -242,18 +259,17 @@ public static class HybridPdf
             new FacturXMetadata(profile.FacturXDocumentType, fileName, profile.FacturXVersion, profile.FacturXConformanceLevel));
 
         var parserOptions = options.GetParserOptions();
-        if (checkCarrier)
+        var prepared = checkCarrier
+            ? PreflightAdapter.Prepare(carrier, parserOptions, options.GetCarrierRepairs())
+            : new CarrierPreflight(carrier, [], []);
+        if (prepared.Problems.Count != 0)
         {
-            var problems = PreflightAdapter.Check(carrier, parserOptions);
-            if (problems.Count != 0)
-            {
-                throw new HybridPdfException(problems);
-            }
+            throw new HybridPdfException(prepared.Problems);
         }
 
         try
         {
-            return WriterAdapter.Write(carrier, invoiceXml, settings, parserOptions);
+            return new HybridPdfResult(WriterAdapter.Write(prepared.Pdf, invoiceXml, settings, parserOptions), prepared.AppliedRepairs);
         }
         catch (Blattkern.PdfException exception)
         {

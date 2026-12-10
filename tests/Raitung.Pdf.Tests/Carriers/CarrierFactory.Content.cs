@@ -1,4 +1,5 @@
 using System.Text;
+using Raitung.Tests;
 using UglyToad.PdfPig.Tokens;
 
 namespace Raitung.Pdf.Tests.Carriers;
@@ -83,6 +84,30 @@ internal static partial class CarrierFactory
             [NameToken.S] = NameToken.Create("JavaScript"),
             [NameToken.Create("JS")] = new StringToken("app.alert('invoice');"),
         }))));
+
+    /// <summary>A catalog open action pointing to a separate Launch action dictionary.</summary>
+    public static byte[] LaunchOpenAction() => CarrierPatch.Apply(Simple(), patch =>
+    {
+        var action = patch.Builder.AddObject(new DictionaryToken(new Dictionary<NameToken, IToken>
+        {
+            [NameToken.S] = NameToken.Create("Launch"),
+            [NameToken.F] = new StringToken("notes.txt"),
+        }));
+        patch.ChangeCatalog(catalog => catalog.With("OpenAction", action));
+    });
+
+    /// <summary>A page with an additional /O action. The navigation action itself is allowed in PDF/A-3.</summary>
+    public static byte[] PageAdditionalAction() => CarrierPatch.Apply(InvoiceCarrier.Render(TestInvoices.Simple(), CarrierStyle.German), patch =>
+    {
+        var action = new DictionaryToken(new Dictionary<NameToken, IToken>
+        {
+            [NameToken.S] = NameToken.Create("Named"),
+            [NameToken.N] = NameToken.Create("NextPage"),
+        });
+        var additional = DictionaryToken.Empty.With("O", action);
+        var page = patch.FirstPage();
+        patch.Builder.ReplaceObject(page, ((DictionaryToken)patch.Get(page)!).With("AA", additional));
+    });
 
     /// <summary>A link annotation without /F, as many writers leave it.</summary>
     public static byte[] LinkWithoutFlags() => WithLink(flags: null);

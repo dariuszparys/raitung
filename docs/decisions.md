@@ -737,6 +737,14 @@ questions of its implementation plan (issue #13).
 ### PDF backend: Blattkern
 
 - **Use one per-document parser limit for pre-flight and writing.** This lets callers process a known large carrier while other calls retain Blattkern's default.
+- **Use Blattkern’s incremental repair report and recheck the effective carrier before embedding.**
+  Findings of the same kind can require different fixes, and a shared action can remain live after one use is
+  removed. The caller therefore gets an empty pre-flight result only when the selected changes resolve every
+  finding. On failure it gets the original diagnostics together with any new ones.
+- **Supersede each changed object in the appended revision.** veraPDF accepts the earlier version of a repaired
+  object when the latest cross-reference points to the replacement. It can still flag an unreachable object
+  whose cross-reference remains current, so Blattkern retires an indirect action that has lost its last use
+  and includes that change in the report. [Blattkern 0.5.0 repair evidence](https://github.com/dariuszparys/blattkern/releases/tag/v0.5.0)
 
 - **`Raitung.Pdf` reads and writes PDFs with Blattkern `0.2.0-alpha.2`, not PdfPig.** Blattkern is the author's own
   Apache-2.0, dependency-free, Native AOT-compatible PDF library, built for what Raitung needs: embedded files,

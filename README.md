@@ -68,9 +68,9 @@ again:
   unchanged; the update adds XMP metadata (merged into existing XMP), an sRGB output intent when
   the PDF has none, and the XML as an embedded, associated file;
 - the output is deterministic: with a fixed timestamp, the same input gives the same bytes;
-- a pre-flight check rejects, with typed errors, PDFs that an update cannot make PDF/A-3b (for
-  example encrypted PDFs, fonts that are not embedded, CMYK content without a CMYK output intent,
-  JavaScript), signed PDFs, which an update would alter, and PDFs that already carry an invoice;
+- a pre-flight check reports typed errors for unsuitable carriers, including encrypted or signed PDFs,
+  PDFs with missing fonts or incompatible device colours, and PDFs that already carry an invoice.
+  Callers can opt in to repairs for image interpolation, annotation print flags and actions;
 - extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
   `xrechnung.xml`, in any case, in the embedded files or the associated files.
 - a consistency check compares the visible text of a hybrid PDF with its embedded CII invoice
@@ -231,6 +231,42 @@ byte[] hybrid = HybridPdf.Create(carrier, invoice, options);
 ```
 
 Pass the same options to `HybridPdf.Check(carrier, options)` to run pre-flight on its own.
+
+#### Repair a carrier before embedding the invoice
+
+By default, pre-flight rejects carriers with the violations below. If you accept the changes to
+how the PDF displays, prints or responds to interaction, enable the relevant flags in `Repairs`.
+
+| Flag | Change in the hybrid PDF |
+| --- | --- |
+| `PdfRepairs.Interpolate` | Sets `/Interpolate` to `false` on image XObjects. A viewer may show sharper pixels when scaling the image. The appended revision contains another copy of the encoded image, increasing the file size. |
+| `PdfRepairs.AnnotationFlags` | Sets the print bit on indirect page annotations that lack it, except pop-ups. The annotation can now appear on paper. Other flag bits are preserved. |
+| `PdfRepairs.Actions` | Removes JavaScript and Launch actions from the catalog’s `/OpenAction` and indirect page annotations’ `/A`. Removes the entire additional-actions dictionary (`/AA`) from the catalog, pages, indirect page annotations and indirect form fields with `/FT`. Opening the document, activating an annotation or triggering a form event can therefore lose its associated behaviour. |
+
+```csharp
+var options = new HybridPdfOptions
+{
+    Repairs = PdfRepairs.Interpolate | PdfRepairs.AnnotationFlags | PdfRepairs.Actions,
+};
+HybridPdfResult result = HybridPdf.CreateWithReport(carrier, xml, options);
+File.WriteAllBytes("hybrid.pdf", result.Pdf);
+foreach (var repair in result.AppliedRepairs)
+{
+    var location = repair.Page is int page ? $" on page {page}" : "";
+    Console.WriteLine($"{repair.Kind} on object {repair.ObjectNumber} {repair.Generation}{location}");
+}
+```
+
+The report lists each repair with the first known one-based page number, or `null` for an object
+with no known page. Removing an action can produce several entries, including the retired action
+object. The output starts with the original carrier bytes, including historical action data,
+and preserves its page content streams.
+The same carrier, XML, options and timestamp produce identical bytes.
+
+`HybridPdf.Check(carrier, options)` returns an empty list when the carrier passes with the selected
+repairs. If a problem remains, pre-flight and `HybridPdfException.Problems` include all original
+problems and any newly detected ones. Inline images, device colours and missing fonts require
+separate treatment. Encrypted and digitally signed carriers are rejected.
 
 #### Embed an existing invoice XML file
 
@@ -540,9 +576,9 @@ To check the generated sample invoices with the Mustang validator in Docker:
 just mustang
 ```
 
-To run the conformance gate for hybrid PDFs: the rendered German invoice and English credit note
-and every hybrid invoice made from the generated test carriers (Factur-X and XRechnung in CII,
-and the AOT sample's, if published) must pass veraPDF
+The conformance gate checks the rendered German invoice and English credit note and every hybrid
+invoice made from the generated test carriers, including the opt-in repairs, Factur-X, XRechnung in
+CII and the AOT sample's PDF if published. Each must pass veraPDF
 (PDF/A-3b) and Mustang, and
 every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
 the first run. CI runs the gate on every pull request and before every release.

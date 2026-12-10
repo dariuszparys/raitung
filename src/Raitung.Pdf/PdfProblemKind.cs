@@ -2,8 +2,8 @@ namespace Raitung.Pdf;
 
 /// <summary>
 /// The kinds of <see cref="PdfProblem"/>. Except for <see cref="Unreadable"/> and <see cref="AlreadyHybridInvoice"/>,
-/// each names a PDF/A-3b requirement (ISO 19005-3) that the carrier breaks and that an appended update cannot fix
-/// without changing the carrier's content.
+/// each names a PDF/A-3b or carrier update requirement. Some findings can be addressed by enabling a dictionary
+/// repair in <see cref="HybridPdfOptions.Repairs"/>.
 /// </summary>
 public enum PdfProblemKind
 {

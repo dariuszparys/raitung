@@ -6,6 +6,20 @@ namespace Raitung.Pdf;
 /// <summary>Options for creating a hybrid invoice with <see cref="HybridPdf"/>.</summary>
 public sealed record HybridPdfOptions
 {
+    /// <summary>Dictionary repairs to apply before embedding the invoice. Defaults to <see cref="PdfRepairs.None"/>.</summary>
+    public PdfRepairs Repairs { get; init; }
+
+    internal PdfCarrierRepairs GetCarrierRepairs()
+    {
+        const PdfRepairs supported = PdfRepairs.Interpolate | PdfRepairs.AnnotationFlags | PdfRepairs.Actions;
+        if ((Repairs & ~supported) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Repairs), Repairs, "Unknown PDF repair flags.");
+        }
+
+        return (PdfCarrierRepairs)Repairs;
+    }
+
     /// <summary>
     /// Maximum number of PDF values and operators parsed per operation during pre-flight and writing.
     /// Supply a positive value for a known carrier, or leave it <see langword="null"/> to use Blattkern's

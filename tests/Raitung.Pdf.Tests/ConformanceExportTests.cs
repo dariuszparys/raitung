@@ -80,11 +80,20 @@ public sealed class ConformanceExportTests
 
         // The rejected carriers, embedded without the pre-flight check: each must fail the gate, which shows that the
         // check rejects them for a reason.
+        var xml = CiiWriter.ToBytes(simpleInvoice);
         foreach (var carrier in CarrierFactory.Rejected.Where(x => x.Expected.Any(s_clauses.ContainsKey)))
         {
-            var pdf = HybridPdf.CreateCore(carrier.Create(), CiiWriter.ToBytes(TestInvoices.Simple()), options, checkCarrier: false);
-            var clauses = string.Join(',', carrier.Expected.Where(s_clauses.ContainsKey).Select(x => s_clauses[x]));
+            var original = carrier.Create();
+            var pdf = HybridPdf.CreateCore(original, xml, options, checkCarrier: false);
+            var clauses = carrier.Clause ?? string.Join(',', carrier.Expected.Where(s_clauses.ContainsKey).Select(x => s_clauses[x]));
             Write($"probe-unchecked-{carrier.Name}.pdf", pdf, "invalid", clauses);
+
+            if (carrier.Repair != PdfRepairs.None)
+            {
+                var repaired = HybridPdf.CreateWithReport(original, xml, options with { Repairs = carrier.Repair });
+                Assert.Equal(HybridPdf.CheckConsistency(pdf), HybridPdf.CheckConsistency(repaired.Pdf));
+                Write($"repaired-{carrier.Name}.pdf", repaired.Pdf, "valid");
+            }
         }
 
         File.WriteAllText(Path.Combine(folder!, "manifest.tsv"), manifest.ToString());
