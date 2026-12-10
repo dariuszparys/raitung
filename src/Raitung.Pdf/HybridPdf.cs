@@ -106,17 +106,30 @@ public static class HybridPdf
     /// order wins.
     /// </remarks>
     /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static EmbeddedInvoice? Extract(byte[] pdf)
-    {
-        ArgumentNullException.ThrowIfNull(pdf);
-        return ExtractionAdapter.Extract(pdf);
-    }
+    public static EmbeddedInvoice? Extract(byte[] pdf) => ExtractionAdapter.Read(pdf, ExtractionAdapter.Extract);
 
     /// <summary>Finds the invoice XML of a hybrid PDF read from a stream.</summary>
     /// <param name="pdf">The PDF; read to its end.</param>
     /// <returns>The invoice, or <see langword="null"/> when the PDF has no invoice attachment.</returns>
     /// <exception cref="HybridPdfException">The bytes are not a readable PDF, it needs a password, or it is longer than 512 MiB.</exception>
     public static EmbeddedInvoice? Extract(Stream pdf) => Extract(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
+
+    /// <summary>Extracts a recognized invoice attachment, using XMP to choose between multiple candidates.</summary>
+    /// <param name="pdf">The PDF.</param>
+    /// <returns>The selected invoice, the competing filenames if ambiguous, or an empty result if no invoice was found.</returns>
+    /// <remarks>
+    /// A single file specification with a recognized name is selected directly. With several, the Factur-X or ZUGFeRD
+    /// XMP property <c>DocumentFileName</c> must match exactly one specification by name, ignoring case.
+    /// The name tree and catalog <c>/AF</c> can both refer to the same specification.
+    /// </remarks>
+    /// <exception cref="HybridPdfException">The PDF cannot be read or needs a password.</exception>
+    public static InvoiceExtractionResult ExtractWithXmp(byte[] pdf) => ExtractionAdapter.Read(pdf, ExtractionAdapter.ExtractWithXmp);
+
+    /// <summary>Extracts an invoice from a stream using the selection rules of <see cref="ExtractWithXmp(byte[])"/>.</summary>
+    /// <param name="pdf">The PDF stream.</param>
+    /// <returns>The selected invoice, the competing filenames if ambiguous, or an empty result if no invoice was found.</returns>
+    /// <exception cref="HybridPdfException">The PDF cannot be read, needs a password, or exceeds 512 MiB.</exception>
+    public static InvoiceExtractionResult ExtractWithXmp(Stream pdf) => ExtractWithXmp(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
 
     /// <summary>Compares the visible text of a hybrid PDF with its embedded invoice.</summary>
     /// <param name="pdf">The PDF.</param>

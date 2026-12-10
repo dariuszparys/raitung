@@ -208,6 +208,11 @@ EmbeddedInvoice? embedded = HybridPdf.Extract(hybrid);       // null when there 
 Invoice fromPdf = embedded!.ReadInvoice();                    // fromPdf == invoice
 ```
 
+When a PDF carries several recognized invoice attachments, `HybridPdf.ExtractWithXmp(hybrid)`
+selects the one named by the Factur-X or ZUGFeRD XMP `DocumentFileName`. Read the selected
+attachment from `Invoice`. If XMP fails to name exactly one candidate, `Invoice` is null and
+`CompetingFileNames` lists one filename per candidate. A single candidate needs no XMP.
+
 `HybridPdf.Create` also takes the XML as bytes or streams. `HybridPdfOptions` sets the profile
 (otherwise taken from BT-24 in the XML), the attachment's file name and `/AFRelationship` (per
 profile by default: `factur-x.xml` or `xrechnung.xml`; `Alternative`, or `Data` for MINIMUM and

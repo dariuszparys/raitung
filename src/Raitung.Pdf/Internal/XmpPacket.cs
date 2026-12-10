@@ -124,26 +124,10 @@ internal static class XmpPacket
     /// <returns>The new packet, or <see langword="null"/> when the carrier's packet is not readable XMP.</returns>
     public static byte[]? Merge(byte[] existing, FacturXMetadata facturX)
     {
-        XDocument document;
-        try
-        {
-            using var stream = new MemoryStream(existing);
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings
-            {
-                DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null,
-                IgnoreWhitespace = true,
-                IgnoreComments = true,
-            });
-            document = XDocument.Load(reader);
-        }
-        catch (XmlException)
-        {
-            return null;
-        }
-
-        var rdf = document.Descendants(s_rdf + "RDF").FirstOrDefault();
-        if (rdf is null)
+        using var stream = new MemoryStream(existing);
+        var document = ReadPacket(stream);
+        var rdf = document?.Descendants(s_rdf + "RDF").FirstOrDefault();
+        if (document is null || rdf is null)
         {
             return null;
         }
@@ -200,6 +184,45 @@ internal static class XmpPacket
         }
 
         return Serialize(root);
+    }
+
+    /// <summary>The declared invoice filename, when the packet's invoice properties agree on one value.</summary>
+    public static string? DocumentFileName(Stream packet)
+    {
+        var root = ReadPacket(packet)?.Root;
+        var rdf = root?.Name == s_rdf + "RDF" ? root : root?.Element(s_rdf + "RDF");
+        if (rdf is null)
+        {
+            return null;
+        }
+
+        var descriptions = rdf.Elements(s_rdf + "Description");
+        var attributes = descriptions.Attributes().Where(x => IsDocumentFileName(x.Name)).Select(x => x.Value);
+        var elements = descriptions.Elements().Where(x => IsDocumentFileName(x.Name)).Select(x => x.HasElements ? string.Empty : x.Value);
+        var names = attributes.Concat(elements).Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
+        return names.Length == 1 ? names[0] : null;
+    }
+
+    private static bool IsDocumentFileName(XName name) =>
+        name.LocalName == "DocumentFileName" && s_invoiceNamespaces.Contains(name.NamespaceName);
+
+    private static XDocument? ReadPacket(Stream stream)
+    {
+        try
+        {
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                IgnoreWhitespace = true,
+                IgnoreComments = true,
+            });
+            return XDocument.Load(reader);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
