@@ -7,12 +7,16 @@ public sealed class PeppolRuleUnitTests
 {
     private static readonly XNamespace Vefa = "http://difi.no/xsd/vefa/validator/1.0";
 
-    [Fact]
-    public void The_engine_matches_the_scoped_assertions_in_the_OpenPeppol_UBL_unit_suite()
+    [Theory]
+    [InlineData("3.0.22", 678)]
+    [InlineData("3.1.0", 715)]
+    public void The_engine_matches_the_scoped_assertions_in_the_OpenPeppol_UBL_unit_suite(string version, int expectedCases)
     {
-        var upstream = Path.Combine(Oracle.RepositoryRoot, ".tools", "oracle", "peppol-3.0.22");
+        var release = $"peppol-{version}";
+        var upstream = Path.Combine(Oracle.RepositoryRoot, ".tools", "oracle", release);
         Assert.SkipUnless(Directory.Exists(upstream), "Run just fetch-test-inputs for the OpenPeppol unit fixtures.");
-        var schema = SchematronSchema.Load(Path.Combine(Oracle.RepositoryRoot, ".tools", "rules", "peppol-3.0.22", "PEPPOL-EN16931-UBL.sch"));
+        var schema = SchematronSchema.Load(Path.Combine(Oracle.RepositoryRoot, ".tools", "rules", release, "PEPPOL-EN16931-UBL.sch"),
+            new SchematronOptions { RecoverMatchErrors = true });
         var mismatches = new List<string>();
         var cases = 0;
         foreach (var directory in Directory.GetDirectories(upstream, "unit-UBL-*").Order(StringComparer.Ordinal))
@@ -54,7 +58,7 @@ public sealed class PeppolRuleUnitTests
             }
         }
 
-        Assert.Equal(678, cases);
+        Assert.Equal(expectedCases, cases);
         Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
     }
 }

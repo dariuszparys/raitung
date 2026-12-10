@@ -6,19 +6,61 @@ namespace Raitung.Validation.Tests;
 
 public sealed class PeppolBillingRulesTests
 {
-    private static readonly string RulesDirectory = Path.Combine(TestInputs.RepositoryRoot, ".tools", "rules", "peppol-3.0.22");
+    private static readonly string RulesDirectory = Path.Combine(TestInputs.RepositoryRoot, ".tools", "rules");
     private const string CenFile = "CEN-EN16931-UBL.sch";
     private const string PeppolFile = "PEPPOL-EN16931-UBL.sch";
 
     [Theory]
-    [InlineData(true, CenFile)]
-    [InlineData(false, PeppolFile)]
-    public void A_rule_file_with_a_different_fingerprint_is_rejected_before_compilation(bool cen, string file)
+    [InlineData(PeppolBillingRelease.V3022, true, CenFile)]
+    [InlineData(PeppolBillingRelease.V3022, false, PeppolFile)]
+    [InlineData(PeppolBillingRelease.V310, true, CenFile)]
+    [InlineData(PeppolBillingRelease.V310, false, PeppolFile)]
+    public void A_rule_file_with_a_different_fingerprint_is_rejected_before_compilation(PeppolBillingRelease release, bool cen, string file)
     {
         using var changed = new MemoryStream("<wrong-release/>"u8.ToArray());
         var error = Assert.Throws<InvalidDataException>(() =>
-            PeppolBillingRules.FromSchematron(cen ? changed : null, cen ? null : changed));
+            PeppolBillingRules.FromSchematron(cen ? changed : null, cen ? null : changed, release));
         Assert.Contains(file, error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(PeppolBillingRelease.V3022, PeppolFile)]
+    [InlineData(PeppolBillingRelease.V310, CenFile)]
+    public void Releases_cannot_be_mixed(PeppolBillingRelease release, string unexpectedFile)
+    {
+        var oldCen = Path.Combine(RulesDirectory, "peppol-3.0.22", CenFile);
+        var newPeppol = Path.Combine(RulesDirectory, "peppol-3.1.0", PeppolFile);
+        Assert.SkipUnless(File.Exists(oldCen) && File.Exists(newPeppol), "Run just fetch-peppol-rules for 3.0.22 and 3.1.0.");
+        using var cen = File.OpenRead(oldCen);
+        using var peppol = File.OpenRead(newPeppol);
+        var error = Assert.Throws<InvalidDataException>(() => PeppolBillingRules.FromSchematron(cen, peppol, release));
+        Assert.Contains(unexpectedFile, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unknown_release_is_rejected()
+    {
+        using var stream = new MemoryStream();
+        Assert.Throws<ArgumentOutOfRangeException>("release", () =>
+            PeppolBillingRules.FromSchematron(stream, null, (PeppolBillingRelease)int.MaxValue));
+    }
+
+    [Fact]
+    public void The_original_directory_overload_still_selects_3_0_22()
+    {
+        var directory = Path.Combine(RulesDirectory, "peppol-3.0.22");
+        Assert.SkipUnless(File.Exists(Path.Combine(directory, CenFile)) && File.Exists(Path.Combine(directory, PeppolFile)),
+            "Run just fetch-peppol-rules.");
+        var xml = UblTestData("01-valid.xml");
+        var original = Validator(PeppolBillingRules.FromDirectory(directory)).Validate(xml);
+        var selected = Validator(PeppolBillingRules.FromDirectory(directory, PeppolBillingRelease.V3022)).Validate(xml);
+
+        Assert.Equal(original, selected);
+        Assert.Equal(
+            [
+                new RuleSetResult("CEN EN 16931 UBL", "1.3.16", RuleSetState.Completed),
+                new RuleSetResult("Peppol BIS Billing UBL", "3.0.22", RuleSetState.Completed),
+            ], selected.RuleSets);
     }
 
     [Fact]
@@ -50,21 +92,26 @@ public sealed class PeppolBillingRulesTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Each_supplied_layer_runs_even_when_the_other_is_missing(bool supplyCen)
+    [InlineData(PeppolBillingRelease.V3022, "3.0.22", true, "1.3.16")]
+    [InlineData(PeppolBillingRelease.V3022, "3.0.22", false, "3.0.22")]
+    [InlineData(PeppolBillingRelease.V310, "3.1.0", true, "1.3.17")]
+    [InlineData(PeppolBillingRelease.V310, "3.1.0", false, "3.1.0")]
+    public void Each_supplied_layer_runs_even_when_the_other_is_missing(
+        PeppolBillingRelease release, string version, bool supplyCen, string layerVersion)
     {
-        var path = Path.Combine(RulesDirectory, supplyCen ? CenFile : PeppolFile);
-        Assert.SkipUnless(File.Exists(path), "Run just fetch-peppol-rules.");
+        var path = Path.Combine(RulesDirectory, "peppol-" + version, supplyCen ? CenFile : PeppolFile);
+        Assert.SkipUnless(File.Exists(path), $"Run just fetch-peppol-rules {version}.");
         using var stream = File.OpenRead(path);
-        var rules = PeppolBillingRules.FromSchematron(supplyCen ? stream : null, supplyCen ? null : stream);
+        var rules = PeppolBillingRules.FromSchematron(supplyCen ? stream : null, supplyCen ? null : stream, release);
         // This XRechnung passes CEN but fails the Peppol specification identifier rule.
         var report = Validator(rules).Validate(UblTestData("01-valid.xml"));
 
         var supplied = report.RuleSets[supplyCen ? 0 : 1];
         Assert.Equal(RuleSetState.Completed, supplied.State);
-        Assert.Equal(supplyCen ? "1.3.16" : "3.0.22", supplied.Version);
-        Assert.Equal(RuleSetState.NotSupplied, report.RuleSets[supplyCen ? 1 : 0].State);
+        Assert.Equal(layerVersion, supplied.Version);
+        var missing = report.RuleSets[supplyCen ? 1 : 0];
+        Assert.Equal(RuleSetState.NotSupplied, missing.State);
+        Assert.Null(missing.Version);
         if (supplyCen)
         {
             Assert.Equal(ValidationStatus.NotCheckable, report.Status);

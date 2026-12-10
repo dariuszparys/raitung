@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -28,12 +29,32 @@ internal static class Functions
     private static readonly IFunction TokenizeFunction = new BuiltinFunction("fn:tokenize", (call, _, context, a) =>
         Strings(RegexTranslator.Tokenize(Regex(call, context, a, 1, 2, "tokenize"), Str(a[0], "tokenize"))));
 
+    // Peppol 3.1 pads a Luxembourg VAT checksum with a literal decimal digit picture.
+    private static readonly IFunction FormatInteger = new BuiltinFunction("fn:format-integer", (_, _, _, a) =>
+    {
+        if (a[0].IsEmpty)
+        {
+            return Result(string.Empty);
+        }
+
+        var integer = RequiredInteger(a[0], "format-integer");
+        var width = Str(a[1], "format-integer").Length;
+        var digits = BigInteger.Abs(integer).ToString(CultureInfo.InvariantCulture).PadLeft(width, '0');
+        return Result(integer.Sign < 0 ? "-" + digits : digits);
+    });
+
     /// <summary>The standard library. Shared and read-only; schemas add their functions to a copy.</summary>
     public static FunctionLibrary Standard { get; } = CreateStandard();
 
     /// <summary>Creates the call; a regular expression given as literal is compiled now, so a bad one is a load error.</summary>
     public static FunctionCallExpr Bind(IFunction function, List<Expr> arguments, int position, string? baseUri)
     {
+        if (ReferenceEquals(function, FormatInteger)
+            && (arguments[1] is not LiteralExpr { Value: StringValue picture } || picture.Value.Length == 0 || !picture.Value.All(char.IsAsciiDigit)))
+        {
+            throw new XPathStaticException(ErrorCodes.Unsupported, "format-integer() supports literal pictures consisting of ASCII decimal digits.", arguments[1].Position);
+        }
+
         var flagsIndex = ReferenceEquals(function, Matches) || ReferenceEquals(function, TokenizeFunction) ? 2
             : ReferenceEquals(function, ReplaceFunction) ? 3
             : -1;
@@ -452,6 +473,7 @@ internal static class Functions
         Fn("one-or-more", 1, 1, (_, _, _, a) => a[0].Count >= 1 ? a[0] : throw new XPathException(ErrorCodes.FORG0004, "one-or-more() got the empty sequence."));
 
         // Numbers
+        library.Add(StaticContext.FunctionNamespace, "format-integer", 2, 2, FormatInteger);
         Fn("sum", 1, 2, (_, _, _, a) => Sum(a[0], "sum") is { } total ? Sequence.Of(total) : a.Length > 1 ? a[1] : Result(BigInteger.Zero));
         Fn("avg", 1, 1, (_, _, _, a) => Sum(a[0], "avg") is { } total
             ? Sequence.Of(Operators.Arithmetic(ArithmeticOperator.Divide, total, IntegerValue.Of(a[0].Count)))
