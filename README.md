@@ -23,9 +23,12 @@ and checks.
 
 ## Status
 
-Raitung 1.4.0 adds offline validation of UBL invoices and credit notes against Peppol BIS Billing
-3.1.0 on .NET 10. Select `PeppolBillingRelease.V310` to use the new rules. Existing Peppol
-loader calls continue to select 3.0.22.
+Raitung 1.5.0 adds opt-in PDF carrier repairs, including embedding a caller-supplied TrueType font.
+Callers can also set a per-document parser limit and use XMP to select the invoice when a PDF
+contains several recognized attachments.
+
+For offline validation of UBL invoices and credit notes against Peppol BIS Billing 3.1.0 on .NET 10,
+select `PeppolBillingRelease.V310`. Existing Peppol loader calls continue to select 3.0.22.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
@@ -311,7 +314,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.4.0
+#:package Raitung.Pdf@1.5.0
 
 using Raitung.Pdf;
 
