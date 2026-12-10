@@ -71,6 +71,54 @@ public sealed class HybridPdfTests
     }
 
     [Fact]
+    public void Raised_parser_limit_applies_only_to_the_requested_carrier()
+    {
+        var carrier = CarrierFactory.ManyGrayOperators();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var options = s_options with { MaximumParsedValues = 2_000_000 };
+
+        var refusal = Assert.Single(HybridPdf.Check(carrier));
+        Assert.Equal(PdfProblemKind.Unreadable, refusal.Kind);
+        Assert.Contains("total parsed value and operator limit", refusal.Message, StringComparison.Ordinal);
+
+        Assert.Empty(HybridPdf.Check(carrier, options));
+        var hybrid = HybridPdf.Create(carrier, xml, options);
+        Assert.True(hybrid.AsSpan(0, carrier.Length).SequenceEqual(carrier));
+        Assert.Equal(xml, HybridPdf.Extract(hybrid)!.Xml.ToArray());
+        Assert.Equal(hybrid, HybridPdf.Create(carrier, xml, options));
+
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Create(carrier, xml));
+        Assert.Equal(refusal, Assert.Single(error.Problems));
+    }
+
+    [Fact]
+    public void Writer_enforces_the_requested_limit_even_without_preflight()
+    {
+        var carrier = CarrierFactory.Simple();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var options = s_options with { MaximumParsedValues = 1 };
+
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateCore(carrier, xml, options, checkCarrier: false));
+
+        var problem = Assert.Single(error.Problems);
+        Assert.Equal(PdfProblemKind.Unreadable, problem.Kind);
+        Assert.Contains("total parsed value and operator limit", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Parser_limit_must_be_positive(int limit)
+    {
+        var carrier = CarrierFactory.Simple();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var options = new HybridPdfOptions { MaximumParsedValues = limit };
+
+        Assert.Throws<ArgumentOutOfRangeException>(nameof(options.MaximumParsedValues), () => HybridPdf.Check(carrier, options));
+        Assert.Throws<ArgumentOutOfRangeException>(nameof(options.MaximumParsedValues), () => HybridPdf.Create(carrier, xml, options));
+    }
+
+    [Fact]
     public void Timestamp_and_invoice_change_the_output_and_its_file_identifier()
     {
         var carrier = CarrierFactory.Simple();
