@@ -33,6 +33,8 @@ The 1.3.0 PDF packages use [Blattkern 0.4.0](https://github.com/dariuszparys/bla
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
+See the [roadmap](https://github.com/dariuszparys/raitung/blob/main/ROADMAP.md) for planned library work.
+
 The core package includes:
 
 - the EN 16931 semantic model as immutable records (parties, payment instructions, allowances and
