@@ -9,10 +9,8 @@ produces a warning under 3.0.22 and a fatal finding under 3.1.0. Verify release 
 packaged Native AOT application. [Issue #32](https://github.com/dariuszparys/raitung/issues/32) ·
 [OpenPeppol release notes](https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/release-notes/#_version_3_1_0)
 
-**Standards compatibility table.** Publish a table alongside the Peppol update showing which
-Factur-X, XRechnung and Peppol rule versions each Raitung release supports. Identify the bundled
-and caller-supplied files, their upstream sources, checksums and licence notices. Use the existing
-reference tests to show which invoice verdicts change when upgrading. [Issue #41](https://github.com/dariuszparys/raitung/issues/41)
+Update the [standards compatibility table](docs/standards-compatibility.md) when the first stable
+Raitung release with Peppol 3.1.0 is published. [Issue #41](https://github.com/dariuszparys/raitung/issues/41)
 
 ## Following priorities
 

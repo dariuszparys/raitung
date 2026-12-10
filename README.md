@@ -322,6 +322,9 @@ the XRechnung 3.0.2 binding for those groups is specific to UBL Invoice.
 
 ### Validation
 
+See the [standards compatibility table](https://github.com/dariuszparys/raitung/blob/main/docs/standards-compatibility.md)
+for the scenarios and rule versions in each stable release, where to obtain the rules, and how an upgrade can change an invoice verdict.
+
 ```csharp
 using Raitung.Validation;
 
