@@ -45,6 +45,8 @@ public sealed class ConformanceExportTests
             Write($"{carrier.Name}.pdf", HybridPdf.Create(carrier.Create(), invoice, options), "valid");
         }
 
+        Write("large-parser-budget.pdf", HybridPdf.Create(CarrierFactory.ManyGrayOperators(), TestInvoices.Simple(),
+            options with { MaximumParsedValues = 2_000_000 }), "valid");
         Write("factur-x-minimum.pdf", HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Minimum(), options), "valid");
 
         // XRechnung in CII (attachment xrechnung.xml, conformance level XRECHNUNG): Mustang applies the XRechnung rules.

@@ -31,7 +31,7 @@ hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
 renderer. `Raitung.Schematron` can also be used independently.
 
-The PDF packages use [Blattkern 0.4.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.4.0).
+The PDF packages use [Blattkern 0.5.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.5.0).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -194,7 +194,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.4.0/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.5.0/docs/PAGE-WRITING.md)
 
 To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
@@ -220,6 +220,17 @@ BASIC WL) and the timestamp. A carrier the pre-flight check rejects raises a `Hy
 whose `Problems` say why; `HybridPdf.Check` returns them without creating anything. The check is
 not a PDF/A validator: run veraPDF on your own carriers once, as the conformance gate below does
 for the test carriers.
+
+Pre-flight and writing each allow 250,000 parsed PDF values and operators by default. For a known
+carrier with a long page content stream, pass a higher limit for that call. The byte and nesting
+limits still apply.
+
+```csharp
+var options = new HybridPdfOptions { MaximumParsedValues = 2_000_000 };
+byte[] hybrid = HybridPdf.Create(carrier, invoice, options);
+```
+
+Pass the same options to `HybridPdf.Check(carrier, options)` to run pre-flight on its own.
 
 #### Embed an existing invoice XML file
 

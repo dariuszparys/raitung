@@ -7,12 +7,12 @@ internal static class PreflightAdapter
 {
     private static readonly FacturXMetadata s_probe = new("INVOICE", "factur-x.xml", "1.0", "EN 16931");
 
-    internal static List<PdfProblem> Check(byte[] bytes)
+    internal static List<PdfProblem> Check(byte[] bytes, PdfOpenOptions? options)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         try
         {
-            using var document = PdfDocument.OpenReadOnlyWithEmptyPassword(bytes);
+            using var document = PdfDocument.OpenReadOnlyWithEmptyPassword(bytes, options: options);
             return Check(document);
         }
         catch (PdfException exception)

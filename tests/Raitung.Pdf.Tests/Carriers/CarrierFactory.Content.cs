@@ -6,6 +6,10 @@ namespace Raitung.Pdf.Tests.Carriers;
 /// <summary>Carriers whose content is changed by a patch: colours, images, annotations, actions, metadata.</summary>
 internal static partial class CarrierFactory
 {
+    /// <summary>A one-page PDF with 130,000 grayscale operators, exceeding the default parser limit.</summary>
+    public static byte[] ManyGrayOperators() => CarrierPatch.Apply(Simple(), patch =>
+        patch.AppendToFirstPage(string.Concat(Enumerable.Repeat("0 g\n", 130_000))));
+
     /// <summary>A rectangle filled in DeviceCMYK, which an sRGB output intent does not cover.</summary>
     public static byte[] CmykContent() => CarrierPatch.Apply(Simple(), patch =>
         patch.AppendToFirstPage("0.1 0.6 0.9 0 k 60 60 120 40 re f\n"));
