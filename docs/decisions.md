@@ -732,6 +732,8 @@ questions of its implementation plan (issue #13).
 
 ### PDF backend: Blattkern
 
+- **Use one per-document parser limit for pre-flight and writing.** This lets callers process a known large carrier while other calls retain Blattkern's default.
+
 - **`Raitung.Pdf` reads and writes PDFs with Blattkern `0.2.0-alpha.2`, not PdfPig.** Blattkern is the author's own
   Apache-2.0, dependency-free, Native AOT-compatible PDF library, built for what Raitung needs: embedded files,
   associated files, catalog XMP, incremental updates, a PDF/A-3 carrier inspection and positioned glyphs. PdfPig was

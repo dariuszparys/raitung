@@ -1,3 +1,4 @@
+using Blattkern;
 using Raitung.CodeLists;
 
 namespace Raitung.Pdf;
@@ -5,6 +6,17 @@ namespace Raitung.Pdf;
 /// <summary>Options for creating a hybrid invoice with <see cref="HybridPdf"/>.</summary>
 public sealed record HybridPdfOptions
 {
+    /// <summary>
+    /// Maximum number of PDF values and operators parsed per operation during pre-flight and writing.
+    /// Supply a positive value for a known carrier, or leave it <see langword="null"/> to use Blattkern's
+    /// default of 250,000. Byte and nesting limits still apply.
+    /// </summary>
+    public int? MaximumParsedValues { get; init; }
+
+    internal PdfOpenOptions? GetParserOptions() => MaximumParsedValues is int limit
+        ? new PdfOpenOptions { MaximumParsedValues = limit }
+        : null;
+
     /// <summary>
     /// The profile of the invoice. <see langword="null"/> (the default) takes it from the specification identifier (BT-24)
     /// of the invoice XML.

@@ -90,10 +90,16 @@ public static class HybridPdf
     /// (see <see cref="PdfProblemKind"/>). It is not a PDF/A validator: font programs, ICC profiles and images are not
     /// inspected, so run a validator such as veraPDF on the result where it matters.
     /// </remarks>
-    public static ValueList<PdfProblem> Check(byte[] carrier)
+    public static ValueList<PdfProblem> Check(byte[] carrier) => Check(carrier, null);
+
+    /// <summary>Checks a carrier using the same parser limit as <see cref="Create(byte[], byte[], HybridPdfOptions?)"/>.</summary>
+    /// <param name="carrier">The PDF.</param>
+    /// <param name="options">Only <see cref="HybridPdfOptions.MaximumParsedValues"/> applies to pre-flight.</param>
+    /// <returns>The problems found by <see cref="Check(byte[])"/>.</returns>
+    public static ValueList<PdfProblem> Check(byte[] carrier, HybridPdfOptions? options)
     {
         ArgumentNullException.ThrowIfNull(carrier);
-        return [.. PreflightAdapter.Check(carrier)];
+        return [.. PreflightAdapter.Check(carrier, options?.GetParserOptions())];
     }
 
     /// <summary>Finds the invoice XML of a hybrid PDF.</summary>
@@ -221,9 +227,10 @@ public static class HybridPdf
             options.Timestamp ?? DateTimeOffset.UtcNow,
             new FacturXMetadata(profile.FacturXDocumentType, fileName, profile.FacturXVersion, profile.FacturXConformanceLevel));
 
+        var parserOptions = options.GetParserOptions();
         if (checkCarrier)
         {
-            var problems = Check(carrier);
+            var problems = PreflightAdapter.Check(carrier, parserOptions);
             if (problems.Count != 0)
             {
                 throw new HybridPdfException(problems);
@@ -232,7 +239,7 @@ public static class HybridPdf
 
         try
         {
-            return WriterAdapter.Write(carrier, invoiceXml, settings);
+            return WriterAdapter.Write(carrier, invoiceXml, settings, parserOptions);
         }
         catch (Blattkern.PdfException exception)
         {
