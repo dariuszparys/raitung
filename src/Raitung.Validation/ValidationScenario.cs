@@ -299,7 +299,7 @@ public static class ValidationScenarios
     ];
 
     /// <summary>
-    /// OpenPeppol BIS Billing 3.0.22 for UBL 2.1 Invoice and CreditNote. The root selects the scenario so that
+    /// OpenPeppol BIS Billing for UBL 2.1 Invoice and CreditNote. The root selects the scenario so that
     /// the rules can diagnose missing or incorrect identifiers. Supply the rules through <see cref="InvoiceValidatorOptions.PeppolBillingRules"/>.
     /// </summary>
     public static ValueList<ValidationScenario> PeppolBilling { get; } =

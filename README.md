@@ -24,7 +24,8 @@ and checks.
 ## Status
 
 Raitung targets .NET 10. Version 1.2.0 introduced opt-in Peppol BIS Billing 3.0.22 validation
-for UBL invoices and credit notes. The 1.3.0 source adds an optional A4 invoice renderer.
+for UBL invoices and credit notes. Version 1.3.0 added an optional A4 invoice renderer.
+The development version also supports explicit selection of Peppol BIS Billing 3.1.0.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
@@ -94,7 +95,7 @@ is an error when the rules are loaded, never a silent pass.
   KoSIT configuration for XRechnung 3.0.2 (CEN EN 16931 1.3.16 plus XRechnung 2.6.0 rules, with the
   KoSIT severity overrides);
 - an opt-in Peppol BIS Billing check for UBL 2.1 Invoice and CreditNote using OpenPeppol's paired
-  EN 16931 and Peppol billing rules from release 3.0.22;
+  EN 16931 and Peppol billing rules from release 3.0.22 or 3.1.0;
 - a report with a status (valid, invalid, or not checkable with the reason), format findings apart
   from business-rule findings, and per finding the rule ID, severity (from the rule's flag, as the
   KoSIT validator derives it), outcome, location, line and message.
@@ -366,10 +367,9 @@ When an incoming UBL Invoice or CreditNote is intended for Peppol BIS Billing, c
 the specification identifier (BT-24) and business process identifier (BT-23) against the rules.
 The scope is the invoice XML. Peppol transport and envelope validation are separate from this check.
 
-From the repository root, run `just fetch-peppol-rules`. It downloads the two rules from the
-[OpenPeppol 3.0.22 release](https://github.com/OpenPEPPOL/peppol-bis-invoice-3/releases/tag/3.0.22)
-and verifies their hashes. For a deployed application, supply `CEN-EN16931-UBL.sch` and
-`PEPPOL-EN16931-UBL.sch` from that release in the same directory.
+From the repository root, run `just fetch-peppol-rules 3.1.0` to download and verify
+`CEN-EN16931-UBL.sch` and `PEPPOL-EN16931-UBL.sch`. Deploy the files together and select
+their release when loading them. Validation then runs offline.
 
 ```csharp
 using Raitung.Validation;
@@ -377,7 +377,7 @@ using Raitung.Validation;
 var validator = new InvoiceValidator(new InvoiceValidatorOptions
 {
     Scenarios = ValidationScenarios.PeppolBilling,
-    PeppolBillingRules = PeppolBillingRules.FromDirectory(".tools/rules/peppol-3.0.22"),
+    PeppolBillingRules = PeppolBillingRules.FromDirectory(".tools/rules/peppol-3.1.0", PeppolBillingRelease.V310),
 });
 using var invoice = File.OpenRead("invoice.xml");
 var report = validator.Validate(invoice);
@@ -386,7 +386,7 @@ if (report.Status == ValidationStatus.NotCheckable)
 {
     Console.WriteLine(report.NotCheckableReason);
 }
-foreach (var finding in report.Errors)
+foreach (var finding in report.Findings)
 {
     Console.WriteLine($"{finding.Source} {finding.RuleId} {finding.Location}: {finding.Message}");
 }
@@ -395,6 +395,10 @@ foreach (var rules in report.RuleSets)
     Console.WriteLine($"{rules.Name} {rules.Version} {rules.State}");
 }
 ```
+
+To reproduce a 3.0.22 verdict, run `just fetch-peppol-rules 3.0.22` and pass
+`".tools/rules/peppol-3.0.22"` with `PeppolBillingRelease.V3022`. The loader overloads without
+a release argument continue to select 3.0.22. The CEN layer is 1.3.16 for 3.0.22 and 1.3.17 for 3.1.0.
 
 The loader checks the SHA-256 of each file and throws `InvalidDataException` if it differs from
 the pinned release. The report lists each rule set's version and state. A format error stops
@@ -509,8 +513,8 @@ the rules for the UBL validations.
 
 ```bash
 just fetch-cen-rules
-just fetch-peppol-rules
-just publish-sample
+just fetch-peppol-rules 3.1.0
+just publish-sample 3.1.0
 ```
 
 To check the generated sample invoices with the Mustang validator in Docker:
@@ -546,11 +550,11 @@ just test
 The comparison with KoSIT's `scenarios.xml` needs `just fetch-oracles`. For the CEN and Peppol
 upstream examples, generate expectations locally in `.tools/oracle/expected/` with the oracles
 in Docker. Run `just oracle-refresh` to refresh all corpora, or pass their names to refresh a subset.
-For example, the following commands refresh both Peppol corpora.
+For example, the following commands refresh the authored and upstream Peppol corpora for both releases.
 
 ```bash
 just fetch-oracles
-just oracle-refresh peppol-billing peppol-examples
+just oracle-refresh peppol-billing peppol-billing-3.1.0 peppol-examples peppol-examples-3.1.0
 ```
 
 The library's own output is one of the corpora: the sample invoices written as CII and as UBL,

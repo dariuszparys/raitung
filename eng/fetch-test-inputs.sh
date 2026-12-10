@@ -3,8 +3,8 @@
 # git-ignored .tools/ of the repository:
 #   .tools/rules/cen-1.3.16/{cii,ubl}/   CEN EN 16931 validation artefacts 1.3.16 (EUPL-1.2), via eng/fetch-cen-rules.sh
 #   .tools/oracle/xr-testsuite/          XRechnung test suite 2026-08-31 (Apache-2.0)
-#   .tools/rules/peppol-3.0.22/          pinned CEN and OpenPeppol UBL rules
-#   .tools/oracle/peppol-3.0.22/         upstream UBL examples and scoped unit tests (examples/, unit-UBL-*/)
+#   .tools/rules/peppol-<release>/       pinned CEN and OpenPeppol UBL rules for 3.0.22 and 3.1.0
+#   .tools/oracle/peppol-<release>/      upstream UBL examples and scoped unit tests (examples/, unit-UBL-*/)
 #   .tools/corpora/peppol-examples/      complete UBL documents from the Peppol examples directory
 #   .tools/corpora/<corpus>/             cii-/ubl-xr-testsuite, cii-/ubl-xr-mutants, cii-/ubl-cen-examples
 #                                        (built by eng/oracle/corpora.py fetched)
@@ -25,8 +25,6 @@ testsuite_sha256=1e81ef7563e0fa04c0e0b0631318a7e0843a3c0beb57d83ef95ac0c4a095e3d
 hybrid_samples_commit=02d4b5684738cb2d9faac2cec6599dc0e86c16d5
 hybrid_samples_url="https://github.com/ZUGFeRD/corpus/archive/$hybrid_samples_commit.zip"
 hybrid_samples_manifest="$root/eng/hybrid-samples.sha256"
-peppol_commit=38d693d71d28d813781323a6ca97324edcc4d239
-peppol_fixtures_sha256=35336172c2be716078c9de1378f431ad9beb2c446d77ca726345446a4bd11047
 
 sha256_of() {
   if command -v sha256sum > /dev/null 2>&1; then
@@ -112,8 +110,12 @@ fetch_hybrid_samples() {
 }
 
 sh "$root/eng/fetch-cen-rules.sh" "$tools/rules/cen-1.3.16"
-sh "$root/eng/fetch-peppol-rules.sh"
-python3 -I "$root/eng/peppol_fixtures.py" "$peppol_commit" "$peppol_fixtures_sha256" "$tools/oracle/peppol-3.0.22"
+fetch_peppol() {
+  sh "$root/eng/fetch-peppol-rules.sh" --release "$1"
+  python3 -I "$root/eng/peppol_fixtures.py" "$2" "$3" "$tools/oracle/peppol-$1"
+}
+fetch_peppol 3.0.22 38d693d71d28d813781323a6ca97324edcc4d239 35336172c2be716078c9de1378f431ad9beb2c446d77ca726345446a4bd11047
+fetch_peppol 3.1.0 35f81dfd97a01043af84e4c546686fd6ff824877 7bf439a651d2dced3c6a6b2af35dae001c71572af73c8b7f4f668657bb64bcb5
 fetch_zip "XRechnung test suite 2026-08-31" "$testsuite_url" "$testsuite_sha256" "$tools/oracle/xr-testsuite"
 
 echo "Building the fetched corpora in $tools/corpora"

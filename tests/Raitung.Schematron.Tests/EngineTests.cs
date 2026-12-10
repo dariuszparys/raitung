@@ -74,6 +74,24 @@ public sealed class EngineTests
     }
 
     [Fact]
+    public void Format_integer_pads_the_magnitude_and_preserves_input_cardinality_and_type_checks()
+    {
+        var result = Run(Schema("""
+            <pattern><rule context="inv:Invoice">
+              <assert id="padded" test="format-integer(inv:Line[2]/@no, '00') = '02'"/>
+              <assert id="negative" test="format-integer(-4, '001') = '-004'"/>
+              <assert id="large" test="format-integer(123456789012345678901234567890, '00') = '123456789012345678901234567890'"/>
+              <assert id="empty" test="format-integer((), '00') = ''"/>
+              <assert id="type" test="format-integer('4', '00') = '04'"/>
+              <assert id="many" test="format-integer(inv:Line/@no, '00') = '04'"/>
+            </rule></pattern>
+            """));
+
+        Assert.Equal(["Error:type", "Error:many"], Ids(result));
+        Assert.All(result.Findings, finding => Assert.Equal("XPTY0004", finding.ErrorCode));
+    }
+
+    [Fact]
     public void Peppol_match_errors_skip_only_the_candidate_and_assertion_errors_still_fire()
     {
         var schema = Schema("""
@@ -326,6 +344,8 @@ public sealed class EngineTests
 
     [Theory]
     [InlineData("""<rule context="inv:Line"><assert test="unknown-function(1)"/></rule>""", "XPST0017")]
+    [InlineData("""<rule context="inv:Line"><assert test="format-integer(1, 'I')"/></rule>""", "RWSC0001")]
+    [InlineData("""<rule context="inv:Line"><assert test="format-integer(1, @no)"/></rule>""", "RWSC0001")]
     [InlineData("""<rule context="inv:Line"><assert test="1 +"/></rule>""", "XPST0003")]
     [InlineData("""<rule context="inv:Line"><assert test="$undeclared"/></rule>""", "XPST0008")]
     [InlineData("""<rule context="inv:Line"><assert test=". instance of element()"/></rule>""", "RWSC0001")]

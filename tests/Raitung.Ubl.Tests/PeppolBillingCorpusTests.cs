@@ -15,7 +15,6 @@ public sealed partial class PeppolBillingCorpusTests
     private const string Cen = "CEN EN 16931 UBL";
     private const string Peppol = "Peppol BIS Billing UBL";
     private const string Specification = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
-    private static readonly string RulesDirectory = Path.Combine(TestInputs.RepositoryRoot, ".tools", "rules", "peppol-3.0.22");
 
     [Theory]
     [InlineData(false, "01-invoice.xml", "PB-2026-0001", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")]
@@ -35,51 +34,55 @@ public sealed partial class PeppolBillingCorpusTests
         Assert.Equal(File.ReadAllBytes(Path.Combine(TestInputs.CorpusDirectory(Authored)!, file)), UblWriter.ToBytes(invoice));
     }
 
-    [Fact]
-    public void The_authored_invoices_match_each_Saxon_layer()
+    [Theory]
+    [InlineData(PeppolBillingRelease.V3022, Authored, "3.0.22", "1.3.16")]
+    [InlineData(PeppolBillingRelease.V310, "peppol-billing-3.1.0", "3.1.0", "1.3.17")]
+    public void The_authored_invoices_match_each_Saxon_layer(PeppolBillingRelease release, string expectation, string version, string cenVersion)
     {
         var directory = TestInputs.CorpusDirectory(Authored);
-        var reference = TestInputs.ExpectationFile(Authored);
+        var reference = TestInputs.ExpectationFile(expectation);
         Assert.NotNull(directory);
         Assert.NotNull(reference);
-        AssertReference(ValidateDocuments(directory), reference);
+        AssertReference(ValidateDocuments(directory, release, version), reference, version, cenVersion);
     }
 
-    [Fact]
-    public void All_ten_upstream_examples_pass_both_layers_without_findings()
+    [Theory]
+    [InlineData(PeppolBillingRelease.V3022, "peppol-examples", "3.0.22", "1.3.16")]
+    [InlineData(PeppolBillingRelease.V310, "peppol-examples-3.1.0", "3.1.0", "1.3.17")]
+    public void All_ten_upstream_examples_pass_both_layers_without_findings(PeppolBillingRelease release, string corpus, string version, string cenVersion)
     {
-        const string corpus = "peppol-examples";
         var directory = TestInputs.CorpusDirectory(corpus);
         Assert.SkipWhen(directory is null, "Run just fetch-test-inputs.");
-        var documents = ValidateDocuments(directory);
+        var documents = ValidateDocuments(directory, release, version);
         Assert.Equal(10, documents.Length);
         Assert.All(documents, document =>
         {
             Assert.True(document.Report.IsValid, $"{document.Path}: {document.Report}");
             Assert.Empty(document.Report.Findings);
             Assert.Equal(
-                [new RuleSetResult(Cen, "1.3.16", RuleSetState.Completed), new RuleSetResult(Peppol, "3.0.22", RuleSetState.Completed)],
+                [new RuleSetResult(Cen, cenVersion, RuleSetState.Completed), new RuleSetResult(Peppol, version, RuleSetState.Completed)],
                 document.Report.RuleSets);
         });
         if (TestInputs.ExpectationFile(corpus) is { } reference)
         {
-            AssertReference(documents, reference);
+            AssertReference(documents, reference, version, cenVersion);
         }
     }
 
-    private static (string Path, InvoiceValidationReport Report)[] ValidateDocuments(string directory)
+    private static (string Path, InvoiceValidationReport Report)[] ValidateDocuments(string directory, PeppolBillingRelease release, string version)
     {
-        Assert.SkipUnless(Directory.Exists(RulesDirectory), "Run just fetch-peppol-rules.");
+        var rulesDirectory = Path.Combine(TestInputs.RepositoryRoot, ".tools", "rules", $"peppol-{version}");
+        Assert.SkipUnless(Directory.Exists(rulesDirectory), $"Run just fetch-peppol-rules {version}.");
         var validator = new InvoiceValidator(new InvoiceValidatorOptions
         {
             Scenarios = ValidationScenarios.PeppolBilling,
-            PeppolBillingRules = PeppolBillingRules.FromDirectory(RulesDirectory),
+            PeppolBillingRules = PeppolBillingRules.FromDirectory(rulesDirectory, release),
         });
         return Directory.GetFiles(directory, "*.xml").Order(StringComparer.Ordinal)
             .Select(path => (path, validator.Validate(File.ReadAllBytes(path)))).ToArray();
     }
 
-    private static void AssertReference((string Path, InvoiceValidationReport Report)[] documents, string reference)
+    private static void AssertReference((string Path, InvoiceValidationReport Report)[] documents, string reference, string version, string cenVersion)
     {
         var files = documents.Select(document => document.Path).ToArray();
         var lines = File.ReadAllLines(reference);
@@ -97,8 +100,8 @@ public sealed partial class PeppolBillingCorpusTests
             Assert.Equal(["cen-ubl", "peppol-ubl"], expected.Select(group => group.Key).Order(StringComparer.Ordinal));
             Assert.Equal([Cen, Peppol], report.RuleSets.Select(layer => layer.Name));
             Assert.All(report.BusinessRuleFindings, finding => Assert.True(finding.Source is Cen or Peppol, finding.ToString()));
-            AssertLayer(name, expected["cen-ubl"], report.RuleSets[0], "1.3.16", report);
-            AssertLayer(name, expected["peppol-ubl"], report.RuleSets[1], "3.0.22", report);
+            AssertLayer(name, expected["cen-ubl"], report.RuleSets[0], cenVersion, report);
+            AssertLayer(name, expected["peppol-ubl"], report.RuleSets[1], version, report);
             var aborted = rows[name].Any(row => row[2] == "abort");
             var hasErrors = rows[name].Any(row => row[2] == "hit" && Severity(row[4]) == IssueSeverity.Error);
             var status = aborted ? ValidationStatus.NotCheckable : hasErrors ? ValidationStatus.Invalid : ValidationStatus.Valid;

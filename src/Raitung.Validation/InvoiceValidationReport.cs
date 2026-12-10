@@ -74,7 +74,7 @@ public enum RuleSetState
 
 /// <summary>A rule set of the scenario and how far it got.</summary>
 /// <param name="Name">The name, for example <c>XRechnung CII</c>.</param>
-/// <param name="Version">The version of the rules, or <see langword="null"/> when it is not known (CEN rules other than the tested release).</param>
+/// <param name="Version">The version of this layer, or <see langword="null"/> when its rules are absent or their version is unknown.</param>
 /// <param name="State">How far the rule set got.</param>
 public sealed record RuleSetResult(string Name, string? Version, RuleSetState State)
 {

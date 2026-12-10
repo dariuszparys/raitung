@@ -392,8 +392,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 - **Callers select `ValidationScenarios.PeppolBilling` for UBL Invoice and CreditNote.** Selecting by document
   root lets the published rules report an absent or incorrect specification or business process identifier.
-- **The caller supplies the two UBL Schematron files from OpenPeppol release 3.0.22.** Pinning and reporting
-  the pair prevents changes in another validation scenario's rules from changing the Peppol verdict.
+- **The caller selects the OpenPeppol release and supplies its two UBL Schematron files.** Pinning both hashes to
+  the selection prevents mixed releases. The original loader overloads select 3.0.22 to reproduce existing verdicts.
+- **The engine accepts literal ASCII decimal digit pictures for two-argument `format-integer`.** BIS Billing 3.1.0
+  uses `'00'` for the Luxembourg VAT checksum. Other pictures fail when the schema is loaded.
 - **Peppol's Saxon-compatible mode records a notice when a match predicate raises a recoverable XPath error.**
   Saxon skips that candidate and continues. An error in an assertion still makes the document not checkable.
 - **Peppol validation checks the billing document.** Envelope rules require additional input from the transport

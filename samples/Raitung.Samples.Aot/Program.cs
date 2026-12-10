@@ -11,7 +11,7 @@ using Raitung.XRechnung;
 // Writes the invoice as CII XML and, when a PDF path is given, as a PDF/A-3b hybrid invoice: embedded into the carrier
 // PDF if one is given, otherwise into the bundled blank page, extracted again, and its visible text compared with the XML
 // (the result is printed, not part of the exit code). Also writes XRechnung and Peppol Billing invoices in UBL.
-// RAITUNG_CEN_RULES and RAITUNG_PEPPOL_RULES point to their respective rule directories.
+// RAITUNG_CEN_RULES points to CEN 1.3.16. RAITUNG_PEPPOL_RULES points to the selected Peppol release.
 var path = args.Length > 0 ? args[0] : "invoice.xml";
 var pdfPath = args.Length > 1 ? args[1] : null;
 var carrierPath = args.Length > 2 ? args[2] : null;
@@ -180,10 +180,16 @@ static bool ValidatePeppol(Invoice invoice, string path)
     File.WriteAllBytes(ublPath, xml);
 
     var rules = Environment.GetEnvironmentVariable("RAITUNG_PEPPOL_RULES");
+    var release = Environment.GetEnvironmentVariable("RAITUNG_PEPPOL_RELEASE") switch
+    {
+        null or "3.0.22" => PeppolBillingRelease.V3022,
+        "3.1.0" => PeppolBillingRelease.V310,
+        var value => throw new ArgumentException($"Unsupported Peppol BIS Billing release '{value}'."),
+    };
     var validator = new InvoiceValidator(new InvoiceValidatorOptions
     {
         Scenarios = ValidationScenarios.PeppolBilling,
-        PeppolBillingRules = string.IsNullOrEmpty(rules) ? null : PeppolBillingRules.FromDirectory(rules),
+        PeppolBillingRules = string.IsNullOrEmpty(rules) ? null : PeppolBillingRules.FromDirectory(rules, release),
     });
     var result = validator.Validate(xml);
     Console.WriteLine($"wrote {ublPath} ({xml.Length} bytes), Peppol Billing validation: {result}");

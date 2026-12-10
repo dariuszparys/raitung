@@ -45,10 +45,25 @@ KOSIT_SCENARIOS = KOSIT_CONFIG + "/scenarios.xml"
 MUSTANG_JAR = ".tools/oracle/mustang/Mustang-CLI-2.26.0.jar"
 FERD = ".tools/oracle/mustang/res/xslt/ZF_250"
 DRIVER = "eng/oracle/run-rules.xsl"
-PEPPOL_RULES = ".tools/rules/peppol-3.0.22"
+
+
+@dataclass(frozen=True)
+class PeppolLayer:
+    release: str
+    name: str
+    source: str
+    digest: str
+
+
 PEPPOL_LAYERS = {
-    "peppol-cen-ubl": ("cen-ubl", "CEN-EN16931-UBL.sch", "268d4f7a2688676695e6c69cba6fba69a6802604fee12cb544a6b30ff09555a3"),
-    "peppol-ubl": ("peppol-ubl", "PEPPOL-EN16931-UBL.sch", "f637444fab75a6da7e5004f94a6de8e71383ef5658dafe6c68925103b17ea148"),
+    "peppol-cen-ubl": PeppolLayer("3.0.22", "cen-ubl", "CEN-EN16931-UBL.sch",
+                                  "268d4f7a2688676695e6c69cba6fba69a6802604fee12cb544a6b30ff09555a3"),
+    "peppol-ubl": PeppolLayer("3.0.22", "peppol-ubl", "PEPPOL-EN16931-UBL.sch",
+                              "f637444fab75a6da7e5004f94a6de8e71383ef5658dafe6c68925103b17ea148"),
+    "peppol-3.1.0-cen-ubl": PeppolLayer("3.1.0", "cen-ubl", "CEN-EN16931-UBL.sch",
+                                        "a292cf3f33688432e37aa66da1d03aaacb4eaecbdd8ad6040f30e6310d4634d5"),
+    "peppol-3.1.0-ubl": PeppolLayer("3.1.0", "peppol-ubl", "PEPPOL-EN16931-UBL.sch",
+                                    "6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6"),
 }
 ISO_COMPILER = {
     "iso_svrl_for_xslt2.xsl": "a3a497c2e792700575111bce2bc646c435edc5296334c16a29fc7a114c2fa951",
@@ -73,8 +88,8 @@ RULESETS = {
     "xr-ubl": (UBL, KOSIT_CONFIG + "/resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl",
                "XRechnung 3.0.2 Schematron 2.6.0, KoSIT configuration XRechnung 3.0.2 (2026-08-31)"),
 }
-for key, (_, source, _) in PEPPOL_LAYERS.items():
-    RULESETS[key] = (UBL, f".tools/oracle/work/saxon/{key}.xsl", f"OpenPeppol 3.0.22, {source}")
+for key, layer in PEPPOL_LAYERS.items():
+    RULESETS[key] = (UBL, f".tools/oracle/work/saxon/{key}.xsl", f"OpenPeppol {layer.release}, {layer.source}")
 
 ROOTS = {
     "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice": CII,
@@ -92,6 +107,7 @@ class Corpus:
     inputs: str
     expected: str
     committed: bool  # inputs are checked in (Mustang cross-check runs over these)
+    peppol_release: str = ""  # other corpora use the KoSIT configuration
     documents: list = field(default_factory=list)  # [(file name, syntax, path)]
 
 
@@ -109,8 +125,10 @@ CORPORA = [
     Corpus("ubl-xr-mutants", ".tools/corpora/ubl-xr-mutants", COMMITTED_EXPECTED, False),
     Corpus("cii-cen-examples", ".tools/corpora/cii-cen-examples", PRIVATE_EXPECTED, False),
     Corpus("ubl-cen-examples", ".tools/corpora/ubl-cen-examples", PRIVATE_EXPECTED, False),
-    Corpus("peppol-billing", "tests/oracle/corpora/peppol-billing", COMMITTED_EXPECTED, True),
-    Corpus("peppol-examples", ".tools/corpora/peppol-examples", PRIVATE_EXPECTED, False),
+    Corpus("peppol-billing", "tests/oracle/corpora/peppol-billing", COMMITTED_EXPECTED, True, "3.0.22"),
+    Corpus("peppol-billing-3.1.0", "tests/oracle/corpora/peppol-billing", COMMITTED_EXPECTED, True, "3.1.0"),
+    Corpus("peppol-examples", ".tools/corpora/peppol-examples", PRIVATE_EXPECTED, False, "3.0.22"),
+    Corpus("peppol-examples-3.1.0", ".tools/corpora/peppol-examples-3.1.0", PRIVATE_EXPECTED, False, "3.1.0"),
 ]
 
 # Error codes that point at the set-up, not at the document: static errors, unreadable resources, fn:transform itself.
@@ -177,7 +195,7 @@ def docker(arguments, log):
 
 # --- Saxon over the rule sets ---
 
-def compile_peppol():
+def compile_peppol(releases):
     """Compile both raw upstream schemas independently of the managed Schematron engine."""
     compiler = WORK / "compiler"
     compiler.mkdir()
@@ -187,10 +205,12 @@ def compile_peppol():
             if hashlib.sha256(contents).hexdigest() != digest:
                 raise InfrastructureError(f"unexpected ISO Schematron compiler bytes: {name}")
             (compiler / name).write_bytes(contents)
-    for key, (_, name, digest) in PEPPOL_LAYERS.items():
-        source = Path(PEPPOL_RULES) / name
-        if not (REPO / source).is_file() or sha256(REPO / source) != digest:
-            raise InfrastructureError(f"{source} is missing or differs from 3.0.22; run just fetch-peppol-rules")
+    for key, layer in PEPPOL_LAYERS.items():
+        if layer.release not in releases:
+            continue
+        source = Path(".tools/rules") / f"peppol-{layer.release}" / layer.source
+        if not (REPO / source).is_file() or sha256(REPO / source) != layer.digest:
+            raise InfrastructureError(f"{source} is missing or differs from {layer.release}; run just fetch-oracles")
         log = WORK / "saxon" / f"{key}.compile.log"
         code = docker(["java", "-cp", str(CONTAINER_REPO / KOSIT_JAR), "net.sf.saxon.Transform",
                        f"-s:{CONTAINER_REPO / source.as_posix()}",
@@ -201,11 +221,13 @@ def compile_peppol():
 
 
 def applies(ruleset, corpus):
-    return (ruleset in PEPPOL_LAYERS) == corpus.name.startswith("peppol-")
+    if ruleset in PEPPOL_LAYERS:
+        return corpus.peppol_release == PEPPOL_LAYERS[ruleset].release
+    return not corpus.peppol_release
 
 
 def layer_name(ruleset):
-    return PEPPOL_LAYERS[ruleset][0] if ruleset in PEPPOL_LAYERS else ruleset
+    return PEPPOL_LAYERS[ruleset].name if ruleset in PEPPOL_LAYERS else ruleset
 
 
 def saxon_task(ruleset, corpora):
@@ -415,9 +437,10 @@ def header(corpus, generated):
     for name, (syntax, stylesheet, origin) in RULESETS.items():
         if syntax in syntaxes and applies(name, corpus):
             lines.append(f"# Rule set {layer_name(name)}: {stylesheet} (sha256 {sha256(REPO / stylesheet)}; {origin})")
-    if corpus.name.startswith("peppol-"):
-        for name, (_, source, digest) in PEPPOL_LAYERS.items():
-            lines.append(f"# Source {layer_name(name)}: {source} (sha256 {digest})")
+    if corpus.peppol_release:
+        for layer in PEPPOL_LAYERS.values():
+            if layer.release == corpus.peppol_release:
+                lines.append(f"# Source {layer.name}: {layer.source} (sha256 {layer.digest})")
         lines.append("# ISO Schematron 20100710-xslt2 from Mustang 2.26.0, allow-foreign=true: "
                      + ", ".join(f"{name} (sha256 {digest})" for name, digest in ISO_COMPILER.items()))
     else:
@@ -425,7 +448,7 @@ def header(corpus, generated):
                      f"{sha256(REPO / KOSIT_SCENARIOS)}) -r {KOSIT_CONFIG}; id = recommendation, flag = scenario, "
                      "location = result of the XSD step")
     kinds = "# Kinds: run (id = number of hits), hit, abort (id = error code)"
-    lines.append(kinds + ("." if corpus.name.startswith("peppol-") else ", kosit."))
+    lines.append(kinds + ("." if corpus.peppol_release else ", kosit."))
     lines.append(f"# Generated: {generated}")
     lines.append("# " + "\t".join(["file", "ruleset", "kind", "id", "flag", "location"]))
     return lines
@@ -486,7 +509,7 @@ def main(argv):
     if missing:
         print(f"refresh: inputs missing for {', '.join(missing)} (run eng/fetch-test-inputs.sh)", file=sys.stderr)
         return 2
-    regular = [c for c in selected if not c.name.startswith("peppol-")]
+    regular = [c for c in selected if not c.peppol_release]
     tools = [KOSIT_JAR, MUSTANG_JAR, DRIVER]
     if regular:
         tools.extend([KOSIT_SCENARIOS] + [rule[1] for key, rule in RULESETS.items() if key not in PEPPOL_LAYERS])
@@ -507,7 +530,7 @@ def main(argv):
             shutil.rmtree(WORK)
         (WORK / "saxon").mkdir(parents=True)
         if len(regular) < len(selected):
-            compile_peppol()
+            compile_peppol({c.peppol_release for c in selected if c.peppol_release})
 
         tasks = {}
         for ruleset in RULESETS:

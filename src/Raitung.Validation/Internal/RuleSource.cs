@@ -18,7 +18,7 @@ internal abstract class RuleSource
     public string? SupplyHint { get; }
 
     private const string CenSupply = $"InvoiceValidatorOptions.CenRules, EUPL-1.2, release {CenRules.TestedVersion}";
-    private const string PeppolSupply = $"InvoiceValidatorOptions.PeppolBillingRules, OpenPeppol release {PeppolBillingRules.TestedVersion}";
+    private const string PeppolSupply = "InvoiceValidatorOptions.PeppolBillingRules, from the same OpenPeppol release";
 
     public static RuleSource CenCii { get; } = new Supplied("CEN EN 16931 CII", CenSupply, o => o.CenRules?.Cii);
 
