@@ -90,7 +90,16 @@ public sealed class ConformanceExportTests
 
             if (carrier.Repair != PdfRepairs.None)
             {
-                var repaired = HybridPdf.CreateWithReport(original, xml, options with { Repairs = carrier.Repair });
+                if (carrier.Repair == PdfRepairs.EmbedTrueTypeFonts)
+                {
+                    File.WriteAllBytes(Path.Combine(folder!, $"carrier-{carrier.Name}.pdf"), original);
+                }
+
+                var repaired = HybridPdf.CreateWithReport(original, xml, options with
+                {
+                    Repairs = carrier.Repair,
+                    FontResolver = carrier.Repair.HasFlag(PdfRepairs.EmbedTrueTypeFonts) ? CarrierFactory.ResolveLato : null,
+                });
                 Assert.Equal(HybridPdf.CheckConsistency(pdf), HybridPdf.CheckConsistency(repaired.Pdf));
                 Write($"repaired-{carrier.Name}.pdf", repaired.Pdf, "valid");
             }

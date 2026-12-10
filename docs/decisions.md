@@ -736,6 +736,7 @@ questions of its implementation plan (issue #13).
 
 ### PDF backend: Blattkern
 
+- **Use the caller's font resolver as the opt-in to TrueType embedding.** This makes the font bytes reproducible across hosts and leaves the licence decision with the caller.
 - **Use one per-document parser limit for pre-flight and writing.** This lets callers process a known large carrier while other calls retain Blattkern's default.
 - **Use Blattkern’s incremental repair report and recheck the effective carrier before embedding.**
   Findings of the same kind can require different fixes, and a shared action can remain live after one use is

@@ -1,6 +1,7 @@
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Raitung.Tests;
 using UglyToad.PdfPig.Tokens;
 
 namespace Raitung.Pdf.Tests.Carriers;
@@ -8,6 +9,40 @@ namespace Raitung.Pdf.Tests.Carriers;
 /// <summary>Carriers whose text cannot be read: a scan, text that is not drawn, and fonts without a Unicode mapping.</summary>
 internal static partial class CarrierFactory
 {
+    public const string LatoName = "Lato-Regular";
+
+    public static byte[]? ResolveLato(string name) =>
+        name == LatoName ? File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lato-Regular.ttf")) : null;
+
+    /// <summary>The invoice number is printed only in the unembedded font.</summary>
+    public static byte[] UnembeddedTrueType() => WithTrueTypeNumber(
+        InvoiceCarrier.Render(TestInvoices.Simple() with { Number = "" }, CarrierStyle.German));
+
+    public static byte[] WithTrueTypeNumber(byte[] carrier, string baseFont = LatoName, int zeroWidth = 580) =>
+        CarrierPatch.Apply(carrier, patch =>
+        {
+            // Lato Regular advances in PDF text units for WinAnsi codes 45 ('-') to 82 ('R').
+            double[] widths = [371.5, 236, 452, zeroWidth, 580, 580, 580, 580, 580, 580, 580, 580, 580,
+                250, 261.5, 580, 580, 580, 447.5, 836.5, 677, 646.5, 668, 760.5, 577.5, 565.5, 730.5,
+                763.5, 280, 422.5, 662.5, 513.5, 928.5, 763.5, 800.5, 600.5, 800.5, 626.5];
+            var font = patch.Builder.AddObject(DictionaryToken.Empty.With("Type", NameToken.Font)
+                .With("Subtype", NameToken.Create("TrueType")).With("BaseFont", NameToken.Create(baseFont))
+                .With("Encoding", NameToken.Create("WinAnsiEncoding")).With("FirstChar", new NumericToken(45))
+                .With("LastChar", new NumericToken(82)).With("Widths", new ArrayToken(widths.Select(w => new NumericToken(w)).ToArray())));
+
+            var resourceName = $"InvoiceFont{font.Data.ObjectNumber}";
+            patch.AppendToFirstPage($"q BT /{resourceName} 16 Tf 50 50 Td (RE-2026-0001) Tj ET Q\n", resources =>
+            {
+                var fonts = resources.Data.GetValueOrDefault("Font") switch
+                {
+                    IndirectReferenceToken r => (DictionaryToken)patch.Get(r.Data)!,
+                    DictionaryToken d => d,
+                    _ => DictionaryToken.Empty,
+                };
+                return resources.With("Font", fonts.With(resourceName, font));
+            });
+        });
+
     /// <summary>One page whose only content is an image, as a scanner produces it.</summary>
     public static byte[] ImageOnly()
     {

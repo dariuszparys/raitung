@@ -53,6 +53,7 @@ internal static partial class CarrierFactory
     public static IReadOnlyList<CarrierCase> Rejected { get; } =
     [
         new("fonts-not-embedded", StandardFonts, [PdfProblemKind.FontNotEmbedded]),
+        new("truetype-font", UnembeddedTrueType, [PdfProblemKind.FontNotEmbedded], PdfRepairs.EmbedTrueTypeFonts),
         new("encrypted", Encrypted, [PdfProblemKind.Encrypted]),
         new("already-hybrid", AlreadyHybrid, [PdfProblemKind.AlreadyHybridInvoice]),
         new("zugferd1-attachment", Zugferd1Attachment, [PdfProblemKind.AlreadyHybridInvoice]),

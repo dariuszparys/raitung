@@ -9,12 +9,12 @@ internal static class PreflightAdapter
 {
     private static readonly FacturXMetadata s_probe = new("INVOICE", "factur-x.xml", "1.0", "EN 16931");
 
-    internal static CarrierPreflight Prepare(byte[] bytes, PdfOpenOptions? options, PdfCarrierRepairs repairs)
+    internal static CarrierPreflight Prepare(byte[] bytes, PdfOpenOptions? options, PdfCarrierRepairOptions? repairs)
     {
         var original = Check(bytes, options);
-        if (repairs == PdfCarrierRepairs.None || original.Any(p => p.Kind is PdfProblemKind.Encrypted
+        if (repairs is null || original.Any(p => p.Kind is PdfProblemKind.Encrypted
             or PdfProblemKind.DigitallySigned or PdfProblemKind.Damaged or PdfProblemKind.Unreadable)
-            || !HasRepairCandidate(original, repairs))
+            || !HasRepairCandidate(original, repairs.Repairs))
         {
             return new(bytes, original, []);
         }
@@ -22,15 +22,21 @@ internal static class PreflightAdapter
         try
         {
             using var document = PdfDocument.Open(bytes, options: options);
-            var result = document.RepairPdfA3Carrier(new PdfCarrierRepairOptions { Repairs = repairs });
+            var result = document.RepairPdfA3Carrier(repairs);
+            var fontProblems = result.Fonts.Where(f => f.Status != PdfFontEmbeddingStatus.Embedded).Select(FontProblem).ToList();
+            original.AddRange(fontProblems);
             if (result.AppliedRepairs.Count > 0)
             {
                 using var revised = PdfDocument.Open(result.Pdf, options: options);
                 var remaining = Check(revised, result.Inspection);
-                if (remaining.Count == 0)
+                if (remaining.Count == 0 && fontProblems.Count == 0)
                 {
+                    var fonts = result.Fonts.ToDictionary(f => (f.ObjectNumber, f.Generation), f => f.BaseFont);
                     return new(result.Pdf, remaining, result.AppliedRepairs.Select(r =>
-                        new PdfAppliedRepair((PdfRepairs)r.Kind, r.ObjectNumber, r.Generation, r.Page)).ToValueList());
+                        new PdfAppliedRepair((PdfRepairs)r.Kind, r.ObjectNumber, r.Generation, r.Page)
+                        {
+                            BaseFont = r.Kind == PdfCarrierRepairs.EmbedTrueTypeFonts ? fonts[(r.ObjectNumber, r.Generation)] : null,
+                        }).ToValueList());
                 }
 
                 // No hybrid will be written. Keep the original diagnostics and any additional findings from the revision.
@@ -53,7 +59,28 @@ internal static class PreflightAdapter
         // Actions also removes additional actions from annotations that pass preflight.
         repairs.HasFlag(PdfCarrierRepairs.Actions)
         || (repairs.HasFlag(PdfCarrierRepairs.ImageInterpolation) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenXObject))
-        || (repairs.HasFlag(PdfCarrierRepairs.AnnotationPrintFlag) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenAnnotation));
+        || (repairs.HasFlag(PdfCarrierRepairs.AnnotationPrintFlag) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenAnnotation))
+        || (repairs.HasFlag(PdfCarrierRepairs.EmbedTrueTypeFonts) && problems.Exists(p => p.Kind == PdfProblemKind.FontNotEmbedded));
+
+    private static PdfProblem FontProblem(PdfFontEmbeddingResult font)
+    {
+        var (kind, reason) = font.Status switch
+        {
+            PdfFontEmbeddingStatus.Unavailable => (PdfProblemKind.FontUnavailable, "no font program was supplied"),
+            PdfFontEmbeddingStatus.EmbeddingForbidden => (PdfProblemKind.FontEmbeddingForbidden, "the font permissions forbid embedding"),
+            PdfFontEmbeddingStatus.UnsupportedFont => (PdfProblemKind.UnsupportedFont, "the font type or program is unsupported"),
+            PdfFontEmbeddingStatus.IncompatibleMapping => (PdfProblemKind.IncompatibleFontMapping, "the name or character mapping is incompatible"),
+            PdfFontEmbeddingStatus.IncompatibleMetrics => (PdfProblemKind.IncompatibleFontMetrics, "the glyph widths are missing or incompatible"),
+            _ => throw new ArgumentOutOfRangeException(nameof(font)),
+        };
+        return new PdfProblem(kind, $"Cannot embed '{font.BaseFont}' (object {font.ObjectNumber} {font.Generation}, page {font.Page}): {reason}.")
+        {
+            BaseFont = font.BaseFont,
+            ObjectNumber = font.ObjectNumber,
+            Generation = font.Generation,
+            Page = font.Page,
+        };
+    }
 
     private static List<PdfProblem> Check(byte[] bytes, PdfOpenOptions? options)
     {

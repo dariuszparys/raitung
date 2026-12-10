@@ -17,8 +17,8 @@ namespace Raitung.Pdf;
 /// </para>
 /// <para>
 /// A pre-flight check rejects carriers whose content breaks PDF/A-3b. Callers can opt into dictionary repairs with
-/// <see cref="HybridPdfOptions.Repairs"/>. With <see cref="HybridPdfOptions.Timestamp"/> set, the same input gives
-/// the same bytes.
+/// <see cref="HybridPdfOptions.Repairs"/> and supply missing TrueType programs with <see cref="HybridPdfOptions.FontResolver"/>.
+/// With <see cref="HybridPdfOptions.Timestamp"/> set, the same input and supplied fonts give the same bytes.
 /// </para>
 /// <para>
 /// <see cref="CheckConsistency(byte[])"/> compares the visible text of a hybrid invoice with its embedded XML and
@@ -106,13 +106,13 @@ public static class HybridPdf
 
     /// <summary>Checks whether the carrier passes pre-flight with the selected repairs and parser limit.</summary>
     /// <param name="carrier">The PDF.</param>
-    /// <param name="options">The parser limit and dictionary repairs to use for pre-flight.</param>
+    /// <param name="options">The parser limit, font resolver and repairs to use for pre-flight.</param>
     /// <returns>Empty when the carrier passes. On failure, lists the original problems and any additional findings
     /// discovered while applying the selected repairs.</returns>
     public static ValueList<PdfProblem> Check(byte[] carrier, HybridPdfOptions? options)
     {
         ArgumentNullException.ThrowIfNull(carrier);
-        var preflight = PreflightAdapter.Prepare(carrier, options?.GetParserOptions(), options?.GetCarrierRepairs() ?? default);
+        var preflight = PreflightAdapter.Prepare(carrier, options?.GetParserOptions(), options?.GetCarrierRepairs());
         return [.. preflight.Problems];
     }
 

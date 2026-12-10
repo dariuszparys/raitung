@@ -17,4 +17,7 @@ public enum PdfRepairs
 
     /// <summary>Remove supported JavaScript, Launch and additional actions from their owners.</summary>
     Actions = (int)PdfCarrierRepairs.Actions,
+
+    /// <summary>Embed compatible static TrueType programs supplied by <see cref="HybridPdfOptions.FontResolver"/>.</summary>
+    EmbedTrueTypeFonts = (int)PdfCarrierRepairs.EmbedTrueTypeFonts,
 }

@@ -45,6 +45,8 @@ for repaired in "$files"/repaired-*.pdf; do
   diff -u "$reports/text/${original%.pdf}.txt" "$reports/text/${name%.pdf}.txt"
 done
 
+python3 -I "$root/eng/check_font_embedding.py" "$files" "$reports/font-embedding"
+
 # CI passes the very same files compared across all three hosts. Local runs exercise a fresh package build.
 rendered="${1:-}"
 if [ -z "$rendered" ]; then

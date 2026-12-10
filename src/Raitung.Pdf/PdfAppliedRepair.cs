@@ -5,4 +5,8 @@ namespace Raitung.Pdf;
 /// <param name="ObjectNumber">The PDF object number.</param>
 /// <param name="Generation">The PDF object generation number.</param>
 /// <param name="Page">The first one-based page where the object was observed, or <see langword="null"/> when unknown.</param>
-public sealed record PdfAppliedRepair(PdfRepairs Kind, int ObjectNumber, int Generation, int? Page);
+public sealed record PdfAppliedRepair(PdfRepairs Kind, int ObjectNumber, int Generation, int? Page)
+{
+    /// <summary>The carrier's BaseFont name for an embedded font, or <see langword="null"/> for other repairs.</summary>
+    public string? BaseFont { get; init; }
+}

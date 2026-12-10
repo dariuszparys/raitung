@@ -86,4 +86,19 @@ public enum PdfProblemKind
     /// signature status cannot be established. An appended update would alter a signed document, so it is refused.
     /// </summary>
     DigitallySigned,
+
+    /// <summary>No font program was supplied for the carrier's BaseFont name.</summary>
+    FontUnavailable,
+
+    /// <summary>The supplied font's embedding permissions forbid embedding the full outline program.</summary>
+    FontEmbeddingForbidden,
+
+    /// <summary>The carrier font or supplied program is unsupported or the program is malformed.</summary>
+    UnsupportedFont,
+
+    /// <summary>The BaseFont name, encoding or mapping of a used character is incompatible with the supplied font.</summary>
+    IncompatibleFontMapping,
+
+    /// <summary>The carrier widths are missing, malformed or incompatible with the advances of the used glyphs.</summary>
+    IncompatibleFontMetrics,
 }

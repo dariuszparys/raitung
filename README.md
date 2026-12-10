@@ -70,7 +70,7 @@ again:
 - the output is deterministic: with a fixed timestamp, the same input gives the same bytes;
 - a pre-flight check reports typed errors for unsuitable carriers, including encrypted or signed PDFs,
   PDFs with missing fonts or incompatible device colours, and PDFs that already carry an invoice.
-  Callers can opt in to repairs for image interpolation, annotation print flags and actions;
+  Callers can supply missing TrueType fonts and opt in to repairs for image interpolation, annotation print flags and actions;
 - extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
   `xrechnung.xml`, in any case, in the embedded files or the associated files.
 - a consistency check compares the visible text of a hybrid PDF with its embedded CII invoice
@@ -244,6 +244,7 @@ in it is the permitted `NextPage` navigation.
 | `PdfRepairs.Interpolate` | Sets `/Interpolate` to `false` on image XObjects. A viewer may show sharper pixels when scaling the image. The appended revision contains another copy of the encoded image, increasing the file size. |
 | `PdfRepairs.AnnotationFlags` | Sets the print bit on indirect page annotations that lack it, except pop-ups. The annotation can now appear on paper. Other flag bits are preserved. |
 | `PdfRepairs.Actions` | Removes JavaScript and Launch actions from the catalog’s `/OpenAction` and indirect page annotations’ `/A`. Removes the entire additional-actions dictionary (`/AA`) from the catalog, pages, indirect page annotations and indirect form fields with `/FT`. Opening the document, activating an annotation or triggering a form event can therefore lose its associated behaviour. |
+| `PdfRepairs.EmbedTrueTypeFonts` | Adds a font descriptor and the full supplied TrueType program to the appended revision. Setting `FontResolver` enables this flag automatically. |
 
 ```csharp
 var options = new HybridPdfOptions
@@ -267,8 +268,40 @@ The same carrier, XML, options and timestamp produce identical bytes.
 
 `HybridPdf.Check(carrier, options)` returns an empty list when the carrier passes with the selected
 repairs. If a problem remains, pre-flight and `HybridPdfException.Problems` include all original
-problems and any newly detected ones. Inline images, device colours and missing fonts require
+problems and any newly detected ones. Inline images and incompatible device colours require
 separate treatment. Encrypted and digitally signed carriers are rejected.
+
+#### Supply a missing TrueType font
+
+Supply font programs by the exact `/BaseFont` name in the carrier. For example, an application that
+has permission to embed Lato Regular can pass its font file when creating the hybrid.
+
+```csharp
+var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+{
+    ["Lato-Regular"] = File.ReadAllBytes("Lato-Regular.ttf"),
+};
+var options = new HybridPdfOptions { FontResolver = name => fonts.GetValueOrDefault(name) };
+HybridPdfResult result = HybridPdf.CreateWithReport(carrier, xml, options);
+```
+
+The resolver can run during both `HybridPdf.Check` and creation. Raitung uses only the bytes the
+caller supplies. The caller is responsible for the font licence. Embedding supports simple,
+nonsymbolic TrueType fonts in indirect dictionaries with WinAnsi or MacRoman encoding and no
+encoding differences. Blattkern checks the PostScript name, the mappings and advances of the
+characters actually printed, and the font's embedding permissions. Each embedded font has an
+`AppliedRepairs` entry with its `BaseFont`, object number, generation and first observed page.
+
+On refusal, `HybridPdf.Check` and `HybridPdfException.Problems` identify the affected font
+dictionary and give a typed reason.
+
+| Problem kind | Reason |
+| --- | --- |
+| `FontUnavailable` | The resolver returned `null`, or font embedding was requested without a resolver. |
+| `FontEmbeddingForbidden` | The font's permissions forbid full outline embedding. |
+| `IncompatibleFontMetrics` | The width table is missing or malformed, or a used glyph's advance differs by more than 0.5 units on the PDF's 1000-unit scale. |
+| `IncompatibleFontMapping` | The PostScript name, encoding or a used character's mapping is incompatible. |
+| `UnsupportedFont` | The font type or program is unsupported or malformed. |
 
 #### Embed an existing invoice XML file
 
@@ -584,6 +617,8 @@ CII and the AOT sample's PDF if published. Each must pass veraPDF
 (PDF/A-3b) and Mustang, and
 every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
 the first run. CI runs the gate on every pull request and before every release.
+For the TrueType fixture, Poppler renders the original carrier using the supplied font and the
+finished hybrid using its embedded copy. The gate requires identical grayscale pixels at 144 dpi.
 
 ```bash
 just conformance
