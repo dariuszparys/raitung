@@ -741,6 +741,7 @@ questions of its implementation plan (issue #13).
   Findings of the same kind can require different fixes, and a shared action can remain live after one use is
   removed. The caller therefore gets an empty pre-flight result only when the selected changes resolve every
   finding. On failure it gets the original diagnostics together with any new ones.
+- **Skip image and print-flag repair when pre-flight finds no corresponding problem.** This avoids copying the carrier on a no-op. Action repair still runs when selected because it can remove additional actions from an otherwise accepted annotation.
 - **Supersede each changed object in the appended revision.** veraPDF accepts the earlier version of a repaired
   object when the latest cross-reference points to the replacement. It can still flag an unreachable object
   whose cross-reference remains current, so Blattkern retires an indirect action that has lost its last use

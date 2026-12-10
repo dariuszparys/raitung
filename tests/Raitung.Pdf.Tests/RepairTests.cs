@@ -164,6 +164,27 @@ public sealed class RepairTests
     }
 
     [Fact]
+    public void Actions_removes_additional_navigation_from_a_link_that_passes_preflight()
+    {
+        var carrier = CarrierPatch.Apply(CarrierFactory.LinkWithPrintFlag(), patch =>
+        {
+            var page = (DictionaryToken)patch.Get(patch.FirstPage())!;
+            var link = ((IndirectReferenceToken)((ArrayToken)page.Data["Annots"])[0]).Data;
+            var navigation = DictionaryToken.Empty.With("S", NameToken.Create("Named")).With("N", NameToken.Create("NextPage"));
+            var annotation = (DictionaryToken)patch.Get(link)!;
+            patch.Builder.ReplaceObject(link, annotation.With("AA", DictionaryToken.Empty.With("U", navigation)));
+        });
+        Assert.Empty(HybridPdf.Check(carrier));
+
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options with { Repairs = PdfRepairs.Actions });
+
+        Assert.Equal(PdfRepairs.Actions, Assert.Single(result.AppliedRepairs).Kind);
+        using var hybrid = UglyToad.PdfPig.PdfDocument.Open(result.Pdf);
+        var linkAnnotation = Assert.Single(hybrid.GetPage(1, TestContext.Current.CancellationToken).GetAnnotations());
+        Assert.False(linkAnnotation.AnnotationDictionary.Data.ContainsKey("AA"));
+    }
+
+    [Fact]
     public void A_clean_carrier_produces_the_same_bytes_and_an_empty_repair_report()
     {
         var carrier = CarrierFactory.LinkWithPrintFlag();

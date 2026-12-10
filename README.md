@@ -234,8 +234,10 @@ Pass the same options to `HybridPdf.Check(carrier, options)` to run pre-flight o
 
 #### Repair a carrier before embedding the invoice
 
-By default, pre-flight rejects carriers with the violations below. If you accept the changes to
-how the PDF displays, prints or responds to interaction, enable the relevant flags in `Repairs`.
+Repairs are disabled by default. Enable the relevant flags in `Repairs` if you accept their effects
+on display, printing or interaction. `Actions` can also change a carrier that passes pre-flight.
+For example, it removes a printable link annotation’s `/AA` dictionary even when the only action
+in it is the permitted `NextPage` navigation.
 
 | Flag | Change in the hybrid PDF |
 | --- | --- |

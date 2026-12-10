@@ -13,7 +13,8 @@ internal static class PreflightAdapter
     {
         var original = Check(bytes, options);
         if (repairs == PdfCarrierRepairs.None || original.Any(p => p.Kind is PdfProblemKind.Encrypted
-            or PdfProblemKind.DigitallySigned or PdfProblemKind.Damaged or PdfProblemKind.Unreadable))
+            or PdfProblemKind.DigitallySigned or PdfProblemKind.Damaged or PdfProblemKind.Unreadable)
+            || !HasRepairCandidate(original, repairs))
         {
             return new(bytes, original, []);
         }
@@ -47,6 +48,12 @@ internal static class PreflightAdapter
 
         return new(bytes, original, []);
     }
+
+    private static bool HasRepairCandidate(List<PdfProblem> problems, PdfCarrierRepairs repairs) =>
+        // Actions also removes additional actions from annotations that pass preflight.
+        repairs.HasFlag(PdfCarrierRepairs.Actions)
+        || (repairs.HasFlag(PdfCarrierRepairs.ImageInterpolation) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenXObject))
+        || (repairs.HasFlag(PdfCarrierRepairs.AnnotationPrintFlag) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenAnnotation));
 
     private static List<PdfProblem> Check(byte[] bytes, PdfOpenOptions? options)
     {
