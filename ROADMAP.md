@@ -34,12 +34,6 @@ before releasing 4.0 support. [Implementation issue](https://github.com/dariuszp
 
 ## Backlog
 
-**Identify the invoice when a PDF contains several candidates.** Let callers ask which attachment
-the PDF names as its invoice. When several distinct attachments have recognized invoice filenames,
-use the XMP `DocumentFileName` if it identifies exactly one of them. Otherwise report the competing
-filenames. Cover a PDF containing both `factur-x.xml` and `ZUGFeRD-invoice.xml`, with and without
-a matching XMP entry. [Example from Mustang](https://github.com/AlexZeitler/zugpferd/issues/37)
-
 **PDF consistency on partially readable documents.** Investigate whether Blattkern can distinguish
 a blank page from one that displays text as vector outlines. Use a two-page hybrid invoice with
 readable text on the first page and the invoice number drawn as outlines on the second. The target
