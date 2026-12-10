@@ -3,7 +3,8 @@
 #
 # 1. Writes the hybrid invoices made from the generated carrier set, plus negative probes, to eng/out/pdf/files
 #    (tests/Raitung.Pdf.Tests, ConformanceExportTests), with a manifest of what each file must do.
-# 2. Adds both invoices from the packed renderer, checks their rendered pages, and includes the AOT sample if published.
+# 2. Compares text extracted by Poppler before and after each repair, adds both invoices from the packed renderer,
+#    checks their rendered pages, and includes the AOT sample if published.
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
 # 4. Fails unless every "valid" file passes both validators without a Mustang warning and every "invalid" file
 #    (a negative probe) gets the expected rejection: Mustang for an invoice probe, while a rejected carrier must
@@ -33,6 +34,16 @@ if [ ! -s "$files/manifest.tsv" ]; then
   echo "the export wrote no manifest"
   exit 1
 fi
+
+echo "== compare page text before and after each repair"
+mkdir -p "$reports/text"
+for repaired in "$files"/repaired-*.pdf; do
+  name="${repaired##*/}"
+  original="probe-unchecked-${name#repaired-}"
+  pdftotext -layout "$files/$original" "$reports/text/${original%.pdf}.txt"
+  pdftotext -layout "$repaired" "$reports/text/${name%.pdf}.txt"
+  diff -u "$reports/text/${original%.pdf}.txt" "$reports/text/${name%.pdf}.txt"
+done
 
 # CI passes the very same files compared across all three hosts. Local runs exercise a fresh package build.
 rendered="${1:-}"

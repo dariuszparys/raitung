@@ -2,12 +2,60 @@ using Blattkern;
 
 namespace Raitung.Pdf.Internal;
 
+internal sealed record CarrierPreflight(ReadOnlyMemory<byte> Pdf, List<PdfProblem> Problems, ValueList<PdfAppliedRepair> AppliedRepairs);
+
 /// <summary>Combines Blattkern's PDF/A carrier findings with Raitung's invoice name and XMP checks.</summary>
 internal static class PreflightAdapter
 {
     private static readonly FacturXMetadata s_probe = new("INVOICE", "factur-x.xml", "1.0", "EN 16931");
 
-    internal static List<PdfProblem> Check(byte[] bytes, PdfOpenOptions? options)
+    internal static CarrierPreflight Prepare(byte[] bytes, PdfOpenOptions? options, PdfCarrierRepairs repairs)
+    {
+        var original = Check(bytes, options);
+        if (repairs == PdfCarrierRepairs.None || original.Any(p => p.Kind is PdfProblemKind.Encrypted
+            or PdfProblemKind.DigitallySigned or PdfProblemKind.Damaged or PdfProblemKind.Unreadable)
+            || !HasRepairCandidate(original, repairs))
+        {
+            return new(bytes, original, []);
+        }
+
+        try
+        {
+            using var document = PdfDocument.Open(bytes, options: options);
+            var result = document.RepairPdfA3Carrier(new PdfCarrierRepairOptions { Repairs = repairs });
+            if (result.AppliedRepairs.Count > 0)
+            {
+                using var revised = PdfDocument.Open(result.Pdf, options: options);
+                var remaining = Check(revised, result.Inspection);
+                if (remaining.Count == 0)
+                {
+                    return new(result.Pdf, remaining, result.AppliedRepairs.Select(r =>
+                        new PdfAppliedRepair((PdfRepairs)r.Kind, r.ObjectNumber, r.Generation, r.Page)).ToValueList());
+                }
+
+                // No hybrid will be written. Keep the original diagnostics and any additional findings from the revision.
+                original.AddRange(remaining.Except(original).ToArray());
+            }
+        }
+        catch (PdfException exception)
+        {
+            var failure = Problem(exception);
+            if (!original.Contains(failure))
+            {
+                original.Add(failure);
+            }
+        }
+
+        return new(bytes, original, []);
+    }
+
+    private static bool HasRepairCandidate(List<PdfProblem> problems, PdfCarrierRepairs repairs) =>
+        // Actions also removes additional actions from annotations that pass preflight.
+        repairs.HasFlag(PdfCarrierRepairs.Actions)
+        || (repairs.HasFlag(PdfCarrierRepairs.ImageInterpolation) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenXObject))
+        || (repairs.HasFlag(PdfCarrierRepairs.AnnotationPrintFlag) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenAnnotation));
+
+    private static List<PdfProblem> Check(byte[] bytes, PdfOpenOptions? options)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         try
@@ -21,7 +69,7 @@ internal static class PreflightAdapter
         }
     }
 
-    internal static List<PdfProblem> Check(PdfDocument document)
+    private static List<PdfProblem> Check(PdfDocument document, PdfA3Inspection? inspection = null)
     {
         var problems = new List<PdfProblem>();
         if (document.IsEncrypted)
@@ -31,7 +79,7 @@ internal static class PreflightAdapter
 
         try
         {
-            Inspect(document, problems);
+            Inspect(document, inspection ?? document.InspectPdfA3Carrier(), problems);
         }
         catch (PdfException exception)
         {
@@ -41,9 +89,8 @@ internal static class PreflightAdapter
         return problems;
     }
 
-    private static void Inspect(PdfDocument document, List<PdfProblem> problems)
+    private static void Inspect(PdfDocument document, PdfA3Inspection inspection, List<PdfProblem> problems)
     {
-        var inspection = document.InspectPdfA3Carrier();
         if (!inspection.HasPdfA3Header)
         {
             problems.Add(new PdfProblem(PdfProblemKind.UnsupportedHeader,

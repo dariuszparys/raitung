@@ -2,7 +2,7 @@ namespace Raitung.Pdf;
 
 /// <summary>
 /// Thrown when a PDF cannot be read, or when the pre-flight check rejects a carrier before anything is written. The
-/// problems say what is wrong; the library adds what PDF/A-3b needs but does not repair content.
+/// problems describe the original carrier and any additional findings from the selected repairs.
 /// </summary>
 public sealed class HybridPdfException : Exception
 {

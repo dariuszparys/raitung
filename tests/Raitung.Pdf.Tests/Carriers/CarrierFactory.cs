@@ -15,7 +15,9 @@ namespace Raitung.Pdf.Tests.Carriers;
 /// <param name="Name">A file-name-safe name.</param>
 /// <param name="Create">Generates the carrier.</param>
 /// <param name="Expected">The problem kinds the check must report; empty when the carrier must be accepted.</param>
-public sealed record CarrierCase(string Name, Func<byte[]> Create, PdfProblemKind[] Expected)
+/// <param name="Repair">The repair that must make this carrier suitable for embedding, when applicable.</param>
+/// <param name="Clause">The specific PDF/A-3 clause to check when the problem kind covers more than one clause.</param>
+public sealed record CarrierCase(string Name, Func<byte[]> Create, PdfProblemKind[] Expected, PdfRepairs Repair = PdfRepairs.None, string? Clause = null)
 {
     public override string ToString() => Name;
 }
@@ -58,11 +60,13 @@ internal static partial class CarrierFactory
         new("pdf-2.0-header", Pdf20Header, [PdfProblemKind.UnsupportedHeader]),
         new("cmyk-content", CmykContent, [PdfProblemKind.DeviceColourNotCovered]),
         new("cmyk-image", CmykImage, [PdfProblemKind.DeviceColourNotCovered]),
-        new("interpolated-image", InterpolatedImage, [PdfProblemKind.ForbiddenXObject]),
+        new("interpolated-image", InterpolatedImage, [PdfProblemKind.ForbiddenXObject], PdfRepairs.Interpolate),
         new("lzw-stream", LzwStream, [PdfProblemKind.ForbiddenFilter]),
         new("blend-mode-unknown", UnknownBlendMode, [PdfProblemKind.ForbiddenGraphicsState]),
-        new("javascript-open-action", JavaScriptOpenAction, [PdfProblemKind.ForbiddenAction]),
-        new("link-without-flags", LinkWithoutFlags, [PdfProblemKind.ForbiddenAnnotation]),
+        new("javascript-open-action", JavaScriptOpenAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions),
+        new("launch-open-action", LaunchOpenAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions),
+        new("page-additional-action", PageAdditionalAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions, Clause: "6.5.2"),
+        new("link-without-flags", LinkWithoutFlags, [PdfProblemKind.ForbiddenAnnotation], PdfRepairs.AnnotationFlags),
         new("xmp-undefined-property", XmpUndefinedProperty, [PdfProblemKind.UndefinedMetadataProperty]),
         new("certified", Certified, [PdfProblemKind.DigitallySigned]),
     ];

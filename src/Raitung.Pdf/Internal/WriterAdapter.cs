@@ -18,7 +18,7 @@ internal static class WriterAdapter
 {
     private static readonly Lazy<byte[]> s_srgb = new(LoadProfile);
 
-    public static byte[] Write(byte[] carrier, byte[] invoice, HybridSettings settings, PdfOpenOptions? options)
+    public static byte[] Write(ReadOnlyMemory<byte> carrier, byte[] invoice, HybridSettings settings, PdfOpenOptions? options)
     {
         using var pdf = PdfDocument.Open(carrier, options: options);
         using var existing = new MemoryStream();

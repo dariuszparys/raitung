@@ -1,0 +1,8 @@
+namespace Raitung.Pdf;
+
+/// <summary>A change to one indirect PDF object in the appended carrier repair revision.</summary>
+/// <param name="Kind">The repair applied to the object.</param>
+/// <param name="ObjectNumber">The PDF object number.</param>
+/// <param name="Generation">The PDF object generation number.</param>
+/// <param name="Page">The first one-based page where the object was observed, or <see langword="null"/> when unknown.</param>
+public sealed record PdfAppliedRepair(PdfRepairs Kind, int ObjectNumber, int Generation, int? Page);
