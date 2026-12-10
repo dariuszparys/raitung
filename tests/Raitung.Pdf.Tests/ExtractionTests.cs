@@ -41,7 +41,7 @@ public sealed class ExtractionTests
     {
         var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
-            var specification = FileSpecification(patch, "Factur-X.xml", s_xml);
+            var specification = patch.Builder.AddObject(FileSpecification(patch, "Factur-X.xml", s_xml));
             patch.ChangeCatalog(catalog => catalog.With(NameToken.Af, new ArrayToken([specification])));
         });
 
@@ -123,6 +123,41 @@ public sealed class ExtractionTests
         Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Zugferd)]
+    public void External_file_reference_does_not_compete_with_an_embedded_invoice(string? declared)
+    {
+        var pdf = WithCandidates(declared is null ? null : Packet($"<rdf:Description fx:DocumentFileName='{declared}'/>"),
+            secondIsExternal: true);
+
+        var result = HybridPdf.ExtractWithXmp(pdf);
+
+        Assert.Empty(result.CompetingFileNames);
+        Assert.NotNull(result.Invoice);
+        Assert.Equal(FacturX, result.Invoice.FileName);
+        Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
+    }
+
+    [Fact]
+    public void Direct_associated_invoice_can_be_selected_alongside_an_external_reference()
+    {
+        var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            var embedded = FileSpecification(patch, Zugferd, s_xml);
+            var external = patch.Builder.AddObject(FileSpecification(patch, FacturX, null));
+            patch.ChangeCatalog(catalog => catalog.Without(NameToken.Metadata)
+                .With(NameToken.Af, new ArrayToken([embedded, external])));
+        });
+
+        var result = HybridPdf.ExtractWithXmp(pdf);
+
+        Assert.Empty(result.CompetingFileNames);
+        Assert.NotNull(result.Invoice);
+        Assert.Equal(Zugferd, result.Invoice.FileName);
+        Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
+    }
+
     [Fact]
     public void Distinct_specifications_with_the_same_declared_name_remain_ambiguous()
     {
@@ -134,17 +169,34 @@ public sealed class ExtractionTests
         Assert.Equal([FacturX, FacturX], result.CompetingFileNames.ToArray());
     }
 
-    [Fact]
-    public void Xmp_can_select_a_specification_by_its_name_tree_alias()
+    [Theory]
+    [InlineData("xrechnung.xml")]
+    [InlineData("invoice-42.xml")]
+    public void Xmp_can_select_a_specification_by_its_name_tree_alias(string alias)
     {
-        const string alias = "xrechnung.xml";
-        var pdf = WithCandidates(Packet("<rdf:Description fx:DocumentFileName='xrechnung.xml'/>"), treeName: alias);
+        var pdf = WithCandidates(Packet($"<rdf:Description fx:DocumentFileName='{alias}'/>"), treeName: alias);
 
         var result = HybridPdf.ExtractWithXmp(pdf);
 
         Assert.Empty(result.CompetingFileNames);
         Assert.NotNull(result.Invoice);
         Assert.Equal(alias, result.Invoice.FileName);
+        Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
+    }
+
+    [Theory]
+    [InlineData("invoice-42.xml")]
+    [InlineData("Rechnung-42.xml")]
+    public void Recognized_tree_key_makes_both_filespec_names_eligible_for_xmp(string declared)
+    {
+        var pdf = WithCandidates(Packet($"<rdf:Description fx:DocumentFileName='{declared}'/>"),
+            firstName: "invoice-42.xml", firstUnicodeName: "Rechnung-42.xml");
+
+        var result = HybridPdf.ExtractWithXmp(pdf);
+
+        Assert.Empty(result.CompetingFileNames);
+        Assert.NotNull(result.Invoice);
+        Assert.Equal(declared, result.Invoice.FileName);
         Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
     }
 
@@ -165,15 +217,16 @@ public sealed class ExtractionTests
         </rdf:RDF>
         """;
 
-    private static byte[] WithCandidates(string? packet, string? secondName = Zugferd, string treeName = FacturX) =>
+    private static byte[] WithCandidates(string? packet, string? secondName = Zugferd, string treeName = FacturX,
+        string firstName = FacturX, string? firstUnicodeName = null, bool secondIsExternal = false) =>
         CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
-            var first = FileSpecification(patch, FacturX, s_xml);
+            var first = patch.Builder.AddObject(FileSpecification(patch, firstName, s_xml, firstUnicodeName));
             var tree = DictionaryToken.Empty.With(NameToken.Names, new ArrayToken([new StringToken(treeName), first]));
             var files = new List<IToken> { first };
             if (secondName is not null)
             {
-                files.Add(FileSpecification(patch, secondName, s_otherXml));
+                files.Add(patch.Builder.AddObject(FileSpecification(patch, secondName, secondIsExternal ? null : s_otherXml)));
             }
 
             var catalog = patch.Catalog.Without(NameToken.Metadata)
@@ -189,17 +242,22 @@ public sealed class ExtractionTests
             patch.ChangeCatalog(_ => catalog);
         });
 
-    private static IndirectReferenceToken FileSpecification(CarrierPatch patch, string name, byte[] xml)
+    private static DictionaryToken FileSpecification(CarrierPatch patch, string name, byte[]? xml, string? unicodeName = null)
     {
-        var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.EmbeddedFile).With(NameToken.Subtype, NameToken.Create("text/xml"));
-        var stream = patch.Builder.AddObject(new StreamToken(header, xml));
-        return patch.Builder.AddObject(new DictionaryToken(new Dictionary<NameToken, IToken>
+        var specification = new DictionaryToken(new Dictionary<NameToken, IToken>
         {
             [NameToken.Type] = NameToken.Filespec,
             [NameToken.F] = new StringToken(name),
-            [NameToken.Uf] = new StringToken(name),
+            [NameToken.Uf] = new StringToken(unicodeName ?? name),
             [NameToken.AfRelationship] = NameToken.Create("Data"),
-            [NameToken.Ef] = DictionaryToken.Empty.With(NameToken.F, stream),
-        }));
+        });
+        if (xml is not null)
+        {
+            var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.EmbeddedFile).With(NameToken.Subtype, NameToken.Create("text/xml"));
+            var stream = patch.Builder.AddObject(new StreamToken(header, xml));
+            specification = specification.With(NameToken.Ef, DictionaryToken.Empty.With(NameToken.F, stream));
+        }
+
+        return specification;
     }
 }

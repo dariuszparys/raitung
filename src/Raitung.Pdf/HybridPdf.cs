@@ -118,8 +118,9 @@ public static class HybridPdf
     /// <param name="pdf">The PDF.</param>
     /// <returns>The selected invoice, the competing filenames if ambiguous, or an empty result if no invoice was found.</returns>
     /// <remarks>
-    /// A single file specification with a recognized name is selected directly. With several, the Factur-X or ZUGFeRD
-    /// XMP property <c>DocumentFileName</c> must match exactly one specification by name, ignoring case.
+    /// A single embedded file with a recognized name is selected directly. With several, the Factur-X or ZUGFeRD
+    /// XMP property <c>DocumentFileName</c> must match a name-tree key, <c>/UF</c> or <c>/F</c> of exactly one
+    /// candidate, ignoring case.
     /// The name tree and catalog <c>/AF</c> can both refer to the same specification.
     /// </remarks>
     /// <exception cref="HybridPdfException">The PDF cannot be read or needs a password.</exception>

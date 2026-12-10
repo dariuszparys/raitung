@@ -7,34 +7,90 @@ internal static class ExtractionAdapter
 {
     private sealed record Match(PdfAttachment File, string Name);
 
-    internal static EmbeddedInvoice? Extract(PdfDocument document) => ReadInvoice(document, RankedNames(document).FirstOrDefault());
+    internal static EmbeddedInvoice? Extract(PdfDocument document) =>
+        ReadInvoice(document, RankedNames(document.ListFileSpecifications()).FirstOrDefault());
 
     internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document)
     {
-        // Blattkern gives one handle to a file specification shared by the name tree and /AF.
-        // Keep all of its recognized names so XMP can select it by any of them.
-        var candidates = RankedNames(document).GroupBy(match => match.File.Handle).ToList();
-        if (candidates.Count <= 1)
+        var candidates = RankedNames(FilesForXmp(document)).DistinctBy(match => match.File.Handle).ToArray();
+        if (candidates.Length <= 1)
         {
-            return new InvoiceExtractionResult { Invoice = ReadInvoice(document, candidates.FirstOrDefault()?.First()) };
+            return new InvoiceExtractionResult { Invoice = ReadInvoice(document, candidates.FirstOrDefault()) };
         }
 
-        if (ReadDocumentFileName(document) is { } declared)
+        var embedded = new HashSet<PdfAttachmentHandle>();
+        IEnumerable<Match> remaining = candidates;
+        if (ReadDocumentFileName(document) is { Length: > 0 } declared)
         {
-            var matches = candidates.Select(group => group.FirstOrDefault(match =>
-                    string.Equals(match.Name.Trim(), declared, StringComparison.OrdinalIgnoreCase)))
-                .OfType<Match>().Take(2).ToArray();
-            if (matches.Length == 1)
+            var named = candidates.Select(candidate => MatchDeclaredName(candidate.File, declared))
+                .OfType<Match>().ToDictionary(match => match.File.Handle);
+            if (ReadUnique(named.Values) is { } selected)
             {
-                return new InvoiceExtractionResult { Invoice = ReadInvoice(document, matches[0]) };
+                return new InvoiceExtractionResult { Invoice = selected };
             }
+
+            remaining = candidates.Where(candidate => !named.ContainsKey(candidate.File.Handle));
         }
 
-        return new InvoiceExtractionResult { CompetingFileNames = [.. candidates.Select(group => group.First().Name)] };
+        if (ReadUnique(remaining) is { } only)
+        {
+            return new InvoiceExtractionResult { Invoice = only };
+        }
+
+        var competingNames = candidates.Where(match => embedded.Contains(match.File.Handle)).Select(match => match.Name);
+        return new InvoiceExtractionResult { CompetingFileNames = [.. competingNames] };
+
+        // A recognized name can point to an external file. Count each handle only when it has a payload.
+        EmbeddedInvoice? ReadUnique(IEnumerable<Match> matches)
+        {
+            Match? single = null;
+            EmbeddedInvoice? decoded = null;
+            foreach (var match in matches)
+            {
+                // Blattkern supplies these properties only after resolving an embedded stream header.
+                // With neither property, ReadEmbeddedFile distinguishes an external reference from a payload.
+                var hasStreamHeader = match.File.MediaType is not null || match.File.DeclaredSize.HasValue;
+                var invoice = hasStreamHeader ? null : ReadInvoice(document, match);
+                if (hasStreamHeader || invoice is not null)
+                {
+                    embedded.Add(match.File.Handle);
+                    single = embedded.Count == 1 ? match : null;
+                    decoded = single is null ? null : invoice;
+                }
+            }
+
+            return single is null ? null : decoded ?? ReadInvoice(document, single);
+        }
     }
 
-    private static IEnumerable<Match> RankedNames(PdfDocument document) =>
-        from file in document.ListFileSpecifications()
+    private static IReadOnlyList<PdfAttachment> FilesForXmp(PdfDocument document)
+    {
+        try
+        {
+            var files = document.ListAttachments();
+            if (files.All(file => file.FileName is not null && file.NameTreeKeys.All(key => key.Text is not null)))
+            {
+                return files;
+            }
+        }
+        catch (PdfException exception) when (exception.Code is PdfErrorCode.MalformedPdf or PdfErrorCode.UnsupportedFeature)
+        {
+            // The specification reader also accepts direct dictionaries and unsorted name trees.
+        }
+
+        // It also decodes PDFDocEncoding aliases that the attachment reader can leave unset.
+        return document.ListFileSpecifications();
+    }
+
+    private static Match? MatchDeclaredName(PdfAttachment file, string declared)
+    {
+        var names = file.NameTreeKeys.Select(key => key.Text).Append(file.UnicodeFileName).Append(file.FileName);
+        var name = names.FirstOrDefault(alias => string.Equals(alias?.Trim(), declared, StringComparison.OrdinalIgnoreCase));
+        return name is null ? null : new Match(file, name);
+    }
+
+    private static IEnumerable<Match> RankedNames(IReadOnlyList<PdfAttachment> files) =>
+        from file in files
         let associated = file.Sources.HasFlag(PdfAttachmentSources.CatalogAf)
         from key in file.NameTreeKeys.DefaultIfEmpty()
         from name in new[] { key?.Text, file.UnicodeFileName, file.FileName }.OfType<string>()

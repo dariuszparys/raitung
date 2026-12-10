@@ -265,6 +265,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   with the CII reader on demand.
 - **XMP selection is opt-in through `HybridPdf.ExtractWithXmp`.** Receivers can follow the declared
   `DocumentFileName` or report one competing name per file specification, while existing callers keep filename priority.
+  Only embedded payloads with a recognized name compete. XMP can identify one by any of its tree keys, `/UF` or
+  `/F`, since the same file specification can carry several names.
 
 ### Conformance gate
 
