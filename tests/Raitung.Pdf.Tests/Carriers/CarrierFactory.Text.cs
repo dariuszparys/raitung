@@ -1,6 +1,8 @@
+using System.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Raitung.Tests;
 using UglyToad.PdfPig.Tokens;
 
 namespace Raitung.Pdf.Tests.Carriers;
@@ -8,6 +10,70 @@ namespace Raitung.Pdf.Tests.Carriers;
 /// <summary>Carriers whose text cannot be read: a scan, text that is not drawn, and fonts without a Unicode mapping.</summary>
 internal static partial class CarrierFactory
 {
+    public const string LatoName = "Lato-Regular";
+
+    public static byte[]? ResolveLato(string name) =>
+        name == LatoName ? File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lato-Regular.ttf")) : null;
+
+    /// <summary>The invoice number is printed only in the unembedded font.</summary>
+    public static byte[] UnembeddedTrueType() => WithTrueTypeNumber(
+        InvoiceCarrier.Render(TestInvoices.Simple() with { Number = "" }, CarrierStyle.German));
+
+    public static byte[] WithTrueTypeNumber(byte[] carrier, string baseFont = LatoName, int zeroWidth = 580) =>
+        CarrierPatch.Apply(carrier, patch =>
+        {
+            // Lato Regular advances in PDF text units for WinAnsi codes 45 ('-') to 82 ('R').
+            double[] widths = [371.5, 236, 452, zeroWidth, 580, 580, 580, 580, 580, 580, 580, 580, 580,
+                250, 261.5, 580, 580, 580, 447.5, 836.5, 677, 646.5, 668, 760.5, 577.5, 565.5, 730.5,
+                763.5, 280, 422.5, 662.5, 513.5, 928.5, 763.5, 800.5, 600.5, 800.5, 626.5];
+            var font = patch.Builder.AddObject(DictionaryToken.Empty.With("Type", NameToken.Font)
+                .With("Subtype", NameToken.Create("TrueType")).With("BaseFont", NameToken.Create(baseFont))
+                .With("Encoding", NameToken.Create("WinAnsiEncoding")).With("FirstChar", new NumericToken(45))
+                .With("LastChar", new NumericToken(82)).With("Widths", new ArrayToken(widths.Select(w => new NumericToken(w)).ToArray())));
+
+            var resourceName = $"InvoiceFont{font.Data.ObjectNumber}";
+            patch.AppendToFirstPage($"q BT /{resourceName} 16 Tf 50 50 Td (RE-2026-0001) Tj ET Q\n", resources =>
+            {
+                var fonts = patch.ResourceDictionary(resources, "Font");
+                return resources.With("Font", fonts.With(resourceName, font));
+            });
+        });
+
+    /// <summary>A page that shows one byte using a simple TrueType font with an explicit one-entry width table.</summary>
+    public static byte[] WithOneGlyph(string encoding, byte code, IToken width, bool selectUnused = false, string? unicode = null) =>
+        CarrierPatch.Apply(Simple(), patch =>
+        {
+            var font = DictionaryToken.Empty.With("Type", NameToken.Font).With("Subtype", NameToken.Create("TrueType"))
+                .With("BaseFont", NameToken.Create(LatoName)).With("Encoding", NameToken.Create(encoding))
+                .With("FirstChar", new NumericToken(code)).With("LastChar", new NumericToken(code))
+                .With("Widths", new ArrayToken([width]));
+            if (unicode is not null)
+            {
+                var cmap = $"""
+                    /CIDInit /ProcSet findresource begin 12 dict begin begincmap
+                    /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+                    /CMapName /RaitungTest def /CMapType 2 def
+                    1 begincodespacerange <00> <FF> endcodespacerange
+                    1 beginbfchar <{code:X2}> <{unicode}> endbfchar
+                    endcmap CMapName currentdict /CMap defineresource pop end end
+                    """;
+                font = font.With("ToUnicode", patch.Builder.AddObject(new StreamToken(DictionaryToken.Empty, Encoding.ASCII.GetBytes(cmap))));
+            }
+
+            var used = patch.Builder.AddObject(font);
+            var select = selectUnused ? "/Unused 10 Tf " : "";
+            patch.AppendToFirstPage($"q BT {select}/Used 16 Tf 50 50 Td <{code:X2}> Tj ET Q\n", resources =>
+            {
+                var fonts = patch.ResourceDictionary(resources, "Font");
+                if (selectUnused)
+                {
+                    fonts = fonts.With("Unused", patch.Builder.AddObject(font));
+                }
+
+                return resources.With("Font", fonts.With("Used", used));
+            });
+        });
+
     /// <summary>One page whose only content is an image, as a scanner produces it.</summary>
     public static byte[] ImageOnly()
     {

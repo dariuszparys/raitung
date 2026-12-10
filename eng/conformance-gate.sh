@@ -45,6 +45,14 @@ for repaired in "$files"/repaired-*.pdf; do
   diff -u "$reports/text/${original%.pdf}.txt" "$reports/text/${name%.pdf}.txt"
 done
 
+python3 -I "$root/eng/check_font_embedding.py" "$files" "$reports/font-embedding"
+
+# PDF/A validation can pass even if a repair removes a graphic referenced from the page.
+for name in carrier-xobject-names xobject-names; do
+  pdftoppm -gray -r 144 "$files/$name.pdf" > "$reports/$name.pgm"
+done
+cmp "$reports/carrier-xobject-names.pgm" "$reports/xobject-names.pgm"
+
 # CI passes the very same files compared across all three hosts. Local runs exercise a fresh package build.
 rendered="${1:-}"
 if [ -z "$rendered" ]; then

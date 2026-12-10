@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../src/Raitung.Pdf.Rendering/Resources/Lato-Regular.ttf" Link="Lato-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <!-- The sample invoices of the core tests, so that both test projects embed the same invoices. -->
     <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
     <Compile Include="../Raitung.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />

@@ -2,6 +2,7 @@ using System.Text;
 using Raitung.Cii;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
+using UglyToad.PdfPig.Tokens;
 
 namespace Raitung.Pdf.Tests;
 
@@ -55,9 +56,17 @@ public sealed class ConformanceExportTests
             Write($"{name}.pdf", HybridPdf.Create(CarrierFactory.Simple(), invoice(), options), "valid");
         }
 
-        // Rendered carriers of the consistency check: both matching styles, and one whose visible IBAN differs from its
-        // embedded XML (veraPDF and Mustang accept it; HybridPdf.CheckConsistency flags it).
         var simpleInvoice = TestInvoices.Simple();
+        var resources = CarrierFactory.ActionLikeResourceNames();
+        File.WriteAllBytes(Path.Combine(folder!, "carrier-xobject-names.pdf"), resources);
+        Write("xobject-names.pdf", HybridPdf.Create(resources, simpleInvoice, options with { Repairs = PdfRepairs.Actions }), "valid");
+        var fontOptions = options with { FontResolver = CarrierFactory.ResolveLato };
+        Write("macroman-currency.pdf", HybridPdf.Create(
+            CarrierFactory.WithOneGlyph("MacRomanEncoding", 0xDB, new NumericToken(580), unicode: "00A4"), simpleInvoice, fontOptions), "valid");
+        Write("selected-unused-font.pdf", HybridPdf.Create(
+            CarrierFactory.WithOneGlyph("WinAnsiEncoding", 0x30, new NumericToken(580), selectUnused: true), simpleInvoice, fontOptions), "valid");
+
+        // Both styles match their embedded invoice. The third carrier has a different visible IBAN.
         Write("consistency-german.pdf", HybridPdf.Create(InvoiceCarrier.Render(simpleInvoice, CarrierStyle.German), simpleInvoice, options), "valid");
         Write("consistency-english.pdf", HybridPdf.Create(InvoiceCarrier.Render(simpleInvoice, CarrierStyle.English), simpleInvoice, options), "valid");
         var wrongIban = simpleInvoice with
@@ -90,7 +99,16 @@ public sealed class ConformanceExportTests
 
             if (carrier.Repair != PdfRepairs.None)
             {
-                var repaired = HybridPdf.CreateWithReport(original, xml, options with { Repairs = carrier.Repair });
+                if (carrier.Repair == PdfRepairs.EmbedTrueTypeFonts)
+                {
+                    File.WriteAllBytes(Path.Combine(folder!, $"carrier-{carrier.Name}.pdf"), original);
+                }
+
+                var repaired = HybridPdf.CreateWithReport(original, xml, options with
+                {
+                    Repairs = carrier.Repair,
+                    FontResolver = carrier.Repair.HasFlag(PdfRepairs.EmbedTrueTypeFonts) ? CarrierFactory.ResolveLato : null,
+                });
                 Assert.Equal(HybridPdf.CheckConsistency(pdf), HybridPdf.CheckConsistency(repaired.Pdf));
                 Write($"repaired-{carrier.Name}.pdf", repaired.Pdf, "valid");
             }

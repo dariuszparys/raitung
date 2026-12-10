@@ -9,15 +9,31 @@ public sealed record HybridPdfOptions
     /// <summary>Dictionary repairs to apply before embedding the invoice. Defaults to <see cref="PdfRepairs.None"/>.</summary>
     public PdfRepairs Repairs { get; init; }
 
-    internal PdfCarrierRepairs GetCarrierRepairs()
+    /// <summary>
+    /// Supplies a full static TrueType program by the carrier's exact BaseFont name, or returns
+    /// <see langword="null"/> when unavailable. Setting a resolver enables <see cref="PdfRepairs.EmbedTrueTypeFonts"/>.
+    /// The caller is responsible for the font licence.
+    /// </summary>
+    public Func<string, byte[]?>? FontResolver { get; init; }
+
+    internal PdfCarrierRepairOptions? GetCarrierRepairs()
     {
-        const PdfRepairs supported = PdfRepairs.Interpolate | PdfRepairs.AnnotationFlags | PdfRepairs.Actions;
+        const PdfRepairs supported = PdfRepairs.Interpolate | PdfRepairs.AnnotationFlags | PdfRepairs.Actions | PdfRepairs.EmbedTrueTypeFonts;
         if ((Repairs & ~supported) != 0)
         {
             throw new ArgumentOutOfRangeException(nameof(Repairs), Repairs, "Unknown PDF repair flags.");
         }
 
-        return (PdfCarrierRepairs)Repairs;
+        if (FontResolver is not { } resolve)
+        {
+            return Repairs == PdfRepairs.None ? null : new() { Repairs = (PdfCarrierRepairs)Repairs };
+        }
+
+        return new()
+        {
+            Repairs = (PdfCarrierRepairs)Repairs | PdfCarrierRepairs.EmbedTrueTypeFonts,
+            FontResolver = name => resolve(name) is { } bytes ? (ReadOnlyMemory<byte>?)bytes : null,
+        };
     }
 
     /// <summary>
