@@ -23,14 +23,15 @@ and checks.
 
 ## Status
 
-Raitung targets .NET 10. Version 1.2.0 introduced opt-in Peppol BIS Billing 3.0.22 validation
-for UBL invoices and credit notes. Version 1.3.0 added an optional A4 invoice renderer.
-The development version also supports explicit selection of Peppol BIS Billing 3.1.0.
+Raitung 1.4.0 adds offline validation of UBL invoices and credit notes against Peppol BIS Billing
+3.1.0 on .NET 10. Select `PeppolBillingRelease.V310` to use the new rules. Existing Peppol
+loader calls continue to select 3.0.22.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
-validate the invoice inside a hybrid PDF. `Raitung.Schematron` can also be used independently.
+validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
+renderer. `Raitung.Schematron` can also be used independently.
 
-The 1.3.0 PDF packages use [Blattkern 0.4.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.4.0).
+The PDF packages use [Blattkern 0.4.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.4.0).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -223,7 +224,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.2.0
+#:package Raitung.Pdf@1.4.0
 
 using Raitung.Pdf;
 
@@ -323,8 +324,8 @@ the XRechnung 3.0.2 binding for those groups is specific to UBL Invoice.
 
 ### Validation
 
-See the [standards compatibility table](https://github.com/dariuszparys/raitung/blob/main/docs/standards-compatibility.md)
-for the scenarios and rule versions in each stable release, where to obtain the rules, and how an upgrade can change an invoice verdict.
+To find the first Raitung version that supports a rule set, where to obtain the rules, and how the
+choice affects an invoice verdict, see the [standards compatibility table](https://github.com/dariuszparys/raitung/blob/main/docs/standards-compatibility.md).
 
 ```csharp
 using Raitung.Validation;

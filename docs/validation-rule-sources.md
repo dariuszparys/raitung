@@ -15,7 +15,7 @@ The [stable releases in the compatibility table](standards-compatibility.md) emb
 
 **CEN EN 16931 for XRechnung and the KoSIT EN 16931 scenarios.** Use `en16931-cii-1.3.16.zip` or `en16931-ubl-1.3.16.zip` for the syntax being checked. Raitung reads `schematron/preprocessed/EN16931-CII-validation-preprocessed.sch` or its `UBL` counterpart. From a repository checkout, `just fetch-cen-rules` verifies and unpacks both archives. [CEN 1.3.16 downloads][cen] · [Archive SHA-256][cen-zips] · [Schematron SHA-256][cen-files] · [EUPL-1.2 licence][eupl].
 
-**Peppol BIS Billing.** Supply both files from the same OpenPeppol commit to run both validation layers. Raitung 1.2.0 and 1.3.0 verify the 3.0.22 pair. The development version also accepts 3.1.0 when explicitly selected. From this checkout, `just fetch-peppol-rules 3.1.0` or `just fetch-peppol-rules 3.0.22` verifies the selected pair against the hashes below. [Verdict comparison](standards-compatibility.md#what-changes-with-peppol-bis-billing-310).
+**Peppol BIS Billing.** Supply both files from the same OpenPeppol commit to run both validation layers. Raitung first supported the 3.0.22 pair in 1.2.0. Version 1.4.0 adds the 3.1.0 pair with explicit release selection. From this checkout, `just fetch-peppol-rules 3.1.0` or `just fetch-peppol-rules 3.0.22` verifies the selected pair against the hashes below. [Verdict comparison](standards-compatibility.md#what-changes-with-peppol-bis-billing-310).
 
 | BIS Billing release | File at the upstream commit | SHA-256 |
 | --- | --- | --- |

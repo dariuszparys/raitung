@@ -1,18 +1,14 @@
 # Raitung roadmap
 
-## Next release
+## Raitung 1.4.0
 
-**Peppol BIS Billing 3.1.0 validation.** Let callers select 3.1.0 for UBL invoices and credit notes
-before OpenPeppol makes it mandatory on **22 February 2027**. Callers must also be able to reproduce
-a 3.0.22 verdict. Test both releases against Saxon, including an invoice whose external-document URL
-produces a warning under 3.0.22 and a fatal finding under 3.1.0. Verify release selection from a
-packaged Native AOT application. [Issue #32](https://github.com/dariuszparys/raitung/issues/32) ·
+**Peppol BIS Billing 3.1.0 validation.** Callers can select 3.1.0 for UBL invoices and credit notes
+or reproduce a 3.0.22 verdict. OpenPeppol makes 3.1.0 mandatory on **22 February 2027**.
+[Standards compatibility and example verdicts](docs/standards-compatibility.md) ·
+[Implementation and tests](https://github.com/dariuszparys/raitung/pull/44) ·
 [OpenPeppol release notes](https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/release-notes/#_version_3_1_0)
 
-Update the [standards compatibility table](docs/standards-compatibility.md) when the first stable
-Raitung release with Peppol 3.1.0 is published. [Issue #41](https://github.com/dariuszparys/raitung/issues/41)
-
-## Following priorities
+## Next priorities
 
 1. **Prepare and check outgoing Peppol invoices.** Provide a helper that sets the specification
    and business process identifiers and a check that reports missing data, such as a buyer's
