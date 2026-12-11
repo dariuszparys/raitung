@@ -91,6 +91,21 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
 - Never commit real invoices or personal data. Test documents use invented names, addresses, tax and bank
   identifiers.
 
+## Issues
+
+- Attach a working document for an issue (a gap list, a plan, research notes) as an issue artifact, not as a long
+  comment. Issue artifacts are versioned Markdown documents, HTML documents or links on an issue ("Add artifact" on
+  the issue page); they are not GitHub Actions artifacts.
+
+  ```bash
+  gh issue artifact create 49 'gap-list.md#XRechnung 4.0.0 preview gap list'   # file, then the artifact's name
+  gh issue artifact list 49
+  gh issue artifact edit 49 1 --body-file gap-list.md                          # saves a new version of artifact 1
+  ```
+
+  The command is a preview in recent `gh` versions (it is in 2.103.3); run `gh issue artifact --help` for the
+  current syntax. After creating an artifact, add a short comment on the issue that links to it.
+
 ## Pull requests
 
 - One topic per pull request, with tests for the change.
