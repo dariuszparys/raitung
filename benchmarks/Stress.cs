@@ -18,6 +18,8 @@ internal static class Stress
         var validator = Workload.WithCen();
         // Establish serial references first, so all workers use the same already compiled schema sets.
         var cases = new[] { Reference(1, validator), Reference(Workload.TypicalLines, validator) };
+        var checkCiiTotals = WrongTotals(validator, "cii-testdata", ValidationScenarios.FacturXEn16931);
+        var checkUblTotals = WrongTotals(validator, "ubl-testdata", ValidationScenarios.XRechnungUblInvoice);
         Console.WriteLine($"Workers: {Workers}, documents per batch: {Workers * DocumentsPerWorker}");
         // Measure with the same workers parked between batches. No request should still be in flight.
         var live = new long[Batches + 1];
@@ -38,6 +40,8 @@ internal static class Stress
                     for (var i = 0; i < DocumentsPerWorker; i++)
                     {
                         cases[(worker + i) % cases.Length]();
+                        checkCiiTotals();
+                        checkUblTotals();
                     }
 
                     barrier.SignalAndWait();
@@ -62,6 +66,31 @@ internal static class Stress
         {
             throw new InvalidOperationException($"Retained managed memory grew by more than {GrowthLimit} bytes.");
         }
+    }
+
+    // Schema errors skip Schematron. These two fixtures must reach the rules and fail the four total checks.
+    private static Action WrongTotals(InvoiceValidator validator, string corpus, ValidationScenario scenario)
+    {
+        var path = $"tests/oracle/corpora/{corpus}/04-wrong-totals.xml";
+        var xml = File.ReadAllBytes(path);
+        var expected = validator.Validate(xml);
+        if (expected.Status != ValidationStatus.Invalid || expected.Scenario != scenario
+            || expected.FormatFindings.Count != 0 || expected.RuleSets.Count != scenario.RuleSets.Count
+            || expected.RuleSets.Any(r => r.State != RuleSetState.Completed)
+            || !expected.Errors.Select(f => f.RuleId).Order(StringComparer.Ordinal)
+                .SequenceEqual(["BR-CO-10", "BR-CO-13", "BR-CO-15", "BR-CO-16"]))
+        {
+            throw new InvalidDataException($"Unexpected serial validation of {path}: {expected} {expected.Findings}");
+        }
+
+        return () =>
+        {
+            var actual = validator.Validate(xml);
+            if (actual != expected)
+            {
+                throw new InvalidOperationException($"Parallel validation of {path} differs from the serial reference: {actual} {actual.Findings}");
+            }
+        };
     }
 
     private static Action Reference(int lines, InvoiceValidator validator)

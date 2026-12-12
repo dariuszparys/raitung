@@ -99,6 +99,14 @@ both reader round trips, and compares the full hybrid and UBL validation reports
 total element in each syntax also exercises both compiled schema sets with well-formed invalid
 documents. Their errors must match the serial errors, including positions and messages.
 
+Schema errors stop validation before Schematron. Each request also validates the existing
+[CII](https://github.com/dariuszparys/raitung/blob/main/tests/oracle/corpora/cii-testdata/04-wrong-totals.xml)
+and [UBL](https://github.com/dariuszparys/raitung/blob/main/tests/oracle/corpora/ubl-testdata/04-wrong-totals.xml)
+invoices with incorrect totals. The serial check requires both to pass XSD validation, complete
+all rule sets and fail with exactly four business-rule errors (`BR-CO-10`, `BR-CO-13`, `BR-CO-15`
+and `BR-CO-16`). Each parallel report must match its serial reference, including warnings,
+rule IDs, locations and messages.
+
 The same workers pause at a barrier after each batch. The first 256 requests warm the caches.
 The next four batches add 1,024 requests. A mismatch or a rise of more than 1 MiB above the
 post-warm-up baseline at **any** checkpoint fails the run. The fixed allowance accommodates
@@ -111,9 +119,9 @@ The local run passed all 1,280 comparisons per output and report on the host abo
 
 ```text
 Workers: 8, documents per batch: 256
-After warm-up: 31642472 live managed bytes
-After 256 more documents: 31601360 live managed bytes (-41112)
-After 512 more documents: 31595896 live managed bytes (-46576)
-After 768 more documents: 31588360 live managed bytes (-54112)
-After 1024 more documents: 31588328 live managed bytes (-54144)
+After warm-up: 31682168 live managed bytes
+After 256 more documents: 31673688 live managed bytes (-8480)
+After 512 more documents: 31667344 live managed bytes (-14824)
+After 768 more documents: 31716872 live managed bytes (+34704)
+After 1024 more documents: 31713352 live managed bytes (+31184)
 ```
