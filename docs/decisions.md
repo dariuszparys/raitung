@@ -107,9 +107,16 @@ marked "(user)"; everything else was decided while planning or implementing a mi
 
 ### Validation
 
-- **One `XmlSchemaSet` per profile is compiled once and shared across threads.** Validation only reads it; the
-  tests validate in parallel. Microsoft does not document `XmlSchemaSet` as thread-safe for this use, so this is
-  the first thing to revisit if validation ever misbehaves under load.
+- **Keep one compiled `XmlSchemaSet` per CII or UBL schema resource** to avoid compiling an XSD per request.
+  Both caches publish only fully compiled sets. Each call creates its own reader, settings and event handler.
+  Inline schemas and schema-location hints stay disabled, so the
+  [.NET 10 validator](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.Xml/src/System/Xml/Schema/XmlSchemaValidator.cs#L148-L172)
+  uses the compiled set without adding schemas from the document. The
+  [parallel check for #60](../benchmarks/README.md#parallel-check) matched serial results on eight workers
+  for valid CII and UBL documents, schema errors and Schematron failures on incorrect totals.
+  This is evidence for this read-only use on .NET 10.
+  The [API reference](https://learn.microsoft.com/en-us/dotnet/api/system.xml.schema.xmlschemaset?view=net-10.0)
+  gives no general thread-safety guarantee. CI repeats the check on Linux and Windows.
 - **`ReportValidationWarnings` is on and every schema event is an error, plus an explicit root element check.**
   Without the flag, `XmlSchemaSet` silently accepts a root element from an unknown namespace.
 
