@@ -790,6 +790,10 @@ questions of its implementation plan (issue #13).
 
 ### Stable package versions
 
+- **Check public APIs against the previous stable packages in the same major version.** This catches
+  breaks in existing calls that tests compiled against the new APIs can miss. See
+  [Versioning and support](versioning.md).
+
 - **Pin the carrier repairs to Blattkern `[0.5.1]`.** Its field-tree traversal preserves page resources during action
   removal, and font inspection and embedding agree on the characters shown and their PDF encoding.
 
