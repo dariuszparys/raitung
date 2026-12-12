@@ -10,7 +10,8 @@ A wrong validation result is a bug, not a vulnerability; report it as an issue.
 
 ## Supported versions
 
-Only the latest published version receives fixes.
+Only the latest published version receives fixes. See the [versioning and support policy](docs/versioning.md)
+for guidance on upgrading.
 
 ## Report a vulnerability
 
