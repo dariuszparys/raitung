@@ -11,6 +11,15 @@ test:
     python3 -I eng/test_conformance_summary.py
     dotnet test --solution Raitung.slnx
 
+# Measure cold and warm invoice processing and save the raw samples in artifacts/benchmarks
+benchmark: fetch-cen-rules
+    dotnet build benchmarks -c Release
+    python3 -I eng/benchmark.py
+
+# Check deterministic invoice processing and retained managed memory across parallel requests
+stress: fetch-cen-rules
+    dotnet run --project benchmarks -c Release -- stress
+
 # Publish the sample app with Native AOT and run it: writes the XML, a hybrid PDF and an XRechnung in UBL (fails on any
 # AOT or trimming warning); checks XRechnung and Peppol Billing when their rules are present in .tools
 publish-sample $RAITUNG_PEPPOL_RELEASE="3.0.22":
