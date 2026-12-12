@@ -38,6 +38,8 @@ The PDF packages use [Blattkern 0.5.1](https://github.com/dariuszparys/blattkern
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
+Before upgrading, check the [versioning and support policy](https://github.com/dariuszparys/raitung/blob/main/docs/versioning.md)
+and [release notes](https://github.com/dariuszparys/raitung/releases).
 See the [roadmap](https://github.com/dariuszparys/raitung/blob/main/ROADMAP.md) for planned library work.
 
 The core package includes:
