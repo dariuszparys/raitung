@@ -795,6 +795,11 @@ questions of its implementation plan (issue #13).
   one with PdfPig.** The published sample then needs no PDF generator, and with a fixed carrier its hybrid PDF is
   reproducible.
 
+### Continuous integration
+
+- **Skip the test jobs for documentation-only pull requests.** Keeping the two required checks under
+  their existing names lets GitHub record them as skipped without blocking the merge.
+
 ### Stable package versions
 
 - **Check public APIs against the previous stable packages in the same major version.** This catches
