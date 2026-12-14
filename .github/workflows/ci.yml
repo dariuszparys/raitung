@@ -3,6 +3,18 @@ name: CI
 on:
   push:
     branches: [main, '*/ci/**'] # opt in to hosted qualification before opening a pull request
+    # Keep in sync with the PR diff below. README.md, unlike these files, is checked in every package.
+    paths-ignore:
+      - ROADMAP.md
+      - CONTRIBUTING.md
+      - SECURITY.md
+      - AGENTS.md
+      - CLAUDE.md
+      - docs/**/*.md
+      - benchmarks/README.md
+      - .github/ISSUE_TEMPLATE/**
+      - .github/pull_request_template.md
+  # Filtering this event would leave main's two required checks pending.
   pull_request:
   workflow_call: # the release workflow runs the same checks before it publishes
 
@@ -14,27 +26,50 @@ jobs:
   # checked against pinned SHA-256 and handed to every test job; never committed. The download script needs curl, unzip and python3, so it runs on Linux only.
   test-inputs:
     runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # Include the PR merge commit's first parent (the base).
+
+      - name: Check for a documentation-only pull request
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          # Count both sides of renames. A missing base or any other diff error runs the full suite.
+          if git diff --quiet --no-renames HEAD^1 HEAD -- . \
+            ':!ROADMAP.md' ':!CONTRIBUTING.md' ':!SECURITY.md' ':!AGENTS.md' ':!CLAUDE.md' \
+            ':(exclude,glob)docs/**/*.md' ':!benchmarks/README.md' \
+            ':!.github/ISSUE_TEMPLATE/**' ':!.github/pull_request_template.md'; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Fetch test inputs
+        if: steps.changes.outputs.docs_only != 'true'
         run: sh eng/fetch-test-inputs.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           name: test-inputs
           path: .tools
           include-hidden-files: true
           retention-days: 1
 
-  test:
+  # A job condition runs before matrix expansion. Keep both required check names even when skipped.
+  test-linux:
+    name: test (ubuntu-latest)
     needs: test-inputs
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
+    if: &run-tests >-
+      needs.test-inputs.result != 'success' ||
+      (!cancelled() && needs.test-inputs.outputs.docs_only != 'true')
+    runs-on: ubuntu-latest
+    steps: &test-steps
+      - name: Fail the required check if test input preparation failed
+        if: needs.test-inputs.result != 'success'
+        run: exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -72,8 +107,15 @@ jobs:
           path: artifacts/packages
           retention-days: 7
 
+  test-windows:
+    name: test (windows-latest)
+    needs: test-inputs
+    if: *run-tests
+    runs-on: windows-latest
+    steps: *test-steps
+
   renderer:
-    needs: test
+    needs: [test-linux, test-windows]
     strategy:
       fail-fast: false
       matrix:

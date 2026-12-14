@@ -641,7 +641,9 @@ invoice made from the generated test carriers, including the opt-in repairs, Fac
 CII and the AOT sample's PDF if published. Each must pass veraPDF
 (PDF/A-3b) and Mustang, and
 every negative probe must fail. It runs both validators in Docker and downloads the Mustang jar on
-the first run. CI runs the gate on every pull request and before every release.
+the first run. CI runs the gate before every release and on pull requests unless they change only
+unpackaged documentation or issue and pull request templates. This README ships in every package,
+so editing it still runs CI.
 For the TrueType fixture, Poppler renders the original carrier using the supplied font and the
 finished hybrid using its embedded copy. The gate requires identical grayscale pixels at 144 dpi.
 
