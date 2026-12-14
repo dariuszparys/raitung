@@ -74,7 +74,8 @@ Blattkern pin. If nothing changes for existing callers, write “None.”
 You may use AI tools. [AGENTS.md](https://github.com/dariuszparys/raitung/blob/main/AGENTS.md) holds the
 instructions for coding agents; most agents read it on their own, and `CLAUDE.md` imports it.
 
-- Say in the pull request which tools you used and for what. The pull request template asks for it.
+- Under AI assistance, list only the harness (the tool you ran) and model ID, one pair per row.
+  If you used no AI, replace the table with "None".
 - You are the author: read and understand every line before you submit it, and be ready to explain it in review.
 - Run the tests yourself. A pull request whose tests weren't run, or that edits expectations to make tests pass,
   isn't merged.
