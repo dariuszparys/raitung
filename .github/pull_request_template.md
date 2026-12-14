@@ -11,8 +11,11 @@
 
 ## AI assistance
 
-- [ ] I didn't use AI tools for this change.
-- [ ] I used AI tools: <!-- which tools, and for what (code, tests, docs, review) -->
+<!-- Enter only the harness name and model ID, one pair per row. If you used no AI, replace the table with "None". -->
+
+| Harness | Model |
+| --- | --- |
+|     |     |
 
 ## Data
 
