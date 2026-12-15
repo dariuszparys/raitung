@@ -10,16 +10,24 @@ namespace Raitung.Pdf.Rendering.Tests;
 public sealed class InvoicePdfRendererTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Hybrid_contains_the_exact_CII_and_its_visible_fields_and_metadata(bool english)
+    [InlineData(InvoicePdfLanguage.German, 1)]
+    [InlineData(InvoicePdfLanguage.German, 2)]
+    [InlineData(InvoicePdfLanguage.English, 1)]
+    [InlineData(InvoicePdfLanguage.English, 4)]
+    public void Hybrid_contains_the_exact_CII_and_its_visible_fields_and_metadata(InvoicePdfLanguage language, int pages)
     {
-        var (invoice, language) = english
-            ? (RendererFixtures.EnglishCreditNote(), InvoicePdfLanguage.English)
-            : (RendererFixtures.GermanInvoice(), InvoicePdfLanguage.German);
-        Assert.Empty(HybridPdf.Check(InvoicePdfRenderer.RenderCarrier(invoice, language)));
+        var invoice = (language, pages) switch
+        {
+            (InvoicePdfLanguage.German, 1) => RendererFixtures.GermanInvoice(),
+            (InvoicePdfLanguage.German, _) => RendererFixtures.LongGermanInvoice(),
+            (InvoicePdfLanguage.English, 1) => RendererFixtures.ShortEnglishCreditNote(),
+            _ => RendererFixtures.EnglishCreditNote(),
+        };
+        var carrier = InvoicePdfRenderer.RenderCarrier(invoice, language);
+        Assert.Empty(HybridPdf.Check(carrier));
 
         var hybrid = InvoicePdfRenderer.Render(invoice, new InvoicePdfRenderOptions { Language = language });
+        Assert.True(hybrid.AsSpan().StartsWith(carrier));
         var embedded = HybridPdf.Extract(hybrid);
         Assert.NotNull(embedded);
         Assert.Equal("factur-x.xml", embedded.FileName);
@@ -32,11 +40,15 @@ public sealed class InvoicePdfRendererTests
         Assert.Same(ValidationScenarios.FacturXEn16931, validation.Scenario);
         var consistency = HybridPdf.CheckConsistency(hybrid);
         Assert.Equal(PdfConsistencyStatus.Consistent, consistency.Status);
-        Assert.Equal(["BT-1", "BT-2", "BT-9", "BT-31", "BT-84", "BT-109", "BT-110", "BT-112", "BT-115"],
-            consistency.Checks.Select(check => check.Term));
+        // The short credit note has no due date or IBAN. Its amount due equals the gross total, checked once as BT-112.
+        string[] terms = language == InvoicePdfLanguage.English && pages == 1
+            ? ["BT-1", "BT-2", "BT-31", "BT-109", "BT-110", "BT-112"]
+            : ["BT-1", "BT-2", "BT-9", "BT-31", "BT-84", "BT-109", "BT-110", "BT-112", "BT-115"];
+        Assert.Equal(terms, consistency.Checks.Select(check => check.Term));
         Assert.All(consistency.Checks, check => Assert.Equal(PdfConsistencyOutcome.Found, check.Outcome));
 
         using var pdf = PdfDocument.Open(hybrid);
+        Assert.Equal(pages, pdf.NumberOfPages);
         Assert.True(pdf.TryGetXmpMetadata(out var metadata));
         var xmp = metadata.GetXDocument();
         XNamespace fx = "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#";

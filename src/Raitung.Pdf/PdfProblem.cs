@@ -14,7 +14,7 @@ public sealed record PdfProblem(PdfProblemKind Kind, string Message)
     /// <summary>The indirect font dictionary's generation for a font embedding refusal.</summary>
     public int? Generation { get; init; }
 
-    /// <summary>The first observed one-based page for a font embedding refusal.</summary>
+    /// <summary>For a font embedding refusal, the first one-based page where the font paints or clips text.</summary>
     public int? Page { get; init; }
 
     /// <inheritdoc/>

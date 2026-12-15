@@ -7,7 +7,7 @@ namespace Raitung.Pdf.Rendering.Tests;
 // Linked into the packed JIT and Native AOT consumers so every gate exercises the same invented invoices.
 internal static class RendererFixtures
 {
-    public static Invoice GermanInvoice() => InvoiceCalculator.Calculate(new Invoice
+    public static Invoice GermanInvoice(int lineCount = 1) => InvoiceCalculator.Calculate(new Invoice
     {
         Number = "RE-2026-1209",
         IssueDate = new DateOnly(2026, 12, 9),
@@ -33,13 +33,29 @@ internal static class RendererFixtures
         Totals = new DocumentTotals { PrepaidAmount = 100.00m },
         Lines =
         [
-            new InvoiceLine
+            .. Enumerable.Range(1, lineCount).Select(index => new InvoiceLine
             {
-                Id = "A1", Item = new Item { Name = "Büromöbel" }, Quantity = 10m, UnitCode = UnitCodes.One,
+                Id = "A" + index.ToString(CultureInfo.InvariantCulture),
+                Item = new Item { Name = "Büromöbel" }, Quantity = 10m, UnitCode = UnitCodes.One,
                 Price = new PriceDetails { NetPrice = 120.00m }, VatCategoryCode = VatCategoryCodes.StandardRate, VatRate = 19m,
-            },
+            }),
         ],
     });
+
+    public static Invoice LongGermanInvoice() => GermanInvoice(lineCount: 48);
+
+    public static Invoice ShortEnglishCreditNote()
+    {
+        var credit = EnglishCreditNote();
+        return InvoiceCalculator.Calculate(credit with
+        {
+            Lines = [credit.Lines[0]],
+            Charges = [],
+            PaymentInstructions = null,
+            PaymentDueDate = null,
+            Totals = new DocumentTotals(),
+        });
+    }
 
     public static Invoice EnglishCreditNote()
     {

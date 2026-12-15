@@ -12,7 +12,8 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PDFS = ("rendered-invoice-de.pdf", "rendered-credit-note-en.pdf")
+PDFS = ("rendered-invoice-de.pdf", "rendered-invoice-de-long.pdf",
+        "rendered-credit-note-en.pdf", "rendered-credit-note-en-short.pdf")
 
 
 def configure_feed(project, packages):
@@ -53,6 +54,24 @@ def compare_outputs(first, candidate):
             sys.exit(f"{name} differs between {first} and {candidate}")
 
 
+def compare_releases(baseline, candidate, work):
+    """Different PDF encodings must preserve the attached CII, extracted words, layout and every rendered pixel."""
+    for name in PDFS:
+        old, new = baseline / name, candidate / name
+        for pdf, target in ((old, work / "old.xml"), (new, work / "new.xml")):
+            subprocess.run(["pdfdetach", "-savefile", "factur-x.xml", "-o", target, pdf], check=True)
+        if (work / "old.xml").read_bytes() != (work / "new.xml").read_bytes():
+            sys.exit(f"{name}: embedded CII differs from {baseline}")
+
+        # Without an output prefix pdftoppm writes all pages, including their dimensions, to stdout.
+        for command in (["pdftotext", "-layout"], ["pdftotext", "-bbox-layout"], ["pdftoppm", "-r", "144"]):
+            output = ["-"] if command[0] == "pdftotext" else []
+            before, after = (subprocess.check_output([*command, pdf, *output]) for pdf in (old, new))
+            if not before or before != after:
+                sys.exit(f"{name}: {' '.join(command)} output is empty or differs from {baseline}")
+        print(f"{name}: {old.stat().st_size} -> {new.stat().st_size} bytes, identical CII, text, layout and pixels")
+
+
 def fontless_run(binary, output):
     """Run the Linux native executable without networking, writable root or host fonts."""
     output.mkdir()
@@ -67,7 +86,7 @@ def fontless_run(binary, output):
     ], check=True)
 
 
-def qualify(packages, output, aot, fontless):
+def qualify(packages, output, aot, fontless, baseline):
     with tempfile.TemporaryDirectory(prefix="raitung-renderer-") as directory:
         work = Path(directory)
         project = work / "consumer"
@@ -87,6 +106,8 @@ def qualify(packages, output, aot, fontless):
         for target in (first, second):
             subprocess.run([*jit_command, str(target)], check=True, env=env)
         compare_outputs(first, second)
+        if baseline:
+            compare_releases(baseline, first, work)
         if aot:
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
@@ -111,10 +132,11 @@ def qualify(packages, output, aot, fontless):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packages", type=Path, help="directory containing the local Raitung NuGet packages")
-    parser.add_argument("output", type=Path, help="directory for the German invoice, English credit note and SHA256SUMS")
+    parser.add_argument("output", type=Path, help="directory for single- and multipage invoices, credit notes and SHA256SUMS")
     parser.add_argument("--aot", action="store_true", help="also publish and run the trimmed Native AOT consumer")
+    parser.add_argument("--compare-with", type=Path, help="compare against a previous output directory using Poppler")
     parser.add_argument("--fontless", action="store_true", help="run Native AOT in a Linux Docker container without fonts")
     args = parser.parse_args()
     if args.fontless and (not args.aot or not sys.platform.startswith("linux")):
         parser.error("--fontless requires --aot on Linux")
-    qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless)
+    qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with)

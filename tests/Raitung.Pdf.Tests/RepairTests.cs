@@ -16,6 +16,7 @@ public sealed class RepairTests
     [InlineData("link-without-flags", PdfRepairs.AnnotationFlags, 1, 1)]
     [InlineData("javascript-open-action", PdfRepairs.Actions, 1, 0)]
     [InlineData("launch-open-action", PdfRepairs.Actions, 2, 0)]
+    [InlineData("chained-open-action", PdfRepairs.Actions, 2, 0)]
     [InlineData("page-additional-action", PdfRepairs.Actions, 1, 1)]
     public void Only_the_requested_repair_allows_embedding_and_preserves_the_page_evidence(
         string name, PdfRepairs kind, int repairedObjects, int objectsOnFirstPage)
@@ -75,6 +76,20 @@ public sealed class RepairTests
         Assert.False(repairedPage.Dictionary.Data.ContainsKey("AA"));
         Assert.NotEmpty(page.Paths);
         Assert.Equal(page.Paths.Count, repairedPage.Paths.Count);
+    }
+
+    [Fact]
+    public void Removing_a_forbidden_chain_preserves_the_shared_link_action()
+    {
+        var carrier = CarrierFactory.ChainedOpenAction();
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options with { Repairs = PdfRepairs.Actions });
+
+        using var hybrid = UglyToad.PdfPig.PdfDocument.Open(result.Pdf);
+        Assert.False(hybrid.Structure.Catalog.CatalogDictionary.Data.ContainsKey("OpenAction"));
+        var link = Assert.Single(hybrid.GetPage(1, TestContext.Current.CancellationToken).GetAnnotations());
+        var reference = Assert.IsType<IndirectReferenceToken>(link.AnnotationDictionary.Data["A"]);
+        var action = Assert.IsType<DictionaryToken>(hybrid.Structure.TokenScanner.Get(reference.Data)!.Data);
+        Assert.Equal("https://example.org/invoice", Assert.IsType<StringToken>(action.Data["URI"]).Data);
     }
 
     [Fact]
@@ -161,6 +176,7 @@ public sealed class RepairTests
     [Theory]
     [InlineData("encrypted", PdfProblemKind.Encrypted)]
     [InlineData("certified", PdfProblemKind.DigitallySigned)]
+    [InlineData("orphan-widget", PdfProblemKind.DigitallySigned)]
     public void Protected_carriers_cannot_be_embedded_with_repairs_enabled(string name, PdfProblemKind expected)
     {
         var carrier = CarrierFactory.Get(name).Create();

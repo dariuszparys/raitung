@@ -3,7 +3,7 @@
 #
 # 1. Writes the hybrid invoices made from the generated carrier set, plus negative probes, to eng/out/pdf/files
 #    (tests/Raitung.Pdf.Tests, ConformanceExportTests), with a manifest of what each file must do.
-# 2. Compares text extracted by Poppler before and after each repair, adds both invoices from the packed renderer,
+# 2. Compares text extracted by Poppler before and after each repair, adds the invoices and credit notes from the packed renderer,
 #    checks their rendered pages, and includes the AOT sample if published.
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
 # 4. Fails unless every "valid" file passes both validators without a Mustang warning and every "invalid" file
@@ -60,7 +60,7 @@ if [ -z "$rendered" ]; then
   dotnet pack "$root/Raitung.slnx" -c Release -o "$out/packages"
   python3 -I "$root/eng/qualify_renderer.py" "$out/packages" "$rendered"
 fi
-for name in rendered-invoice-de.pdf rendered-credit-note-en.pdf; do
+for name in rendered-invoice-de.pdf rendered-invoice-de-long.pdf rendered-credit-note-en.pdf rendered-credit-note-en-short.pdf; do
   cp "$rendered/$name" "$files/$name"
   printf '%s\tvalid\t\n' "$name" >> "$files/manifest.tsv"
 done

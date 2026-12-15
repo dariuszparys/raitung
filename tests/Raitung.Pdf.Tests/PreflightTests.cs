@@ -38,6 +38,14 @@ public sealed class PreflightTests
     }
 
     [Fact]
+    public void An_empty_signature_widget_in_the_field_tree_is_unsigned()
+    {
+        var carrier = CarrierFactory.SignatureWidget(inFieldTree: true);
+        Assert.Empty(HybridPdf.Check(carrier));
+        Assert.Empty(HybridPdf.CreateWithReport(carrier, TestInvoices.Simple()).AppliedRepairs);
+    }
+
+    [Fact]
     public void A_carrier_that_needs_a_password_is_reported_as_encrypted()
     {
         var carrier = CarrierFactory.Encrypted(userPassword: "secret");

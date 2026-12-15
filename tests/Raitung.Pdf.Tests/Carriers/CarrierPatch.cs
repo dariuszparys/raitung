@@ -108,9 +108,11 @@ internal sealed class CarrierPatch : IDisposable
     }
 
     /// <summary>Appends a content stream to the first page, with extra resources merged into the page's own.</summary>
-    public void AppendToFirstPage(string content, Func<DictionaryToken, DictionaryToken>? resources = null)
+    public void AppendToFirstPage(string content, Func<DictionaryToken, DictionaryToken>? resources = null) =>
+        AppendToPage(FirstPage(), content, resources);
+
+    public void AppendToPage(IndirectReference pageReference, string content, Func<DictionaryToken, DictionaryToken>? resources)
     {
-        var pageReference = FirstPage();
         var page = (DictionaryToken)Get(pageReference)!;
         var stream = Builder.AddObject(new StreamToken(DictionaryToken.Empty, Encoding.ASCII.GetBytes(content)));
 

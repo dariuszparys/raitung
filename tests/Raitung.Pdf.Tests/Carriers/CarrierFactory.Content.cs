@@ -96,6 +96,46 @@ internal static partial class CarrierFactory
         patch.ChangeCatalog(catalog => catalog.With("OpenAction", action));
     });
 
+    /// <summary>The opening navigation chains to a permitted URI shared with a link, and to a forbidden Launch.</summary>
+    public static byte[] ChainedOpenAction() => CarrierPatch.Apply(LinkWithPrintFlag(), patch =>
+    {
+        var page = (DictionaryToken)patch.Get(patch.FirstPage())!;
+        var link = ((IndirectReferenceToken)((ArrayToken)page.Data["Annots"])[0]).Data;
+        var annotation = (DictionaryToken)patch.Get(link)!;
+        var shared = patch.Builder.AddObject(annotation.Data["A"]);
+        patch.Builder.ReplaceObject(link, annotation.With("A", shared));
+
+        var launch = patch.Builder.AddObject(DictionaryToken.Empty.With("S", NameToken.Create("Launch"))
+            .With("F", new StringToken("notes.txt")));
+        var navigation = DictionaryToken.Empty.With("S", NameToken.Create("Named")).With("N", NameToken.Create("FirstPage"))
+            .With("Next", new ArrayToken([shared, launch]));
+        patch.ChangeCatalog(catalog => catalog.With("OpenAction", navigation));
+    });
+
+    /// <summary>An empty signature widget. Without a matching field entry its signature status is ambiguous.</summary>
+    public static byte[] SignatureWidget(bool inFieldTree) => CarrierPatch.Apply(Simple(), patch =>
+    {
+        var zero = new NumericToken(0);
+        var widget = patch.Builder.AddObject(DictionaryToken.Empty.With("Type", NameToken.Annot)
+            .With("Subtype", NameToken.Create("Widget")).With("FT", NameToken.Create("Sig"))
+            .With("F", new NumericToken(4)).With("Rect", new ArrayToken([zero, zero, zero, zero])));
+        var page = patch.FirstPage();
+        patch.Builder.ReplaceObject(page, ((DictionaryToken)patch.Get(page)!).With("Annots", new ArrayToken([widget])));
+        var fields = inFieldTree ? new ArrayToken([widget]) : new ArrayToken([]);
+        patch.ChangeCatalog(catalog => catalog.With("AcroForm", DictionaryToken.Empty.With("Fields", fields)));
+    });
+
+    /// <summary>The zlib header requests a preset dictionary, which PDF FlateDecode cannot supply.</summary>
+    public static byte[] PresetDictionaryData() => [0x78, 0x20, 0, 0, 0, 1, 0x03, 0];
+
+    public static byte[] MalformedFlate() => CarrierPatch.Apply(Simple(), patch =>
+    {
+        var page = patch.FirstPage();
+        var header = DictionaryToken.Empty.With("Filter", NameToken.Create("FlateDecode"));
+        var stream = patch.Builder.AddObject(new StreamToken(header, PresetDictionaryData()));
+        patch.Builder.ReplaceObject(page, ((DictionaryToken)patch.Get(page)!).With("Contents", stream));
+    });
+
     /// <summary>A page with an additional /O action. The navigation action itself is allowed in PDF/A-3.</summary>
     public static byte[] PageAdditionalAction() => CarrierPatch.Apply(InvoiceCarrier.Render(TestInvoices.Simple(), CarrierStyle.German), patch =>
     {

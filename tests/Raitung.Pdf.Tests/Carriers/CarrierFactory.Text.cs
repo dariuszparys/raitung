@@ -74,16 +74,64 @@ internal static partial class CarrierFactory
             });
         });
 
-    /// <summary>One page whose only content is an image, as a scanner produces it.</summary>
-    public static byte[] ImageOnly()
+    /// <summary>Two unembedded fonts in the OCR layer. A later use shares the original regular font object.</summary>
+    public static byte[] SearchableScan(int mode = 3, int? reuseMode = null, bool laterPage = false) =>
+        CarrierPatch.Apply(ImageOnly(laterPage ? 2 : 1), patch =>
+        {
+            IndirectReferenceToken Font(string name, int width) => patch.Builder.AddObject(DictionaryToken.Empty
+                .With("Type", NameToken.Font).With("Subtype", NameToken.Create("TrueType"))
+                .With("BaseFont", NameToken.Create(name)).With("Encoding", NameToken.Create("WinAnsiEncoding"))
+                .With("FirstChar", new NumericToken(65)).With("LastChar", new NumericToken(65))
+                .With("Widths", new ArrayToken([new NumericToken(width)])));
+
+            var regular = Font("Arial", 667);
+            var fonts = DictionaryToken.Empty.With("F0", regular).With("F1", Font("Arial,Bold", 722));
+            var first = FormattableString.Invariant($"BT {mode} Tr /F0 12 Tf 72 720 Td (A) Tj /F1 12 Tf (A) Tj ET\n");
+            var reuse = reuseMode is int next
+                ? FormattableString.Invariant($"BT {next} Tr /F0 12 Tf 72 700 Td (A) Tj ET\n") : "";
+            patch.AppendToFirstPage(first + (laterPage ? "" : reuse), resources => resources.With("Font", fonts));
+            if (laterPage)
+            {
+                patch.AppendToPage(patch.Pages().Last(), reuse, resources =>
+                    resources.With("Font", DictionaryToken.Empty.With("F0", regular)));
+            }
+        });
+
+    /// <summary>The OCR font also paints text in a tiling pattern with no explicit rendering mode.</summary>
+    public static byte[] ScanWithTilingPattern() => CarrierPatch.Apply(ImageOnly(), patch =>
+    {
+        var font = patch.Builder.AddObject(DictionaryToken.Empty.With("Type", NameToken.Font)
+            .With("Subtype", NameToken.Create("TrueType")).With("BaseFont", NameToken.Create(LatoName))
+            .With("Encoding", NameToken.Create("WinAnsiEncoding")).With("FirstChar", new NumericToken(65))
+            .With("LastChar", new NumericToken(65)).With("Widths", new ArrayToken([new NumericToken(677)])));
+        var fonts = DictionaryToken.Empty.With("F", font);
+        var step = new NumericToken(20);
+        var pattern = DictionaryToken.Empty.With("Type", NameToken.Create("Pattern"))
+            .With("PatternType", new NumericToken(1)).With("PaintType", new NumericToken(1)).With("TilingType", new NumericToken(1))
+            .With("BBox", new ArrayToken([new NumericToken(0), new NumericToken(0), step, step]))
+            .With("XStep", step).With("YStep", step).With("Resources", DictionaryToken.Empty.With("Font", fonts));
+        var cell = patch.Builder.AddObject(new StreamToken(pattern, "BT /F 12 Tf 2 2 Td (A) Tj ET\n"u8.ToArray()));
+        patch.AppendToFirstPage("BT 3 Tr /F 12 Tf 72 720 Td (A) Tj ET /Pattern cs /P scn 60 600 100 100 re f\n",
+            resources => resources.With("Font", fonts).With("Pattern", DictionaryToken.Empty.With("P", cell)));
+    });
+
+    /// <summary>Pages whose only content is an image, as a scanner produces them.</summary>
+    public static byte[] ImageOnly(int pages = 1)
     {
         var image = Png.Gradient(64, 32);
-        return Document.Create(container => container.Page(page =>
+        return Document.Create(container =>
             {
-                page.Size(PageSizes.A4);
-                page.Margin(20, Unit.Millimetre);
-                page.Content().Width(160).Image(image);
-            }))
+                for (var i = 0; i < pages; i++)
+                {
+                    container.Page(page =>
+                    {
+                        page.Size(PageSizes.A4);
+                        page.Margin(20, Unit.Millimetre);
+                        page.Content().Width(160).Image(image);
+                    });
+                }
+            })
+            .WithSettings(new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_3B })
             .WithMetadata(new DocumentMetadata
             {
                 Title = "Scan",

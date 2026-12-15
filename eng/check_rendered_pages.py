@@ -7,7 +7,18 @@ import subprocess
 
 
 EXPECTED = Path(__file__).resolve().parents[1] / "tests/Raitung.Pdf.Rendering.Tests/Expected/Pages"
-DOCUMENTS = ("rendered-invoice-de", "rendered-credit-note-en")
+DOCUMENTS = {
+    "rendered-invoice-de": 1,
+    "rendered-invoice-de-long": 2,
+    "rendered-credit-note-en": 4,
+    "rendered-credit-note-en-short": 1,
+}
+
+
+def page_files(folder, stem, suffix):
+    """Match only Poppler page numbers, so a shorter stem cannot claim another document's pages."""
+    return sorted(path for path in folder.glob(f"{stem}-*.{suffix}")
+                  if path.stem.removeprefix(f"{stem}-").isdecimal())
 
 
 def bitmap(path):
@@ -46,29 +57,33 @@ def compare(actual, expected):
 
 
 def check(folder, reports, update):
+    rendered = {pdf.stem for pdf in folder.glob("rendered-*.pdf")}
+    if rendered != DOCUMENTS.keys():
+        raise ValueError(f"{folder}: expected documents {sorted(DOCUMENTS)}, got {sorted(rendered)}")
     reports.mkdir(parents=True, exist_ok=True)
-    for stem in DOCUMENTS:
+    for stem, count in DOCUMENTS.items():
         pdf = folder / f"{stem}.pdf"
         # A PBM at one pixel per PDF point is lossless, inspectable and independent of font antialiasing.
         # Keep a PNG of every page in the reports for inspection, including after a failing comparison.
         target = reports / stem
         for suffix in ("pbm", "png"):
-            for previous in reports.glob(f"{stem}-*.{suffix}"):
+            for previous in page_files(reports, stem, suffix):
                 previous.unlink()
         subprocess.run(["pdftoppm", "-png", "-r", "100", str(pdf), str(target)], check=True)
         subprocess.run(["pdftoppm", "-mono", "-r", "72", str(pdf), str(target)], check=True)
-        actual = sorted(reports.glob(f"{stem}-*.pbm"))
-        if (stem == "rendered-invoice-de" and len(actual) != 1) or (stem == "rendered-credit-note-en" and len(actual) < 2):
-            raise ValueError(f"{pdf}: unexpected page count {len(actual)}")
+        actual = page_files(reports, stem, "pbm")
+        if len(actual) != count:
+            raise ValueError(f"{pdf}: expected {count} pages, got {len(actual)}")
+        actual_names = {page.name for page in actual}
         if update:
             EXPECTED.mkdir(parents=True, exist_ok=True)
-            for previous in EXPECTED.glob(f"{stem}-*.pbm"):
-                if previous.name not in {page.name for page in actual}:
+            for previous in page_files(EXPECTED, stem, "pbm"):
+                if previous.name not in actual_names:
                     previous.unlink()
             for page in actual:
                 shutil.copyfile(page, EXPECTED / page.name)
-        expected_names = {page.name for page in EXPECTED.glob(f"{stem}-*.pbm")}
-        if {page.name for page in actual} != expected_names:
+        expected_names = {page.name for page in page_files(EXPECTED, stem, "pbm")}
+        if actual_names != expected_names:
             raise ValueError(f"{pdf}: expected pages {sorted(expected_names)}, got {[p.name for p in actual]}")
         for page in actual:
             compare(page, EXPECTED / page.name)

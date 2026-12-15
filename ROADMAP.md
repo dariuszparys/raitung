@@ -7,14 +7,14 @@ the 1.6.0 reader. Dates below come from the standards bodies. Raitung release da
 ## 1.5.1 — PDF reliability
 
 The [1.5.1 milestone](https://github.com/dariuszparys/raitung/milestone/2) targets
-[Blattkern 0.6.1](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.1) for both
+[Blattkern 0.6.2](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.2) for both
 `Raitung.Pdf` and `Raitung.Pdf.Rendering`. The public API stays unchanged.
 
 1. [Qualify both PDF packages (#72)](https://github.com/dariuszparys/raitung/issues/72).
    Verify signature checks, chained actions, malformed streams and PDF/A conformance.
-   Use 0.6.1 for both rendering and XML attachment. Compare page appearance, extracted text
+   Use 0.6.2 for both rendering and XML attachment. Compare page appearance, extracted text
    and file sizes with Raitung 1.5.0 for invoices and credit notes. Document byte changes from
-   [font subsetting and compression](https://github.com/dariuszparys/blattkern/blob/v0.6.1/benchmarks/STREAM-COMPRESSION.md).
+   [font subsetting and compression](https://github.com/dariuszparys/blattkern/blob/v0.6.2/benchmarks/STREAM-COMPRESSION.md).
 2. [Preserve searchable scans with invisible OCR text (#90)](https://github.com/dariuszparys/raitung/issues/90).
    Verify that `HybridPdf.Check` and `HybridPdf.CreateWithReport` accept unembedded fonts used
    only in rendering mode 3 (`3 Tr`) without a font resolver. Keep embedding checks when the same

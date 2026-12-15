@@ -806,7 +806,9 @@ questions of its implementation plan (issue #13).
   breaks in existing calls that tests compiled against the new APIs can miss. See
   [Versioning and support](versioning.md).
 
-- **Pin the carrier repairs to Blattkern `[0.5.1]`.** Its field-tree traversal preserves page resources during action
+- **Pin both PDF packages to Blattkern `[0.6.2]`.** One backend keeps rendering and attachment on the
+  [same tested version](blattkern-0.6.2.md) and detects visible pattern text even after invisible OCR text.
+- **Raitung 1.5.0 pins the carrier repairs to Blattkern `[0.5.1]`.** Its field-tree traversal preserves page resources during action
   removal, and font inspection and embedding agree on the characters shown and their PDF encoding.
 
 - **Raitung 1.0.0 pins Blattkern to `[0.2.0]`.** All six packages can share a stable version, and consumers
@@ -816,6 +818,8 @@ questions of its implementation plan (issue #13).
 
 ### A4 invoice renderer
 
+- **Compare every qualification page with a reviewed raster.** A valid invoice can still have a layout error.
+  Match only numeric page suffixes so documents with a shared filename prefix keep separate fixtures.
 - **Project display rows directly from the supplied invoice before page layout.** Keeping each value with its source
   and its line, VAT row or account lets layout use the same stored amounts and text as the embedded CII.
   See the [document and payment fields](rendering-document-fields.md) and [financial fields](rendering-financial-fields.md).

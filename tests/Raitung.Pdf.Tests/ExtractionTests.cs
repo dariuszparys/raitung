@@ -37,6 +37,23 @@ public sealed class ExtractionTests
     }
 
     [Fact]
+    public void A_compressed_invoice_requiring_a_preset_dictionary_is_unreadable()
+    {
+        var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            var header = DictionaryToken.Empty.With("Type", NameToken.EmbeddedFile).With("Filter", NameToken.Create("FlateDecode"));
+            var stream = patch.Builder.AddObject(new StreamToken(header, CarrierFactory.PresetDictionaryData()));
+            var specification = FileSpecification(patch, FacturX, null).With("EF", DictionaryToken.Empty.With("F", stream));
+            patch.ChangeCatalog(catalog => catalog.With("AF", new ArrayToken([patch.Builder.AddObject(specification)])));
+        });
+
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(error.Problems).Kind);
+        Assert.Equal(error.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(pdf)).Problems);
+        Assert.Equal(error.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(pdf)).Problems);
+    }
+
+    [Fact]
     public void Invoice_only_in_the_associated_files_is_found()
     {
         var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
