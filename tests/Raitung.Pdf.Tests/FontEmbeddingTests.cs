@@ -15,6 +15,64 @@ public sealed class FontEmbeddingTests
         Timestamp = ConformanceExportTests.Timestamp,
     };
 
+    private static readonly HybridPdfOptions s_scanOptions = new()
+    {
+        MaximumParsedValues = 600_000,
+        Timestamp = ConformanceExportTests.Timestamp,
+    };
+
+    [Fact]
+    public void Invisible_OCR_stays_searchable_without_embedding_or_resolving_either_font()
+    {
+        var carrier = CarrierFactory.SearchableScan();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        Assert.Empty(HybridPdf.Check(carrier, s_scanOptions));
+        var result = HybridPdf.CreateWithReport(carrier, xml, s_scanOptions);
+        Assert.Empty(result.AppliedRepairs);
+        Assert.True(result.Pdf.AsSpan().StartsWith(carrier));
+        Assert.Equal(xml, HybridPdf.Extract(result.Pdf)!.Xml.ToArray());
+        Assert.Equal(PdfConsistencyNotCheckableReason.NoText, HybridPdf.CheckConsistency(result.Pdf).NotCheckableReason);
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(result.Pdf);
+        var page = pdf.GetPage(1, TestContext.Current.CancellationToken);
+        Assert.Equal("AA", page.Text);
+        Assert.All(page.Letters, letter => Assert.Equal(UglyToad.PdfPig.Core.TextRenderingMode.Neither, letter.RenderingMode));
+
+        // Force a repair pass even though the carrier has no findings.
+        var repairs = s_scanOptions with { Repairs = PdfRepairs.Actions, FontResolver = name => throw new InvalidOperationException(name) };
+        Assert.Empty(HybridPdf.Check(carrier, repairs));
+        Assert.Equal(result.Pdf, HybridPdf.CreateWithReport(carrier, xml, repairs).Pdf);
+    }
+
+    [Fact]
+    public void Painting_both_scan_fonts_reports_both_missing_programs()
+    {
+        var carrier = CarrierFactory.SearchableScan(mode: 0);
+        var problems = HybridPdf.Check(carrier, s_scanOptions);
+        Assert.Equal([PdfProblemKind.FontNotEmbedded, PdfProblemKind.FontNotEmbedded], problems.Select(p => p.Kind));
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_scanOptions));
+        Assert.Equal(problems, error.Problems);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(7, false)]
+    [InlineData(0, true)]
+    [InlineData(7, true)]
+    public void Painting_or_clipping_after_invisible_text_requires_only_the_reused_font(int mode, bool laterPage)
+    {
+        var carrier = CarrierFactory.SearchableScan(reuseMode: mode, laterPage: laterPage);
+        var problems = HybridPdf.Check(carrier, s_scanOptions);
+        Assert.Equal(PdfProblemKind.FontNotEmbedded, Assert.Single(problems).Kind);
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_scanOptions));
+        Assert.Equal(problems, error.Problems);
+
+        var repair = s_scanOptions with { Repairs = PdfRepairs.EmbedTrueTypeFonts };
+        var missing = Assert.Single(HybridPdf.Check(carrier, repair), p => p.Kind == PdfProblemKind.FontUnavailable);
+        Assert.Equal("Arial", missing.BaseFont);
+        Assert.Equal(laterPage ? 2 : 1, missing.Page);
+    }
+
     [Fact]
     public void The_resolver_alone_embeds_the_font_and_preserves_the_printed_invoice_number()
     {

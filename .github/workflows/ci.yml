@@ -157,11 +157,11 @@ jobs:
           pattern: renderer-*
           path: artifacts/hosts
 
-      - name: Compare the two PDFs byte for byte across operating systems
+      - name: Compare rendered PDFs byte for byte across operating systems
         run: |
-          for name in rendered-invoice-de.pdf rendered-credit-note-en.pdf; do
-            cmp "artifacts/hosts/renderer-ubuntu-24.04/$name" "artifacts/hosts/renderer-windows-2025/$name"
-            cmp "artifacts/hosts/renderer-ubuntu-24.04/$name" "artifacts/hosts/renderer-macos-15/$name"
+          for pdf in artifacts/hosts/renderer-ubuntu-24.04/*.pdf; do
+            cmp "$pdf" "artifacts/hosts/renderer-windows-2025/${pdf##*/}"
+            cmp "$pdf" "artifacts/hosts/renderer-macos-15/${pdf##*/}"
           done
 
       - name: Install Poppler for independent page rendering

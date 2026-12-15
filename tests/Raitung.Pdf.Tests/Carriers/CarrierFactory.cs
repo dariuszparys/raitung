@@ -47,6 +47,7 @@ internal static partial class CarrierFactory
         new("gray-content", GrayContent, []),
         new("link-with-print-flag", LinkWithPrintFlag, []),
         new("linearized", Linearized, []),
+        new("searchable-scan", () => SearchableScan(), []),
     ];
 
     /// <summary>The carriers the pre-flight check must reject, with the reason.</summary>
@@ -66,10 +67,14 @@ internal static partial class CarrierFactory
         new("blend-mode-unknown", UnknownBlendMode, [PdfProblemKind.ForbiddenGraphicsState]),
         new("javascript-open-action", JavaScriptOpenAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions),
         new("launch-open-action", LaunchOpenAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions),
+        new("chained-open-action", ChainedOpenAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions),
         new("page-additional-action", PageAdditionalAction, [PdfProblemKind.ForbiddenAction], PdfRepairs.Actions, Clause: "6.5.2"),
         new("link-without-flags", LinkWithoutFlags, [PdfProblemKind.ForbiddenAnnotation], PdfRepairs.AnnotationFlags),
         new("xmp-undefined-property", XmpUndefinedProperty, [PdfProblemKind.UndefinedMetadataProperty]),
         new("certified", Certified, [PdfProblemKind.DigitallySigned]),
+        new("orphan-widget", () => SignatureWidget(inFieldTree: false), [PdfProblemKind.DigitallySigned]),
+        new("malformed-flate", MalformedFlate, [PdfProblemKind.Unreadable]),
+        new("visible-scan-text", () => SearchableScan(mode: 0), [PdfProblemKind.FontNotEmbedded]),
     ];
 
     public static IEnumerable<CarrierCase> All => Accepted.Concat(Rejected);

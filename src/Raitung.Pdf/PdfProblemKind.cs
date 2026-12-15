@@ -30,7 +30,7 @@ public enum PdfProblemKind
     /// </summary>
     AlreadyHybridInvoice,
 
-    /// <summary>A font the content uses is not embedded (6.2.11.4); standard 14 fonts are the usual cause.</summary>
+    /// <summary>A font used to paint or clip text is not embedded (6.2.11.4). Invisible text alone (<c>3 Tr</c>) is exempt.</summary>
     FontNotEmbedded,
 
     /// <summary>

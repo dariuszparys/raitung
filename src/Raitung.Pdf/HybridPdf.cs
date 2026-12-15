@@ -98,7 +98,7 @@ public static class HybridPdf
     /// <remarks>
     /// The check rejects what the update cannot fix and what can be checked in managed code: encryption, a file header
     /// that PDF/A-3 does not allow, damaged cross-reference information, an existing invoice attachment, unreadable
-    /// XMP, fonts that are not embedded, device colours the output intent does not cover, and content PDF/A forbids
+    /// XMP, unembedded fonts used for painting or clipping, device colours the output intent does not cover, and content PDF/A forbids
     /// (see <see cref="PdfProblemKind"/>). It is not a PDF/A validator: font programs, ICC profiles and images are not
     /// inspected, so run a validator such as veraPDF on the result where it matters.
     /// </remarks>

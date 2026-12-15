@@ -23,9 +23,10 @@ and checks.
 
 ## Status
 
-Raitung 1.5.0 adds opt-in PDF carrier repairs, including embedding a caller-supplied TrueType font.
-Callers can also set a per-document parser limit and use XMP to select the invoice when a PDF
-contains several recognized attachments.
+Raitung 1.5.1 accepts searchable scans with fonts used only for invisible text. The A4 renderer
+produces smaller invoices by embedding a subset of Lato and compressing page and font data.
+See [Changes for existing callers](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.6.1.md#changes-for-existing-callers)
+for the pre-flight changes and a comparison with 1.5.0.
 
 For offline validation of UBL invoices and credit notes against Peppol BIS Billing 3.1.0 on .NET 10,
 select `PeppolBillingRelease.V310`. Existing Peppol loader calls continue to select 3.0.22.
@@ -34,7 +35,7 @@ hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
 renderer. `Raitung.Schematron` can also be used independently.
 
-The PDF packages use [Blattkern 0.5.1](https://github.com/dariuszparys/blattkern).
+Both PDF packages pin [Blattkern 0.6.1](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.1) exactly.
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -74,7 +75,7 @@ again:
   the PDF has none, and the XML as an embedded, associated file;
 - the output is deterministic: with a fixed timestamp, the same input gives the same bytes;
 - a pre-flight check reports typed errors for unsuitable carriers, including encrypted or signed PDFs,
-  PDFs with missing fonts or incompatible device colours, and PDFs that already carry an invoice.
+  PDFs with missing fonts used for painting or clipping, incompatible device colours or an existing invoice.
   Callers can supply missing TrueType fonts and opt in to repairs for image interpolation, annotation print flags and actions;
 - extraction finds `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
   `xrechnung.xml`, in any case, in the embedded files or the associated files.
@@ -199,7 +200,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.5.0/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.6.1/docs/PAGE-WRITING.md)
 
 To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
@@ -248,7 +249,7 @@ in it is the permitted `NextPage` navigation.
 | --- | --- |
 | `PdfRepairs.Interpolate` | Sets `/Interpolate` to `false` on image XObjects. A viewer may show sharper pixels when scaling the image. The appended revision contains another copy of the encoded image, increasing the file size. |
 | `PdfRepairs.AnnotationFlags` | Sets the print bit on indirect page annotations that lack it, except pop-ups. The annotation can now appear on paper. Other flag bits are preserved. |
-| `PdfRepairs.Actions` | Removes JavaScript and Launch actions from the catalog’s `/OpenAction` and indirect page annotations’ `/A`. Removes the entire additional-actions dictionary (`/AA`) from the catalog, pages, indirect page annotations and indirect fields in the AcroForm field tree. Opening the document, activating an annotation or triggering a form event can therefore lose its associated behaviour. |
+| `PdfRepairs.Actions` | Removes the catalog’s `/OpenAction` or an indirect page annotation’s `/A` if it contains JavaScript or Launch anywhere in its `/Next` chain. This can remove permitted navigation in the same chain. Also removes the entire additional-actions dictionary (`/AA`) from the catalog, pages, indirect page annotations and indirect fields in the AcroForm field tree. |
 | `PdfRepairs.EmbedTrueTypeFonts` | Embeds the full supplied TrueType program. A viewer that substituted a different font for the original invoice may display different glyph shapes in the hybrid. Setting `FontResolver` enables this flag automatically. |
 
 ```csharp
@@ -278,6 +279,11 @@ separate treatment. Encrypted and digitally signed carriers are rejected.
 
 #### Supply a missing TrueType font
 
+Searchable scans need no font resolver for fonts used exclusively in invisible text mode
+(`3 Tr`). The OCR text stays searchable. `CheckConsistency` ignores it when comparing visible
+values. If the same font paints or clips text anywhere in the document, even on a later page,
+it must be embedded.
+
 Supply font programs by the exact `/BaseFont` name in the carrier. For example, an application that
 has permission to embed Lato Regular can pass its font file when creating the hybrid.
 
@@ -294,8 +300,9 @@ The resolver can run during both `HybridPdf.Check` and creation. Raitung uses on
 caller supplies. The caller is responsible for the font licence. Embedding supports simple,
 nonsymbolic TrueType fonts in indirect dictionaries with WinAnsi or MacRoman encoding and no
 encoding differences. Blattkern checks the PostScript name, the mappings and advances of the
-characters actually printed, and the font's embedding permissions. Each embedded font has an
-`AppliedRepairs` entry with its `BaseFont`, object number, generation and first observed page.
+characters used with that font (including invisible ones), and the font's embedding permissions.
+Each embedded font has an `AppliedRepairs` entry with its `BaseFont`, object number, generation
+and first page where it paints or clips text.
 
 On refusal, `HybridPdf.Check` and `HybridPdfException.Problems` identify the affected font
 dictionary and give a typed reason.
@@ -316,7 +323,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.5.0
+#:package Raitung.Pdf@1.5.1
 
 using Raitung.Pdf;
 
@@ -636,7 +643,7 @@ To check the generated sample invoices with the Mustang validator in Docker:
 just mustang
 ```
 
-The conformance gate checks the rendered German invoice and English credit note and every hybrid
+The conformance gate checks single- and multipage German invoices and English credit notes and every hybrid
 invoice made from the generated test carriers, including the opt-in repairs, Factur-X, XRechnung in
 CII and the AOT sample's PDF if published. Each must pass veraPDF
 (PDF/A-3b) and Mustang, and

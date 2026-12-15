@@ -15,7 +15,7 @@ public enum PdfRepairs
     /// <summary>Set the Print bit on indirect page annotations other than popups, preserving the other flags.</summary>
     AnnotationFlags = (int)PdfCarrierRepairs.AnnotationPrintFlag,
 
-    /// <summary>Remove supported JavaScript, Launch and additional actions from their owners.</summary>
+    /// <summary>Remove action chains containing JavaScript or Launch, and additional actions, from supported owners.</summary>
     Actions = (int)PdfCarrierRepairs.Actions,
 
     /// <summary>Embed compatible static TrueType programs supplied by <see cref="HybridPdfOptions.FontResolver"/>.</summary>

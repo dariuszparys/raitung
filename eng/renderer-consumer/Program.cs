@@ -9,12 +9,17 @@ var output = args.Single();
 Directory.CreateDirectory(output);
 var german = RendererFixtures.GermanInvoice();
 Write("rendered-invoice-de.pdf", german, InvoicePdfRenderer.Render(german));
-var english = RendererFixtures.EnglishCreditNote();
-Write("rendered-credit-note-en.pdf", english, InvoicePdfRenderer.Render(english, new InvoicePdfRenderOptions
+var longInvoice = RendererFixtures.LongGermanInvoice();
+Write("rendered-invoice-de-long.pdf", longInvoice, InvoicePdfRenderer.Render(longInvoice));
+var options = new InvoicePdfRenderOptions
 {
     Language = InvoicePdfLanguage.English,
     Timestamp = new DateTimeOffset(2026, 12, 4, 17, 15, 30, TimeSpan.Zero),
-}));
+};
+var english = RendererFixtures.EnglishCreditNote();
+Write("rendered-credit-note-en.pdf", english, InvoicePdfRenderer.Render(english, options));
+var shortCredit = RendererFixtures.ShortEnglishCreditNote();
+Write("rendered-credit-note-en-short.pdf", shortCredit, InvoicePdfRenderer.Render(shortCredit, options));
 
 void Write(string name, Invoice invoice, byte[] pdf)
 {
