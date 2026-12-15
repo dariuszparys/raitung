@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def check(files, reports):
+def check(original, repaired, reports):
     font = Path(__file__).resolve().parents[1] / "src/Raitung.Pdf.Rendering/Resources/Lato-Regular.ttf"
     reports.mkdir(parents=True, exist_ok=True)
     # Give Poppler the exact supplied font to render the unembedded baseline on any host.
@@ -20,8 +20,6 @@ def check(files, reports):
     ET.ElementTree(config).write(config_file, encoding="utf-8")
     env = dict(os.environ, FONTCONFIG_FILE=str(config_file))
 
-    original = files / "carrier-truetype-font.pdf"
-    repaired = files / "repaired-truetype-font.pdf"
     for pdf, label in ((original, "carrier"), (repaired, "hybrid")):
         substitutions = subprocess.check_output(["pdffonts", "-subst", pdf], env=env, text=True)
         if pdf == original and not any("Lato-Regular" in row and str(font) in row for row in substitutions.splitlines()):
@@ -33,9 +31,11 @@ def check(files, reports):
             subprocess.run(["pdftoppm", "-gray", "-r", "144", pdf], env=env, stdout=out, check=True)
     baseline = (reports / "carrier.pgm").read_bytes()
     if not baseline.startswith(b"P5") or baseline != (reports / "hybrid.pgm").read_bytes():
-        raise ValueError("Font embedding changed the rendered pages at 144 dpi (zero pixel tolerance)")
-    print("TrueType carrier and hybrid have identical 144 dpi grayscale rasters")
+        raise ValueError(f"{original.name}: font embedding changed the rendered pages at 144 dpi (zero pixel tolerance)")
+    print(f"{original.name} and {repaired.name} have identical 144 dpi grayscale rasters")
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    files, reports = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    check(files / "carrier-truetype-font.pdf", files / "repaired-truetype-font.pdf", reports)
+    check(files / "carrier-scan-tiling-pattern.pdf", files / "embedded-scan-tiling-pattern.pdf", reports / "pattern")

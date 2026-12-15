@@ -97,6 +97,24 @@ internal static partial class CarrierFactory
             }
         });
 
+    /// <summary>The OCR font also paints text in a tiling pattern with no explicit rendering mode.</summary>
+    public static byte[] ScanWithTilingPattern() => CarrierPatch.Apply(ImageOnly(), patch =>
+    {
+        var font = patch.Builder.AddObject(DictionaryToken.Empty.With("Type", NameToken.Font)
+            .With("Subtype", NameToken.Create("TrueType")).With("BaseFont", NameToken.Create(LatoName))
+            .With("Encoding", NameToken.Create("WinAnsiEncoding")).With("FirstChar", new NumericToken(65))
+            .With("LastChar", new NumericToken(65)).With("Widths", new ArrayToken([new NumericToken(677)])));
+        var fonts = DictionaryToken.Empty.With("F", font);
+        var step = new NumericToken(20);
+        var pattern = DictionaryToken.Empty.With("Type", NameToken.Create("Pattern"))
+            .With("PatternType", new NumericToken(1)).With("PaintType", new NumericToken(1)).With("TilingType", new NumericToken(1))
+            .With("BBox", new ArrayToken([new NumericToken(0), new NumericToken(0), step, step]))
+            .With("XStep", step).With("YStep", step).With("Resources", DictionaryToken.Empty.With("Font", fonts));
+        var cell = patch.Builder.AddObject(new StreamToken(pattern, "BT /F 12 Tf 2 2 Td (A) Tj ET\n"u8.ToArray()));
+        patch.AppendToFirstPage("BT 3 Tr /F 12 Tf 72 720 Td (A) Tj ET /Pattern cs /P scn 60 600 100 100 re f\n",
+            resources => resources.With("Font", fonts).With("Pattern", DictionaryToken.Empty.With("P", cell)));
+    });
+
     /// <summary>Pages whose only content is an image, as a scanner produces them.</summary>
     public static byte[] ImageOnly(int pages = 1)
     {

@@ -61,6 +61,11 @@ public sealed class ConformanceExportTests
         File.WriteAllBytes(Path.Combine(folder!, "carrier-xobject-names.pdf"), resources);
         Write("xobject-names.pdf", HybridPdf.Create(resources, simpleInvoice, options with { Repairs = PdfRepairs.Actions }), "valid");
         var fontOptions = options with { FontResolver = CarrierFactory.ResolveLato };
+        // veraPDF 1.30.4 accepts this unembedded pattern font. Check the refusal in FontEmbeddingTests
+        // and compare the rendered carrier and repaired hybrid with Poppler.
+        var pattern = CarrierFactory.ScanWithTilingPattern();
+        File.WriteAllBytes(Path.Combine(folder!, "carrier-scan-tiling-pattern.pdf"), pattern);
+        Write("embedded-scan-tiling-pattern.pdf", HybridPdf.Create(pattern, simpleInvoice, fontOptions), "valid");
         Write("macroman-currency.pdf", HybridPdf.Create(
             CarrierFactory.WithOneGlyph("MacRomanEncoding", 0xDB, new NumericToken(580), unicode: "00A4"), simpleInvoice, fontOptions), "valid");
         Write("selected-unused-font.pdf", HybridPdf.Create(

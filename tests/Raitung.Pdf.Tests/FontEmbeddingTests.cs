@@ -74,6 +74,23 @@ public sealed class FontEmbeddingTests
     }
 
     [Fact]
+    public void A_tiling_pattern_that_paints_with_the_OCR_font_requires_embedding()
+    {
+        var carrier = CarrierFactory.ScanWithTilingPattern();
+        var problems = HybridPdf.Check(carrier, s_scanOptions);
+        Assert.Equal(PdfProblemKind.FontNotEmbedded, Assert.Single(problems).Kind);
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_scanOptions));
+        Assert.Equal(problems, error.Problems);
+
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options);
+        var repair = Assert.Single(result.AppliedRepairs);
+        Assert.Equal(PdfRepairs.EmbedTrueTypeFonts, repair.Kind);
+        Assert.Equal(CarrierFactory.LatoName, repair.BaseFont);
+        Assert.Equal(1, repair.Page);
+        Assert.True(result.Pdf.AsSpan().StartsWith(carrier));
+    }
+
+    [Fact]
     public void The_resolver_alone_embeds_the_font_and_preserves_the_printed_invoice_number()
     {
         var carrier = CarrierFactory.UnembeddedTrueType();
