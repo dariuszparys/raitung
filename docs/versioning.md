@@ -37,3 +37,22 @@ For example, [the same invoice passes Peppol 3.0.22 and fails 3.1.0](standards-c
 The [standards compatibility table](standards-compatibility.md) lists which rules each release supports.
 We add upstream rules on a best-effort basis, with no fixed adoption deadline or retention period
 for older rule sets.
+
+## PDF engine upgrades
+
+Blattkern releases do not trigger Raitung releases. We can skip upstream versions. Consider
+an upgrade when a supported invoice is affected, a security fix applies, a feature needs it
+or a maintainer requests an evaluation.
+
+1. Record the affected case and the result with the current pin. Use a synthetic document
+   or a redistributable fixture. For security reports follow [SECURITY.md](../SECURITY.md).
+2. In an isolated checkout, change the central pin for both PDF packages together. Verify the
+   resolved version in the packed consumer and compare the same inputs against the baseline.
+   Running a released Raitung on a PDF produced by another engine tests file compatibility only.
+3. Before adopting the change, run the [package and conformance checks](../AGENTS.md#commands),
+   including pack, Native AOT and the hybrid gate. Check exact XML recovery, repeatable output,
+   consistency verdicts and rendered pages. Review veraPDF and Mustang results separately.
+   [The 1.5.2 qualification](blattkern-0.6.4.md) shows one comparison.
+
+An experiment leaves the released dependency unchanged. Adopt the new pin in a dedicated
+Raitung change and describe the effects for existing callers in the release notes.

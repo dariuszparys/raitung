@@ -25,6 +25,17 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 | `spike/` | Throwaway feasibility spikes; not part of the solution, don't change them |
 | `docs/decisions.md` | Design decisions with their reasons |
 
+## PDF engine and releases
+
+- Raitung and Blattkern ship independently. A new Blattkern version alone is no reason to recommend an
+  upgrade, change the pin, run cross-repository tests or schedule a Raitung release.
+- Start with the pinned package. Reproduce the problem with a synthetic input. Raitung owns invoice selection,
+  profile and XMP decisions, layout and consistency verdicts. If the PDF operation itself fails, isolate it
+  without invoice logic before attributing the defect to Blattkern. Keep changes in the requested repository.
+- Consider a different engine version for a demonstrated impact on supported invoices, a security fix,
+  a required capability or an explicit request. Explain the impact and follow the
+  [upgrade checks](docs/versioning.md#pdf-engine-upgrades). Keep ordinary Raitung checks on the existing pin.
+
 ## Commands
 
 Run the recipes in `justfile`; it lists the exact commands if `just` isn't installed.
