@@ -17,7 +17,7 @@ public sealed record HybridPdfOptions
     /// </summary>
     public Func<string, byte[]?>? FontResolver { get; init; }
 
-    internal PdfCarrierRepairOptions? GetCarrierRepairs()
+    internal PdfRepairs GetRequestedRepairs()
     {
         const PdfRepairs supported = PdfRepairs.Interpolate | PdfRepairs.AnnotationFlags | PdfRepairs.Actions | PdfRepairs.EmbedTrueTypeFonts;
         if ((Repairs & ~supported) != 0)
@@ -25,16 +25,7 @@ public sealed record HybridPdfOptions
             throw new ArgumentOutOfRangeException(nameof(Repairs), Repairs, "Unknown PDF repair flags.");
         }
 
-        if (FontResolver is not { } resolve)
-        {
-            return Repairs == PdfRepairs.None ? null : new() { Repairs = (PdfCarrierRepairs)Repairs };
-        }
-
-        return new()
-        {
-            Repairs = (PdfCarrierRepairs)Repairs | PdfCarrierRepairs.EmbedTrueTypeFonts,
-            FontResolver = name => resolve(name) is { } bytes ? (ReadOnlyMemory<byte>?)bytes : null,
-        };
+        return FontResolver is null ? Repairs : Repairs | PdfRepairs.EmbedTrueTypeFonts;
     }
 
     /// <summary>

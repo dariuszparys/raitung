@@ -187,14 +187,23 @@ public sealed class RepairTests
         Assert.Equal(expected, Assert.Single(error.Problems).Kind);
     }
 
-    [Fact]
-    public void Unknown_repair_flags_are_rejected()
+    [Theory]
+    [InlineData((PdfRepairs)128, false)]
+    [InlineData((PdfRepairs)16 | PdfRepairs.Actions, true)]
+    [InlineData((PdfRepairs)(-1), true)]
+    public void Unknown_repair_flags_are_rejected(PdfRepairs repairs, bool withResolver)
     {
         var carrier = CarrierFactory.Simple();
-        var options = s_options with { Repairs = (PdfRepairs)128 };
+        var options = s_options with
+        {
+            Repairs = repairs,
+            FontResolver = withResolver ? name => throw new InvalidOperationException(name) : null,
+        };
 
-        Assert.Throws<ArgumentOutOfRangeException>(nameof(options.Repairs), () => HybridPdf.Check(carrier, options));
-        Assert.Throws<ArgumentOutOfRangeException>(nameof(options.Repairs), () => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), options));
+        var check = Assert.Throws<ArgumentOutOfRangeException>(nameof(options.Repairs), () => HybridPdf.Check(carrier, options));
+        var create = Assert.Throws<ArgumentOutOfRangeException>(nameof(options.Repairs), () => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), options));
+        Assert.Equal(repairs, check.ActualValue);
+        Assert.Equal(repairs, create.ActualValue);
     }
 
     [Fact]

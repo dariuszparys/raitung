@@ -112,7 +112,7 @@ public static class HybridPdf
     public static ValueList<PdfProblem> Check(byte[] carrier, HybridPdfOptions? options)
     {
         ArgumentNullException.ThrowIfNull(carrier);
-        var preflight = PreflightAdapter.Prepare(carrier, options?.GetParserOptions(), options?.GetCarrierRepairs());
+        var preflight = PreflightAdapter.Prepare(carrier, options?.GetParserOptions(), RepairAdapter.Requested(options));
         return [.. preflight.Problems];
     }
 
@@ -260,7 +260,7 @@ public static class HybridPdf
 
         var parserOptions = options.GetParserOptions();
         var prepared = checkCarrier
-            ? PreflightAdapter.Prepare(carrier, parserOptions, options.GetCarrierRepairs())
+            ? PreflightAdapter.Prepare(carrier, parserOptions, RepairAdapter.Requested(options))
             : new CarrierPreflight(carrier, [], []);
         if (prepared.Problems.Count != 0)
         {
