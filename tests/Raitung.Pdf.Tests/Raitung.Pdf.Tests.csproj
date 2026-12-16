@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Expected/probe-encrypted.pdf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Raitung.Pdf.Rendering/Resources/Lato-Regular.ttf" Link="Lato-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <!-- The sample invoices of the core tests, so that both test projects embed the same invoices. -->
     <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />

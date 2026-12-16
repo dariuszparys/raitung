@@ -97,7 +97,8 @@ def main() -> int:
                   and not result.errors and not result.warnings)
         elif expected == "invalid" and "-" in clauses:
             ok = (pdf_status == "fail" and rules == [clauses]
-                  and result.pdf == "invalid" and result.xml == "valid")
+                  and result.pdf == "invalid" and result.xml == "valid"
+                  and not result.errors and not result.warnings)
         elif expected == "invalid" and clauses:
             wanted = [clause.strip() for clause in clauses.split(",") if clause.strip()]
             ok = pdf_status == "fail" and any(rule.startswith(clause + "-") for rule in rules for clause in wanted)

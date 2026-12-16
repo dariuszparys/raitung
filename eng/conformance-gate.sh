@@ -8,7 +8,7 @@
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
 # 4. Requires veraPDF and Mustang's PDF, XML and overall checks to pass without Mustang errors or warnings.
 #    Negative invoice probes require a Mustang rejection. Carrier probes must fail on an expected veraPDF
-#    clause. A specific rule number also requires Mustang to reject the PDF and accept the XML.
+#    clause. An exact rule also requires Mustang to reject the PDF and accept the XML without errors or warnings.
 #
 # Needs: .NET SDK 10, Python, Poppler and Docker. veraPDF runs as verapdf/cli, Mustang in eclipse-temurin:21-jre; no local Java is
 # needed. The Mustang jar is downloaded to eng/.tools on the first run.

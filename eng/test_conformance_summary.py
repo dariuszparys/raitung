@@ -50,9 +50,11 @@ class ConformanceSummaryTests(unittest.TestCase):
     def test_exact_rule_requires_only_that_failure_and_the_expected_components(self):
         valid = '<summary status="valid"/>'
         invalid = '<summary status="invalid"/>'
-        for clause in ['6.1.2', '6.1.9']:
-            rule = f'<rule status="failed" clause="{clause}" testNumber="1"/>'
-            wrong = f'<rule status="failed" clause="{clause}" testNumber="2"/>'
+        for clause, number in [('6.1.2', 1), ('6.1.3', 2), ('6.1.9', 1)]:
+            rule = f'<rule status="failed" clause="{clause}" testNumber="{number}"/>'
+            wrong = f'<rule status="failed" clause="{clause}" testNumber="{number + 1}"/>'
+            exact = f'{clause}-{number}'
+            self.check_result('invalid', 'false', None, 1, exact, rule)
             for rules, pdf, xml, expected in [
                 (rule, invalid, valid, 0),
                 (wrong, invalid, valid, 1),
@@ -63,7 +65,16 @@ class ConformanceSummaryTests(unittest.TestCase):
             ]:
                 with self.subTest(rules=rules, pdf=pdf, xml=xml):
                     summary = f'<pdf>{pdf}</pdf><xml>{xml}</xml>{valid}'
-                    self.check_result('invalid', 'false', summary, expected, clause + '-1', rules)
+                    self.check_result('invalid', 'false', summary, expected, exact, rules)
+
+    def test_encrypted_probe_requires_a_completed_mustang_pdf_check(self):
+        rule = '<rule status="failed" clause="6.1.3" testNumber="2"/>'
+        for message in ['<error type="23">Not a PDF/A-3</error>', '<warning/>']:
+            with self.subTest(message=message):
+                # The bundled parser can reject a correct empty password without checking any PDF/A rule.
+                summary = (f'<pdf><messages>{message}</messages><summary status="invalid"/></pdf>'
+                           '<xml><summary status="valid"/></xml><summary status="valid"/>')
+                self.check_result('invalid', 'false', summary, 1, '6.1.3-2', rule)
 
     def test_invoice_probe_requires_both_reports_and_a_mustang_rejection(self):
         cases = [
