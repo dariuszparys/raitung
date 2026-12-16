@@ -4,12 +4,23 @@ The [milestones](https://github.com/dariuszparys/raitung/milestones) show the pl
 Work on incoming Factur-X 1.10 invoices and the EN 16931:2026 model can start in parallel with
 the 1.6.0 reader. Dates below come from the standards bodies. Raitung release dates are still open.
 
-## 1.5.2 — PDF carrier compatibility
+## Independent PDF releases
 
-Qualify [Blattkern 0.6.4](docs/blattkern-0.6.4.md) for both PDF packages. Accept the tested
-producer offsets, indirect type names and literal null entries. Refuse padded version lines
-and incompatible object delimiters before writing a hybrid invoice. Keep the public API and
-the rendered invoice output unchanged.
+Raitung and Blattkern ship independently. The following work can proceed without a new
+invoice format or a coordinated package release.
+
+1. [Make engine upgrades a Raitung decision (#97)](https://github.com/dariuszparys/raitung/issues/97).
+   Keep the [qualified version](docs/versioning.md#pdf-engine-upgrades) until a supported invoice,
+   security fix or feature needs a change. [Blattkern handles its own release checks](https://github.com/dariuszparys/blattkern/issues/70).
+2. [Separate PDF attachment reading from invoice selection (#98)](https://github.com/dariuszparys/raitung/issues/98).
+   Test the selection rules for [#63](https://github.com/dariuszparys/raitung/issues/63) with in-memory
+   attachments and verify the same cases through the Blattkern adapter.
+3. [Give Raitung its own repair flag mappings (#99)](https://github.com/dariuszparys/raitung/issues/99).
+   Keep the permissions callers grant stable when an engine changes.
+
+Keep these contracts internal. Treat page evidence, archival updates and page drawing as
+separate capabilities. Consider public providers only when a second engine demonstrates a
+concrete need.
 
 ## 1.6.0 — Incoming invoice processing
 
@@ -80,8 +91,6 @@ and verify both versions against KoSIT.
 
 - [Verify TrueType family and style aliases (#71)](https://github.com/dariuszparys/raitung/issues/71).
   Distinguish name mismatches from unsupported encodings and incompatible glyph widths.
-- Track carrier compatibility with [Spire.PDF](https://github.com/dariuszparys/blattkern/issues/48)
-  and [Microsoft Print to PDF](https://github.com/dariuszparys/blattkern/issues/49) in Blattkern.
 - [Investigate partially readable PDFs (#85)](https://github.com/dariuszparys/raitung/issues/85).
   Distinguish an outlined invoice number on a second page from a genuinely missing number.
 - [Inspect supporting documents when the full invoice cannot be read (#86)](https://github.com/dariuszparys/raitung/issues/86).
@@ -89,6 +98,11 @@ and verify both versions against KoSIT.
 - [Compare revisions by business term (#88)](https://github.com/dariuszparys/raitung/issues/88).
 
 ## Released
+
+**[1.5.2](https://github.com/dariuszparys/raitung/releases/tag/v1.5.2) — PDF carrier compatibility.**
+Both PDF packages use [Blattkern 0.6.4](docs/blattkern-0.6.4.md). They accept the tested
+Spire.PDF and Microsoft Print to PDF offsets and refuse incompatible headers and object
+delimiters before an archival update.
 
 **[1.5.1](https://github.com/dariuszparys/raitung/releases/tag/v1.5.1) — PDF reliability.**
 [Both PDF packages](https://github.com/dariuszparys/raitung/issues/72) use Blattkern 0.6.2.
