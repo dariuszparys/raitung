@@ -2,64 +2,31 @@ using Blattkern;
 
 namespace Raitung.Pdf.Internal;
 
-/// <summary>Raitung chooses the invoice. Blattkern opens, enumerates and decodes the PDF.</summary>
+/// <summary>Supplies document-scoped file specifications, embedded bytes and XMP from Blattkern.</summary>
 internal static class ExtractionAdapter
 {
-    private sealed record Match(PdfAttachment File, string Name);
-
     internal static EmbeddedInvoice? Extract(PdfDocument document) =>
-        ReadInvoice(document, RankedNames(document.ListFileSpecifications()).FirstOrDefault());
+        InvoiceSelection.ByFileName(Describe(document, document.ListFileSpecifications()));
 
-    internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document)
+    internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document) =>
+        InvoiceSelection.WithXmp(Describe(document, FilesForXmp(document)), () => ReadDocumentFileName(document));
+
+    private static IEnumerable<InvoiceAttachment> Describe(PdfDocument document, IReadOnlyList<PdfAttachment> files)
     {
-        var candidates = RankedNames(FilesForXmp(document)).DistinctBy(match => match.File.Handle).ToArray();
-        if (candidates.Length <= 1)
+        // Blattkern combines the tree keys and /AF registration of each indirect specification.
+        // ReadEmbeddedFile enforces the 64 MiB decoded limit and returns null for external files.
+        foreach (var file in files)
         {
-            return new InvoiceExtractionResult { Invoice = ReadInvoice(document, candidates.FirstOrDefault()) };
-        }
-
-        var embedded = new HashSet<PdfAttachmentHandle>();
-        IEnumerable<Match> remaining = candidates;
-        if (ReadDocumentFileName(document) is { Length: > 0 } declared)
-        {
-            var named = candidates.Select(candidate => MatchDeclaredName(candidate.File, declared))
-                .OfType<Match>().ToDictionary(match => match.File.Handle);
-            if (ReadUnique(named.Values) is { } selected)
+            yield return new InvoiceAttachment(() => document.ReadEmbeddedFile(file.Handle))
             {
-                return new InvoiceExtractionResult { Invoice = selected };
-            }
-
-            remaining = candidates.Where(candidate => !named.ContainsKey(candidate.File.Handle));
-        }
-
-        if (ReadUnique(remaining) is { } only)
-        {
-            return new InvoiceExtractionResult { Invoice = only };
-        }
-
-        var competingNames = candidates.Where(match => embedded.Contains(match.File.Handle)).Select(match => match.Name);
-        return new InvoiceExtractionResult { CompetingFileNames = [.. competingNames] };
-
-        // A recognized name can point to an external file. Count each handle only when it has a payload.
-        EmbeddedInvoice? ReadUnique(IEnumerable<Match> matches)
-        {
-            Match? single = null;
-            EmbeddedInvoice? decoded = null;
-            foreach (var match in matches)
-            {
-                // Blattkern supplies these properties only after resolving an embedded stream header.
-                // With neither property, ReadEmbeddedFile distinguishes an external reference from a payload.
-                var hasStreamHeader = match.File.MediaType is not null || match.File.DeclaredSize.HasValue;
-                var invoice = hasStreamHeader ? null : ReadInvoice(document, match);
-                if (hasStreamHeader || invoice is not null)
-                {
-                    embedded.Add(match.File.Handle);
-                    single = embedded.Count == 1 ? match : null;
-                    decoded = single is null ? null : invoice;
-                }
-            }
-
-            return single is null ? null : decoded ?? ReadInvoice(document, single);
+                NameTreeKeys = [.. file.NameTreeKeys.Select(key => (key.Text, key.Position))],
+                UnicodeFileName = file.UnicodeFileName,
+                FileName = file.FileName,
+                IsAssociatedFile = file.Sources.HasFlag(PdfAttachmentSources.CatalogAf),
+                Relationship = Enum.TryParse<AttachmentRelationship>(file.Relationship, out var value) ? value : null,
+                // Only a resolved stream header supplies these properties. Their absence is inconclusive.
+                IsKnownEmbedded = file.MediaType is not null || file.DeclaredSize.HasValue,
+            };
         }
     }
 
@@ -81,32 +48,6 @@ internal static class ExtractionAdapter
         // It also decodes PDFDocEncoding aliases that the attachment reader can leave unset.
         return document.ListFileSpecifications();
     }
-
-    private static Match? MatchDeclaredName(PdfAttachment file, string declared)
-    {
-        var names = file.NameTreeKeys.Select(key => key.Text).Append(file.UnicodeFileName).Append(file.FileName);
-        var name = names.FirstOrDefault(alias => string.Equals(alias?.Trim(), declared, StringComparison.OrdinalIgnoreCase));
-        return name is null ? null : new Match(file, name);
-    }
-
-    private static IEnumerable<Match> RankedNames(IReadOnlyList<PdfAttachment> files) =>
-        from file in files
-        let associated = file.Sources.HasFlag(PdfAttachmentSources.CatalogAf)
-        from key in file.NameTreeKeys.DefaultIfEmpty()
-        from name in new[] { key?.Text, file.UnicodeFileName, file.FileName }.OfType<string>()
-        let rank = Attachments.InvoiceNameRank(name)
-        where rank >= 0
-        orderby rank, associated descending, key?.Position ?? int.MaxValue
-        select new Match(file, name);
-
-    private static EmbeddedInvoice? ReadInvoice(PdfDocument document, Match? match) =>
-        match is null || document.ReadEmbeddedFile(match.File.Handle) is not { } bytes ? null : new EmbeddedInvoice
-        {
-            FileName = match.Name,
-            Xml = bytes,
-            Relationship = Enum.TryParse<AttachmentRelationship>(match.File.Relationship, out var value) ? value : null,
-            IsAssociatedFile = match.File.Sources.HasFlag(PdfAttachmentSources.CatalogAf),
-        };
 
     private static string? ReadDocumentFileName(PdfDocument document)
     {

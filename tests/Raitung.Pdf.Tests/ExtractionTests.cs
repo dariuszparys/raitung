@@ -157,23 +157,91 @@ public sealed class ExtractionTests
         Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
     }
 
-    [Fact]
-    public void Direct_associated_invoice_can_be_selected_alongside_an_external_reference()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Only_xmp_selection_skips_a_preferred_external_reference(bool direct)
     {
         var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
             var embedded = FileSpecification(patch, Zugferd, s_xml);
             var external = patch.Builder.AddObject(FileSpecification(patch, FacturX, null));
             patch.ChangeCatalog(catalog => catalog.Without(NameToken.Metadata)
-                .With(NameToken.Af, new ArrayToken([embedded, external])));
+                .With(NameToken.Af, new ArrayToken([direct ? embedded : patch.Builder.AddObject(embedded), external])));
         });
 
+        Assert.Null(HybridPdf.Extract(pdf));
         var result = HybridPdf.ExtractWithXmp(pdf);
 
         Assert.Empty(result.CompetingFileNames);
         Assert.NotNull(result.Invoice);
         Assert.Equal(Zugferd, result.Invoice.FileName);
         Assert.Equal(s_xml, result.Invoice.Xml.ToArray());
+    }
+
+    [Fact]
+    public void Association_then_the_matching_tree_position_break_ties_between_specifications()
+    {
+        var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            var later = patch.Builder.AddObject(FileSpecification(patch, "invoice.xml", s_otherXml));
+            var earlier = patch.Builder.AddObject(FileSpecification(patch, "FACTUR-X.XML", s_xml));
+            var unassociated = patch.Builder.AddObject(FileSpecification(patch, "Factur-X.xml", s_otherXml));
+            var tree = DictionaryToken.Empty.With(NameToken.Names, new ArrayToken([
+                new StringToken("a"), later, new StringToken("b"), unassociated,
+                new StringToken("c"), earlier, new StringToken(FacturX), later,
+            ]));
+            patch.ChangeCatalog(catalog => catalog.Without(NameToken.Metadata)
+                .With(NameToken.Names, DictionaryToken.Empty.With(NameToken.EmbeddedFiles, tree))
+                .With(NameToken.Af, new ArrayToken([later, earlier])));
+        });
+
+        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
+        var result = HybridPdf.ExtractWithXmp(pdf);
+        Assert.Null(result.Invoice);
+        Assert.Equal(["FACTUR-X.XML", FacturX, "Factur-X.xml"], result.CompetingFileNames.ToArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Xmp_can_select_a_lower_ranked_file_without_decoding_the_broken_first_choice(bool direct)
+    {
+        var pdf = WithUnreadableCandidate(direct, unreadable: FacturX, declared: Zugferd);
+        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
+        Assert.Equal(failure.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(pdf)).Problems);
+
+        var result = HybridPdf.ExtractWithXmp(pdf);
+        Assert.Empty(result.CompetingFileNames);
+        Assert.NotNull(result.Invoice);
+        Assert.Equal(Zugferd, result.Invoice.FileName);
+        Assert.Equal(s_otherXml, result.Invoice.Xml.ToArray());
+        Assert.True(result.Invoice.IsAssociatedFile);
+        Assert.Equal(AttachmentRelationship.Data, result.Invoice.Relationship);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_unreadable_xmp_choice_never_falls_back_to_the_default_invoice(bool direct)
+    {
+        var pdf = WithUnreadableCandidate(direct, unreadable: Zugferd, declared: Zugferd);
+        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
+        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(pdf));
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
+    }
+
+    [Fact]
+    public void Ambiguity_needs_no_decoding_when_stream_headers_confirm_both_payloads()
+    {
+        var pdf = WithUnreadableCandidate(direct: false, unreadable: Zugferd, declared: null);
+        Assert.Equal([FacturX, Zugferd], HybridPdf.ExtractWithXmp(pdf).CompetingFileNames.ToArray());
+
+        // The fallback for direct dictionaries must probe the payload to distinguish external files.
+        var direct = WithUnreadableCandidate(direct: true, unreadable: Zugferd, declared: null);
+        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(direct));
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
     }
 
     [Fact]
@@ -234,6 +302,34 @@ public sealed class ExtractionTests
           {description}
         </rdf:RDF>
         """;
+
+    private static byte[] WithUnreadableCandidate(bool direct, string unreadable, string? declared) =>
+        CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            IToken Candidate(string name, byte[] xml)
+            {
+                var specification = FileSpecification(patch, name, name == unreadable ? null : xml);
+                if (name == unreadable)
+                {
+                    var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.EmbeddedFile)
+                        .With(NameToken.Subtype, NameToken.Create("text/xml")).With("Filter", NameToken.Create("FlateDecode"));
+                    var stream = patch.Builder.AddObject(new StreamToken(header, CarrierFactory.PresetDictionaryData()));
+                    specification = specification.With("EF", DictionaryToken.Empty.With("F", stream));
+                }
+
+                return direct ? specification : patch.Builder.AddObject(specification);
+            }
+
+            var files = new ArrayToken([Candidate(FacturX, s_xml), Candidate(Zugferd, s_otherXml)]);
+            var catalog = patch.Catalog.Without(NameToken.Metadata).With(NameToken.Af, files);
+            if (declared is not null)
+            {
+                var packet = Packet($"<rdf:Description fx:DocumentFileName='{declared}'/>");
+                catalog = patch.WithMetadata(catalog, packet, indirectNames: false);
+            }
+
+            patch.ChangeCatalog(_ => catalog);
+        });
 
     private static byte[] WithCandidates(string? packet, string? secondName = Zugferd, string treeName = FacturX,
         string firstName = FacturX, string? firstUnicodeName = null, bool secondIsExternal = false, bool indirectNames = false) =>
