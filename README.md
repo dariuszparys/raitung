@@ -23,10 +23,11 @@ and checks.
 
 ## Status
 
-Raitung 1.5.1 accepts searchable scans with fonts used only for invisible text. The A4 renderer
-produces smaller invoices by embedding a subset of Lato and compressing page and font data.
-See [Changes for existing callers](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.6.2.md#changes-for-existing-callers)
-for the pre-flight changes and a comparison with 1.5.0.
+Raitung 1.5.2 accepts more carrier PDFs, including Microsoft Print to PDF and Spire.PDF
+offset variants. A space or tab after the PDF header version prevents a PDF/A-3 update.
+You can still extract an invoice from a file with that padding.
+See [Changes for existing callers](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.6.4.md#changes-for-existing-callers)
+for pre-flight diagnostics and the comparison with 1.5.1.
 
 For offline validation of UBL invoices and credit notes against Peppol BIS Billing 3.1.0 on .NET 10,
 select `PeppolBillingRelease.V310`. Existing Peppol loader calls continue to select 3.0.22.
@@ -35,7 +36,7 @@ hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
 renderer. `Raitung.Schematron` can also be used independently.
 
-Both PDF packages pin [Blattkern 0.6.2](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.2) exactly.
+Both PDF packages pin [Blattkern 0.6.4](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.4) exactly.
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -200,7 +201,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.6.2/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.6.4/docs/PAGE-WRITING.md)
 
 To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
@@ -323,7 +324,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.5.1
+#:package Raitung.Pdf@1.5.2
 
 using Raitung.Pdf;
 

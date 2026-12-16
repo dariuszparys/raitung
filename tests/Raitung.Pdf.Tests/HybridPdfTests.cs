@@ -25,8 +25,9 @@ public sealed class HybridPdfTests
         var carrier = CarrierFactory.Get(name).Create();
         var invoice = TestInvoices.Full();
 
-        var hybrid = HybridPdf.Create(carrier, invoice, s_options);
-        var extracted = HybridPdf.Extract(hybrid);
+        var result = HybridPdf.CreateWithReport(carrier, invoice, s_options);
+        Assert.Empty(result.AppliedRepairs);
+        var extracted = HybridPdf.Extract(result.Pdf);
 
         Assert.NotNull(extracted);
         Assert.Equal("factur-x.xml", extracted.FileName);
@@ -89,6 +90,62 @@ public sealed class HybridPdfTests
 
         var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Create(carrier, xml));
         Assert.Equal(refusal, Assert.Single(error.Problems));
+    }
+
+    [Theory]
+    [InlineData(" \n")]
+    [InlineData("\t\n")]
+    [InlineData(" \r")]
+    public void Padded_headers_block_archival_creation_but_preserve_invoice_reading(string ending)
+    {
+        var original = CarrierFactory.Classic(ending);
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var options = s_options with { Repairs = PdfRepairs.Actions | PdfRepairs.Interpolate | PdfRepairs.AnnotationFlags };
+        var problem = Assert.Single(HybridPdf.Check(original, options));
+        Assert.Equal(PdfProblemKind.UnsupportedHeader, problem.Kind);
+        var refusal = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(original, xml, options));
+        Assert.Equal(problem, Assert.Single(refusal.Problems));
+
+        using var carrier = new MemoryStream(original);
+        using var invoice = new MemoryStream(xml);
+        using var output = new MemoryStream();
+        Assert.Throws<HybridPdfException>(() => HybridPdf.Create(carrier, invoice, output, options));
+        Assert.Equal(0, output.Length);
+
+        // Keep the offset of every object fixed when emulating a hybrid written by another producer.
+        var control = CarrierFactory.Classic();
+        Assert.Equal(control.Length, original.Length);
+        Assert.Equal(control[10..], original[10..]);
+        var hybrid = HybridPdf.Create(control, xml, s_options);
+        original.CopyTo(hybrid, 0);
+        Assert.Equal(xml, HybridPdf.Extract(hybrid)!.Xml.ToArray());
+        Assert.Equal(xml, HybridPdf.ExtractWithXmp(hybrid).Invoice!.Xml.ToArray());
+    }
+
+    [Fact]
+    public void Object_delimiters_prevent_archiving_but_do_not_hide_an_existing_invoice()
+    {
+        var carrier = CarrierFactory.Classic();
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var hybrid = HybridPdf.Create(carrier, xml, s_options);
+        var existing = Assert.Single(HybridPdf.Check(hybrid));
+        Assert.Equal(PdfProblemKind.AlreadyHybridInvoice, existing.Kind);
+
+        // Use the correct xref offset but put endobj on the same line as the preceding value.
+        var beforeEnd = carrier.AsSpan().IndexOf("null\nendobj"u8);
+        Assert.True(beforeEnd >= 0);
+        carrier[beforeEnd + 4] = (byte)' ';
+        var refusal = Assert.Single(HybridPdf.Check(carrier));
+        Assert.Equal(PdfProblemKind.Unreadable, refusal.Kind);
+        Assert.Contains("6.1.9", refusal.Message, StringComparison.Ordinal);
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, xml, s_options));
+        Assert.Equal(refusal, Assert.Single(error.Problems));
+
+        carrier.CopyTo(hybrid, 0);
+        Assert.Equal(existing, Assert.Single(HybridPdf.Check(hybrid)));
+        Assert.Equal(xml, HybridPdf.Extract(hybrid)!.Xml.ToArray());
+        var duplicate = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(hybrid, xml, s_options));
+        Assert.Equal(existing, Assert.Single(duplicate.Problems));
     }
 
     [Fact]
@@ -167,10 +224,12 @@ public sealed class HybridPdfTests
         Assert.Equal("2026-12-03T12:00:00+00:00", Property(xmp, XNamespace.Get("http://ns.adobe.com/xap/1.0/") + "MetadataDate"));
     }
 
-    [Fact]
-    public void Existing_metadata_is_merged()
+    [Theory]
+    [InlineData("existing-xmp")]
+    [InlineData("indirect-names")]
+    public void Existing_metadata_is_merged(string name)
     {
-        var hybrid = HybridPdf.Create(CarrierFactory.ExistingXmp(), TestInvoices.Simple(), s_options);
+        var hybrid = HybridPdf.Create(CarrierFactory.Get(name).Create(), TestInvoices.Simple(), s_options);
 
         var xmp = Metadata(hybrid);
         var text = xmp.ToString();

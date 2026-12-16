@@ -1,4 +1,3 @@
-using System.Text;
 using Raitung.Tests;
 using UglyToad.PdfPig.Tokens;
 
@@ -218,17 +217,8 @@ internal static partial class CarrierFactory
         patch.AppendToFirstPage("q 80 0 0 80 60 60 cm /RwImage Do Q\n", resources => AddResource(resources, "XObject", "RwImage", image));
     });
 
-    private static byte[] WithMetadata(string packet) => CarrierPatch.Apply(Simple(), patch =>
-    {
-        var metadata = patch.Builder.AddObject(new StreamToken(
-            new DictionaryToken(new Dictionary<NameToken, IToken>
-            {
-                [NameToken.Type] = NameToken.Metadata,
-                [NameToken.Subtype] = NameToken.Xml,
-            }),
-            Encoding.UTF8.GetBytes(packet)));
-        patch.ChangeCatalog(catalog => catalog.With(NameToken.Metadata, metadata));
-    });
+    private static byte[] WithMetadata(string packet, bool indirectNames = false) => CarrierPatch.Apply(Simple(), patch =>
+        patch.ChangeCatalog(catalog => patch.WithMetadata(catalog, packet, indirectNames)));
 
     private static byte[] WithLink(int? flags) => CarrierPatch.Apply(Simple(), patch =>
     {

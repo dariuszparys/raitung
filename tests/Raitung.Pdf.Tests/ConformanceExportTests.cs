@@ -13,7 +13,7 @@ namespace Raitung.Pdf.Tests;
 /// </summary>
 /// <remarks>
 /// The manifest has one line per file: name, "valid" or "invalid", and for probes of rejected carriers the veraPDF
-/// clauses (ISO 19005-3) at least one of which must fail.
+/// clauses (ISO 19005-3) at least one of which must fail, or a single exact rule (clause-test).
 /// </remarks>
 public sealed class ConformanceExportTests
 {
@@ -92,13 +92,30 @@ public sealed class ConformanceExportTests
         var encrypted = CarrierFactory.Encrypt(HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), options), string.Empty);
         Write("probe-encrypted.pdf", encrypted, "invalid", "6.1.3");
 
-        // The rejected carriers, embedded without the pre-flight check: each must fail the gate, which shows that the
-        // check rejects them for a reason.
+        // The archival writer itself rejects indentation. Replace the LF padding with spaces in a completed
+        // hybrid to exercise the validators without changing a single object offset.
         var xml = CiiWriter.ToBytes(simpleInvoice);
+        var indented = HybridPdf.Create(CarrierFactory.Get("ms-print-offsets").Create(), xml, options);
+        CarrierFactory.Get("indented-objects").Create().CopyTo(indented, 0);
+        Assert.Equal(xml, HybridPdf.Extract(indented)!.Xml.ToArray());
+        Write("probe-indented-objects.pdf", indented, "invalid", "6.1.9-1");
+
+        // The writer cannot establish signature status with an indirect /XFA. Start with a
+        // literal null and replace it in the completed hybrid to keep that protection intact.
+        var form = HybridPdf.Create(CarrierFactory.Get("form-null-xfa").Create(), xml, options);
+        var indirectXfa = CarrierPatch.Apply(form, patch => patch.ChangeCatalog(catalog =>
+            catalog.With("AcroForm", ((DictionaryToken)catalog.Data["AcroForm"])
+                .With("XFA", patch.Builder.AddObject(NullToken.Instance)))));
+        Assert.Equal(xml, HybridPdf.Extract(indirectXfa)!.Xml.ToArray());
+        Write("probe-form-indirect-null-xfa.pdf", indirectXfa, "invalid", "6.4.2-1");
+
+        // Each unchecked carrier must fail the declared veraPDF rule.
         foreach (var carrier in CarrierFactory.Rejected.Where(x => x.Expected.Any(s_clauses.ContainsKey)))
         {
             var original = carrier.Create();
-            var pdf = HybridPdf.CreateCore(original, xml, options, checkCarrier: false);
+            var pdf = carrier.Expected.Contains(PdfProblemKind.UnsupportedHeader)
+                ? HeaderProbe(original, xml, options)
+                : HybridPdf.CreateCore(original, xml, options, checkCarrier: false);
             var clauses = carrier.Clause ?? string.Join(',', carrier.Expected.Where(s_clauses.ContainsKey).Select(x => s_clauses[x]));
             Write($"probe-unchecked-{carrier.Name}.pdf", pdf, "invalid", clauses);
 
@@ -122,13 +139,32 @@ public sealed class ConformanceExportTests
         File.WriteAllText(Path.Combine(folder!, "manifest.tsv"), manifest.ToString());
     }
 
+    private static byte[] HeaderProbe(byte[] original, byte[] xml, HybridPdfOptions options)
+    {
+        // The writer refuses these even without preflight. Restore the original version or padding only
+        // after embedding, keeping the binary marker, xref and invoice intact.
+        var control = original.ToArray();
+        "%PDF-1.7"u8.CopyTo(control);
+        if (control[8] is (byte)' ' or (byte)'\t')
+        {
+            Assert.Equal((byte)'\n', control[9]);
+            control[8] = (byte)'\r';
+        }
+
+        var hybrid = HybridPdf.Create(control, xml, options);
+        original.AsSpan(0, 9).CopyTo(hybrid);
+        Assert.True(hybrid.AsSpan().StartsWith(original));
+        Assert.Equal(xml, HybridPdf.Extract(hybrid)!.Xml.ToArray());
+        return hybrid;
+    }
+
     /// <summary>
     /// The PDF/A-3 clause veraPDF reports for each rejection made because the result would not be PDF/A-3b (rather
     /// than, say, because the carrier already has an invoice).
     /// </summary>
     private static readonly Dictionary<PdfProblemKind, string> s_clauses = new()
     {
-        [PdfProblemKind.UnsupportedHeader] = "6.1.2",
+        [PdfProblemKind.UnsupportedHeader] = "6.1.2-1",
         [PdfProblemKind.ForbiddenFilter] = "6.1.7.2",
         [PdfProblemKind.DeviceColourNotCovered] = "6.2.4.3",
         [PdfProblemKind.ForbiddenXObject] = "6.2.8",

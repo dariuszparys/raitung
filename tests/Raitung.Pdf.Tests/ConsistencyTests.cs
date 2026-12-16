@@ -5,6 +5,7 @@ using Raitung.Tests;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Tokens;
 using UglyToad.PdfPig.Writer;
 
 namespace Raitung.Pdf.Tests;
@@ -33,6 +34,102 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
     }
 
     public static TheoryData<CarrierStyle> Styles => [CarrierStyle.German, CarrierStyle.English];
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Null_page_properties_keep_inherited_invoice_text_and_bounds(bool indirect)
+    {
+        var invoice = TestInvoices.Simple();
+        var hybrid = HybridPdf.Create(InvoiceCarrier.Render(invoice, CarrierStyle.German), invoice, s_options);
+        var expected = HybridPdf.CheckConsistency(hybrid);
+        Assert.True(expected.IsConsistent);
+        Assert.Equal(ExpectedTerms(invoice), expected.Checks.Select(x => x.Term));
+
+        // Exercise reading an existing invoice. PDF/A has separate restrictions on inherited named resources.
+        var inherited = CarrierPatch.Apply(hybrid, patch => patch.InheritPageProperties(indirect, inheritResources: true));
+
+        Assert.Equal(CiiWriter.ToBytes(invoice), HybridPdf.Extract(inherited)!.Xml.ToArray());
+        Assert.Equal(expected, HybridPdf.CheckConsistency(inherited));
+
+        // Losing either non-default value would produce a false match on the visible, horizontal control.
+        var turned = CarrierPatch.Apply(hybrid, patch => patch.InheritPageProperties(indirect, rotation: 90));
+        var clipped = CarrierPatch.Apply(hybrid, patch => patch.InheritPageProperties(indirect, clip: true));
+        foreach (var pdf in new[] { turned, clipped })
+        {
+            AssertNotCheckable(HybridPdf.CheckConsistency(pdf), PdfConsistencyNotCheckableReason.NoText,
+                "The PDF shows 0 visible letters; at least 20 are needed for a comparison.");
+        }
+    }
+
+    [Theory]
+    [InlineData("rotation")]
+    [InlineData("real")]
+    [InlineData("resources")]
+    [InlineData("stream")]
+    public void Malformed_page_evidence_cannot_produce_a_partial_match(string property)
+    {
+        var invoice = TestInvoices.Simple();
+        var original = HybridPdf.Create(InvoiceCarrier.Render(invoice, CarrierStyle.German), invoice, s_options);
+        byte[] WithInvalidDefault(bool useOverride) => CarrierPatch.Apply(original, patch =>
+        {
+            var leaf = patch.FirstPage();
+            var page = (DictionaryToken)patch.Get(leaf)!;
+            var parent = ((IndirectReferenceToken)page.Data["Parent"]).Data;
+            var pages = (DictionaryToken)patch.Get(parent)!;
+            // A stream header with a usable font dictionary must never supply page resources.
+            var invalid = property switch
+            {
+                "rotation" => pages.With("Rotate", NameToken.Create("Wrong")),
+                "real" => pages.With("Rotate", new NumericToken(0.5)),
+                "resources" => pages.With("Resources", new NumericToken(42)),
+                _ => pages.With("Resources", patch.Builder.AddObject(new StreamToken((DictionaryToken)page.Data["Resources"], Array.Empty<byte>()))),
+            };
+            patch.Builder.ReplaceObject(parent, invalid);
+            var rotation = property is "rotation" or "real";
+            IToken local = rotation ? new NumericToken(0) : page.Data["Resources"];
+            patch.Builder.ReplaceObject(leaf, page.With(rotation ? "Rotate" : "Resources", useOverride ? local : NullToken.Instance));
+        });
+
+        var malformed = WithInvalidDefault(useOverride: false);
+        if (property == "real")
+        {
+            // A real zero is still not an integer. Preserve offsets and the real token's lexical form.
+            var start = malformed.AsSpan().LastIndexOf("/Rotate 0.5"u8);
+            Assert.True(start >= 0);
+            "/Rotate 0.0"u8.CopyTo(malformed.AsSpan(start));
+        }
+
+        var report = HybridPdf.CheckConsistency(malformed);
+        AssertNotCheckable(report, PdfConsistencyNotCheckableReason.PageNotReadable, "Page 1 could not be read.");
+        Assert.Empty(report.Findings);
+        Assert.Equal(CiiWriter.ToBytes(invoice), HybridPdf.Extract(malformed)!.Xml.ToArray());
+
+        // A valid page override takes precedence over a malformed default.
+        Assert.Equal(HybridPdf.CheckConsistency(original), HybridPdf.CheckConsistency(WithInvalidDefault(useOverride: true)));
+    }
+
+    [Fact]
+    public void A_malformed_blank_sibling_blocks_a_positive_invoice_match()
+    {
+        var invoice = TestInvoices.Simple();
+        var original = HybridPdf.Create(InvoiceCarrier.Render(invoice, CarrierStyle.German), invoice, s_options);
+        var hybrid = CarrierPatch.Apply(original, patch =>
+        {
+            var leaf = patch.FirstPage();
+            var page = (DictionaryToken)patch.Get(leaf)!;
+            var parent = (IndirectReferenceToken)page.Data["Parent"];
+            var pages = (DictionaryToken)patch.Get(parent.Data)!;
+            var blank = patch.Builder.AddObject(DictionaryToken.Empty.With("Type", NameToken.Page)
+                .With("Parent", parent).With("MediaBox", page.Data["MediaBox"]).With("Resources", new NumericToken(42)));
+            patch.Builder.ReplaceObject(parent.Data, pages.With("Count", new NumericToken(2))
+                .With("Kids", new ArrayToken([new IndirectReferenceToken(leaf), blank])));
+        });
+
+        Assert.True(HybridPdf.CheckConsistency(original).IsConsistent);
+        AssertNotCheckable(HybridPdf.CheckConsistency(hybrid), PdfConsistencyNotCheckableReason.PageNotReadable,
+            "Page 2 could not be read.");
+    }
 
     [Theory]
     [MemberData(nameof(GeneratedInvoices))]

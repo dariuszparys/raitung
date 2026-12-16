@@ -14,7 +14,7 @@ namespace Raitung.Pdf.Tests.Carriers;
 /// </summary>
 internal static class ObjectStreamWriter
 {
-    public static byte[] Rewrite(byte[] source)
+    public static byte[] Rewrite(byte[] source, bool countHeaderLineBreak = false)
     {
         using var document = PdfDocument.Open(source);
         var scanner = document.Structure.TokenScanner;
@@ -55,6 +55,12 @@ internal static class ObjectStreamWriter
         var objectStream = new IndirectReference(next++, 0);
 
         using var body = new MemoryStream();
+        if (countHeaderLineBreak)
+        {
+            // Spire.PDF counts the CRLF after /First in every member offset, including the first.
+            body.Write("\r\n"u8);
+        }
+
         var header = new StringBuilder();
         for (var i = 0; i < compressed.Count; i++)
         {

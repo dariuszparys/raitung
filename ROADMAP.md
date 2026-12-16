@@ -4,21 +4,12 @@ The [milestones](https://github.com/dariuszparys/raitung/milestones) show the pl
 Work on incoming Factur-X 1.10 invoices and the EN 16931:2026 model can start in parallel with
 the 1.6.0 reader. Dates below come from the standards bodies. Raitung release dates are still open.
 
-## 1.5.1 — PDF reliability
+## 1.5.2 — PDF carrier compatibility
 
-The [1.5.1 milestone](https://github.com/dariuszparys/raitung/milestone/2) targets
-[Blattkern 0.6.2](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.2) for both
-`Raitung.Pdf` and `Raitung.Pdf.Rendering`. The public API stays unchanged.
-
-1. [Qualify both PDF packages (#72)](https://github.com/dariuszparys/raitung/issues/72).
-   Verify signature checks, chained actions, malformed streams and PDF/A conformance.
-   Use 0.6.2 for both rendering and XML attachment. Compare page appearance, extracted text
-   and file sizes with Raitung 1.5.0 for invoices and credit notes. Document byte changes from
-   [font subsetting and compression](https://github.com/dariuszparys/blattkern/blob/v0.6.2/benchmarks/STREAM-COMPRESSION.md).
-2. [Preserve searchable scans with invisible OCR text (#90)](https://github.com/dariuszparys/raitung/issues/90).
-   Verify that `HybridPdf.Check` and `HybridPdf.CreateWithReport` accept unembedded fonts used
-   only in rendering mode 3 (`3 Tr`) without a font resolver. Keep embedding checks when the same
-   font paints or clips text on any page.
+Qualify [Blattkern 0.6.4](docs/blattkern-0.6.4.md) for both PDF packages. Accept the tested
+producer offsets, indirect type names and literal null entries. Refuse padded version lines
+and incompatible object delimiters before writing a hybrid invoice. Keep the public API and
+the rendered invoice output unchanged.
 
 ## 1.6.0 — Incoming invoice processing
 
@@ -98,6 +89,11 @@ and verify both versions against KoSIT.
 - [Compare revisions by business term (#88)](https://github.com/dariuszparys/raitung/issues/88).
 
 ## Released
+
+**[1.5.1](https://github.com/dariuszparys/raitung/releases/tag/v1.5.1) — PDF reliability.**
+[Both PDF packages](https://github.com/dariuszparys/raitung/issues/72) use Blattkern 0.6.2.
+Searchable scans can keep unembedded fonts used only for [invisible OCR text](https://github.com/dariuszparys/raitung/issues/90).
+[Qualification and rendering comparison](docs/blattkern-0.6.2.md)
 
 **[1.5.0](https://github.com/dariuszparys/raitung/releases/tag/v1.5.0) — Hybrid PDFs.** Callers can
 [raise the parser limit for a large carrier](https://github.com/dariuszparys/raitung/issues/46)

@@ -92,9 +92,10 @@ public sealed class ExtractionTests
     [InlineData("<rdf:Description><fx:DocumentFileName>ZUGFeRD-invoice.xml</fx:DocumentFileName></rdf:Description>", Zugferd)]
     [InlineData("<rdf:Description zf:DocumentFileName='ZUGFeRD-invoice.xml'/>", Zugferd)]
     [InlineData("<rdf:Description fx:DocumentFileName='ZUGFERD-INVOICE.XML'/>", Zugferd)]
-    public void Xmp_selects_the_declared_payload(string description, string expectedName)
+    [InlineData("<rdf:Description fx:DocumentFileName='ZUGFeRD-invoice.xml'/>", Zugferd, true)]
+    public void Xmp_selects_the_declared_payload(string description, string expectedName, bool indirectNames = false)
     {
-        var pdf = WithCandidates(Packet(description));
+        var pdf = WithCandidates(Packet(description), indirectNames: indirectNames);
         using var stream = new MemoryStream(pdf);
 
         foreach (var result in new[] { HybridPdf.ExtractWithXmp(pdf), HybridPdf.ExtractWithXmp(stream) })
@@ -235,7 +236,7 @@ public sealed class ExtractionTests
         """;
 
     private static byte[] WithCandidates(string? packet, string? secondName = Zugferd, string treeName = FacturX,
-        string firstName = FacturX, string? firstUnicodeName = null, bool secondIsExternal = false) =>
+        string firstName = FacturX, string? firstUnicodeName = null, bool secondIsExternal = false, bool indirectNames = false) =>
         CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
             var first = patch.Builder.AddObject(FileSpecification(patch, firstName, s_xml, firstUnicodeName));
@@ -251,9 +252,7 @@ public sealed class ExtractionTests
                 .With(NameToken.Af, new ArrayToken(files));
             if (packet is not null)
             {
-                var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.Metadata).With(NameToken.Subtype, NameToken.Xml);
-                var metadata = patch.Builder.AddObject(new StreamToken(header, Encoding.UTF8.GetBytes(packet)));
-                catalog = catalog.With(NameToken.Metadata, metadata);
+                catalog = patch.WithMetadata(catalog, packet, indirectNames);
             }
 
             patch.ChangeCatalog(_ => catalog);

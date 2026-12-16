@@ -806,7 +806,11 @@ questions of its implementation plan (issue #13).
   breaks in existing calls that tests compiled against the new APIs can miss. See
   [Versioning and support](versioning.md).
 
-- **Pin both PDF packages to Blattkern `[0.6.2]`.** One backend keeps rendering and attachment on the
+- **Raitung 1.5.2 pins both PDF packages to Blattkern `[0.6.4]`.** This keeps the producer compatibility fixes
+  and [rejects padding incompatible with an incremental PDF/A-3 update](blattkern-0.6.4.md).
+- **Check Mustang's PDF and XML verdicts separately.** Mustang 2.26.0 can report overall success for an invalid PDF.
+- **Keep `AlreadyHybridInvoice` for a readable invoice on an unsupported carrier.** The original attachment still rules out a second invoice.
+- **Raitung 1.5.1 pins both PDF packages to Blattkern `[0.6.2]`.** One backend keeps rendering and attachment on the
   [same tested version](blattkern-0.6.2.md) and detects visible pattern text even after invisible OCR text.
 - **Raitung 1.5.0 pins the carrier repairs to Blattkern `[0.5.1]`.** Its field-tree traversal preserves page resources during action
   removal, and font inspection and embedding agree on the characters shown and their PDF encoding.
