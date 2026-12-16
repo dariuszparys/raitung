@@ -4,11 +4,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Adopt Blattkern deliberately. SemVer update types apply only to routine version PRs.
+    # A security update can still propose a fix outside the group.
+    ignore:
+      - dependency-name: Blattkern
+        update-types:
+          - version-update:semver-patch
+          - version-update:semver-minor
+          - version-update:semver-major
     groups:
       nuget:
         patterns: ['*']
-        # Blattkern (the PDF backend) and PdfPig (test tooling) are pinned to one exact version: an update is always a
-        # pull request of its own, checked by the conformance job in CI
+        # Review changes to either exact PDF pin separately from the grouped update.
         exclude-patterns: ['Blattkern', 'PdfPig']
 
   - package-ecosystem: github-actions
