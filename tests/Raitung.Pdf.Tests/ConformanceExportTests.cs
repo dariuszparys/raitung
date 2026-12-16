@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Raitung.Cii;
 using Raitung.Pdf.Tests.Carriers;
@@ -87,10 +88,8 @@ public sealed class ConformanceExportTests
             : throw new InvalidOperationException();
         Write("probe-wrong-total.pdf", HybridPdf.Create(CarrierFactory.Simple(), CiiWriter.ToBytes(wrongTotal), options), "invalid");
 
-        // Encrypt the finished hybrid so that every indirect object uses the same encryption dictionary.
-        // Appending plaintext objects to an encrypted carrier would also corrupt its attachment and metadata.
-        var encrypted = CarrierFactory.Encrypt(HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), options), string.Empty);
-        Write("probe-encrypted.pdf", encrypted, "invalid", "6.1.3");
+        // The fixed AES-256 control keeps the external rejection reproducible across runs.
+        Write("probe-encrypted.pdf", EncryptedProbe(), "invalid", "6.1.3-2");
 
         // The archival writer itself rejects indentation. Replace the LF padding with spaces in a completed
         // hybrid to exercise the validators without changing a single object offset.
@@ -137,6 +136,30 @@ public sealed class ConformanceExportTests
         }
 
         File.WriteAllText(Path.Combine(folder!, "manifest.tsv"), manifest.ToString());
+    }
+
+    [Fact]
+    public void Fresh_and_fixed_encrypted_hybrids_preserve_the_invoice_and_prevent_archival_updates()
+    {
+        var invoice = TestInvoices.Simple();
+        var xml = CiiWriter.ToBytes(invoice);
+        var original = HybridPdf.Create(CarrierFactory.Simple(), invoice, new HybridPdfOptions { Timestamp = Timestamp });
+        var fresh = CarrierFactory.Encrypt(original, string.Empty);
+
+        foreach (var pdf in new[] { fresh, EncryptedProbe() })
+        {
+            Assert.Equal(xml, HybridPdf.Extract(pdf)!.Xml.ToArray());
+            Assert.Contains(HybridPdf.Check(pdf), problem => problem.Kind == PdfProblemKind.Encrypted);
+            var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(pdf, invoice));
+            Assert.Contains(error.Problems, problem => problem.Kind == PdfProblemKind.Encrypted);
+        }
+    }
+
+    private static byte[] EncryptedProbe()
+    {
+        var pdf = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Expected", "probe-encrypted.pdf"));
+        Assert.Equal("5361e48a6ec84afaceab6383710521fb2dcecfaee400ede83b8891a704ea0b4f", Convert.ToHexStringLower(SHA256.HashData(pdf)));
+        return pdf;
     }
 
     private static byte[] HeaderProbe(byte[] original, byte[] xml, HybridPdfOptions options)
