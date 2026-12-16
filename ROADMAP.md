@@ -1,13 +1,14 @@
 # Raitung roadmap
 
-The [milestones](https://github.com/dariuszparys/raitung/milestones) show the planned release order.
+The [versioned milestones](https://github.com/dariuszparys/raitung/milestones) show the planned release order.
 Work on incoming Factur-X 1.10 invoices and the EN 16931:2026 model can start in parallel with
 the 1.6.0 reader. Dates below come from the standards bodies. Raitung release dates are still open.
 
 ## Independent PDF releases
 
-Raitung and Blattkern ship independently. The following work can proceed without a new
-invoice format or a coordinated package release.
+Raitung and Blattkern ship independently. The
+[Independent PDF releases milestone](https://github.com/dariuszparys/raitung/milestone/9) tracks work
+that can proceed without a new invoice format or a coordinated package release.
 
 1. [Make engine upgrades a Raitung decision (#97)](https://github.com/dariuszparys/raitung/issues/97).
    Keep the [qualified version](docs/versioning.md#pdf-engine-upgrades) until a supported invoice,
