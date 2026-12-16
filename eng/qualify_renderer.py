@@ -1,6 +1,7 @@
 """Build a consumer against the packed renderer and compare PDFs from fresh processes."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -46,6 +47,19 @@ def renderer_version(packages):
     with ZipFile(archives[0]) as archive:
         metadata = ET.fromstring(archive.read("Raitung.Pdf.Rendering.nuspec"))
     return metadata.findtext("{*}metadata/{*}version")
+
+
+def verify_pdf_engine(project, version):
+    """Check the consumer's actual restore against both package pins, including for past releases."""
+    assets = json.loads((project / "obj/project.assets.json").read_bytes())
+    for target, libraries in assets["targets"].items():
+        resolved = [key.split("/")[1] for key in libraries if key.startswith("Blattkern/")]
+        if len(resolved) != 1:
+            sys.exit(f"{target}: expected one Blattkern version, found {resolved}")
+        for package in ("Raitung.Pdf", "Raitung.Pdf.Rendering"):
+            pin = libraries[f"{package}/{version}"]["dependencies"].get("Blattkern")
+            if pin != f"[{resolved[0]}]":
+                sys.exit(f"{target}: {package} declares Blattkern {pin}, resolved {resolved[0]}")
 
 
 def compare_outputs(first, candidate):
@@ -95,11 +109,13 @@ def qualify(packages, output, aot, fontless, baseline):
         shutil.copy2(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
         configure_feed(project, packages)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
+        version = renderer_version(packages)
         common = ["-c", "Release", "--disable-build-servers",
-                  f"-p:RendererVersion={renderer_version(packages)}", "-p:NuGetAudit=false"]
+                  f"-p:RendererVersion={version}", "-p:NuGetAudit=false"]
 
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
+        verify_pdf_engine(project, version)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
         second = work / "jit-second"
@@ -112,6 +128,7 @@ def qualify(packages, output, aot, fontless, baseline):
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                             "-o", str(native)], cwd=project, env=env, check=True)
+            verify_pdf_engine(project, version)
             suffix = ".exe" if os.name == "nt" else ""
             for attempt in ("native-first", "native-second"):
                 result = work / attempt

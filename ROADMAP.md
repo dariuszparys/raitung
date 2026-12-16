@@ -11,8 +11,9 @@ Raitung and Blattkern ship independently. The
 that can proceed without a new invoice format or a coordinated package release.
 
 1. [Make engine upgrades a Raitung decision (#97)](https://github.com/dariuszparys/raitung/issues/97).
-   Keep the [qualified version](docs/versioning.md#pdf-engine-upgrades) until a supported invoice,
-   security fix or feature needs a change. [Blattkern handles its own release checks](https://github.com/dariuszparys/blattkern/issues/70).
+   Evaluate a change to the [qualified version](docs/versioning.md#pdf-engine-upgrades) when a
+   supported invoice is affected, a security fix applies, a feature needs it or a maintainer requests it.
+   [Blattkern handles its own release checks](https://github.com/dariuszparys/blattkern/issues/70).
 2. [Separate PDF attachment reading from invoice selection (#98)](https://github.com/dariuszparys/raitung/issues/98).
    Test the selection rules for [#63](https://github.com/dariuszparys/raitung/issues/63) with in-memory
    attachments and verify the same cases through the Blattkern adapter.
