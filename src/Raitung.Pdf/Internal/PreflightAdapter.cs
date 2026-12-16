@@ -106,7 +106,7 @@ internal static class PreflightAdapter
 
         try
         {
-            Inspect(document, inspection ?? document.InspectPdfA3Carrier(), problems);
+            Inspect(document, inspection, problems);
         }
         catch (PdfException exception)
         {
@@ -116,14 +116,45 @@ internal static class PreflightAdapter
         return problems;
     }
 
-    private static void Inspect(PdfDocument document, PdfA3Inspection inspection, List<PdfProblem> problems)
+    private static void Inspect(PdfDocument document, PdfA3Inspection? inspection, List<PdfProblem> problems)
     {
+        try
+        {
+            inspection ??= document.InspectPdfA3Carrier();
+        }
+        catch (PdfException exception) when (exception.Code == PdfErrorCode.UnsupportedFeature)
+        {
+            // An existing hybrid is ineligible for another invoice even if its object delimiters
+            // prevent an archival update. Its attachment names can still be read independently.
+            CheckInvoiceNames(document, problems);
+            if (problems.Any(p => p.Kind == PdfProblemKind.AlreadyHybridInvoice))
+            {
+                return;
+            }
+
+            throw;
+        }
+
         if (!inspection.HasPdfA3Header)
         {
             problems.Add(new PdfProblem(PdfProblemKind.UnsupportedHeader,
-                $"The file header '{inspection.Header}' is not %PDF-1.0 to %PDF-1.7 followed by a comment of four binary bytes, as PDF/A-3 requires."));
+                $"PDF/A-3 requires %PDF-1.0 through %PDF-1.7 immediately followed by one line ending and a comment starting with four binary bytes. Check the version and spacing after '{inspection.Header}'."));
         }
 
+        CheckInvoiceNames(document, problems);
+        CheckXmp(document, problems);
+        // Each finding kind other than Encrypted has a PdfProblemKind of the same name, including DigitallySigned.
+        foreach (var finding in inspection.Findings)
+        {
+            if (finding.Kind != PdfA3FindingKind.Encrypted)
+            {
+                problems.Add(new PdfProblem(Enum.Parse<PdfProblemKind>(finding.Kind.ToString()), finding.Message));
+            }
+        }
+    }
+
+    private static void CheckInvoiceNames(PdfDocument document, List<PdfProblem> problems)
+    {
         var placements = from file in document.ListFileSpecifications()
                          from key in file.NameTreeKeys.DefaultIfEmpty()
                          orderby key?.Position ?? int.MaxValue
@@ -137,16 +168,6 @@ internal static class PreflightAdapter
                     $"The PDF already has an invoice attachment '{name}'."));
             }
         }
-
-        CheckXmp(document, problems);
-        // Each finding kind other than Encrypted has a PdfProblemKind of the same name, including DigitallySigned.
-        foreach (var finding in inspection.Findings)
-        {
-            if (finding.Kind != PdfA3FindingKind.Encrypted)
-            {
-                problems.Add(new PdfProblem(Enum.Parse<PdfProblemKind>(finding.Kind.ToString()), finding.Message));
-            }
-        }
     }
 
     private static PdfProblem Problem(PdfException exception)
@@ -157,9 +178,13 @@ internal static class PreflightAdapter
                 "The cross-reference section the file's last startxref points to could not be read; the parser had to search the file.");
         }
 
-        return exception.Code == PdfErrorCode.ProtectedDocument
-            ? new PdfProblem(PdfProblemKind.Encrypted, "The PDF is encrypted and needs a password to open.")
-            : new PdfProblem(PdfProblemKind.Unreadable, $"The PDF cannot be read ({exception.Code}): {exception.Message}");
+        return exception.Code switch
+        {
+            PdfErrorCode.ProtectedDocument => new PdfProblem(PdfProblemKind.Encrypted, "The PDF is encrypted and needs a password to open."),
+            PdfErrorCode.UnsupportedFeature => new PdfProblem(PdfProblemKind.Unreadable,
+                $"The PDF cannot be used as a PDF/A-3 carrier ({exception.Code}): {exception.Message}"),
+            _ => new PdfProblem(PdfProblemKind.Unreadable, $"The PDF cannot be read ({exception.Code}): {exception.Message}"),
+        };
     }
 
     private static void CheckXmp(PdfDocument document, List<PdfProblem> problems)

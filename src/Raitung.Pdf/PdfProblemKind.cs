@@ -7,7 +7,7 @@ namespace Raitung.Pdf;
 /// </summary>
 public enum PdfProblemKind
 {
-    /// <summary>The bytes are not a PDF the parser can read.</summary>
+    /// <summary>The parser cannot read the PDF or its structure prevents an archival update. Extraction may still work.</summary>
     Unreadable,
 
     /// <summary>
@@ -20,8 +20,8 @@ public enum PdfProblemKind
     Encrypted,
 
     /// <summary>
-    /// The file header is not <c>%PDF-1.0</c> to <c>%PDF-1.7</c> followed by a comment of at least four binary bytes
-    /// (6.1.2); the header is part of the carrier's bytes, which an update cannot change.
+    /// PDF/A-3 (6.1.2) requires <c>%PDF-1.0</c> through <c>%PDF-1.7</c> immediately followed by one line ending
+    /// and a comment starting with at least four binary bytes. An incremental update preserves the original header.
     /// </summary>
     UnsupportedHeader,
 

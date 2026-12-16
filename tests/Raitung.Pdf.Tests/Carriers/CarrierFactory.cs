@@ -48,6 +48,13 @@ internal static partial class CarrierFactory
         new("link-with-print-flag", LinkWithPrintFlag, []),
         new("linearized", Linearized, []),
         new("searchable-scan", () => SearchableScan(), []),
+        new("header-crlf", () => Classic(), []),
+        new("ms-print-offsets", () => Classic(objectPrefix: "\n"), []),
+        new("spire-offsets", () => ObjectStreamWriter.Rewrite(Simple(), countHeaderLineBreak: true), []),
+        new("catalog-null-aa", () => Classic(catalog: "/AA null"), []),
+        new("form-null-xfa", () => Classic(catalog: "/AcroForm << /Fields [] /XFA null >>"), []),
+        new("indirect-names", () => WithMetadata(ExistingXmpPacket, indirectNames: true), []),
+        new("inherited-geometry", () => CarrierPatch.Apply(Simple(), patch => patch.InheritPageProperties(indirect: true, rotation: 90)), []),
     ];
 
     /// <summary>The carriers the pre-flight check must reject, with the reason.</summary>
@@ -75,6 +82,12 @@ internal static partial class CarrierFactory
         new("orphan-widget", () => SignatureWidget(inFieldTree: false), [PdfProblemKind.DigitallySigned]),
         new("malformed-flate", MalformedFlate, [PdfProblemKind.Unreadable]),
         new("visible-scan-text", () => SearchableScan(mode: 0), [PdfProblemKind.FontNotEmbedded]),
+        new("header-space", () => Classic(ending: " \n"), [PdfProblemKind.UnsupportedHeader]),
+        new("header-tab", () => Classic(ending: "\t\n"), [PdfProblemKind.UnsupportedHeader]),
+        new("indented-objects", () => Classic(objectPrefix: " "), [PdfProblemKind.Unreadable]),
+        new("catalog-indirect-null-aa", () => Classic(catalog: "/AA 4 0 R"), [PdfProblemKind.ForbiddenAction], Clause: "6.5.2-1"),
+        new("form-indirect-null-xfa", () => Classic(catalog: "/AcroForm << /Fields [] /XFA 4 0 R >>"),
+            [PdfProblemKind.DigitallySigned, PdfProblemKind.ForbiddenFormSetting]),
     ];
 
     public static IEnumerable<CarrierCase> All => Accepted.Concat(Rejected);
@@ -165,17 +178,7 @@ internal static partial class CarrierFactory
     /// XMP metadata from another tool: Dublin Core and XMP basic properties, a PDF/A-2b identification, an extension
     /// schema with a custom property, and a stale ZUGFeRD 1.0 block in attribute form.
     /// </summary>
-    public static byte[] ExistingXmp() => CarrierPatch.Apply(Simple(), patch =>
-    {
-        var metadata = patch.Builder.AddObject(new StreamToken(
-            new DictionaryToken(new Dictionary<NameToken, IToken>
-            {
-                [NameToken.Type] = NameToken.Metadata,
-                [NameToken.Subtype] = NameToken.Xml,
-            }),
-            Encoding.UTF8.GetBytes(ExistingXmpPacket)));
-        patch.ChangeCatalog(catalog => catalog.With(NameToken.Metadata, metadata));
-    });
+    public static byte[] ExistingXmp() => WithMetadata(ExistingXmpPacket);
 
     /// <summary>Text in Helvetica, one of the standard 14 fonts, which writers do not embed.</summary>
     public static byte[] StandardFonts()
@@ -295,6 +298,33 @@ internal static partial class CarrierFactory
 
         var draft = Layout(0, 0);
         return Encoding.Latin1.GetBytes(Layout(draft.Length, draft.LastIndexOf("xref\n0 4\n", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// A one-page carrier with a fixed binary comment. An optional prefix puts the xref offset just before
+    /// each object number, as for Microsoft Print to PDF. Object 4 is an indirect null for the catalog tests.
+    /// </summary>
+    public static byte[] Classic(string ending = "\r\n", string objectPrefix = "", string catalog = "")
+    {
+        string[] objects =
+        [
+            $"<< /Type /Catalog /Pages 2 0 R {catalog} >>",
+            "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
+            "null",
+        ];
+        var text = new StringBuilder($"%PDF-1.7{ending}%\u00e2\u00e3\u00cf\u00d3\n");
+        var rows = new StringBuilder();
+        for (var i = 0; i < objects.Length; i++)
+        {
+            rows.Append(CultureInfo.InvariantCulture, $"{text.Length:D10} 00000 n \n");
+            text.Append(CultureInfo.InvariantCulture, $"{objectPrefix}{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+        }
+
+        var xref = text.Length;
+        text.Append("xref\n0 5\n0000000000 65535 f \n").Append(rows);
+        text.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return Encoding.Latin1.GetBytes(text.ToString());
     }
 
     /// <summary>A PDF 2.0 file header, which PDF/A-3 (based on PDF 1.7) does not allow.</summary>

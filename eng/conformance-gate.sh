@@ -6,9 +6,9 @@
 # 2. Compares text extracted by Poppler before and after each repair, adds the invoices and credit notes from the packed renderer,
 #    checks their rendered pages, and includes the AOT sample if published.
 # 3. Validates every file with veraPDF (--flavour 3b) and Mustang (--action validate), both in Docker.
-# 4. Fails unless every "valid" file passes both validators without a Mustang warning and every "invalid" file
-#    (a negative probe) gets the expected rejection: Mustang for an invoice probe, while a rejected carrier must
-#    fail veraPDF on the clause the check names.
+# 4. Requires veraPDF and Mustang's PDF, XML and overall checks to pass without Mustang errors or warnings.
+#    Negative invoice probes require a Mustang rejection. Carrier probes must fail on an expected veraPDF
+#    clause. A specific rule number also requires Mustang to reject the PDF and accept the XML.
 #
 # Needs: .NET SDK 10, Python, Poppler and Docker. veraPDF runs as verapdf/cli, Mustang in eclipse-temurin:21-jre; no local Java is
 # needed. The Mustang jar is downloaded to eng/.tools on the first run.

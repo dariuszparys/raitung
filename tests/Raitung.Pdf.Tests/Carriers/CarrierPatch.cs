@@ -62,6 +62,29 @@ internal sealed class CarrierPatch : IDisposable
         }
     }
 
+    /// <summary>Move the first page's geometry, and optionally its resources, to the parent through null entries.</summary>
+    public void InheritPageProperties(bool indirect, int rotation = 0, bool clip = false, bool inheritResources = false)
+    {
+        var leaf = FirstPage();
+        var page = (DictionaryToken)Get(leaf)!;
+        var parent = ((IndirectReferenceToken)page.Data["Parent"]).Data;
+        var pages = (DictionaryToken)Get(parent)!;
+        IToken value = indirect ? Builder.AddObject(NullToken.Instance) : NullToken.Instance;
+        var crop = clip
+            ? new ArrayToken([new NumericToken(0), new NumericToken(0), new NumericToken(1), new NumericToken(1)])
+            : page.Data["MediaBox"];
+        pages = pages.With("MediaBox", page.Data["MediaBox"]).With("CropBox", crop).With("Rotate", new NumericToken(rotation));
+        page = page.With("MediaBox", value).With("CropBox", value).With("Rotate", value);
+        if (inheritResources)
+        {
+            pages = pages.With("Resources", page.Data["Resources"]);
+            page = page.With("Resources", value);
+        }
+
+        Builder.ReplaceObject(parent, pages);
+        Builder.ReplaceObject(leaf, page);
+    }
+
     /// <summary>The references of every object in the file's cross-reference table.</summary>
     public IEnumerable<IndirectReference> Objects() => _document.Structure.CrossReferenceTable.ObjectOffsets.Keys;
 
@@ -137,6 +160,18 @@ internal sealed class CarrierPatch : IDisposable
         }
 
         Builder.ReplaceObject(pageReference, updated);
+    }
+
+    /// <summary>Adds XMP with direct names or with references to the catalog and metadata type names.</summary>
+    public DictionaryToken WithMetadata(DictionaryToken catalog, string packet, bool indirectNames)
+    {
+        IToken Name(NameToken name) => indirectNames ? Builder.AddObject(name) : name;
+
+        var header = DictionaryToken.Empty.With(NameToken.Type, Name(NameToken.Metadata))
+            .With(NameToken.Subtype, Name(NameToken.Xml));
+        var metadata = Builder.AddObject(new StreamToken(header, Encoding.UTF8.GetBytes(packet)));
+        var updated = catalog.With(NameToken.Metadata, metadata);
+        return indirectNames ? updated.With(NameToken.Type, Name(NameToken.Catalog)) : updated;
     }
 
     /// <summary>Replaces the catalog with a changed copy.</summary>
