@@ -313,6 +313,11 @@ internal static partial class CarrierFactory
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
             "null",
         ];
+        return ClassicPdf(objects, ending, objectPrefix);
+    }
+
+    private static byte[] ClassicPdf(string[] objects, string ending = "\r\n", string objectPrefix = "")
+    {
         var text = new StringBuilder($"%PDF-1.7{ending}%\u00e2\u00e3\u00cf\u00d3\n");
         var rows = new StringBuilder();
         for (var i = 0; i < objects.Length; i++)
@@ -322,8 +327,9 @@ internal static partial class CarrierFactory
         }
 
         var xref = text.Length;
-        text.Append("xref\n0 5\n0000000000 65535 f \n").Append(rows);
-        text.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        var size = objects.Length + 1;
+        text.Append(CultureInfo.InvariantCulture, $"xref\n0 {size}\n0000000000 65535 f \n").Append(rows);
+        text.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
         return Encoding.Latin1.GetBytes(text.ToString());
     }
 

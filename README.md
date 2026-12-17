@@ -36,7 +36,9 @@ hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
 renderer. `Raitung.Schematron` can also be used independently.
 
-Both PDF packages pin [Blattkern 0.6.4](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.4) exactly.
+Raitung 1.5.2 pins [Blattkern 0.6.4](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.4).
+Both PDF packages in the development branch pin [Blattkern 0.7.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.7.0)
+for [verified TrueType aliases and more specific font diagnostics](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.7.0.md).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -201,7 +203,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.6.4/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.7.0/docs/PAGE-WRITING.md)
 
 To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
@@ -285,25 +287,31 @@ Searchable scans need no font resolver for fonts used exclusively in invisible t
 values. If the same font paints or clips text anywhere in the document, even on a later page,
 it must be embedded.
 
-Supply font programs by the exact `/BaseFont` name in the carrier. For example, an application that
-has permission to embed Lato Regular can pass its font file when creating the hybrid.
+Supply font programs by the exact `/BaseFont` name in the carrier. This example handles a PDF
+that calls its regular and bold faces `Lato` and `Lato,Bold`.
 
 ```csharp
 var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal)
 {
-    ["Lato-Regular"] = File.ReadAllBytes("Lato-Regular.ttf"),
+    ["Lato"] = File.ReadAllBytes("Lato-Regular.ttf"),
+    ["Lato,Bold"] = File.ReadAllBytes("Lato-Bold.ttf"),
 };
 var options = new HybridPdfOptions { FontResolver = name => fonts.GetValueOrDefault(name) };
 HybridPdfResult result = HybridPdf.CreateWithReport(carrier, xml, options);
 ```
 
 The resolver can run during both `HybridPdf.Check` and creation. Raitung uses only the bytes the
-caller supplies. The caller is responsible for the font licence. Embedding supports simple,
-nonsymbolic TrueType fonts in indirect dictionaries with WinAnsi or MacRoman encoding and no
-encoding differences. Blattkern checks the PostScript name, the mappings and advances of the
-characters used with that font (including invisible ones), and the font's embedding permissions.
-Each embedded font has an `AppliedRepairs` entry with its `BaseFont`, object number, generation
-and first page where it paints or clips text.
+caller supplies. The caller is responsible for the font licence. An exact PostScript name still
+works. With Blattkern 0.7.0, a case-sensitive family name can identify Regular and the family
+followed by `,Bold` can identify Bold. The font metadata must confirm the family and style
+unambiguously. For example, `Arial,Bold` can match `Arial-BoldMT` when the supplied face and
+carrier descriptor agree. The repaired PDF uses the PostScript name. Each `AppliedRepairs`
+entry retains the carrier's original `BaseFont`, object number, generation and first page where
+the font paints or clips text.
+
+Embedding supports simple, nonsymbolic TrueType fonts in indirect dictionaries with WinAnsi or
+MacRoman encoding and no `/Differences`. Blattkern checks embedding permissions and the mapping
+and advance of each character used with that font, including invisible ones.
 
 On refusal, `HybridPdf.Check` and `HybridPdfException.Problems` identify the affected font
 dictionary and give a typed reason.
@@ -313,7 +321,9 @@ dictionary and give a typed reason.
 | `FontUnavailable` | The resolver returned `null`, or font embedding was requested without a resolver. |
 | `FontEmbeddingForbidden` | The font's permissions forbid full outline embedding. |
 | `IncompatibleFontMetrics` | The width table is missing or malformed, or a used glyph's advance differs by more than 0.5 units on the PDF's 1000-unit scale. |
-| `IncompatibleFontMapping` | The PostScript name, encoding or a used character's mapping is incompatible. |
+| `FontNameMismatch` | The name or style conflicts with the carrier or the metadata cannot establish the match. |
+| `UnsupportedFontEncoding` | The encoding is missing, unsupported or contains `/Differences`. |
+| `IncompatibleFontMapping` | A used code has no matching character or glyph. |
 | `UnsupportedFont` | The font type or program is unsupported or malformed. |
 
 #### Embed an existing invoice XML file
@@ -652,8 +662,9 @@ every negative probe must fail. It runs both validators in Docker and downloads 
 the first run. CI runs the gate before every release and on pull requests unless they change only
 unpackaged documentation or issue and pull request templates. This README ships in every package,
 so editing it still runs CI.
-For the TrueType fixture, Poppler renders the original carrier using the supplied font and the
-finished hybrid using its embedded copy. The gate requires identical grayscale pixels at 144 dpi.
+For the TrueType fixtures, including the Regular and Bold aliases, Poppler renders the original
+carrier with the supplied fonts and the hybrid with their embedded copies. The gate requires
+identical grayscale pixels at 144 dpi.
 
 ```bash
 just conformance

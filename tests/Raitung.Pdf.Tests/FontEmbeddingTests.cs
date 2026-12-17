@@ -118,13 +118,93 @@ public sealed class FontEmbeddingTests
     }
 
     [Theory]
+    [InlineData("Lato", "Lato,Bold")]
+    [InlineData("Lato-Regular", "Lato-Bold")]
+    public void Regular_and_bold_keep_the_carrier_names_for_resolution_and_reporting(string regular, string bold)
+    {
+        var carrier = CarrierFactory.TrueTypePair(regular, bold);
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            [regular] = CarrierFactory.ResolveLato(regular)!,
+            [bold] = CarrierFactory.ResolveLato(bold)!,
+        };
+        var options = s_options with { FontResolver = name => fonts[name] };
+        Assert.Equal([PdfProblemKind.FontNotEmbedded, PdfProblemKind.FontNotEmbedded], HybridPdf.Check(carrier).Select(p => p.Kind));
+        Assert.Empty(HybridPdf.Check(carrier, options));
+        var result = HybridPdf.CreateWithReport(carrier, xml, options);
+        Assert.Equal(
+        [
+            new PdfAppliedRepair(PdfRepairs.EmbedTrueTypeFonts, 5, 0, 2) { BaseFont = regular },
+            new PdfAppliedRepair(PdfRepairs.EmbedTrueTypeFonts, 7, 0, 2) { BaseFont = bold },
+        ], result.AppliedRepairs.ToArray());
+        Assert.True(result.Pdf.AsSpan().StartsWith(carrier));
+        Assert.Equal(result.Pdf, HybridPdf.Create(carrier, xml, options));
+        Assert.Equal(xml, HybridPdf.Extract(result.Pdf)!.Xml.ToArray());
+        var baseline = HybridPdf.CreateCore(carrier, xml, options, checkCarrier: false);
+        Assert.Equal(HybridPdf.CheckConsistency(baseline), HybridPdf.CheckConsistency(result.Pdf));
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(result.Pdf);
+        Assert.Equal(2, pdf.NumberOfPages);
+        var page = pdf.GetPage(2, TestContext.Current.CancellationToken);
+        Assert.Equal("AA", page.Text);
+        Assert.Equal(["Lato-Regular", "Lato-Bold"], page.Letters.Select(l => l.FontName));
+    }
+
+    [Fact]
+    public void A_verified_bold_face_cannot_override_a_conflicting_descriptor_name()
+    {
+        var carrier = CarrierFactory.TrueTypePair(boldDescriptorName: "Lato");
+        var problems = HybridPdf.Check(carrier, s_options);
+        var refusal = Assert.Single(problems, p => p.BaseFont is not null);
+        Assert.Equal(PdfProblemKind.FontNameMismatch, refusal.Kind);
+        Assert.Equal("Lato,Bold", refusal.BaseFont);
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options));
+        Assert.Equal(problems, error.Problems);
+    }
+
+    [Theory]
+    [InlineData(PdfProblemKind.FontNameMismatch, 677)] // Match the supplied Regular face's advance exactly.
+    [InlineData(PdfProblemKind.UnsupportedFontEncoding, 694.5)]
+    [InlineData(PdfProblemKind.IncompatibleFontMetrics, 750)]
+    [InlineData(PdfProblemKind.FontEmbeddingForbidden, 694.5)]
+    public void A_refused_bold_alias_blocks_both_repairs(PdfProblemKind kind, double width)
+    {
+        var carrier = CarrierFactory.TrueTypePair(boldWidth: width,
+            differences: kind == PdfProblemKind.UnsupportedFontEncoding);
+        var regular = CarrierFactory.ResolveLato("Lato")!;
+        var bold = kind == PdfProblemKind.FontNameMismatch ? regular : CarrierFactory.ResolveLato("Lato,Bold")!;
+        if (kind == PdfProblemKind.FontEmbeddingForbidden)
+        {
+            SetEmbeddingPermissions(bold, 0x0002);
+        }
+
+        var options = s_options with { FontResolver = name => name == "Lato" ? regular : bold };
+        var problems = HybridPdf.Check(carrier, options);
+        var refusal = Assert.Single(problems, p => p.BaseFont is not null);
+        Assert.Equal(kind, refusal.Kind);
+        Assert.Equal("Lato,Bold", refusal.BaseFont);
+        Assert.Equal(2, refusal.Page);
+        Assert.Equal(7, refusal.ObjectNumber);
+        Assert.Equal(0, refusal.Generation);
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.CreateWithReport(carrier, xml, options));
+        Assert.Equal(problems, error.Problems);
+        using var input = new MemoryStream(carrier);
+        using var invoice = new MemoryStream(xml);
+        using var output = new MemoryStream();
+        Assert.Throws<HybridPdfException>(() => HybridPdf.Create(input, invoice, output, options));
+        Assert.Equal(0, output.Length);
+    }
+
+    [Theory]
     [InlineData(PdfProblemKind.FontUnavailable)]
     [InlineData(PdfProblemKind.IncompatibleFontMetrics)]
-    [InlineData(PdfProblemKind.IncompatibleFontMapping)]
+    [InlineData(PdfProblemKind.FontNameMismatch)]
     [InlineData(PdfProblemKind.UnsupportedFont)]
     public void Check_and_create_identify_the_refused_font_and_the_reason(PdfProblemKind kind)
     {
-        string name = kind == PdfProblemKind.IncompatibleFontMapping ? "AnotherFont" : CarrierFactory.LatoName;
+        string name = kind == PdfProblemKind.FontNameMismatch ? "AnotherFont" : CarrierFactory.LatoName;
         var carrier = CarrierFactory.WithTrueTypeNumber(CarrierFactory.LinkWithPrintFlag(), name,
             zeroWidth: kind == PdfProblemKind.IncompatibleFontMetrics ? 900 : 580);
         var font = CarrierFactory.ResolveLato(CarrierFactory.LatoName)!;

@@ -258,15 +258,22 @@ public sealed class ExtractionTests
         Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
     }
 
-    [Fact]
-    public void Ambiguity_needs_no_decoding_when_stream_headers_confirm_both_payloads()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Ambiguity_needs_no_decoding_when_stream_headers_confirm_both_payloads(bool direct)
     {
-        var pdf = WithUnreadableCandidate(direct: false, unreadable: Zugferd, declared: null);
-        Assert.Equal([FacturX, Zugferd], HybridPdf.ExtractWithXmp(pdf).CompetingFileNames.ToArray());
+        var pdf = WithUnreadableCandidate(direct, unreadable: Zugferd, declared: null);
+        var result = HybridPdf.ExtractWithXmp(pdf);
+        Assert.Null(result.Invoice);
+        Assert.Equal([FacturX, Zugferd], result.CompetingFileNames.ToArray());
+    }
 
-        // The fallback for direct dictionaries must probe the payload to distinguish external files.
-        var direct = WithUnreadableCandidate(direct: true, unreadable: Zugferd, declared: null);
-        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(direct));
+    [Fact]
+    public void An_inconclusive_stream_header_still_requires_a_payload_probe()
+    {
+        var pdf = WithUnreadableCandidate(direct: true, unreadable: Zugferd, declared: null, includeMediaType: false);
+        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(pdf));
         Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
     }
 
@@ -329,7 +336,7 @@ public sealed class ExtractionTests
         </rdf:RDF>
         """;
 
-    private static byte[] WithUnreadableCandidate(bool direct, string unreadable, string? declared) =>
+    private static byte[] WithUnreadableCandidate(bool direct, string unreadable, string? declared, bool includeMediaType = true) =>
         CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
             IToken Candidate(string name, byte[] xml)
@@ -338,7 +345,11 @@ public sealed class ExtractionTests
                 if (name == unreadable)
                 {
                     var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.EmbeddedFile)
-                        .With(NameToken.Subtype, NameToken.Create("text/xml")).With("Filter", NameToken.Create("FlateDecode"));
+                        .With("Filter", NameToken.Create("FlateDecode"));
+                    if (includeMediaType)
+                    {
+                        header = header.With(NameToken.Subtype, NameToken.Create("text/xml"));
+                    }
                     var stream = patch.Builder.AddObject(new StreamToken(header, CarrierFactory.PresetDictionaryData()));
                     specification = specification.With("EF", DictionaryToken.Empty.With("F", stream));
                 }

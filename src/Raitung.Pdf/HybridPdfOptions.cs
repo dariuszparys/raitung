@@ -12,6 +12,8 @@ public sealed record HybridPdfOptions
     /// <summary>
     /// Supplies a full static TrueType program by the carrier's exact BaseFont name, or returns
     /// <see langword="null"/> when unavailable. Setting a resolver enables <see cref="PdfRepairs.EmbedTrueTypeFonts"/>.
+    /// The program must match by PostScript name or by verified family and style (family for Regular,
+    /// family followed by <c>,Bold</c> for Bold). The resolver and reports retain the carrier's name.
     /// Fonts used exclusively for invisible text (<c>3 Tr</c>) do not trigger the resolver.
     /// The caller is responsible for the font licence.
     /// </summary>

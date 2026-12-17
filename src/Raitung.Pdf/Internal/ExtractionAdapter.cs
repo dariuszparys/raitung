@@ -53,7 +53,7 @@ internal static class ExtractionAdapter
         }
         catch (PdfException exception) when (exception.Code is PdfErrorCode.MalformedPdf or PdfErrorCode.UnsupportedFeature)
         {
-            // The specification reader also accepts direct dictionaries and unsorted name trees.
+            // The specification reader also accepts unsorted name trees.
         }
 
         // It also decodes PDFDocEncoding aliases that the attachment reader can leave unset.
