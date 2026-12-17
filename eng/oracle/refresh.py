@@ -164,8 +164,9 @@ def sha256(path):
 
 
 def root_syntax(path):
-    for _, element in ET.iterparse(path, events=("start",)):
-        return ROOTS.get(element.tag)
+    with open(path, "rb") as stream:
+        for _, element in ET.iterparse(stream, events=("start",)):
+            return ROOTS.get(element.tag)
     return None
 
 

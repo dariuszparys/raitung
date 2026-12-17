@@ -70,6 +70,10 @@ XRechnung extension data and writes type code 81 as `Invoice` for this profile. 
 cannot hold as the model does are listed in [docs/decisions.md](https://github.com/dariuszparys/raitung/blob/main/docs/decisions.md) (M4). It is
 Native AOT-compatible and depends on the core package only.
 
+`src/Raitung.Documents` opens standalone XML and hybrid invoices, preserves the original
+XML and exposes supporting files independently of model reading. It depends on the core,
+`Raitung.Ubl` and `Raitung.Pdf`. CI tests the packed reader under Native AOT.
+
 `src/Raitung.Pdf` turns an existing PDF
 into a PDF/A-3b hybrid invoice (Factur-X / ZUGFeRD 2.x / XRechnung in CII) and extracts the XML
 again:
@@ -827,6 +831,24 @@ identical grayscale pixels at 144 dpi.
 ```bash
 just conformance
 ```
+
+### Verify the packed invoice reader
+
+```bash
+just qualify-documents
+```
+
+This fetches the test inputs, packs the solution and builds a temporary consumer from the
+NuGet packages. It checks the restored package hashes and dependencies, then compares XML
+bytes, models, validation findings and supporting files with the direct readers and PDF
+extractor. It reports differences by fixture and fails if an expected input is missing.
+
+The consumer runs under the JIT and as a trimmed Native AOT executable. The native run uses
+a read-only Docker container without networking on Linux (as in CI) or `sandbox-exec` on
+macOS. Fetching inputs, restoring packages and preparing the runtime image can require network
+access. For a local comparison without isolation, including on Windows, run
+`python eng/qualify_documents.py artifacts/packages` after `just fetch-test-inputs` and
+`just pack`.
 
 ### Oracle
 

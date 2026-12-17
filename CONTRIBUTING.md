@@ -8,7 +8,7 @@ approach can be agreed before you write the code.
 
 - .NET SDK 10
 - Python 3, for the scripts in `eng/`
-- Docker, for the external validators (Mustang, veraPDF, KoSIT); only needed for the conformance gate and the oracle
+- Docker for the external validators (Mustang, veraPDF, KoSIT) and for the isolated invoice reader check on Linux
 - Optional: [just](https://github.com/casey/just), to run the recipes in `justfile`
 
 ## Build and test
@@ -40,6 +40,10 @@ approach can be agreed before you write the code.
    ```bash
    just pack
    ```
+
+5. To verify the packed invoice reader on Linux or macOS, run `just qualify-documents`.
+   See [the reader check](https://github.com/dariuszparys/raitung/blob/main/README.md#verify-the-packed-invoice-reader)
+   for the inputs and the Windows command.
 
 The [README](https://github.com/dariuszparys/raitung/blob/main/README.md#build-and-test) describes the oracle
 tests and how to refresh their expectations after a writer or rule change.
