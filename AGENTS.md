@@ -102,6 +102,16 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
 - Never commit real invoices or personal data. Test documents use invented names, addresses, tax and bank
   identifiers.
 
+## Roadmap
+
+- Keep [ROADMAP.md](ROADMAP.md) focused on what users should be able to do and why it matters. Update it
+  when priorities change, a major goal is reached or a standards transition changes the project's direction.
+- Don't update the roadmap just because you open, close or reschedule an issue, merge a pull request
+  or ship a release.
+- Track individual tasks in GitHub issues, release scope in milestones and shipped changes in release notes.
+  Link to the milestones and releases pages. Omit individual issue links, version-by-version plans and
+  summaries of past releases.
+
 ## Issues
 
 - Attach a working document for an issue (a gap list, a plan, research notes) as an issue artifact, not as a long
