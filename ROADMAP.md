@@ -43,7 +43,10 @@ original XML to the validator and show the sender what needs correcting.
 4. [Limit input sizes and allow cancellation (#73)](https://github.com/dariuszparys/raitung/issues/73).
    Bound the bytes read and the decoded XML size. Let an inbox cancel a stream read, including
    when the stream cannot seek.
-5. [Verify the packaged reader (#66)](https://github.com/dariuszparys/raitung/issues/66).
+5. [Inspect supporting documents (#86)](https://github.com/dariuszparys/raitung/issues/86).
+   List BG-24 references and retrieve selected embedded files from the original XML even when
+   the full invoice cannot be read. Apply size limits and leave external links untouched.
+6. [Verify the packaged reader (#66)](https://github.com/dariuszparys/raitung/issues/66).
    Compare the results with the existing readers and extractor across the test corpora, then
    exercise the NuGet package in an offline Native AOT application.
 
@@ -66,7 +69,7 @@ covers the move from CII D22B to D25A-1.
 
 | Milestone | What callers can do |
 | --- | --- |
-| [1.8.0 — Validation diagnostics and evidence](https://github.com/dariuszparys/raitung/milestone/4) | [Locate totals and VAT errors in German or English (#78)](https://github.com/dariuszparys/raitung/issues/78) and [export the original verdict, input hash and rule versions as JSON (#79)](https://github.com/dariuszparys/raitung/issues/79). |
+| [1.8.0 — Invoice review, diagnostics and evidence](https://github.com/dariuszparys/raitung/milestone/4) | [Preview incoming CII and UBL invoices and credit notes as standalone PDFs using the supplied amounts (#87)](https://github.com/dariuszparys/raitung/issues/87), [locate totals and VAT errors in German or English (#78)](https://github.com/dariuszparys/raitung/issues/78) and [export the original verdict, input hash and rule versions as JSON (#79)](https://github.com/dariuszparys/raitung/issues/79). |
 | [1.9.0 — Outgoing Peppol and UBL preflight](https://github.com/dariuszparys/raitung/milestone/5) | [Prepare and check invoices and credit notes for Peppol (#80)](https://github.com/dariuszparys/raitung/issues/80) and [see which fields UBL export would omit or change (#81)](https://github.com/dariuszparys/raitung/issues/81). |
 | [1.10.0 — Command-line tools](https://github.com/dariuszparys/raitung/milestone/6) | [Process invoices in batches and compare PDF text with XML (#82)](https://github.com/dariuszparys/raitung/issues/82) and [fetch and verify external rules for offline use (#83)](https://github.com/dariuszparys/raitung/issues/83). |
 
@@ -91,13 +94,14 @@ and verify both versions against KoSIT.
 
 ## Backlog
 
-- [Verify TrueType family and style aliases (#71)](https://github.com/dariuszparys/raitung/issues/71).
-  Distinguish name mismatches from unsupported encodings and incompatible glyph widths.
 - [Investigate partially readable PDFs (#85)](https://github.com/dariuszparys/raitung/issues/85).
-  Distinguish an outlined invoice number on a second page from a genuinely missing number.
-- [Inspect supporting documents when the full invoice cannot be read (#86)](https://github.com/dariuszparys/raitung/issues/86).
-- [Render a PDF preview of incoming CII and UBL invoices (#87)](https://github.com/dariuszparys/raitung/issues/87).
+  Once [Blattkern reports painted vector paths](https://github.com/dariuszparys/blattkern/blob/main/ROADMAP.md#future-page-evidence),
+  compare a second page containing an outlined invoice number with blank and decoration-only
+  pages. A painted path alone cannot establish that the number is present.
 - [Compare revisions by business term (#88)](https://github.com/dariuszparys/raitung/issues/88).
+  Revisit how to match repeated lines after [UBL preflight (#81)](https://github.com/dariuszparys/raitung/issues/81)
+  establishes field references and [the EN 16931:2026 review (#84)](https://github.com/dariuszparys/raitung/issues/84)
+  clarifies which business terms can repeat.
 
 ## Released
 
