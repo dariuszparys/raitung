@@ -54,6 +54,8 @@ def verify(folder):
             assert archive.read('LICENSE') == (root / 'LICENSE').read_bytes(), package
             assert archive.read('NOTICE') == (root / 'NOTICE').read_bytes(), package
             assert archive.read(metadata.findtext('{*}readme')) == (root / 'README.md').read_bytes(), package
+            assert metadata.findtext('{*}icon') == 'raitung-icon.png', package
+            assert archive.read('raitung-icon.png') == (root / 'assets' / 'raitung-icon.png').read_bytes(), package
             for dependency in metadata.findall('.//{*}dependency'):
                 name = dependency.get('id')
                 # PdfPig is test tooling only: no shipped package may depend on it.
