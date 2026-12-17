@@ -24,37 +24,52 @@ public sealed class RepairAdapterTests
         for (var mask = 0; mask <= 15; mask++)
         {
             var options = new HybridPdfOptions { Repairs = (PdfRepairs)mask };
-            var expected = ((mask & 1) != 0 ? PdfCarrierRepairs.ImageInterpolation : PdfCarrierRepairs.None)
-                | ((mask & 2) != 0 ? PdfCarrierRepairs.AnnotationPrintFlag : PdfCarrierRepairs.None)
-                | ((mask & 4) != 0 ? PdfCarrierRepairs.Actions : PdfCarrierRepairs.None)
-                | ((mask & 8) != 0 ? PdfCarrierRepairs.EmbedTrueTypeFonts : PdfCarrierRepairs.None);
-
             var request = RepairAdapter.Requested(options);
-            Assert.Equal(expected, request?.Repairs ?? PdfCarrierRepairs.None);
             Assert.Null(request?.FontResolver);
-            if (mask != 0)
-            {
-                Assert.NotNull(request);
-                Assert.Equal(options.Repairs, RepairAdapter.Applied(expected, request.Repairs));
-            }
+            AssertMapping(mask, request?.Repairs ?? PdfCarrierRepairs.None);
 
             var withFont = RepairAdapter.Requested(options with { FontResolver = name => name == "Example" ? font : null });
             Assert.NotNull(withFont);
-            Assert.Equal(expected | PdfCarrierRepairs.EmbedTrueTypeFonts, withFont.Repairs);
-            Assert.Equal(PdfRepairs.EmbedTrueTypeFonts, RepairAdapter.Applied(PdfCarrierRepairs.EmbedTrueTypeFonts, withFont.Repairs));
+            AssertMapping(mask | (int)PdfRepairs.EmbedTrueTypeFonts, withFont.Repairs);
             Assert.NotNull(withFont.FontResolver);
             Assert.Equal(font, withFont.FontResolver("Example")?.ToArray());
             Assert.Null(withFont.FontResolver("Missing"));
         }
     }
 
-    [Theory]
-    [InlineData(PdfCarrierRepairs.None, PdfCarrierRepairs.Actions)]
-    [InlineData(PdfCarrierRepairs.ImageInterpolation, PdfCarrierRepairs.Actions)]
-    [InlineData(PdfCarrierRepairs.Actions | PdfCarrierRepairs.AnnotationPrintFlag, PdfCarrierRepairs.Actions)]
-    [InlineData((PdfCarrierRepairs)128, (PdfCarrierRepairs)128)]
-    [InlineData((PdfCarrierRepairs)128 | PdfCarrierRepairs.Actions, (PdfCarrierRepairs)128 | PdfCarrierRepairs.Actions)]
-    public void An_unknown_or_unrequested_operation_invalidates_the_report(PdfCarrierRepairs kind, PdfCarrierRepairs requested)
+    [Fact]
+    public void Unknown_operations_invalidate_the_report_even_if_the_engine_includes_them_in_the_request()
+    {
+        var unknown = ~EngineFlags(15);
+        AssertRejected(unknown, unknown);
+        AssertRejected(unknown | PdfCarrierRepairs.Actions, unknown | PdfCarrierRepairs.Actions);
+    }
+
+    private static void AssertMapping(int granted, PdfCarrierRepairs requested)
+    {
+        Assert.Equal(EngineFlags(granted), requested);
+        for (var applied = 0; applied <= 15; applied++)
+        {
+            var report = EngineFlags(applied);
+            if (applied == 0 || (applied & ~granted) != 0)
+            {
+                AssertRejected(report, requested);
+            }
+            else
+            {
+                Assert.Equal((PdfRepairs)applied, RepairAdapter.Applied(report, requested));
+            }
+        }
+    }
+
+    // The numbers are Raitung's published bits. The engine is free to assign other values.
+    private static PdfCarrierRepairs EngineFlags(int mask) =>
+        ((mask & 1) != 0 ? PdfCarrierRepairs.ImageInterpolation : PdfCarrierRepairs.None)
+        | ((mask & 2) != 0 ? PdfCarrierRepairs.AnnotationPrintFlag : PdfCarrierRepairs.None)
+        | ((mask & 4) != 0 ? PdfCarrierRepairs.Actions : PdfCarrierRepairs.None)
+        | ((mask & 8) != 0 ? PdfCarrierRepairs.EmbedTrueTypeFonts : PdfCarrierRepairs.None);
+
+    private static void AssertRejected(PdfCarrierRepairs kind, PdfCarrierRepairs requested)
     {
         var error = Assert.Throws<PdfException>(() => RepairAdapter.Applied(kind, requested));
         Assert.Equal(PdfErrorCode.UnsupportedFeature, error.Code);
