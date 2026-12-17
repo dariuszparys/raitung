@@ -1,12 +1,13 @@
 namespace Raitung.Documents;
 
 /// <summary>Reads the signature and remaining stream or replays saved XML without making another copy.</summary>
-internal sealed class XmlInput(Stream source, ReadOnlyMemory<byte> prefix, int limit) : Stream
+internal sealed class XmlInput(Stream source, ReadOnlyMemory<byte> prefix, int limit, CancellationToken cancellationToken = default) : Stream
 {
     private int _consumed;
     private bool? _looksLikeXml = HasXmlSignature(prefix.Span) ? true : null;
 
-    internal static XmlInput FromMemory(ReadOnlyMemory<byte> xml) => new(Stream.Null, xml, xml.Length);
+    internal static XmlInput FromMemory(ReadOnlyMemory<byte> xml, CancellationToken cancellationToken = default) =>
+        new(Stream.Null, xml, xml.Length, cancellationToken);
 
     internal bool LooksLikeXml => _looksLikeXml == true;
 
@@ -20,6 +21,7 @@ internal sealed class XmlInput(Stream source, ReadOnlyMemory<byte> prefix, int l
 
     public override int Read(Span<byte> buffer)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var available = limit - _consumed;
         int count;
         if (_consumed < prefix.Length)

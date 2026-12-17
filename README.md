@@ -243,6 +243,46 @@ limit is 64 MiB. I/O exceptions propagate. Inspect `InvoiceDocumentException.Err
 for the XML diagnostics above, `UnreadablePdf`, `MissingInvoice` or `AmbiguousInvoice`.
 For ambiguity, `CompetingFileNames` includes duplicate names from distinct file specifications.
 
+### Limit an incoming upload
+
+Pass `InvoiceReaderOptions` to either `Open` overload or use `OpenAsync` for a cancellable
+stream read. This example uses a 20 MiB upload limit and a 2 MiB XML limit.
+
+```csharp
+using Raitung.Documents;
+
+var limits = new InvoiceReaderOptions
+{
+    MaximumInputBytes = 20 * 1024 * 1024,
+    MaximumXmlBytes = 2 * 1024 * 1024,
+};
+InvoiceDocument document = await InvoiceReader.OpenAsync(stream, limits, cancellationToken);
+```
+
+| Limit | Default and ceiling | What counts |
+| --- | --- | --- |
+| `MaximumInputBytes` | 512 MiB | The entire PDF or standalone XML, starting at the current position |
+| `MaximumXmlBytes` | 64 MiB | Standalone XML or decoded bytes of each invoice candidate read from the PDF |
+
+Both limits are inclusive and must be positive. Standalone XML must fit both. The reader
+counts actual bytes, including any BOM. A forward-only stream may advance one byte beyond
+a limit to distinguish EOF. With an XML budget under five bytes, it can read up to the
+five-byte PDF signature while that signature remains possible. `Detect`, `Open` and
+`OpenAsync` also limit XML nesting to 256 elements including the root. A limit failure
+gives `InvoiceDocumentError.LimitExceeded`.
+
+The PDF parser retains its own limits. During extraction the reader stops copying decoded
+bytes at a lower XML budget. If the engine needs to resolve separate Unicode and standard
+payloads, it may decode up to its own 64 MiB ceiling before the reader checks the result.
+The options bound accepted input and XML sizes. Allow additional memory for parsing.
+
+`OpenAsync` leaves the stream open and consumes it through EOF on success. It passes
+the token to asynchronous reads and PDF operations and checks it between reads, during
+XML scanning and before returning. A read that ignores the token must finish first.
+Cancellation throws `OperationCanceledException` and can leave the stream partway through
+the upload. The reader never returns partial XML. Model reading and validation are separate,
+synchronous calls.
+
 ### Hybrid PDF
 
 With the optional `Raitung.Pdf.Rendering` package, the calculated invoice above supplies both the

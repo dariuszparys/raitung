@@ -146,6 +146,27 @@ public static class HybridPdf
     /// <exception cref="HybridPdfException">The PDF cannot be read or needs a password.</exception>
     public static InvoiceExtractionResult ExtractWithXmp(byte[] pdf) => ExtractionAdapter.Read(pdf, ExtractionAdapter.ExtractWithXmp);
 
+    /// <summary>Uses the XMP selection rules with a lower ceiling for decoded invoice attachments.</summary>
+    /// <remarks>
+    /// The parser retains its own limits. When separate Unicode and standard streams require the embedded-file
+    /// reader, up to 64 MiB can be decoded before applying the caller's limit.
+    /// </remarks>
+    /// <param name="pdf">The PDF bytes. Keep them unchanged during extraction.</param>
+    /// <param name="maximumXmlBytes">Maximum decoded bytes per invoice candidate, from 1 through 64 MiB.</param>
+    /// <param name="cancellationToken">Passed to PDF parsing, file discovery and decoding.</param>
+    /// <returns>The selection described by <see cref="ExtractWithXmp(byte[])"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The byte limit is outside the supported range.</exception>
+    /// <exception cref="HybridPdfException">The PDF cannot be read or a resource limit was exceeded.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static InvoiceExtractionResult ExtractWithXmp(ReadOnlyMemory<byte> pdf, int maximumXmlBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumXmlBytes);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumXmlBytes, PdfStreamInput.MaximumAttachmentBytes);
+        return ExtractionAdapter.Read(pdf, document => ExtractionAdapter.ExtractWithXmp(document, maximumXmlBytes, cancellationToken),
+            cancellationToken);
+    }
+
     /// <summary>Extracts an invoice from a stream using the selection rules of <see cref="ExtractWithXmp(byte[])"/>.</summary>
     /// <param name="pdf">The PDF stream.</param>
     /// <returns>The selected invoice, the competing filenames if ambiguous, or an empty result if no invoice was found.</returns>
