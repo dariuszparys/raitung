@@ -11,6 +11,15 @@ public enum InvoiceDocumentError
 
     /// <summary>A resource limit was exceeded.</summary>
     LimitExceeded,
+
+    /// <summary>The PDF or its attachments could not be read.</summary>
+    UnreadablePdf,
+
+    /// <summary>No eligible embedded invoice was found.</summary>
+    MissingInvoice,
+
+    /// <summary>Multiple invoice attachments remain after applying the XMP selection rules.</summary>
+    AmbiguousInvoice,
 }
 
 /// <summary>Thrown when an incoming document cannot be processed. Model reading has its own <see cref="InvoiceReadException"/>.</summary>
@@ -46,4 +55,7 @@ public sealed class InvoiceDocumentException : Exception
 
     /// <summary>The failure category.</summary>
     public InvoiceDocumentError Error { get; }
+
+    /// <summary>For an ambiguous PDF, one name per competing file specification, including duplicates. Otherwise empty.</summary>
+    public ValueList<string> CompetingFileNames { get; internal init; } = [];
 }

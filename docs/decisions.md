@@ -816,13 +816,6 @@ questions of its implementation plan (issue #13).
 - **Skip the test jobs for documentation-only pull requests.** Keeping the two required checks under
   their existing names lets GitHub record them as skipped without blocking the merge.
 
-### Document detection
-
-- **Detect the container separately from the XML root and BT-24.** A PDF signature cannot establish the
-  presence of an invoice. A forward-only XML scan checks well-formedness without requiring the model or rules.
-- **Use `InvoiceXmlSyntax` in the optional documents package.** Its values mirror the validator's syntax
-  names without requiring the validation assembly or creating a naming conflict when both are imported.
-
 ### Stable package versions
 
 - **Check public APIs against the previous stable packages in the same major version.** This catches
@@ -869,3 +862,11 @@ questions of its implementation plan (issue #13).
 
 - **Use the same opt-in XMP selector for extraction, validation and visible-text checks.** Returning the
   selected name or competing names alongside each report keeps the original reports and filename order intact.
+- **Detect the container separately from the XML root and BT-24.** A PDF signature cannot establish the
+  presence of an invoice. A forward-only XML scan checks well-formedness without requiring the model or rules.
+- **Use `InvoiceXmlSyntax` in the optional documents package.** Its values mirror the validator's syntax
+  names without requiring the validation assembly or creating a naming conflict when both are imported.
+- **Keep incoming invoices in the optional `Raitung.Documents` package.** Only importers that choose this
+  entry point need both XML readers and PDF extraction. The existing model and XML validator stay independent of PDF.
+- **Keep the original XML and defer model reading.** A missing model field must leave the bytes available
+  for validation. Owning the XML lets the caller release the stream or reuse the input array immediately.

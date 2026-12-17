@@ -1,10 +1,12 @@
 namespace Raitung.Documents;
 
-/// <summary>Replays the signature bytes to the XML parser without seeking or buffering the entire document.</summary>
+/// <summary>Reads the signature and remaining stream or replays saved XML without making another copy.</summary>
 internal sealed class XmlInput(Stream source, ReadOnlyMemory<byte> prefix, int limit) : Stream
 {
     private int _consumed;
     private bool? _looksLikeXml = HasXmlSignature(prefix.Span) ? true : null;
+
+    internal static XmlInput FromMemory(ReadOnlyMemory<byte> xml) => new(Stream.Null, xml, xml.Length);
 
     internal bool LooksLikeXml => _looksLikeXml == true;
 

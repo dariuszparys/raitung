@@ -26,7 +26,7 @@
   </PropertyGroup>
 
   <!-- The packages that depend on the PDF backend take their own prerelease suffix. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Validation.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Pdf.Rendering'">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Raitung.Documents' Or '$(MSBuildProjectName)' == 'Raitung.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Validation.Pdf' Or '$(MSBuildProjectName)' == 'Raitung.Pdf.Rendering'">
     <VersionSuffix>$(PdfVersionSuffix)</VersionSuffix>
   </PropertyGroup>
 
