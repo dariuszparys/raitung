@@ -816,6 +816,13 @@ questions of its implementation plan (issue #13).
 - **Skip the test jobs for documentation-only pull requests.** Keeping the two required checks under
   their existing names lets GitHub record them as skipped without blocking the merge.
 
+### Document detection
+
+- **Detect the container separately from the XML root and BT-24.** A PDF signature cannot establish the
+  presence of an invoice. A forward-only XML scan checks well-formedness without requiring the model or rules.
+- **Use `InvoiceXmlSyntax` in the optional documents package.** Its values mirror the validator's syntax
+  names without requiring the validation assembly or creating a naming conflict when both are imported.
+
 ### Stable package versions
 
 - **Check public APIs against the previous stable packages in the same major version.** This catches

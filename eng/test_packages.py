@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 # These depend on Blattkern and take their prerelease suffix from PdfVersionSuffix in Directory.Build.props.
 PDF_PACKAGES = ('Raitung.Pdf', 'Raitung.Validation.Pdf', 'Raitung.Pdf.Rendering')
-PACKAGES = ('Raitung', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
+PACKAGES = ('Raitung', 'Raitung.Documents', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
 
 
 def expected_versions(props):

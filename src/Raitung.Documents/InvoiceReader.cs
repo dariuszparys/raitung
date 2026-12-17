@@ -1,0 +1,129 @@
+using System.Text;
+using System.Xml;
+using Raitung.Cii;
+using Raitung.Ubl;
+
+namespace Raitung.Documents;
+
+/// <summary>Identifies incoming invoice documents without a filename, model or validation rules.</summary>
+public static class InvoiceReader
+{
+    private const int MaximumXmlBytes = 64 << 20;
+    private static ReadOnlySpan<byte> PdfSignature => "%PDF-"u8;
+
+    /// <summary>Identifies a PDF signature or the syntax and specification identifier of a standalone invoice.</summary>
+    /// <param name="input">The document bytes.</param>
+    /// <returns>Format information only. A PDF signature says nothing about its attachments or readability.</returns>
+    /// <exception cref="InvoiceDocumentException">Unsupported input, unreadable XML or XML over 64 MiB.</exception>
+    public static InvoiceDocumentInfo Detect(byte[] input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        using var stream = new MemoryStream(input, writable: false);
+        return Detect(stream);
+    }
+
+    /// <summary>Identifies a document from its contents without seeking or closing the stream.</summary>
+    /// <param name="input">Read from the current position through the five-byte PDF signature or the end of the XML.</param>
+    /// <returns>Format information as for <see cref="Detect(byte[])"/>.</returns>
+    /// <exception cref="InvoiceDocumentException">Unsupported input, unreadable XML or XML over 64 MiB.</exception>
+    public static InvoiceDocumentInfo Detect(Stream input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var prefix = new byte[PdfSignature.Length];
+        var length = input.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false);
+        if (prefix.AsSpan(0, length).SequenceEqual(PdfSignature))
+        {
+            return new InvoiceDocumentInfo { Container = InvoiceContainer.Pdf };
+        }
+
+        using var xml = new XmlInput(input, prefix.AsMemory(0, length), MaximumXmlBytes);
+        return DetectXml(xml);
+    }
+
+    private static InvoiceDocumentInfo DetectXml(XmlInput xml)
+    {
+        try
+        {
+            using var reader = XmlReader.Create(xml, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+            });
+            reader.MoveToContent();
+            var syntax = (reader.NamespaceURI, reader.LocalName) switch
+            {
+                (CiiNamespaces.Rsm, CiiNamespaces.RootElement) => InvoiceXmlSyntax.Cii,
+                (UblNamespaces.Invoice, "Invoice") => InvoiceXmlSyntax.UblInvoice,
+                (UblNamespaces.CreditNote, "CreditNote") => InvoiceXmlSyntax.UblCreditNote,
+                _ => (InvoiceXmlSyntax?)null,
+            };
+
+            // Finish parsing even after finding BT-24. A truncated or concatenated document must fail.
+            var identifier = syntax.HasValue ? ReadIdentifier(reader, syntax.Value) : null;
+            while (reader.Read()) { }
+
+            return new InvoiceDocumentInfo
+            {
+                Container = InvoiceContainer.Xml,
+                Syntax = syntax ?? throw new InvoiceDocumentException("The XML root is not a CII invoice, UBL invoice or UBL credit note."),
+                SpecificationIdentifier = identifier,
+            };
+        }
+        catch (XmlException exception)
+        {
+            throw xml.LooksLikeXml
+                ? new InvoiceDocumentException(InvoiceDocumentError.MalformedXml, "The invoice XML cannot be read.", exception)
+                : new InvoiceDocumentException("Expected a PDF signature or an invoice XML document.", exception);
+        }
+    }
+
+    private static string? ReadIdentifier(XmlReader reader, InvoiceXmlSyntax syntax)
+    {
+        var context = false;
+        var guideline = false;
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element)
+            {
+                continue;
+            }
+
+            if (syntax == InvoiceXmlSyntax.Cii)
+            {
+                switch (reader.Depth)
+                {
+                    case 1:
+                        context = reader.IsStartElement("ExchangedDocumentContext", CiiNamespaces.Rsm);
+                        break;
+                    case 2:
+                        guideline = context && reader.IsStartElement("GuidelineSpecifiedDocumentContextParameter", CiiNamespaces.Ram);
+                        break;
+                    case 3 when guideline && reader.IsStartElement("ID", CiiNamespaces.Ram):
+                        return Text(reader);
+                }
+            }
+            else if (reader.Depth == 1 && reader.IsStartElement("CustomizationID", UblNamespaces.Cbc))
+            {
+                return Text(reader);
+            }
+        }
+
+        return null;
+    }
+
+    // Match the validator's XML string value, including CDATA and excluding comments.
+    private static string Text(XmlReader reader)
+    {
+        using var subtree = reader.ReadSubtree();
+        var text = new StringBuilder();
+        while (subtree.Read())
+        {
+            if (subtree.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+            {
+                text.Append(subtree.Value);
+            }
+        }
+
+        return text.ToString();
+    }
+}
