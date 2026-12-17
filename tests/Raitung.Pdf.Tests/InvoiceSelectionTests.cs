@@ -31,6 +31,30 @@ public sealed class InvoiceSelectionTests
     }
 
     [Theory]
+    [InlineData("FACTUR-X.XML", "Factur-X.xml", "FACTUR-X.XML")]
+    [InlineData("notes.xml", "Factur-X.xml", "Factur-X.xml")]
+    [InlineData("notes.xml", "xrechnung.xml", "factur-x.xml")]
+    public void The_earliest_alias_breaks_ties_in_key_then_Unicode_then_filename_order(
+        string firstKey, string unicodeName, string expected)
+    {
+        var aliases = new InvoiceAttachment(() => s_first)
+        {
+            NameTreeKeys = [(firstKey, 0), ("FACTUR-X.xml", 2)],
+            UnicodeFileName = unicodeName,
+            FileName = FacturX,
+        };
+        var other = new InvoiceAttachment(() => s_second) { NameTreeKeys = [("factur-X.xml", 1)] };
+        InvoiceAttachment[] files = [other, aliases];
+
+        var selected = InvoiceSelection.ByFileName(files);
+        Assert.NotNull(selected);
+        Assert.Equal(expected, selected.FileName);
+        Assert.Equal(s_first, selected.Xml.ToArray());
+        var result = InvoiceSelection.WithXmp(files, () => null);
+        Assert.Equal([expected, "factur-X.xml"], result.CompetingFileNames.ToArray());
+    }
+
+    [Theory]
     [InlineData("xrechnung.xml", "XRechnung.xml")]
     [InlineData("invoice-42.xml", "invoice-42.xml")]
     [InlineData("RÉSUMÉ.xml", "résumé.xml")]

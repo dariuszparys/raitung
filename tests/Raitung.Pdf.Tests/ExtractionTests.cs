@@ -71,6 +71,32 @@ public sealed class ExtractionTests
         Assert.Equal(s_xml, extracted.Xml.ToArray());
     }
 
+    [Theory]
+    [InlineData("Alternative", AttachmentRelationship.Alternative)]
+    [InlineData("Data", AttachmentRelationship.Data)]
+    [InlineData("Source", AttachmentRelationship.Source)]
+    [InlineData("Supplement", AttachmentRelationship.Supplement)]
+    [InlineData("Unspecified", AttachmentRelationship.Unspecified)]
+    [InlineData("data", null)]
+    [InlineData("1", null)]
+    [InlineData("999", null)]
+    [InlineData("Data,Source", null)]
+    public void Only_exact_PDF_relationship_names_have_a_known_meaning(string name, AttachmentRelationship? expected)
+    {
+        var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            var file = FileSpecification(patch, FacturX, s_xml).With(NameToken.AfRelationship, NameToken.Create(name));
+            patch.ChangeCatalog(catalog => catalog.With(NameToken.Af, new ArrayToken([patch.Builder.AddObject(file)])));
+        });
+
+        var byName = HybridPdf.Extract(pdf);
+        var withXmp = HybridPdf.ExtractWithXmp(pdf).Invoice;
+        Assert.NotNull(byName);
+        Assert.NotNull(withXmp);
+        Assert.Equal(expected, byName.Relationship);
+        Assert.Equal(expected, withXmp.Relationship);
+    }
+
     [Fact]
     public void Factur_x_name_wins_over_older_names()
     {

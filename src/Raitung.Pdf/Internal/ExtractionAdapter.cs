@@ -23,12 +23,23 @@ internal static class ExtractionAdapter
                 UnicodeFileName = file.UnicodeFileName,
                 FileName = file.FileName,
                 IsAssociatedFile = file.Sources.HasFlag(PdfAttachmentSources.CatalogAf),
-                Relationship = Enum.TryParse<AttachmentRelationship>(file.Relationship, out var value) ? value : null,
+                Relationship = Relationship(file.Relationship),
                 // Only a resolved stream header supplies these properties. Their absence is inconclusive.
                 IsKnownEmbedded = file.MediaType is not null || file.DeclaredSize.HasValue,
             };
         }
     }
+
+    // A PDF name is a single case-sensitive token. Enum.TryParse also accepts numbers and lists.
+    private static AttachmentRelationship? Relationship(string? name) => name switch
+    {
+        "Alternative" => AttachmentRelationship.Alternative,
+        "Data" => AttachmentRelationship.Data,
+        "Source" => AttachmentRelationship.Source,
+        "Supplement" => AttachmentRelationship.Supplement,
+        "Unspecified" => AttachmentRelationship.Unspecified,
+        _ => null,
+    };
 
     private static IReadOnlyList<PdfAttachment> FilesForXmp(PdfDocument document)
     {

@@ -76,11 +76,50 @@ internal static class InvoiceSelection
     }
 
     private static IEnumerable<Match> RankedNames(IEnumerable<InvoiceAttachment> files) =>
-        from file in files
-        from key in file.NameTreeKeys.DefaultIfEmpty((Text: null, Position: int.MaxValue))
-        from name in new[] { key.Text, file.UnicodeFileName, file.FileName }.OfType<string>()
-        let rank = Attachments.InvoiceNameRank(name)
-        where rank >= 0
-        orderby rank, file.IsAssociatedFile descending, key.Position
-        select new Match(file, name);
+        from candidate in Candidates(files)
+        orderby candidate.Rank, candidate.Match.File.IsAssociatedFile descending, candidate.Position
+        select candidate.Match;
+
+    private static IEnumerable<(Match Match, int Rank, int Position)> Candidates(IEnumerable<InvoiceAttachment> files)
+    {
+        foreach (var file in files)
+        {
+            var (name, rank, position) = BestName(file);
+            if (name is not null)
+            {
+                yield return (new Match(file, name), rank, position);
+            }
+        }
+    }
+
+    private static (string? Name, int Rank, int Position) BestName(InvoiceAttachment file)
+    {
+        (string? Name, int Rank, int Position) best = (null, int.MaxValue, int.MaxValue);
+        var firstPosition = int.MaxValue;
+        foreach (var key in file.NameTreeKeys)
+        {
+            firstPosition = Math.Min(firstPosition, key.Position);
+            Consider(key.Text, key.Position);
+        }
+
+        // /UF and /F apply to every alias. Only their earliest position can win, with
+        // the key itself taking precedence at the same rank and position.
+        Consider(file.UnicodeFileName, firstPosition);
+        Consider(file.FileName, firstPosition);
+        return best;
+
+        void Consider(string? name, int position)
+        {
+            if (name is null)
+            {
+                return;
+            }
+
+            var rank = Attachments.InvoiceNameRank(name);
+            if (rank >= 0 && (rank < best.Rank || (rank == best.Rank && position < best.Position)))
+            {
+                best = (name, rank, position);
+            }
+        }
+    }
 }
