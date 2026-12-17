@@ -596,6 +596,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   `Raitung*` dependency against the version of the package it names, and that no stable package has a prerelease
   dependency. (user)
 
+- **Embed the same mole icon in every NuGet package** so the Raitung libraries are recognisable even on offline feeds.
+
 ### PDF consistency check: print forms and matching
 
 These amend the tables of "Print forms and matching" in the technical spec of issue #10.

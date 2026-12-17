@@ -1,4 +1,4 @@
-# Raitung
+# ![Raitung](https://raw.githubusercontent.com/dariuszparys/raitung/main/assets/raitung.svg)
 
 Raitung is a C# library that creates, reads and validates German and European e-invoices
 (EN 16931 in the ZUGFeRD / Factur-X hybrid PDF form and as XRechnung XML) on .NET 10, without
