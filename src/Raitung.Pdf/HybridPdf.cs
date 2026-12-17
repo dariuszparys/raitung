@@ -196,19 +196,9 @@ public static class HybridPdf
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="pdf"/> is <see langword="null"/>.</exception>
     /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static PdfConsistencyReport CheckConsistency(byte[] pdf)
-    {
-        ArgumentNullException.ThrowIfNull(pdf);
-        try
-        {
-            using var opened = Blattkern.PdfDocument.OpenReadOnlyWithEmptyPassword(pdf);
-            return ConsistencyCheck.Run(ExtractionAdapter.Extract(opened), () => PageTextReader.Read(opened));
-        }
-        catch (Blattkern.PdfException exception)
-        {
-            throw ExtractionAdapter.Failure(exception);
-        }
-    }
+    public static PdfConsistencyReport CheckConsistency(byte[] pdf) =>
+        ExtractionAdapter.Read(pdf, static document =>
+            ConsistencyCheck.Run(ExtractionAdapter.Extract(document), () => PageTextReader.Read(document)));
 
     /// <summary>Compares the visible text of a hybrid PDF read from a stream with its embedded invoice.</summary>
     /// <param name="pdf">The PDF; read to its end.</param>
@@ -218,6 +208,42 @@ public static class HybridPdf
     /// <exception cref="HybridPdfException">The bytes are not a readable PDF, it needs a password, or it is longer than 512 MiB.</exception>
     public static PdfConsistencyReport CheckConsistency(Stream pdf)
         => CheckConsistency(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
+
+    /// <summary>Compares the visible page text with the invoice selected by <see cref="ExtractWithXmp(byte[])"/>.</summary>
+    /// <param name="pdf">The PDF.</param>
+    /// <returns>
+    /// The attachment name and the report described by <see cref="CheckConsistency(byte[])"/>. An ambiguous selection
+    /// gives the competing filenames and a not-checkable report with reason <see cref="PdfConsistencyNotCheckableReason.AmbiguousInvoice"/>.
+    /// </returns>
+    /// <exception cref="HybridPdfException">The PDF cannot be read or needs a password.</exception>
+    public static PdfInvoiceCheck<PdfConsistencyReport> CheckConsistencyWithXmp(byte[] pdf) =>
+        ExtractionAdapter.Read(pdf, static document =>
+        {
+            var selection = ExtractionAdapter.ExtractWithXmp(document);
+            return new PdfInvoiceCheck<PdfConsistencyReport>
+            {
+                AttachmentName = selection.Invoice?.FileName,
+                CompetingFileNames = selection.CompetingFileNames,
+                Report = selection.CompetingFileNames.Count == 0
+                    ? ConsistencyCheck.Run(selection.Invoice, () => PageTextReader.Read(document))
+                    : new PdfConsistencyReport
+                    {
+                        Status = PdfConsistencyStatus.NotCheckable,
+                        NotCheckableReason = PdfConsistencyNotCheckableReason.AmbiguousInvoice,
+                        Notices = ["XMP does not identify a unique invoice attachment."],
+                    },
+            };
+        });
+
+    /// <summary>Checks visible text using the selection rules of <see cref="ExtractWithXmp(byte[])"/>.</summary>
+    /// <param name="pdf">Read from the current position to the end and left open. A memory stream at zero stays at zero.</param>
+    /// <returns>The selection and report described by <see cref="CheckConsistencyWithXmp(byte[])"/>.</returns>
+    /// <exception cref="HybridPdfException">The PDF cannot be read, needs a password, or exceeds 512 MiB.</exception>
+    public static PdfInvoiceCheck<PdfConsistencyReport> CheckConsistencyWithXmp(Stream pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        return CheckConsistencyWithXmp(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
+    }
 
     /// <summary>Creates the hybrid invoice, optionally without the pre-flight check (for tests that probe the validators).</summary>
     internal static byte[] CreateCore(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options, bool checkCarrier)
