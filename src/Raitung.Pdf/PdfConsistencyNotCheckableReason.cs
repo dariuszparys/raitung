@@ -2,7 +2,7 @@ namespace Raitung.Pdf;
 
 /// <summary>
 /// Why a PDF could not be compared with its invoice. When several apply, one is reported, in this order: the invoice
-/// reasons (<see cref="NoInvoice"/>, <see cref="InvoiceNotReadable"/>), then <see cref="PageNotReadable"/>,
+/// reasons (<see cref="NoInvoice"/>, <see cref="AmbiguousInvoice"/>, <see cref="InvoiceNotReadable"/>), then <see cref="PageNotReadable"/>,
 /// <see cref="NoText"/> and <see cref="UnreliableText"/>.
 /// </summary>
 public enum PdfConsistencyNotCheckableReason
@@ -30,4 +30,7 @@ public enum PdfConsistencyNotCheckableReason
     /// empty page, which is compared like any other page.
     /// </summary>
     PageNotReadable,
+
+    /// <summary>Several invoice attachments compete and XMP does not uniquely identify one of them.</summary>
+    AmbiguousInvoice,
 }

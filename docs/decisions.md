@@ -857,3 +857,8 @@ questions of its implementation plan (issue #13).
   line can otherwise push the destination country below the envelope window.
 - **Keep a wrapped invoice number on one page whenever it fits.** The PDF consistency check reads BT-1 within a
   single page, including when a long seller letterhead leaves too little room for the subject.
+
+## Incoming invoice processing
+
+- **Use the same opt-in XMP selector for extraction, validation and visible-text checks.** Returning the
+  selected name or competing names alongside each report keeps the original reports and filename order intact.
