@@ -44,6 +44,11 @@ Blattkern releases do not trigger Raitung releases. We can skip upstream version
 an upgrade when a supported invoice is affected, a security fix applies, a feature needs it
 or a maintainer requests an evaluation.
 
+The [weekly NuGet job](../.github/dependabot.yml) skips routine Blattkern updates. Its explicit
+[`target-branch`](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#target-branch)
+keeps the filter scoped to version updates. Vulnerability alerts and automatic security fixes
+have separate repository settings. Qualify a security fix before changing the pin.
+
 1. Record the affected case and the result with the current pin. Use a synthetic document
    or a redistributable fixture. For security reports follow [SECURITY.md](../SECURITY.md).
 2. In an isolated checkout, change the central pin for both PDF packages together. Verify the

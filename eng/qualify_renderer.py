@@ -1,6 +1,7 @@
 """Build a consumer against the packed renderer and compare PDFs from fresh processes."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -39,13 +40,38 @@ def configure_feed(project, packages):
     ET.ElementTree(config).write(project / "NuGet.Config", encoding="utf-8", xml_declaration=True)
 
 
-def renderer_version(packages):
+def renderer_requirements(packages):
+    """Use the supplied package as the reference, including when comparing a past release."""
     archives = list(packages.glob("Raitung.Pdf.Rendering.*.nupkg"))
     if len(archives) != 1:
         sys.exit(f"Expected one packed renderer in {packages}, found {len(archives)}.")
     with ZipFile(archives[0]) as archive:
         metadata = ET.fromstring(archive.read("Raitung.Pdf.Rendering.nuspec"))
-    return metadata.findtext("{*}metadata/{*}version")
+    pins = [d.get("version") for d in metadata.findall(".//{*}dependency") if d.get("id") == "Blattkern"]
+    if len(pins) != 1 or not pins[0]:
+        sys.exit(f"Expected one Blattkern dependency in {archives[0]}, found {pins}")
+    return metadata.findtext("{*}metadata/{*}version"), pins[0]
+
+
+def verify_pdf_engine(project, version, expected_pin):
+    """Check every JIT and Native AOT target against a single, independently read package pin."""
+    assets = json.loads((project / "obj/project.assets.json").read_bytes())
+    if not assets.get("targets"):
+        sys.exit("The renderer restore contains no targets.")
+    for target, libraries in assets["targets"].items():
+        resolved = [key for key in libraries if key.startswith("Blattkern/")]
+        if len(resolved) != 1 or libraries[resolved[0]].get("type") != "package":
+            sys.exit(f"{target}: expected one Blattkern package, found {resolved}")
+        engine = resolved[0].split("/")[1]
+        if f"[{engine}]" != expected_pin:
+            sys.exit(f"{target}: packed renderer declares Blattkern {expected_pin}, resolved {engine}")
+        for package in ("Raitung.Pdf", "Raitung.Pdf.Rendering"):
+            library = libraries.get(f"{package}/{version}", {})
+            if library.get("type") != "package":
+                sys.exit(f"{target}: expected the packed {package} {version}")
+            pin = library.get("dependencies", {}).get("Blattkern")
+            if pin != expected_pin:
+                sys.exit(f"{target}: {package} declares Blattkern {pin}, expected {expected_pin}")
 
 
 def compare_outputs(first, candidate):
@@ -95,11 +121,13 @@ def qualify(packages, output, aot, fontless, baseline):
         shutil.copy2(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
         configure_feed(project, packages)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
+        version, engine_pin = renderer_requirements(packages)
         common = ["-c", "Release", "--disable-build-servers",
-                  f"-p:RendererVersion={renderer_version(packages)}", "-p:NuGetAudit=false"]
+                  f"-p:RendererVersion={version}", "-p:NuGetAudit=false"]
 
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
+        verify_pdf_engine(project, version, engine_pin)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
         second = work / "jit-second"
@@ -112,6 +140,7 @@ def qualify(packages, output, aot, fontless, baseline):
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                             "-o", str(native)], cwd=project, env=env, check=True)
+            verify_pdf_engine(project, version, engine_pin)
             suffix = ".exe" if os.name == "nt" else ""
             for attempt in ("native-first", "native-second"):
                 result = work / attempt

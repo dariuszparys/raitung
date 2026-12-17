@@ -8,7 +8,7 @@ build:
 
 # Run the tests
 test:
-    python3 -I eng/test_conformance_summary.py
+    python3 -I -B -m unittest discover -s eng
     dotnet test --solution Raitung.slnx
 
 # Measure cold and warm invoice processing and save the raw samples in artifacts/benchmarks

@@ -2,13 +2,21 @@ version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
+    # Specify main explicitly so this block only configures version updates.
+    # Security updates use the default branch without the Blattkern filter.
+    target-branch: main
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: Blattkern
+        update-types:
+          - version-update:semver-patch
+          - version-update:semver-minor
+          - version-update:semver-major
     groups:
       nuget:
         patterns: ['*']
-        # Blattkern (the PDF backend) and PdfPig (test tooling) are pinned to one exact version: an update is always a
-        # pull request of its own, checked by the conformance job in CI
+        # Keep the exact PDF pins out of grouped updates. PdfPig still gets its own PRs.
         exclude-patterns: ['Blattkern', 'PdfPig']
 
   - package-ecosystem: github-actions

@@ -751,6 +751,7 @@ questions of its implementation plan (issue #13).
 ### PDF backend: Blattkern
 
 - **Qualify Blattkern upgrades independently of upstream releases.** Keeping the tested pin until Raitung needs a change preserves reproducible output and lets both projects ship independently.
+- **Limit the Blattkern filter to Dependabot version updates.** An explicit [target branch](versioning.md#pdf-engine-upgrades) leaves security fixes eligible while maintainers choose when to evaluate an upgrade.
 - **Keep PDF operations behind internal adapters.** Raitung can test invoice policy independently of the engine without committing callers to a public provider API.
 
 - **Use the caller's font resolver as the opt-in to TrueType embedding.** This makes the font bytes reproducible across hosts and leaves the licence decision with the caller.
