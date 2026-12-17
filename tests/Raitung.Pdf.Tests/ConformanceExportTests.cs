@@ -62,6 +62,10 @@ public sealed class ConformanceExportTests
         File.WriteAllBytes(Path.Combine(folder!, "carrier-xobject-names.pdf"), resources);
         Write("xobject-names.pdf", HybridPdf.Create(resources, simpleInvoice, options with { Repairs = PdfRepairs.Actions }), "valid");
         var fontOptions = options with { FontResolver = CarrierFactory.ResolveLato };
+        var aliases = CarrierFactory.TrueTypePair();
+        File.WriteAllBytes(Path.Combine(folder!, "carrier-truetype-aliases.pdf"), aliases);
+        File.WriteAllBytes(Path.Combine(folder!, "Lato-Bold.ttf"), CarrierFactory.ResolveLato("Lato,Bold")!);
+        Write("embedded-truetype-aliases.pdf", HybridPdf.Create(aliases, simpleInvoice, fontOptions), "valid");
         // veraPDF 1.30.4 accepts this unembedded pattern font. Check the refusal in FontEmbeddingTests
         // and compare the rendered carrier and repaired hybrid with Poppler.
         var pattern = CarrierFactory.ScanWithTilingPattern();

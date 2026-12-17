@@ -96,9 +96,15 @@ public enum PdfProblemKind
     /// <summary>The carrier font or supplied program is unsupported or the program is malformed.</summary>
     UnsupportedFont,
 
-    /// <summary>The BaseFont name, encoding or mapping of a used character is incompatible with the supplied font.</summary>
+    /// <summary>A used character code has no matching character or glyph in the supplied font.</summary>
     IncompatibleFontMapping,
 
     /// <summary>The carrier widths are missing, malformed or incompatible with the advances of the used glyphs.</summary>
     IncompatibleFontMetrics,
+
+    /// <summary>The supplied font's name or style conflicts with the carrier or cannot be verified unambiguously.</summary>
+    FontNameMismatch,
+
+    /// <summary>The font encoding is missing, unsupported or contains a custom <c>/Differences</c> array.</summary>
+    UnsupportedFontEncoding,
 }

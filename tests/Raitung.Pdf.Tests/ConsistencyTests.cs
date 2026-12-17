@@ -110,6 +110,17 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void An_unpaired_surrogate_in_ToUnicode_prevents_a_consistency_verdict()
+    {
+        var carrier = CarrierFactory.WithOneGlyph("WinAnsiEncoding", 65, new NumericToken(677), unicode: "D83D");
+        var invoice = TestInvoices.Simple();
+        var hybrid = Hybrid(carrier, invoice, checkCarrier: false);
+        Assert.Equal(CiiWriter.ToBytes(invoice), HybridPdf.Extract(hybrid)!.Xml.ToArray());
+        AssertNotCheckable(HybridPdf.CheckConsistency(hybrid), PdfConsistencyNotCheckableReason.PageNotReadable,
+            "Page 1 could not be read.");
+    }
+
+    [Fact]
     public void A_malformed_blank_sibling_blocks_a_positive_invoice_match()
     {
         var invoice = TestInvoices.Simple();

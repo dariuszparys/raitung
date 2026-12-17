@@ -756,6 +756,7 @@ questions of its implementation plan (issue #13).
 - **Give each file specification one document-local identity and a bounded payload reader.** Aliases count once, equal names can compete and a failed read cannot select another invoice.
 
 - **Use the caller's font resolver as the opt-in to TrueType embedding.** This makes the font bytes reproducible across hosts and leaves the licence decision with the caller.
+- **Pin both PDF packages to [Blattkern 0.7.0](blattkern-0.7.0.md).** It verifies Regular and Bold aliases against the supplied face while retaining the original resolver key and separate name, encoding, mapping and width diagnostics.
 - **Map repair permissions and reports by name.** Raitung owns the published bits, so a change to an engine enum cannot grant a new permission or mislabel a repair.
 - **Use one per-document parser limit for pre-flight and writing.** This lets callers process a known large carrier while other calls retain Blattkern's default.
 - **Use Blattkern’s incremental repair report and recheck the effective carrier before embedding.**

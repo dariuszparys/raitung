@@ -72,7 +72,9 @@ internal static class PreflightAdapter
             PdfFontEmbeddingStatus.Unavailable => (PdfProblemKind.FontUnavailable, "no font program was supplied"),
             PdfFontEmbeddingStatus.EmbeddingForbidden => (PdfProblemKind.FontEmbeddingForbidden, "the font permissions forbid embedding"),
             PdfFontEmbeddingStatus.UnsupportedFont => (PdfProblemKind.UnsupportedFont, "the font type or program is unsupported"),
-            PdfFontEmbeddingStatus.IncompatibleMapping => (PdfProblemKind.IncompatibleFontMapping, "the name or character mapping is incompatible"),
+            PdfFontEmbeddingStatus.NameMismatch => (PdfProblemKind.FontNameMismatch, "the font name or style does not match unambiguously"),
+            PdfFontEmbeddingStatus.UnsupportedEncoding => (PdfProblemKind.UnsupportedFontEncoding, "expected WinAnsi or MacRoman encoding without /Differences"),
+            PdfFontEmbeddingStatus.IncompatibleMapping => (PdfProblemKind.IncompatibleFontMapping, "a used character code has no matching character or glyph"),
             PdfFontEmbeddingStatus.IncompatibleMetrics => (PdfProblemKind.IncompatibleFontMetrics, "the glyph widths are missing or incompatible"),
             _ => throw new ArgumentOutOfRangeException(nameof(font)),
         };

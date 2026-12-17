@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -12,8 +13,65 @@ internal static partial class CarrierFactory
 {
     public const string LatoName = "Lato-Regular";
 
-    public static byte[]? ResolveLato(string name) =>
-        name == LatoName ? File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lato-Regular.ttf")) : null;
+    public static byte[]? ResolveLato(string name) => name switch
+    {
+        LatoName or "Lato" => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Lato-Regular.ttf")),
+        "Lato-Bold" or "Lato,Bold" => ReadLatoBold(),
+        _ => null,
+    };
+
+    // Reuse the full face shipped with the pinned QuestPDF test package. No installed fonts are needed.
+    private static byte[] ReadLatoBold()
+    {
+        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "questpdf_fonts_lato.br"));
+        using var archive = new BrotliStream(file, CompressionMode.Decompress);
+        using var reader = new BinaryReader(archive);
+        var header = "QUESTPDF-ARCHIVE\u0001"u8;
+        if (!reader.ReadBytes(header.Length).AsSpan().SequenceEqual(header))
+        {
+            throw new InvalidDataException("Unknown QuestPDF font archive format.");
+        }
+
+        int count = reader.ReadInt32();
+        for (int i = 0; i < count; i++)
+        {
+            var name = reader.ReadString();
+            var bytes = reader.ReadBytes(reader.ReadInt32());
+            if (name == "Lato-Bold.ttf")
+            {
+                return bytes;
+            }
+        }
+
+        throw new InvalidDataException("QuestPDF's font archive has no Lato-Bold.ttf.");
+    }
+
+    /// <summary>A placeholder page followed by one visible A per face, as in issue #71.</summary>
+    public static byte[] TrueTypePair(string regular = "Lato", string bold = "Lato,Bold", double boldWidth = 694.5,
+        bool differences = false, string? boldDescriptorName = null)
+    {
+        const string winAnsi = "/WinAnsiEncoding";
+        const string remapped = "<< /BaseEncoding /WinAnsiEncoding /Differences [65 /B] >>";
+        const string content = "BT 0 Tr /F0 24 Tf 72 720 Td (A) Tj /F1 24 Tf (A) Tj ET";
+        return ClassicPdf(
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F0 5 0 R /F1 7 0 R >> >> /Contents 9 0 R >>",
+            Font(regular, 6, 677, winAnsi),
+            Descriptor(regular),
+            Font(bold, 8, boldWidth, differences ? remapped : winAnsi),
+            Descriptor(boldDescriptorName ?? bold),
+            FormattableString.Invariant($"<< /Length {content.Length} >>\nstream\n{content}\nendstream"),
+        ]);
+
+        static string Font(string name, int descriptor, double width, string encoding) =>
+            FormattableString.Invariant($"<< /Type /Font /Subtype /TrueType /BaseFont /{name} /FontDescriptor {descriptor} 0 R /Encoding {encoding} /FirstChar 65 /LastChar 65 /Widths [{width}] >>");
+
+        static string Descriptor(string name) =>
+            $"<< /Type /FontDescriptor /FontName /{name} /Flags 32 /Ascent 957 /Descent -239 /ItalicAngle 0 /FontBBox [0 0 0 0] /CapHeight 0 /StemV 0 >>";
+    }
 
     /// <summary>The invoice number is printed only in the unembedded font.</summary>
     public static byte[] UnembeddedTrueType() => WithTrueTypeNumber(
