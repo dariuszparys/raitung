@@ -17,8 +17,18 @@ original XML and tell the supplier what needs correcting.
 to see the amounts the supplier entered, understand which calculation failed and share enough
 information for the supplier to reproduce the result.
 
-**Catch problems before sending.** Help senders prepare invoices for Peppol and warn them when
-exporting to another format would change or omit information.
+**Preserve information when converting invoices.** Show which details are available only in
+the original document and which would change or disappear when converting between CII and UBL.
+Recipients should also be able to compare an invoice with a correction, even when the supplier
+used a different format.
+
+**Reconcile invoice totals with the amount charged.** A shop should be able to calculate an
+invoice from prices that include VAT and see how discounts, charges and rounding affect the
+VAT breakdown and amount due. If the result differs from the checkout total, show where the
+difference arose so the sender can decide how to resolve it.
+
+**Catch problems before sending.** Help senders prepare Peppol invoices and credit notes and
+identify missing or inconsistent information before transmission.
 
 ## Longer-term direction
 
