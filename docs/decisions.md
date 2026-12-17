@@ -879,3 +879,5 @@ questions of its implementation plan (issue #13).
   under its own ceiling, followed by the caller's byte check.
 - **Inspect BG-24 on demand and identify files by position in the selected XML.** This keeps duplicate
   names distinct and lets callers decode one bounded file even if a sibling or the invoice model is invalid.
+- **Qualify incoming invoices with a separate NuGet consumer under JIT and offline Native AOT.** Comparing
+  restored package hashes prevents a cached release with the same version from hiding a packaging error.

@@ -39,6 +39,10 @@ pack:
     dotnet pack Raitung.slnx -c Release -o artifacts/packages
     python3 -I eng/test_packages.py artifacts/packages
 
+# Pack and compare incoming invoices under JIT and offline Native AOT (Linux with Docker or macOS)
+qualify-documents: fetch-test-inputs pack
+    python3 -I -B eng/qualify_documents.py artifacts/packages --isolated
+
 # Download the CEN EN 16931 rules 1.3.16 (EUPL-1.2) into .tools/rules/cen-1.3.16; they must never be committed
 fetch-cen-rules:
     sh eng/fetch-cen-rules.sh
