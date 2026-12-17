@@ -40,6 +40,9 @@ public sealed class HybridPdfException : Exception
     /// <summary>The problems found, in the order they were found.</summary>
     public ValueList<PdfProblem> Problems { get; }
 
+    /// <summary>Whether the PDF reader rejected a document or payload that exceeded a resource limit.</summary>
+    public bool IsLimitExceeded => InnerException is Blattkern.PdfException { Code: Blattkern.PdfErrorCode.LimitExceeded };
+
     private static string Describe(IReadOnlyList<PdfProblem> problems)
     {
         ArgumentNullException.ThrowIfNull(problems);

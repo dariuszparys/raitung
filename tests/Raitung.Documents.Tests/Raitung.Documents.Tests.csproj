@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Reuse the PDF tests' synthetic file specifications. -->
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,6 +22,14 @@
     <ProjectReference Include="../../src/Raitung.Documents/Raitung.Documents.csproj" />
     <!-- The validator is an independent check of detection, never a dependency of the reader. -->
     <ProjectReference Include="../../src/Raitung.Validation/Raitung.Validation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Raitung.Pdf.Tests/Carriers/CarrierPatch.cs" Link="Shared/CarrierPatch.cs" />
+    <Compile Include="../Raitung.Pdf.Tests/Carriers/InvoiceAttachments.cs" Link="Shared/InvoiceAttachments.cs" />
+    <None Include="../../samples/Raitung.Samples.Aot/carrier.pdf" Link="carrier.pdf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../oracle/corpora/cii-generated/simple.xml" Link="cii/simple.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../oracle/corpora/ubl-generated/simple.xml;../oracle/corpora/ubl-generated/credit-note.xml" Link="ubl/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

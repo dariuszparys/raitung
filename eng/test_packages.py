@@ -5,8 +5,20 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 # These depend on Blattkern and take their prerelease suffix from PdfVersionSuffix in Directory.Build.props.
-PDF_PACKAGES = ('Raitung.Pdf', 'Raitung.Validation.Pdf', 'Raitung.Pdf.Rendering')
-PACKAGES = ('Raitung', 'Raitung.Documents', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
+PDF_PACKAGES = ('Raitung.Documents', 'Raitung.Pdf', 'Raitung.Validation.Pdf', 'Raitung.Pdf.Rendering')
+PACKAGES = ('Raitung', 'Raitung.Ubl', 'Raitung.Schematron', 'Raitung.Validation') + PDF_PACKAGES
+
+# Opening incoming invoices must not bring validation rules, or add PDF dependencies to XML-only callers.
+EXPECTED_DEPENDENCIES = {
+    'Raitung': set(),
+    'Raitung.Ubl': {'Raitung'},
+    'Raitung.Schematron': set(),
+    'Raitung.Validation': {'Raitung', 'Raitung.Schematron'},
+    'Raitung.Pdf': {'Raitung', 'Blattkern'},
+    'Raitung.Pdf.Rendering': {'Raitung.Pdf', 'Blattkern'},
+    'Raitung.Validation.Pdf': {'Raitung.Pdf', 'Raitung.Validation'},
+    'Raitung.Documents': {'Raitung', 'Raitung.Ubl', 'Raitung.Pdf'},
+}
 
 
 def expected_versions(props):
@@ -56,7 +68,10 @@ def verify(folder):
             assert archive.read(metadata.findtext('{*}readme')) == (root / 'README.md').read_bytes(), package
             assert metadata.findtext('{*}icon') == 'raitung-icon.png', package
             assert archive.read('raitung-icon.png') == (root / 'assets' / 'raitung-icon.png').read_bytes(), package
-            for dependency in metadata.findall('.//{*}dependency'):
+            dependencies = metadata.findall('.//{*}dependency')
+            actual = {dependency.get('id') for dependency in dependencies}
+            assert actual == EXPECTED_DEPENDENCIES[package], (package, actual, EXPECTED_DEPENDENCIES[package])
+            for dependency in dependencies:
                 name = dependency.get('id')
                 # PdfPig is test tooling only: no shipped package may depend on it.
                 assert name != 'PdfPig', (package, dependency.attrib)
@@ -67,7 +82,7 @@ def verify(folder):
                 assert is_prerelease(version) or not is_prerelease(dependency.get('version')), (package, dependency.attrib)
             if package in ('Raitung.Pdf', 'Raitung.Pdf.Rendering'):
                 # A consumer's restore must not pick another Blattkern than the one this package was tested with.
-                declared = [d.get('version') for d in metadata.findall('.//{*}dependency') if d.get('id') == 'Blattkern']
+                declared = [d.get('version') for d in dependencies if d.get('id') == 'Blattkern']
                 assert declared == [blattkern], (package, declared)
             if package == 'Raitung.Pdf.Rendering':
                 resources = root / 'src' / package / 'Resources'

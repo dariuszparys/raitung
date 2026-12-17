@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Identify incoming CII, UBL and PDF documents from their contents without reading the full invoice or installing validation rules.</Description>
+    <Description>Open CII, UBL and hybrid PDF invoices, preserve the original XML and read the invoice model without installing validation rules.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;pdf</PackageTags>
@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="../Raitung/Raitung.csproj" />
     <ProjectReference Include="../Raitung.Ubl/Raitung.Ubl.csproj" />
+    <ProjectReference Include="../Raitung.Pdf/Raitung.Pdf.csproj" />
   </ItemGroup>
 
   <ItemGroup>

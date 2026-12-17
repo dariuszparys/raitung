@@ -21,6 +21,7 @@ public sealed class StreamContractTests
     {
         using var input = new OversizedInput();
         var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(input));
+        Assert.True(error.IsLimitExceeded);
         Assert.Equal(PdfErrorCode.LimitExceeded, Assert.IsType<PdfException>(error.InnerException).Code);
         Assert.Equal(0, input.Position);
         Assert.True(input.CanRead);

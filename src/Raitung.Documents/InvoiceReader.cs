@@ -5,8 +5,8 @@ using Raitung.Ubl;
 
 namespace Raitung.Documents;
 
-/// <summary>Identifies incoming invoice documents without a filename, model or validation rules.</summary>
-public static class InvoiceReader
+/// <summary>Identifies and opens incoming invoice documents without a filename, model or validation rules.</summary>
+public static partial class InvoiceReader
 {
     private const int MaximumXmlBytes = 64 << 20;
     private static ReadOnlySpan<byte> PdfSignature => "%PDF-"u8;
@@ -37,10 +37,11 @@ public static class InvoiceReader
         }
 
         using var xml = new XmlInput(input, prefix.AsMemory(0, length), MaximumXmlBytes);
-        return DetectXml(xml);
+        var (syntax, identifier) = DetectXml(xml);
+        return new InvoiceDocumentInfo { Container = InvoiceContainer.Xml, Syntax = syntax, SpecificationIdentifier = identifier };
     }
 
-    private static InvoiceDocumentInfo DetectXml(XmlInput xml)
+    private static (InvoiceXmlSyntax Syntax, string? Identifier) DetectXml(XmlInput xml)
     {
         try
         {
@@ -62,12 +63,8 @@ public static class InvoiceReader
             var identifier = syntax.HasValue ? ReadIdentifier(reader, syntax.Value) : null;
             while (reader.Read()) { }
 
-            return new InvoiceDocumentInfo
-            {
-                Container = InvoiceContainer.Xml,
-                Syntax = syntax ?? throw new InvoiceDocumentException("The XML root is not a CII invoice, UBL invoice or UBL credit note."),
-                SpecificationIdentifier = identifier,
-            };
+            return (syntax ?? throw new InvoiceDocumentException(
+                "The XML root is not a CII invoice, UBL invoice or UBL credit note."), identifier);
         }
         catch (XmlException exception)
         {
