@@ -178,6 +178,28 @@ writer omits all three. Setting BT-24 alone does not convert a detailed invoice 
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
 
+### Identify an incoming document
+
+The optional `Raitung.Documents` package identifies the outer format separately from the invoice
+syntax. Detection needs neither a filename nor validation rules.
+
+```csharp
+using Raitung.Documents;
+
+InvoiceDocumentInfo info = InvoiceReader.Detect(input);  // byte[] or Stream
+Console.WriteLine($"{info.Container} {info.Syntax} {info.SpecificationIdentifier}");
+```
+
+A `%PDF-` signature gives `Pdf` with no syntax or identifier. A PDF may have no invoice.
+For `Xml`, the root name and namespace identify `Cii`, `UblInvoice` or `UblCreditNote`.
+The first BT-24 is returned as written, even if unfamiliar. A missing BT-24 gives `null`.
+Detection checks the entire XML for well-formedness without building a model or validating it.
+
+Streams may be non-seekable. Detection starts at the current position, reads five bytes for
+a PDF or through the end of the XML (up to 64 MiB) and leaves the stream open. Inspect
+`InvoiceDocumentException.Error` for `UnsupportedInput`, `MalformedXml` (including prohibited
+DTDs) or `LimitExceeded`. Stream I/O exceptions propagate.
+
 ### Hybrid PDF
 
 With the optional `Raitung.Pdf.Rendering` package, the calculated invoice above supplies both the

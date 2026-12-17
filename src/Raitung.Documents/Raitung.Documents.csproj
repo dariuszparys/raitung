@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Identify incoming CII, UBL and PDF documents from their contents without reading the full invoice or installing validation rules.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;pdf</PackageTags>
+    <!-- This package first ships in 1.6.0. Compare with the shared baseline from then on. -->
+    <PackageValidationBaselineVersion Condition="'$(PackageValidationBaselineVersion)' != '' And $([MSBuild]::VersionLessThan('$(PackageValidationBaselineVersion)', '1.6.0'))" />
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Raitung/Raitung.csproj" />
+    <ProjectReference Include="../Raitung.Ubl/Raitung.Ubl.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>
