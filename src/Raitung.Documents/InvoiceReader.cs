@@ -112,12 +112,12 @@ public static partial class InvoiceReader
                         guideline = context && reader.IsStartElement("GuidelineSpecifiedDocumentContextParameter", CiiNamespaces.Ram);
                         break;
                     case 3 when guideline && reader.IsStartElement("ID", CiiNamespaces.Ram):
-                        return Text(reader);
+                        return ReadText(reader);
                 }
             }
             else if (reader.Depth == 1 && reader.IsStartElement("CustomizationID", UblNamespaces.Cbc))
             {
-                return Text(reader);
+                return ReadText(reader);
             }
         }
 
@@ -125,7 +125,7 @@ public static partial class InvoiceReader
     }
 
     // Match the validator's XML string value, including CDATA and excluding comments.
-    private static string Text(XmlReader reader)
+    internal static string ReadText(XmlReader reader)
     {
         if (reader.IsEmptyElement)
         {
@@ -133,15 +133,23 @@ public static partial class InvoiceReader
         }
 
         var depth = reader.Depth;
-        var text = new StringBuilder();
+        string? first = null;
+        StringBuilder? parts = null;
         while (ReadNode(reader) && reader.Depth > depth)
         {
             if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
             {
-                text.Append(reader.Value);
+                if (first is null)
+                {
+                    first = reader.Value;
+                }
+                else
+                {
+                    (parts ??= new StringBuilder(first)).Append(reader.Value);
+                }
             }
         }
 
-        return text.ToString();
+        return parts?.ToString() ?? first ?? string.Empty;
     }
 }

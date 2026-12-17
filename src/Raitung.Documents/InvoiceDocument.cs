@@ -6,12 +6,15 @@ namespace Raitung.Documents;
 /// <summary>An incoming invoice with its original XML, independent of model reading and validation.</summary>
 public sealed class InvoiceDocument
 {
+    private readonly Lazy<ValueList<SupportingDocumentInfo>> _supportingDocuments;
+
     internal InvoiceDocument(InvoiceXmlSyntax syntax, string? specificationIdentifier, string? attachmentName, ReadOnlyMemory<byte> xml)
     {
         Syntax = syntax;
         SpecificationIdentifier = specificationIdentifier;
         AttachmentName = attachmentName;
         Xml = xml;
+        _supportingDocuments = new(() => SupportingDocumentReader.Inspect(this));
     }
 
     /// <summary>The outer document format.</summary>
@@ -28,6 +31,9 @@ public sealed class InvoiceDocument
 
     /// <summary>The original XML bytes, including any byte order mark. The document owns these bytes.</summary>
     public ReadOnlyMemory<byte> Xml { get; }
+
+    /// <summary>BG-24 references in XML order, inspected on first access without building a model or decoding files.</summary>
+    public ValueList<SupportingDocumentInfo> SupportingDocuments => _supportingDocuments.Value;
 
     /// <summary>Reads the saved XML using the corresponding CII or UBL reader without validating it.</summary>
     /// <returns>The invoice or credit note.</returns>

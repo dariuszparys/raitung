@@ -877,3 +877,5 @@ questions of its implementation plan (issue #13).
 - **Keep PDF limits and cancellation on the existing XMP path.** A bounded destination stops ordinary
   decodes early. The engine's embedded-file reader resolves external and distinct Unicode payloads
   under its own ceiling, followed by the caller's byte check.
+- **Inspect BG-24 on demand and identify files by position in the selected XML.** This keeps duplicate
+  names distinct and lets callers decode one bounded file even if a sibling or the invoice model is invalid.

@@ -20,6 +20,9 @@ public enum InvoiceDocumentError
 
     /// <summary>Multiple invoice attachments remain after applying the XMP selection rules.</summary>
     AmbiguousInvoice,
+
+    /// <summary>The selected supporting file lacks a required attribute or contains invalid Base64.</summary>
+    MalformedAttachment,
 }
 
 /// <summary>Thrown when an incoming document cannot be processed. Model reading has its own <see cref="InvoiceReadException"/>.</summary>
