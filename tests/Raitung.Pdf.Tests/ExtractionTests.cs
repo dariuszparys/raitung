@@ -330,6 +330,51 @@ public sealed class ExtractionTests
         Assert.Empty(result.CompetingFileNames);
     }
 
+    [Fact]
+    public void A_custom_budget_keeps_external_and_ambiguous_specifications_distinct()
+    {
+        var external = WithCandidates(packet: null, secondIsExternal: true);
+        var selected = HybridPdf.ExtractWithXmp(external, s_xml.Length, TestContext.Current.CancellationToken);
+        Assert.Equal(s_xml, selected.Invoice!.Xml.ToArray());
+        var ambiguous = WithUnreadableCandidate(direct: true, unreadable: Zugferd, declared: null);
+        var result = HybridPdf.ExtractWithXmp(ambiguous, 1, TestContext.Current.CancellationToken);
+        Assert.Equal([FacturX, Zugferd], result.CompetingFileNames.ToArray());
+        Assert.Null(result.Invoice);
+    }
+
+    [Fact]
+    public void A_bounded_extraction_preserves_the_Unicode_payload_preference()
+    {
+        var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.EmbeddedFile);
+            var first = patch.Builder.AddObject(new StreamToken(header, s_xml));
+            var unicode = patch.Builder.AddObject(new StreamToken(header, s_otherXml));
+            var payloads = DictionaryToken.Empty.With(NameToken.F, first).With(NameToken.Uf, unicode);
+            var specification = FileSpecification(patch, FacturX, null).With(NameToken.Ef, payloads);
+            patch.ChangeCatalog(catalog => catalog.With(NameToken.Af, new ArrayToken([patch.Builder.AddObject(specification)])));
+        });
+
+        Assert.Equal(s_otherXml, HybridPdf.ExtractWithXmp(pdf).Invoice!.Xml.ToArray());
+        Assert.Equal(s_otherXml, HybridPdf.ExtractWithXmp(pdf, s_otherXml.Length, TestContext.Current.CancellationToken).Invoice!.Xml.ToArray());
+        var exceeded = Assert.Throws<HybridPdfException>(() =>
+            HybridPdf.ExtractWithXmp(pdf, s_otherXml.Length - 1, TestContext.Current.CancellationToken));
+        Assert.True(exceeded.IsLimitExceeded);
+    }
+
+    [Fact]
+    public void Bounds_and_cancellation_are_checked_before_reading_PDF_syntax()
+    {
+        var input = ReadOnlyMemory<byte>.Empty;
+        Assert.Throws<ArgumentOutOfRangeException>("maximumXmlBytes", () =>
+            HybridPdf.ExtractWithXmp(input, 0, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>("maximumXmlBytes", () =>
+            HybridPdf.ExtractWithXmp(input, (64 << 20) + 1, TestContext.Current.CancellationToken));
+        var token = new CancellationToken(canceled: true);
+        var error = Assert.Throws<OperationCanceledException>(() => HybridPdf.ExtractWithXmp(input, 1, token));
+        Assert.Equal(token, error.CancellationToken);
+    }
+
     private static byte[] WithUnreadableCandidate(bool direct, string unreadable, string? declared, bool includeMediaType = true) =>
         CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {

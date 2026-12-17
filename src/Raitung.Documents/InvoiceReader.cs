@@ -8,13 +8,14 @@ namespace Raitung.Documents;
 /// <summary>Identifies and opens incoming invoice documents without a filename, model or validation rules.</summary>
 public static partial class InvoiceReader
 {
-    private const int MaximumXmlBytes = 64 << 20;
+    // XmlReader retains state per open element. The byte limit alone permits millions of nested tags.
+    private const int MaximumXmlDepth = 256;
     private static ReadOnlySpan<byte> PdfSignature => "%PDF-"u8;
 
     /// <summary>Identifies a PDF signature or the syntax and specification identifier of a standalone invoice.</summary>
     /// <param name="input">The document bytes.</param>
     /// <returns>Format information only. A PDF signature says nothing about its attachments or readability.</returns>
-    /// <exception cref="InvoiceDocumentException">Unsupported input, unreadable XML or XML over 64 MiB.</exception>
+    /// <exception cref="InvoiceDocumentException">Unsupported input, unreadable XML, XML over 64 MiB or nesting over 256 elements.</exception>
     public static InvoiceDocumentInfo Detect(byte[] input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -25,7 +26,7 @@ public static partial class InvoiceReader
     /// <summary>Identifies a document from its contents without seeking or closing the stream.</summary>
     /// <param name="input">Read from the current position through the five-byte PDF signature or the end of the XML.</param>
     /// <returns>Format information as for <see cref="Detect(byte[])"/>.</returns>
-    /// <exception cref="InvoiceDocumentException">Unsupported input, unreadable XML or XML over 64 MiB.</exception>
+    /// <exception cref="InvoiceDocumentException">Unsupported input, unreadable XML, XML over 64 MiB or nesting over 256 elements.</exception>
     public static InvoiceDocumentInfo Detect(Stream input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -36,7 +37,7 @@ public static partial class InvoiceReader
             return new InvoiceDocumentInfo { Container = InvoiceContainer.Pdf };
         }
 
-        using var xml = new XmlInput(input, prefix.AsMemory(0, length), MaximumXmlBytes);
+        using var xml = new XmlInput(input, prefix.AsMemory(0, length), InvoiceReaderOptions.XmlCeiling);
         var (syntax, identifier) = DetectXml(xml);
         return new InvoiceDocumentInfo { Container = InvoiceContainer.Xml, Syntax = syntax, SpecificationIdentifier = identifier };
     }
@@ -61,7 +62,7 @@ public static partial class InvoiceReader
 
             // Finish parsing even after finding BT-24. A truncated or concatenated document must fail.
             var identifier = syntax.HasValue ? ReadIdentifier(reader, syntax.Value) : null;
-            while (reader.Read()) { }
+            while (ReadNode(reader)) { }
 
             return (syntax ?? throw new InvoiceDocumentException(
                 "The XML root is not a CII invoice, UBL invoice or UBL credit note."), identifier);
@@ -74,11 +75,26 @@ public static partial class InvoiceReader
         }
     }
 
+    private static bool ReadNode(XmlReader reader)
+    {
+        if (!reader.Read())
+        {
+            return false;
+        }
+
+        if (reader.NodeType == XmlNodeType.Element && reader.Depth >= MaximumXmlDepth)
+        {
+            throw new InvoiceDocumentException(InvoiceDocumentError.LimitExceeded, "The invoice XML is nested too deeply.");
+        }
+
+        return true;
+    }
+
     private static string? ReadIdentifier(XmlReader reader, InvoiceXmlSyntax syntax)
     {
         var context = false;
         var guideline = false;
-        while (reader.Read())
+        while (ReadNode(reader))
         {
             if (reader.NodeType != XmlNodeType.Element)
             {
@@ -111,13 +127,18 @@ public static partial class InvoiceReader
     // Match the validator's XML string value, including CDATA and excluding comments.
     private static string Text(XmlReader reader)
     {
-        using var subtree = reader.ReadSubtree();
-        var text = new StringBuilder();
-        while (subtree.Read())
+        if (reader.IsEmptyElement)
         {
-            if (subtree.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+            return string.Empty;
+        }
+
+        var depth = reader.Depth;
+        var text = new StringBuilder();
+        while (ReadNode(reader) && reader.Depth > depth)
+        {
+            if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
             {
-                text.Append(subtree.Value);
+                text.Append(reader.Value);
             }
         }
 

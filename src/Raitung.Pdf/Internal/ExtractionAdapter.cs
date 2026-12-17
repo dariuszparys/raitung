@@ -9,15 +9,20 @@ internal static class ExtractionAdapter
         InvoiceSelection.ByFileName(Describe(document, document.ListFileSpecifications()));
 
     internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document) =>
-        InvoiceSelection.WithXmp(Describe(document, FilesForXmp(document)), () => ReadDocumentFileName(document));
+        ExtractWithXmp(document, PdfStreamInput.MaximumAttachmentBytes, CancellationToken.None);
 
-    private static IEnumerable<InvoiceAttachment> Describe(PdfDocument document, IReadOnlyList<PdfAttachment> files)
+    internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document, int maximumXmlBytes, CancellationToken cancellationToken) =>
+        InvoiceSelection.WithXmp(Describe(document, FilesForXmp(document, cancellationToken), maximumXmlBytes, cancellationToken),
+            () => ReadDocumentFileName(document, cancellationToken));
+
+    private static IEnumerable<InvoiceAttachment> Describe(PdfDocument document, IReadOnlyList<PdfAttachment> files,
+        int maximumXmlBytes = PdfStreamInput.MaximumAttachmentBytes, CancellationToken cancellationToken = default)
     {
         // Blattkern combines the tree keys and /AF registration of each indirect specification.
-        // ReadEmbeddedFile enforces the 64 MiB decoded limit and returns null for external files.
         foreach (var file in files)
         {
-            yield return new InvoiceAttachment(() => document.ReadEmbeddedFile(file.Handle))
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new InvoiceAttachment(() => LimitedAttachment.Read(document, file.Handle, maximumXmlBytes, cancellationToken))
             {
                 NameTreeKeys = [.. file.NameTreeKeys.Select(key => (key.Text, key.Position))],
                 UnicodeFileName = file.UnicodeFileName,
@@ -41,11 +46,11 @@ internal static class ExtractionAdapter
         _ => null,
     };
 
-    private static IReadOnlyList<PdfAttachment> FilesForXmp(PdfDocument document)
+    private static IReadOnlyList<PdfAttachment> FilesForXmp(PdfDocument document, CancellationToken cancellationToken)
     {
         try
         {
-            var files = document.ListAttachments();
+            var files = document.ListAttachments(cancellationToken);
             if (files.All(file => file.FileName is not null && file.NameTreeKeys.All(key => key.Text is not null)))
             {
                 return files;
@@ -57,15 +62,15 @@ internal static class ExtractionAdapter
         }
 
         // It also decodes PDFDocEncoding aliases that the attachment reader can leave unset.
-        return document.ListFileSpecifications();
+        return document.ListFileSpecifications(cancellationToken);
     }
 
-    private static string? ReadDocumentFileName(PdfDocument document)
+    private static string? ReadDocumentFileName(PdfDocument document, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         try
         {
-            if (!document.TryCopyCatalogXmpTo(buffer))
+            if (!document.TryCopyCatalogXmpTo(buffer, cancellationToken))
             {
                 return null;
             }
@@ -82,10 +87,18 @@ internal static class ExtractionAdapter
     internal static T Read<T>(byte[] pdf, Func<PdfDocument, T> extract)
     {
         ArgumentNullException.ThrowIfNull(pdf);
+        return Read(pdf, extract, CancellationToken.None);
+    }
+
+    internal static T Read<T>(ReadOnlyMemory<byte> pdf, Func<PdfDocument, T> extract, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            using var document = PdfDocument.OpenReadOnlyWithEmptyPassword(pdf);
-            return extract(document);
+            using var document = PdfDocument.OpenReadOnlyWithEmptyPassword(pdf, cancellationToken);
+            var result = extract(document);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
         }
         catch (PdfException exception)
         {

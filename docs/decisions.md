@@ -870,3 +870,10 @@ questions of its implementation plan (issue #13).
   entry point need both XML readers and PDF extraction. The existing model and XML validator stay independent of PDF.
 - **Keep the original XML and defer model reading.** A missing model field must leave the bytes available
   for validation. Owning the XML lets the caller release the stream or reuse the input array immediately.
+- **Count upload and decoded XML bytes separately.** A compressed attachment can expand far beyond
+  the PDF size or a claimed stream length. Both sync and async reads share the same bounded buffer.
+- **Limit incoming XML nesting to 256 elements.** The XML reader retains state at each level, so a
+  small input with extreme nesting can consume far more memory than the byte limit suggests.
+- **Keep PDF limits and cancellation on the existing XMP path.** A bounded destination stops ordinary
+  decodes early. The engine's embedded-file reader resolves external and distinct Unicode payloads
+  under its own ceiling, followed by the caller's byte check.
