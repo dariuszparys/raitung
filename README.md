@@ -283,6 +283,38 @@ Cancellation throws `OperationCanceledException` and can leave the stream partwa
 the upload. The reader never returns partial XML. Model reading and validation are separate,
 synchronous calls.
 
+### Inspect supporting documents
+
+`InvoiceDocument.SupportingDocuments` lists the BG-24 entries in XML order, even when
+`ReadInvoice()` fails on a missing invoice field. For a PDF, only the selected invoice's
+XML contributes entries. Each entry can contain a reference, a description, an external
+location and an embedded file. Filenames can repeat.
+
+```csharp
+using System.Linq;
+using Raitung;
+using Raitung.Documents;
+
+var document = InvoiceReader.Open(input);
+var delivery = document.SupportingDocuments.FirstOrDefault(item => item.Reference == "Delivery");
+Attachment? file = delivery?.ReadAttachment(maximumBytes: 2 * 1024 * 1024);
+if (file is not null)
+{
+    Console.WriteLine(file.Content.Length);
+}
+```
+
+Listing reads metadata once. `HasAttachment` indicates a BT-125 element. Each
+`ReadAttachment` call scans the saved XML up to that entry and decodes only its file.
+An absent element returns `null`, an empty one yields zero bytes. A missing filename or
+MIME code, or invalid Base64, gives `InvoiceDocumentError.MalformedAttachment` for that
+file. Other entries remain available.
+
+The input and XML limits apply when opening. The optional positive `maximumBytes`
+limits this file's decoded bytes inclusively (default 64 MiB). An overrun gives
+`LimitExceeded`. The reader never fetches a URL or writes a file. Treat names, MIME
+codes, locations and contents as untrusted input. Choose your own storage paths.
+
 ### Hybrid PDF
 
 With the optional `Raitung.Pdf.Rendering` package, the calculated invoice above supplies both the
