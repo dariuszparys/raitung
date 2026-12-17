@@ -33,10 +33,13 @@ internal static class PreflightAdapter
                 {
                     var fonts = result.Fonts.ToDictionary(f => (f.ObjectNumber, f.Generation), f => f.BaseFont);
                     return new(result.Pdf, remaining, result.AppliedRepairs.Select(r =>
-                        new PdfAppliedRepair((PdfRepairs)r.Kind, r.ObjectNumber, r.Generation, r.Page)
+                    {
+                        var kind = RepairAdapter.Applied(r.Kind, repairs.Repairs);
+                        return new PdfAppliedRepair(kind, r.ObjectNumber, r.Generation, r.Page)
                         {
-                            BaseFont = r.Kind == PdfCarrierRepairs.EmbedTrueTypeFonts ? fonts[(r.ObjectNumber, r.Generation)] : null,
-                        }).ToValueList());
+                            BaseFont = kind.HasFlag(PdfRepairs.EmbedTrueTypeFonts) ? fonts[(r.ObjectNumber, r.Generation)] : null,
+                        };
+                    }).ToValueList());
                 }
 
                 // No hybrid will be written. Keep the original diagnostics and any additional findings from the revision.

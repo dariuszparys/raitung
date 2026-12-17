@@ -1,5 +1,3 @@
-using Blattkern;
-
 namespace Raitung.Pdf;
 
 /// <summary>Dictionary changes a caller permits when turning a carrier into a hybrid invoice.</summary>
@@ -10,14 +8,14 @@ public enum PdfRepairs
     None = 0,
 
     /// <summary>Switch off interpolation in image XObjects, copying their encoded pixels into the update.</summary>
-    Interpolate = (int)PdfCarrierRepairs.ImageInterpolation,
+    Interpolate = 1,
 
     /// <summary>Set the Print bit on indirect page annotations other than popups, preserving the other flags.</summary>
-    AnnotationFlags = (int)PdfCarrierRepairs.AnnotationPrintFlag,
+    AnnotationFlags = 2,
 
     /// <summary>Remove action chains containing JavaScript or Launch, and additional actions, from supported owners.</summary>
-    Actions = (int)PdfCarrierRepairs.Actions,
+    Actions = 4,
 
     /// <summary>Embed compatible static TrueType programs supplied by <see cref="HybridPdfOptions.FontResolver"/>.</summary>
-    EmbedTrueTypeFonts = (int)PdfCarrierRepairs.EmbedTrueTypeFonts,
+    EmbedTrueTypeFonts = 8,
 }
