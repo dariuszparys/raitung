@@ -4,6 +4,7 @@ using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
 using UglyToad.PdfPig.Tokens;
 using UglyToad.PdfPig.Writer;
+using static Raitung.Pdf.Tests.Carriers.InvoiceAttachments;
 
 namespace Raitung.Pdf.Tests;
 
@@ -256,6 +257,7 @@ public sealed class ExtractionTests
         Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
         var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(pdf));
         Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
+        Assert.Equal(failure.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistencyWithXmp(pdf)).Problems);
     }
 
     [Theory]
@@ -328,14 +330,6 @@ public sealed class ExtractionTests
         Assert.Empty(result.CompetingFileNames);
     }
 
-    private static string Packet(string description) => $"""
-        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-                 xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"
-                 xmlns:zf="urn:ferd:pdfa:CrossIndustryDocument:invoice:1p0#">
-          {description}
-        </rdf:RDF>
-        """;
-
     private static byte[] WithUnreadableCandidate(bool direct, string unreadable, string? declared, bool includeMediaType = true) =>
         CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
@@ -370,43 +364,6 @@ public sealed class ExtractionTests
 
     private static byte[] WithCandidates(string? packet, string? secondName = Zugferd, string treeName = FacturX,
         string firstName = FacturX, string? firstUnicodeName = null, bool secondIsExternal = false, bool indirectNames = false) =>
-        CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
-        {
-            var first = patch.Builder.AddObject(FileSpecification(patch, firstName, s_xml, firstUnicodeName));
-            var tree = DictionaryToken.Empty.With(NameToken.Names, new ArrayToken([new StringToken(treeName), first]));
-            var files = new List<IToken> { first };
-            if (secondName is not null)
-            {
-                files.Add(patch.Builder.AddObject(FileSpecification(patch, secondName, secondIsExternal ? null : s_otherXml)));
-            }
-
-            var catalog = patch.Catalog.Without(NameToken.Metadata)
-                .With(NameToken.Names, DictionaryToken.Empty.With(NameToken.EmbeddedFiles, tree))
-                .With(NameToken.Af, new ArrayToken(files));
-            if (packet is not null)
-            {
-                catalog = patch.WithMetadata(catalog, packet, indirectNames);
-            }
-
-            patch.ChangeCatalog(_ => catalog);
-        });
-
-    private static DictionaryToken FileSpecification(CarrierPatch patch, string name, byte[]? xml, string? unicodeName = null)
-    {
-        var specification = new DictionaryToken(new Dictionary<NameToken, IToken>
-        {
-            [NameToken.Type] = NameToken.Filespec,
-            [NameToken.F] = new StringToken(name),
-            [NameToken.Uf] = new StringToken(unicodeName ?? name),
-            [NameToken.AfRelationship] = NameToken.Create("Data"),
-        });
-        if (xml is not null)
-        {
-            var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.EmbeddedFile).With(NameToken.Subtype, NameToken.Create("text/xml"));
-            var stream = patch.Builder.AddObject(new StreamToken(header, xml));
-            specification = specification.With(NameToken.Ef, DictionaryToken.Empty.With(NameToken.F, stream));
-        }
-
-        return specification;
-    }
+        InvoiceAttachments.WithCandidates(CarrierFactory.Simple(), s_xml, s_otherXml,
+            packet, secondName, treeName, firstName, firstUnicodeName, secondIsExternal, indirectNames);
 }

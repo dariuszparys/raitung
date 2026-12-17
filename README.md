@@ -489,6 +489,27 @@ InvoiceValidationReport fromPdf = validator.ValidatePdf(hybrid);    // the embed
 `fromPdf.AttachmentName` is the file name of the attachment. A PDF that cannot be read or has no
 invoice attachment gives an invalid report with one format finding.
 
+To follow the same selection as `HybridPdf.ExtractWithXmp`, opt in for each check.
+
+```csharp
+var validation = validator.ValidatePdfWithXmp(hybrid);
+var comparison = HybridPdf.CheckConsistencyWithXmp(hybrid);
+if (validation.CompetingFileNames.Count > 0)
+{
+    Console.WriteLine(string.Join(", ", validation.CompetingFileNames));
+}
+else
+{
+    Console.WriteLine($"{validation.AttachmentName} {validation.Report.Status} {comparison.Report.Status}");
+}
+```
+
+When XMP cannot choose between embedded invoices, neither check runs. Validation reports one
+format error and comparison reports `NotCheckable` with reason `AmbiguousInvoice`. Both list
+the competing names, including duplicates. A missing invoice leaves both lists empty and gives
+`NoInvoice` for comparison. An unreadable PDF still gives a format error in validation and throws
+`HybridPdfException` in comparison. The original methods keep their filename priority.
+
 By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X EN 16931 profile
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
 and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
