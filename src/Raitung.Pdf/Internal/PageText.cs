@@ -80,4 +80,7 @@ internal sealed record DocumentText(ValueList<PageText> Pages, TextReadability R
 
     /// <summary>The numbers of the pages whose content could not be read.</summary>
     public ValueList<int> UnreadablePages => [.. Pages.Where(x => !x.IsReadable).Select(x => x.Number)];
+
+    /// <summary>Pages with gaps in visible text. Every field search shares this coverage information.</summary>
+    public ValueList<int> UnresolvedGlyphPages { get; } = [.. Pages.Where(x => x.HasUnmappedGlyphs).Select(x => x.Number)];
 }

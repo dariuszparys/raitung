@@ -107,15 +107,7 @@ internal static partial class CarrierFactory
                 .With("Widths", new ArrayToken([width]));
             if (unicode is not null)
             {
-                var cmap = $"""
-                    /CIDInit /ProcSet findresource begin 12 dict begin begincmap
-                    /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
-                    /CMapName /RaitungTest def /CMapType 2 def
-                    1 begincodespacerange <00> <FF> endcodespacerange
-                    1 beginbfchar <{code:X2}> <{unicode}> endbfchar
-                    endcmap CMapName currentdict /CMap defineresource pop end end
-                    """;
-                font = font.With("ToUnicode", patch.Builder.AddObject(new StreamToken(DictionaryToken.Empty, Encoding.ASCII.GetBytes(cmap))));
+                font = font.With("ToUnicode", UnicodeMap(patch, code, unicode));
             }
 
             var used = patch.Builder.AddObject(font);
@@ -131,6 +123,43 @@ internal static partial class CarrierFactory
                 return resources.With("Font", fonts.With("Used", used));
             });
         });
+
+    /// <summary>
+    /// Adds a line with a single glyph in a separate font. By default it is a telephone (ZapfDingbats code 37)
+    /// with a lone surrogate in its ToUnicode map. A digit uses Courier so its print form stays the same.
+    /// </summary>
+    public static byte[] WithMappedGlyph(byte[] pdf, string before = "Contact ", byte code = 37, string after = "",
+        string unicode = "D83D", int page = 1, int mode = 0) => CarrierPatch.Apply(pdf, patch =>
+    {
+        var courier = DictionaryToken.Empty.With("Type", NameToken.Font).With("Subtype", NameToken.Create("Type1"))
+            .With("BaseFont", NameToken.Create("Courier"));
+        var special = code == 37
+            ? courier.With("BaseFont", NameToken.Create("ZapfDingbats"))
+                .With("FirstChar", new NumericToken(code)).With("LastChar", new NumericToken(code))
+                .With("Widths", new ArrayToken([new NumericToken(719)]))
+            : courier;
+        var mapped = patch.Builder.AddObject(special.With("ToUnicode", UnicodeMap(patch, code, unicode)));
+        var content = FormattableString.Invariant(
+            $"q BT {mode} Tr 50 40 Td /Plain 12 Tf ({before}) Tj /Mapped 12 Tf <{code:X2}> Tj /Plain 12 Tf ({after}) Tj ET Q\n");
+        patch.AppendToPage(patch.Pages().ElementAt(page - 1), content, resources =>
+        {
+            var fonts = patch.ResourceDictionary(resources, "Font");
+            return resources.With("Font", fonts.With("Plain", patch.Builder.AddObject(courier)).With("Mapped", mapped));
+        });
+    });
+
+    private static IndirectReferenceToken UnicodeMap(CarrierPatch patch, byte code, string unicode)
+    {
+        var cmap = $"""
+            /CIDInit /ProcSet findresource begin 12 dict begin begincmap
+            /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+            /CMapName /RaitungTest def /CMapType 2 def
+            1 begincodespacerange <00> <FF> endcodespacerange
+            1 beginbfchar <{code:X2}> <{unicode}> endbfchar
+            endcmap CMapName currentdict /CMap defineresource pop end end
+            """;
+        return patch.Builder.AddObject(new StreamToken(DictionaryToken.Empty, Encoding.ASCII.GetBytes(cmap)));
+    }
 
     /// <summary>Two unembedded fonts in the OCR layer. A later use shares the original regular font object.</summary>
     public static byte[] SearchableScan(int mode = 3, int? reuseMode = null, bool laterPage = false) =>

@@ -44,7 +44,9 @@ internal static class PageTextReader
     public static DocumentText Read(PdfDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var evidence = document.ReadPageEvidence();
+        // Keep the positions of glyphs with invalid ToUnicode text. ReadPage still rejects page errors
+        // and checks each glyph's visibility before treating it as a gap in the comparison.
+        var evidence = document.ReadPageEvidence(allowInvalidToUnicodeText: true);
         return Read(evidence.Count, number => evidence[number - 1]);
     }
 
@@ -265,9 +267,9 @@ internal static class PageTextReader
 
             var value = glyph.HasUnicodeMapping ? glyph.Unicode : UnmappedGlyph.ToString();
             var letter = new PlacedLetter(value, glyph.Start.X, glyph.End.X, glyph.Start.Y, glyph.PointSize, glyph.Sequence);
-            if (string.IsNullOrWhiteSpace(glyph.Unicode))
+            if (string.IsNullOrWhiteSpace(value))
             {
-                if (glyph.HasUnicodeMapping && glyph.Unicode.Length > 0)
+                if (value.Length > 0)
                 {
                     writtenSpaces.Add(letter);
                 }

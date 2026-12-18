@@ -668,6 +668,9 @@ thresholds and the rule for image-only pages are recorded with the check itself.
   difference can hide the differing character or extend a seemingly complete invoice number. A mapped printing
   elsewhere can establish the value. With no mapped match,
   even a different visible IBAN or VAT identifier cannot establish that the expected one is absent.
+- **Keep readable matches and different identifiers when a visible glyph cannot be decoded.** A positive
+  observation survives a gap. Report the affected pages even on success and use `Unresolved` in place of
+  `NotFound` for any unconfirmed value, including information fields, since a gap may hide it.
 - **A page whose reading throws is reported as not readable, and this is tested by a page reader that throws.**
   With lenient parsing, PdfPig returns an empty page for broken content (a damaged Flate stream, garbage operators,
   a form that draws itself, a broken font) instead of throwing, so no generated PDF triggers the path. Such a page
@@ -699,7 +702,7 @@ questions of its implementation plan (issue #13).
   formats, to warn without measuring the false-positive rate first (Task 5). (D3, user)
 - **Invisible text (rendering mode 3 or 7) is ignored, so a scan with a text layer is not checkable.** The check
   compares what a person sees; reading an OCR layer would report its recognition errors as mismatches. (D4, user)
-- **Findings are identified as `PDF-<term>-NOTFOUND` or `PDF-<term>-MISMATCH`, for example `PDF-BT-84-MISMATCH`.**
+- **Findings are identified as `PDF-<term>-NOTFOUND`, `PDF-<term>-MISMATCH` or `PDF-<term>-UNRESOLVED`.**
   The identifier says the field and the outcome without a lookup table. (D5, user)
 - **`ZUGFeRD/corpus` (pinned to commit `02d4b568`, the 104 PDFs of `XML-Rechnung/FX/` and `ZUGFeRDv2/correct/`) is
   the public hybrid sample corpus for false-positive measurement.** `eng/fetch-test-inputs.sh` copies only those PDFs
@@ -753,7 +756,8 @@ questions of its implementation plan (issue #13).
 ### PDF backend: Blattkern
 
 - **Qualify Blattkern upgrades independently of upstream releases.** Keeping the tested pin until Raitung needs a change preserves reproducible output and lets both projects ship independently.
-- **Pin both PDF packages to [Blattkern 0.8.0](blattkern-0.8.0.md).** Apps can generate PDF/A-3b reports and embed invoices in the same process without overriding either package's dependency constraint.
+- **Pin both PDF packages to [Blattkern 0.8.1](blattkern-0.8.1.md).** Opt into partial page evidence only during consistency checks so malformed Unicode destinations preserve surrounding text and the position of each gap.
+- **Use [Blattkern 0.8.0's report support](blattkern-0.8.0.md).** Apps can generate PDF/A-3b reports and embed invoices in the same process without overriding either package's dependency constraint.
 - **Limit the Blattkern filter to Dependabot version updates.** An explicit [target branch](versioning.md#pdf-engine-upgrades) leaves security fixes eligible while maintainers choose when to evaluate an upgrade.
 - **Keep PDF operations behind internal adapters.** Raitung can test invoice policy independently of the engine without committing callers to a public provider API.
 - **Give each file specification one document-local identity and a bounded payload reader.** Aliases count once, equal names can compete and a failed read cannot select another invoice.

@@ -11,21 +11,30 @@ public sealed class XmpSelectionTests
     private const string Zugferd = "ZUGFeRD-invoice.xml";
     private static readonly InvoiceValidator Validator = new();
 
-    [Fact]
-    public void The_declared_invoice_differs_from_the_filename_default()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_declared_invoice_differs_from_the_filename_default(bool partial)
     {
         var visible = TestInvoices.Simple();
         var other = visible with { Number = "WRONG", Totals = visible.Totals with { TaxInclusiveTotal = 1m } };
         var xml = CiiWriter.ToBytes(visible);
-        var pdf = InvoiceAttachments.WithCandidates(InvoiceCarrier.Render(visible, CarrierStyle.German),
-            CiiWriter.ToBytes(other), xml, Packet(Zugferd));
+        var otherXml = CiiWriter.ToBytes(other);
+        var carrier = InvoiceCarrier.Render(visible, CarrierStyle.German);
+        var pdf = InvoiceAttachments.WithCandidates(partial ? CarrierFactory.WithMappedGlyph(carrier) : carrier,
+            otherXml, xml, Packet(Zugferd));
 
+        Assert.Equal(otherXml, HybridPdf.Extract(pdf)!.Xml.ToArray());
         Assert.Equal(other, HybridPdf.Extract(pdf)!.ReadInvoice());
         var byName = Validator.ValidatePdf(pdf);
         Assert.Equal(FacturX, byName.AttachmentName);
+        Assert.Equal(Validator.Validate(otherXml) with { AttachmentName = FacturX }, byName);
         Assert.Equal(ValidationStatus.Invalid, byName.Status);
         Assert.Contains(byName.Findings, finding => finding.RuleId == "BR-CO-15");
-        Assert.Equal(PdfConsistencyStatus.Inconsistent, HybridPdf.CheckConsistency(pdf).Status);
+        var defaultReport = HybridPdf.CheckConsistency(pdf);
+        Assert.Equal(partial ? PdfConsistencyStatus.NotCheckable : PdfConsistencyStatus.Inconsistent, defaultReport.Status);
+        Assert.Equal(partial ? PdfConsistencyNotCheckableReason.UnreliableText : null, defaultReport.NotCheckableReason);
+        Assert.Equal(other.Number, defaultReport.Checks.Single(c => c.Term == "BT-1").XmlValue);
 
         var selected = HybridPdf.ExtractWithXmp(pdf).Invoice;
         Assert.NotNull(selected);
@@ -42,6 +51,8 @@ public sealed class XmpSelectionTests
         Assert.Equal(selected.FileName, consistency.AttachmentName);
         Assert.Empty(consistency.CompetingFileNames);
         Assert.True(consistency.Report.IsConsistent);
+        Assert.Equal(partial ? [1] : Array.Empty<int>(), consistency.Report.UnresolvedGlyphPages);
+        Assert.Equal(defaultReport.UnresolvedGlyphPages, consistency.Report.UnresolvedGlyphPages);
         Assert.Equal(visible.Number, consistency.Report.Checks.Single(c => c.Term == "BT-1").XmlValue);
         CheckStreams(pdf);
     }

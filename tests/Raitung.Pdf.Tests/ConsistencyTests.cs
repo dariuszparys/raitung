@@ -14,7 +14,7 @@ namespace Raitung.Pdf.Tests;
 /// The test corpus of the consistency check (technical spec on #10, "Test corpus"): one test per row. "Printed" is the
 /// invoice the carrier is rendered from; the embedded XML is always the unchanged invoice.
 /// </summary>
-public sealed class ConsistencyTests(ITestOutputHelper output)
+public sealed class ConsistencyTests
 {
     private static readonly HybridPdfOptions s_options = new() { Timestamp = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero) };
 
@@ -110,14 +110,18 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void An_unpaired_surrogate_in_ToUnicode_prevents_a_consistency_verdict()
+    public void An_unpaired_surrogate_allows_comparison_but_cannot_establish_missing_values()
     {
         var carrier = CarrierFactory.WithOneGlyph("WinAnsiEncoding", 65, new NumericToken(677), unicode: "D83D");
         var invoice = TestInvoices.Simple();
         var hybrid = Hybrid(carrier, invoice, checkCarrier: false);
         Assert.Equal(CiiWriter.ToBytes(invoice), HybridPdf.Extract(hybrid)!.Xml.ToArray());
-        AssertNotCheckable(HybridPdf.CheckConsistency(hybrid), PdfConsistencyNotCheckableReason.PageNotReadable,
-            "Page 1 could not be read.");
+        var report = HybridPdf.CheckConsistency(hybrid);
+        Assert.Equal(PdfConsistencyStatus.NotCheckable, report.Status);
+        Assert.Equal(PdfConsistencyNotCheckableReason.UnreliableText, report.NotCheckableReason);
+        Assert.Equal([1], report.UnresolvedGlyphPages);
+        Assert.Equal(PdfConsistencyOutcome.Unresolved, Term(report, "BT-1").Outcome);
+        Assert.DoesNotContain(report.Checks, check => check.Outcome == PdfConsistencyOutcome.NotFound);
     }
 
     [Fact]
@@ -458,7 +462,8 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
         Assert.Equal(PdfConsistencyStatus.NotCheckable, report.Status);
         Assert.Equal(PdfConsistencyNotCheckableReason.UnreliableText, report.NotCheckableReason);
         Assert.Empty(report.Checks);
-        output.WriteLine(Assert.Single(report.Notices));
+        Assert.Equal([1], report.UnresolvedGlyphPages);
+        Assert.Contains("Page 1 contains visible glyphs without a usable Unicode mapping.", report.Notices);
     }
 
     [Theory]
@@ -472,7 +477,8 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
 
         Assert.Equal(PdfConsistencyStatus.NotCheckable, report.Status);
         Assert.Equal(PdfConsistencyNotCheckableReason.UnreliableText, report.NotCheckableReason);
-        output.WriteLine(Assert.Single(report.Notices));
+        Assert.Equal([1], report.UnresolvedGlyphPages);
+        Assert.Contains("Page 1 contains visible glyphs without a usable Unicode mapping.", report.Notices);
     }
 
     [Theory]
@@ -487,8 +493,11 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
 
         var report = Check(CarrierFactory.WithoutUnicodeMapping(carrier, "Italic"), invoice);
 
-        AssertNotCheckable(report, PdfConsistencyNotCheckableReason.UnreliableText,
-            "The visible text contains glyphs without a Unicode mapping. It cannot establish whether the PDF shows BT-1.");
+        Assert.Equal(PdfConsistencyStatus.NotCheckable, report.Status);
+        Assert.Equal(PdfConsistencyNotCheckableReason.UnreliableText, report.NotCheckableReason);
+        Assert.Equal(PdfConsistencyOutcome.Unresolved, Term(report, "BT-1").Outcome);
+        Assert.Contains("The readable text cannot establish whether the PDF shows BT-1.", report.Notices);
+        Assert.Equal([1], report.UnresolvedGlyphPages);
     }
 
     [Fact]
@@ -501,6 +510,7 @@ public sealed class ConsistencyTests(ITestOutputHelper output)
 
         Assert.Equal(PdfConsistencyStatus.Consistent, report.Status);
         Assert.Empty(report.Findings);
+        Assert.Equal([1], report.UnresolvedGlyphPages);
     }
 
     [Theory]

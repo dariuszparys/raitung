@@ -123,6 +123,34 @@ public sealed class HybridSampleCorpusTests(ITestOutputHelper output)
         Assert.Equal(ExpectedFileCount, expected.Count);
     }
 
+    [Theory]
+    [InlineData("Avoir_FR_type381_BASIC.pdf", 8)]
+    [InlineData("Facture_DOM_BASICWL.pdf", 10)]
+    [InlineData("Facture_DOM_MINIMUM.pdf", 8)]
+    [InlineData("Facture_FR_BASICWL.pdf", 10)]
+    [InlineData("Facture_FR_MINIMUM.pdf", 8)]
+    [InlineData("Facture_UE_BASICWL.pdf", 10)]
+    [InlineData("Facture_UE_MINIMUM.pdf", 8)]
+    public void Contact_icons_leave_fully_readable_invoice_values_on_page_one(string fileName, int fields)
+    {
+        Assert.SkipWhen(!Directory.Exists(CorpusDirectory), "Fetch the hybrid PDF samples with just fetch-test-inputs.");
+        var pdf = File.ReadAllBytes(Path.Combine(CorpusDirectory, fileName));
+        var report = HybridPdf.CheckConsistency(pdf);
+        var selected = HybridPdf.CheckConsistencyWithXmp(pdf);
+
+        Assert.Equal("factur-x.xml", selected.AttachmentName);
+        Assert.Equal(report, selected.Report);
+        Assert.True(report.IsConsistent);
+        Assert.Equal([1], report.UnresolvedGlyphPages);
+        Assert.Single(report.Notices);
+        Assert.Equal(fields, report.Checks.Count);
+        Assert.All(report.Checks, check =>
+        {
+            Assert.Equal(PdfConsistencyOutcome.Found, check.Outcome);
+            Assert.Equal(1, check.Page);
+        });
+    }
+
     /// <summary>The measurement table for people: the expected table's columns, then the notices (or the exception).</summary>
     private static void WriteResults(
         SortedDictionary<string, Row> actual,

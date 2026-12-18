@@ -2,10 +2,9 @@
 
 ## Changes for existing callers
 
-The development builds of `Raitung.Pdf` and `Raitung.Pdf.Rendering` now require Blattkern
-`[0.8.0]`. Use 0.8.0 if your app references Blattkern directly alongside these builds.
-Existing Raitung calls continue to work. The published Raitung 1.5.2 packages still
-require `[0.6.4]`.
+The development builds of `Raitung.Pdf` and `Raitung.Pdf.Rendering` tested here required
+Blattkern `[0.8.0]`. See the [0.8.1 qualification](blattkern-0.8.1.md) for the next pin
+and the change to consistency checks. The published Raitung 1.5.2 packages require `[0.6.4]`.
 
 [Blattkern 0.8.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.8.0) can generate
 standard XMP for a new report with an associated data file. An app using that API alongside
@@ -45,6 +44,6 @@ Three of the ten files have unreadable invoice models. Each of the other seven d
 five contact icons with malformed Unicode mappings in a Symbola font. Blattkern 0.8.0
 returns no glyphs for the affected page. Both `CheckConsistency` and
 `CheckConsistencyWithXmp` report `NotCheckable` with `PageNotReadable`.
-[Blattkern #94](https://github.com/dariuszparys/blattkern/issues/94) tracks exposing
-the readable text and gaps. [Raitung #127](https://github.com/dariuszparys/raitung/issues/127)
-tracks how to use that evidence without guessing missing characters.
+[Blattkern #94](https://github.com/dariuszparys/blattkern/issues/94) added an opt-in reader
+in 0.8.1. [Raitung #127](https://github.com/dariuszparys/raitung/issues/127) covers how
+to use that evidence without guessing missing characters.

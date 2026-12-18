@@ -46,6 +46,23 @@ internal static class ConsistencyCheck
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(text);
 
+        var report = CheckText(invoice, text);
+        var pages = text.UnresolvedGlyphPages;
+        if (pages.Count == 0)
+        {
+            return report;
+        }
+
+        var notice = $"{Capitalize(PagesPhrase(pages))} {(pages.Count == 1 ? "contains" : "contain")} visible glyphs without a usable Unicode mapping.";
+        return report with
+        {
+            UnresolvedGlyphPages = pages,
+            Notices = [.. report.Notices, notice],
+        };
+    }
+
+    private static PdfConsistencyReport CheckText(Invoice invoice, DocumentText text)
+    {
         switch (text.Readability)
         {
             case TextReadability.PageNotReadable:
@@ -92,10 +109,17 @@ internal static class ConsistencyCheck
             };
         }
 
-        if (missing.Count > 0 && text.Pages.Any(page => page.HasUnmappedGlyphs))
+        if (missing.Count > 0 && text.UnresolvedGlyphPages.Count > 0)
         {
-            return NotCheckable(PdfConsistencyNotCheckableReason.UnreliableText,
-                $"The visible text contains glyphs without a Unicode mapping. It cannot establish whether the PDF shows {Join(missing)}.");
+            // A different, fully readable IBAN or VAT identifier is useful evidence, but the expected value
+            // could still occur in the unresolved text. Retain the comparison without ruling it out.
+            return new PdfConsistencyReport
+            {
+                Status = PdfConsistencyStatus.NotCheckable,
+                NotCheckableReason = PdfConsistencyNotCheckableReason.UnreliableText,
+                Checks = checks,
+                Notices = [$"The readable text cannot establish whether the PDF shows {Join(missing)}."],
+            };
         }
 
         return new PdfConsistencyReport
@@ -184,7 +208,7 @@ internal static class ConsistencyCheck
         => Search(text, term, name, noun, severity, value.ToString(CultureInfo.InvariantCulture),
             page => page.Lines.Any(line => ValueSearch.ContainsAmount(line, value)));
 
-    /// <summary>The field as <see cref="PdfConsistencyOutcome.Found"/> on the first page with a match, or as not found.</summary>
+    /// <summary>Finds the first match. Only a search without unresolved glyphs can establish absence.</summary>
     private static PdfConsistencyCheck Search(
         DocumentText text,
         string term,
@@ -211,23 +235,27 @@ internal static class ConsistencyCheck
             }
         }
 
-        var message = several
-            ? $"{term}: the PDF shows none of the {noun} {xmlValue} of the invoice XML."
-            : $"{term}: the PDF does not show the {noun} {xmlValue} of the invoice XML.";
+        var unresolved = text.UnresolvedGlyphPages.Count > 0;
+        var message = (unresolved, several) switch
+        {
+            (true, _) => $"{term}: unresolved glyphs may hide the {noun} {xmlValue} of the invoice XML.",
+            (false, true) => $"{term}: the PDF shows none of the {noun} {xmlValue} of the invoice XML.",
+            (false, false) => $"{term}: the PDF does not show the {noun} {xmlValue} of the invoice XML.",
+        };
         return new PdfConsistencyCheck
         {
             Term = term,
             Name = name,
-            Outcome = PdfConsistencyOutcome.NotFound,
+            Outcome = unresolved ? PdfConsistencyOutcome.Unresolved : PdfConsistencyOutcome.NotFound,
             Severity = severity,
             XmlValue = xmlValue,
-            Id = $"PDF-{term}-NOTFOUND",
+            Id = unresolved ? $"PDF-{term}-UNRESOLVED" : $"PDF-{term}-NOTFOUND",
             Message = message,
         };
     }
 
     /// <summary>
-    /// Turns a not-found check into a mismatch when the text shows a candidate that is none of the invoice's own values:
+    /// Reports a mismatch when the readable text shows a candidate that is none of the invoice's own values:
     /// the first such candidate, by page, line and position.
     /// </summary>
     private static PdfConsistencyCheck WithMismatch(

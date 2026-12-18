@@ -11,10 +11,10 @@
 # - zugferd_2p1_BASIC-WL_Einfach.pdf: the page prints DE instead of FR before the buyer VAT identifier and the IBAN.
 # - zugferd_2p0_EN16931_1_Teilrechnung.pdf, _Rabatte.pdf, _Rechnungskorrektur.pdf: the XML has a price allowance
 #   without the ChargeIndicator the XSD requires, so CiiReader rejects it.
-# - Avoir_FR_type381_BASIC.pdf and the six Facture_* samples: the Symbola ToUnicode map contains isolated
-#   high surrogates (D83D and D83C). The page cannot supply reliable text for a consistency check.
+# Avoir_FR_type381_BASIC.pdf and the six Facture_* samples have five unresolved contact icons each.
+# All warning-tier values have fully readable matches. See docs/blattkern-0.8.1.md.
 # file	status	reason	finding_ids
-Avoir_FR_type381_BASIC.pdf	NotCheckable	PageNotReadable	
+Avoir_FR_type381_BASIC.pdf	Consistent		
 EN16931_1_Teilrechnung.pdf	Consistent		
 EN16931_2_Teilrechnung.pdf	Consistent		
 EN16931_AbweichenderZahlungsempf.pdf	Consistent		
@@ -37,12 +37,12 @@ EN16931_Rechnungskorrektur.pdf	Consistent
 EN16931_Reisekostenabrechnung.pdf	Consistent		
 EN16931_SEPA_Prenotification.pdf	Consistent		
 EN16931_Sachversicherung_berechneter_Steuersatz.pdf	Consistent		
-Facture_DOM_BASICWL.pdf	NotCheckable	PageNotReadable	
-Facture_DOM_MINIMUM.pdf	NotCheckable	PageNotReadable	
-Facture_FR_BASICWL.pdf	NotCheckable	PageNotReadable	
-Facture_FR_MINIMUM.pdf	NotCheckable	PageNotReadable	
-Facture_UE_BASICWL.pdf	NotCheckable	PageNotReadable	
-Facture_UE_MINIMUM.pdf	NotCheckable	PageNotReadable	
+Facture_DOM_BASICWL.pdf	Consistent		
+Facture_DOM_MINIMUM.pdf	Consistent		
+Facture_FR_BASICWL.pdf	Consistent		
+Facture_FR_MINIMUM.pdf	Consistent		
+Facture_UE_BASICWL.pdf	Consistent		
+Facture_UE_MINIMUM.pdf	Consistent		
 MustangGnuaccountingBeispielRE-20190610_507.pdf	Consistent		PDF-BT-48-NOTFOUND
 MustangGnuaccountingBeispielRE-20201121_508.pdf	Consistent		
 MustangGnuaccountingBeispielRE-20201121_508_withBOM.pdf	Inconsistent		PDF-BT-1-NOTFOUND,PDF-BT-2-NOTFOUND,PDF-BT-9-NOTFOUND
