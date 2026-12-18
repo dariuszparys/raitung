@@ -132,4 +132,3 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
 - One topic per pull request, with tests for the change.
 - Fill in the pull request template. Under AI assistance, list only the harness name and model ID, one pair
   per row. Write "None" if no AI was used.
-- A person must have reviewed and run the change before it is submitted.

@@ -10,8 +10,14 @@ public enum PdfConsistencyOutcome
     NotFound,
 
     /// <summary>
-    /// No print form of the value occurs, and the text shows a different value of the same kind (an IBAN or a VAT
-    /// identifier) that is none of the invoice's own.
+    /// The readable text shows a different IBAN or VAT identifier that is none of the invoice's own and no match for
+    /// the expected value. When the report is not checkable, the expected value might also be present.
     /// </summary>
     Mismatch,
+
+    /// <summary>
+    /// The readable text does not establish the value. A visible glyph has no usable Unicode mapping, so the value
+    /// could still be present.
+    /// </summary>
+    Unresolved,
 }

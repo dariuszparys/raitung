@@ -1,8 +1,8 @@
 # Blattkern 0.7.0 qualification for TrueType aliases
 
 [Issue #71](https://github.com/dariuszparys/raitung/issues/71) needs a way to verify a supplied
-font when the carrier uses a family and style instead of a PostScript name. The development
-builds of `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern `[0.7.0]`.
+font when the carrier uses a family and style instead of a PostScript name. The builds of
+`Raitung.Pdf` and `Raitung.Pdf.Rendering` tested here both required Blattkern `[0.7.0]`.
 Raitung 1.5.2 remains on `[0.6.4]`.
 
 ## Changes for existing callers

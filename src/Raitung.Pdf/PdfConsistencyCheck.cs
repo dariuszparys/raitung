@@ -9,7 +9,7 @@ public sealed record PdfConsistencyCheck
     /// <summary>The term's name, for example <c>Invoice total amount with VAT</c>.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Whether the value was found, not found, or a different value was found.</summary>
+    /// <summary>Whether the value was found, not found, unresolved, or a different value was found.</summary>
     public required PdfConsistencyOutcome Outcome { get; init; }
 
     /// <summary>
@@ -17,7 +17,7 @@ public sealed record PdfConsistencyCheck
     /// (BT-31), the IBAN (BT-84), and the total with VAT (BT-112) when the currency is EUR;
     /// <see cref="IssueSeverity.Information"/> for the others. Only a warning-tier field whose outcome is not
     /// <see cref="PdfConsistencyOutcome.Found"/> makes the report <see cref="PdfConsistencyStatus.Inconsistent"/>, or
-    /// <see cref="PdfConsistencyStatus.NotCheckable"/> when a page shows images and no text.
+    /// <see cref="PdfConsistencyStatus.NotCheckable"/> when unresolved glyphs or an image-only page could hide it.
     /// </summary>
     public required IssueSeverity Severity { get; init; }
 
@@ -29,7 +29,8 @@ public sealed record PdfConsistencyCheck
     public required string XmlValue { get; init; }
 
     /// <summary>
-    /// The finding's identifier, <c>PDF-&lt;term&gt;-NOTFOUND</c> or <c>PDF-&lt;term&gt;-MISMATCH</c>, for example
+    /// The finding's identifier, <c>PDF-&lt;term&gt;-NOTFOUND</c>, <c>PDF-&lt;term&gt;-MISMATCH</c> or
+    /// <c>PDF-&lt;term&gt;-UNRESOLVED</c>, for example
     /// <c>PDF-BT-112-NOTFOUND</c>; <see langword="null"/> when <see cref="Outcome"/> is
     /// <see cref="PdfConsistencyOutcome.Found"/>.
     /// </summary>

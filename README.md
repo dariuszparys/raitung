@@ -38,8 +38,8 @@ renderer. `Raitung.Schematron` can also be used independently. The development b
 `Raitung.Documents` for opening incoming XML and PDF invoices without installing validation rules.
 
 Raitung 1.5.2 pins [Blattkern 0.6.4](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.4).
-Both PDF packages in the development branch pin [Blattkern 0.7.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.7.0)
-for [verified TrueType aliases and more specific font diagnostics](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.7.0.md).
+Both PDF packages on the development branch pin [Blattkern 0.8.1](https://github.com/dariuszparys/blattkern/releases/tag/v0.8.1).
+If your app also references Blattkern directly, [use the same version](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.8.1.md#changes-for-existing-callers).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -344,7 +344,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.7.0/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.8.1/docs/PAGE-WRITING.md)
 
 To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
@@ -443,7 +443,8 @@ HybridPdfResult result = HybridPdf.CreateWithReport(carrier, xml, options);
 
 The resolver can run during both `HybridPdf.Check` and creation. Raitung uses only the bytes the
 caller supplies. The caller is responsible for the font licence. An exact PostScript name still
-works. With Blattkern 0.7.0, a case-sensitive family name can identify Regular and the family
+works. Since [Blattkern 0.7.0](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.7.0.md),
+a case-sensitive family name can identify Regular and the family
 followed by `,Bold` can identify Bold. The font metadata must confirm the family and style
 unambiguously. For example, `Arial,Bold` can match `Arial-BoldMT` when the supplied face and
 carrier descriptor agree. The repaired PDF uses the PostScript name. Each `AppliedRepairs`
@@ -689,13 +690,17 @@ Leave `PeppolBillingRules` unset to run the UBL schema check alone.
 
 ```csharp
 PdfConsistencyReport report = HybridPdf.CheckConsistency(hybrid);
+foreach (string notice in report.Notices)
+{
+    Console.WriteLine(notice);
+}
 if (!report.IsConsistent)
 {
     Console.WriteLine($"{report.Status} {report.NotCheckableReason}".TrimEnd());
-    foreach (PdfConsistencyCheck finding in report.Findings)
-    {
-        Console.WriteLine($"{finding.Id} ({finding.Severity}): {finding.Message}");
-    }
+}
+foreach (PdfConsistencyCheck finding in report.Findings)
+{
+    Console.WriteLine($"{finding.Id} ({finding.Severity}): {finding.Message}");
 }
 ```
 
@@ -717,9 +722,15 @@ are equal. The check has these limits:
 - A PDF whose text is all scanned, converted to outlines, or in fonts without a Unicode mapping is
   not checkable. When a warning-tier value is missing and a page shows images without text, the
   report is not checkable, because the value may stand there.
-- An individual visible glyph without a Unicode mapping can hide part of an invoice number or
-  amount. If a warning-tier value cannot be found in the readable text, the report returns
-  `NotCheckable` with `UnreliableText`. A second, fully readable printing can establish the value.
+- `UnresolvedGlyphPages` lists the 1-based pages with visible glyphs that could not be decoded.
+  Check it or read `Notices` even when the status is `Consistent`. For example, an unreadable
+  telephone icon can leave all invoice values readable. Both consistency APIs use the same
+  [rules for incomplete text](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.8.1.md).
+- A gap inside a value or touching its boundary prevents that match. A fully readable repetition
+  can establish the value. Otherwise a gap may hide it, so the check reports `Unresolved`
+  (for example `PDF-BT-1-UNRESOLVED`). A different readable IBAN or seller VAT identifier
+  still appears as a `Mismatch` with its page. In either case, an unconfirmed warning-tier value
+  makes the status `NotCheckable` with `UnreliableText` unless another reason takes precedence.
 - A page that shows neither text nor images does not count as such a page: a blank page, a page
   whose text is converted to outlines or not drawn, and a page whose damaged content the parser
   skips without failing are compared like any other page. A value printed only there is not found,
