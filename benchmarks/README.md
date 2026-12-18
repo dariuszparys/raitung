@@ -86,6 +86,26 @@ Docs/s is the reciprocal of warm seconds per document. It describes serial throu
 Use your own carrier, process limits and request mix before sizing a deployment. Allocation includes
 short-lived objects and excludes native memory. The parallel check below measures retained managed memory separately.
 
+## Thread safety and throughput
+
+For a web service, load the rules once at startup and reuse the configured validator across requests.
+
+| Type | What can run concurrently |
+| --- | --- |
+| `CiiWriter`, `UblWriter` | Call the static methods on the same immutable invoice. Give each write its own output stream. |
+| `CiiReader`, `UblReader` | Call the static methods on the same read-only bytes. Each call creates its own reader. |
+| `HybridPdf` | Call the static methods with shared read-only carrier and XML bytes. Shared options need a thread-safe `FontResolver` if supplied. Set `Timestamp` for repeatable output. |
+| `InvoiceValidator` | Share one instance, including its options, for concurrent `Validate` and `ValidatePdf` calls. |
+| `CenRules` | Share one loaded instance across threads and validators. Loading a new instance compiles the rules again. |
+| `CiiSchemaValidator` | Call the static methods concurrently, including for the same profile. Each call keeps its own reader and findings. |
+
+Keep streams private to a call, since even reading advances their position. Leave input buffers
+unchanged while in use, including attachment and font bytes.
+
+Run `just benchmark` for timings and allocations on your target machine. The
+[parallel check](https://github.com/dariuszparys/raitung/blob/main/benchmarks/README.md#parallel-check)
+runs in CI and locally with `just stress`.
+
 ## Parallel check
 
 Run `just stress`. [The CI workflow](https://github.com/dariuszparys/raitung/blob/main/.github/workflows/ci.yml) runs the same Release executable on

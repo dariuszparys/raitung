@@ -4,7 +4,7 @@ using Raitung.Pdf.Tests.Carriers;
 
 namespace Raitung.Pdf.Tests;
 
-/// <summary>Keeps the hybrid PDF example in README.md honest: same code, asserted.</summary>
+/// <summary>Checks the creation and consistency examples in docs/hybrid-pdf.md.</summary>
 public sealed class ReadmeExampleTests
 {
     [Fact]
@@ -12,7 +12,7 @@ public sealed class ReadmeExampleTests
     {
         var invoice = ReadmeInvoice();
 
-        byte[] carrier = CarrierFactory.Simple();                   // File.ReadAllBytes("invoice.pdf") in the README
+        byte[] carrier = CarrierFactory.Simple();                   // File.ReadAllBytes("invoice.pdf") in the guide
         byte[] hybrid = HybridPdf.Create(carrier, invoice);
 
         EmbeddedInvoice? embedded = HybridPdf.Extract(hybrid);
@@ -31,7 +31,7 @@ public sealed class ReadmeExampleTests
         PdfConsistencyReport report = HybridPdf.CheckConsistency(hybrid);
         if (!report.IsConsistent)
         {
-            lines.Add($"{report.Status} {report.NotCheckableReason}".TrimEnd());  // Console.WriteLine in the README
+            lines.Add($"{report.Status} {report.NotCheckableReason}".TrimEnd());  // Console.WriteLine in the guide
             foreach (PdfConsistencyCheck finding in report.Findings)
             {
                 lines.Add($"{finding.Id} ({finding.Severity}): {finding.Message}");

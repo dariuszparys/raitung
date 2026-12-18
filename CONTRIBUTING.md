@@ -9,6 +9,7 @@ approach can be agreed before you write the code.
 - .NET SDK 10
 - Python 3, for the scripts in `eng/`
 - Docker for the external validators (Mustang, veraPDF, KoSIT) and for the isolated invoice reader check on Linux
+- Poppler's `pdftoppm` for the conformance gate's visual checks
 - Optional: [just](https://github.com/casey/just), to run the recipes in `justfile`
 
 ## Build and test
@@ -41,12 +42,90 @@ approach can be agreed before you write the code.
    just pack
    ```
 
-5. To verify the packed invoice reader on Linux or macOS, run `just qualify-documents`.
-   See [the reader check](https://github.com/dariuszparys/raitung/blob/main/README.md#verify-the-packed-invoice-reader)
-   for the inputs and the Windows command.
+5. Run `just qualify-documents` to [verify the packed reader](#verify-the-packed-invoice-reader)
+   on Linux or macOS. The [oracle instructions](#oracle) explain when to update reference results.
 
-The [README](https://github.com/dariuszparys/raitung/blob/main/README.md#build-and-test) describes the oracle
-tests and how to refresh their expectations after a writer or rule change.
+### Publish the Native AOT sample
+
+The sample writes a Factur-X hybrid PDF, an XRechnung and a Peppol BIS Billing invoice.
+The two fetch steps provide the rules for the UBL validations.
+
+```bash
+just fetch-cen-rules
+just fetch-peppol-rules 3.1.0
+just publish-sample 3.1.0
+```
+
+To check the generated invoices with Mustang in Docker, run `just mustang`.
+
+### Check PDF/A conformance
+
+The conformance gate checks single- and multipage German invoices, English credit notes
+and hybrid invoices from the generated carriers. These include opt-in repairs, Factur-X,
+XRechnung in CII and the AOT sample's PDF if published. Each positive case must pass
+veraPDF (PDF/A-3b) and Mustang. Every negative probe must fail. Both validators run in
+Docker, and the first run downloads the Mustang jar.
+
+CI checks conformance before each release and on pull requests unless they change only
+unpackaged documentation or issue and pull request templates. The project README ships
+in every package, so editing it still runs CI.
+
+For the TrueType fixtures, including the Regular and Bold aliases, Poppler renders the original
+carrier with the supplied fonts and the hybrid with their embedded copies. The gate requires
+identical grayscale pixels at 144 dpi.
+
+```bash
+just conformance
+```
+
+### Verify the packed invoice reader
+
+```bash
+just qualify-documents
+```
+
+This fetches the test inputs, packs the solution and builds a temporary consumer from the
+NuGet packages. It checks the restored package hashes and dependencies, then compares XML
+bytes, models, validation findings and supporting files with the direct readers and PDF
+extractor. It reports differences by fixture and fails if an expected input is missing.
+
+The consumer runs under the JIT and as a trimmed Native AOT executable. The native run uses
+a read-only Docker container without networking on Linux (as in CI) or `sandbox-exec` on
+macOS. Fetching inputs, restoring packages and preparing the runtime image can require network
+access. For a local comparison without isolation, including on Windows, run
+`python eng/qualify_documents.py artifacts/packages` after `just fetch-test-inputs` and
+`just pack`.
+
+### Oracle
+
+The oracle runs Saxon-HE 12.8 on the CEN, FeRD, XRechnung and Peppol rules. The Peppol check compares
+both rule sets separately, using the ISO Schematron compiler to produce the reference stylesheets.
+The XRechnung tests also compare the KoSIT validator's verdicts. Tests use saved expectations under
+`tests/oracle/expected/` and can run without Docker or Java. Download the CEN and Peppol rules and
+examples, XRechnung test suite and hybrid PDF samples to run the tests that depend on these inputs.
+
+The comparison with KoSIT's `scenarios.xml` needs `just fetch-oracles`. For the CEN and Peppol
+upstream examples, generate expectations locally in `.tools/oracle/expected/` with the oracles
+in Docker. Run `just oracle-refresh` to refresh all corpora, or pass their names to refresh a subset.
+For example, the following commands refresh the authored and upstream Peppol corpora for both releases.
+
+```bash
+just fetch-oracles
+just oracle-refresh peppol-billing peppol-billing-3.1.0 peppol-examples peppol-examples-3.1.0
+```
+
+The KoSIT validator accepts the generated EN 16931 and XRechnung examples in both CII
+and UBL (`tests/oracle/corpora/*-generated`). A test fails if the writers' output drifts
+from them. After a deliberate change to a writer, regenerate the examples and refresh
+their expectations.
+
+```bash
+just update-generated-corpora
+just oracle-refresh cii-generated ubl-generated
+```
+
+For the design rationale, see [the decisions](docs/decisions.md). The early feasibility
+experiments in `spike/` are outside the solution.
 
 ## Check compatibility and prepare a release
 

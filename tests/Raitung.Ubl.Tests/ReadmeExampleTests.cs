@@ -7,7 +7,7 @@ using Raitung.XRechnung;
 
 namespace Raitung.Ubl.Tests;
 
-/// <summary>Keeps the UBL and XRechnung example in README.md honest: same code, asserted.</summary>
+/// <summary>Checks the UBL and XRechnung example in docs/writing-invoices.md.</summary>
 public sealed class ReadmeExampleTests
 {
     [Fact]
@@ -45,7 +45,7 @@ public sealed class ReadmeExampleTests
             ],
         });
 
-        // The README example from here on.
+        // The guide's example starts here.
         var xrechnung = XRechnungInvoice.Prepare(invoice with          // BT-24 and BT-23 of XRechnung 3.0
         {
             BuyerReference = LeitwegId.Create("04011000", "12345"),    // the Leitweg-ID 04011000-12345-03

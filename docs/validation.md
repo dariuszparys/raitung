@@ -1,0 +1,180 @@
+# Validate an invoice
+
+Install `Raitung.Validation` for CII and UBL XML. Add `Raitung.Validation.Pdf` to
+check the invoice embedded in a PDF. Each report separates format findings from
+business rule findings and includes rule identifiers, severity, location and messages.
+
+The [standards compatibility table](standards-compatibility.md) lists versions,
+rule sources and how the selection affects the verdict.
+
+## Validate invoice XML
+
+Use a byte array or a stream as `xml`. To validate an [opened invoice](reading-invoices.md#open-an-incoming-invoice),
+pass `document.Xml.ToArray()`. You can validate the original XML even if model reading failed.
+
+```csharp
+using Raitung.Validation;
+
+var validator = new InvoiceValidator();                         // the rules for Factur-X are embedded
+InvoiceValidationReport result = validator.Validate(xml);       // a byte[] or a Stream
+foreach (ValidationFinding finding in result.Findings)
+{
+    Console.WriteLine(finding);                                 // kind, severity, rule ID, message
+}
+```
+
+| `result.Status` | How to interpret it |
+| --- | --- |
+| `Valid` | The required checks passed. Findings can include warnings and information. |
+| `Invalid` | The XML is malformed, violates the schema (`FormatFindings`) or breaks a rule with effective error severity. |
+| `NotCheckable` | No scenario matches the specification identifier, required rules are missing or a rule could not be evaluated. A dynamic error appears as a finding with outcome `Error`. |
+
+`result.RuleSets` tells which rule sets ran, and `result.Notices` lists, among others, every place
+where the Saxon-compatible evaluation changed a result (`InvoiceValidatorOptions.SaxonCompatible`
+turns it off).
+
+The validator checks well-formedness and the schema first. A format error ends the check.
+The specification identifier (BT-24) selects the business rules. Raitung includes the FeRD
+rules for the Factur-X / ZUGFeRD profiles MINIMUM through EXTENDED. XRechnung 3.0.2
+uses the KoSIT configuration, its severity overrides, XRechnung 2.6.0 rules and
+[separately supplied CEN rules](#cen-rules).
+
+By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X EN 16931 profile
+with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
+and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
+
+## Validate the XML in a PDF
+
+Use `Raitung.Validation.Pdf` with the same validator and a hybrid PDF in `hybrid`.
+The extension lives in the `Raitung.Validation` namespace. It checks the embedded XML.
+[Comparing the visible text](hybrid-pdf.md#consistency-of-a-hybrid-pdf) and checking
+PDF/A conformance are separate operations.
+
+```csharp
+InvoiceValidationReport fromPdf = validator.ValidatePdf(hybrid);    // the embedded XML only
+```
+
+`fromPdf.AttachmentName` is the file name of the attachment. A PDF that cannot be read or has no
+invoice attachment gives an invalid report with one format finding.
+
+To use the same attachment selection as `InvoiceReader.Open` and
+`HybridPdf.ExtractWithXmp`, import `Raitung.Pdf` and opt in for each check.
+
+```csharp
+var validation = validator.ValidatePdfWithXmp(hybrid);
+var comparison = HybridPdf.CheckConsistencyWithXmp(hybrid);
+if (validation.CompetingFileNames.Count > 0)
+{
+    Console.WriteLine(string.Join(", ", validation.CompetingFileNames));
+}
+else
+{
+    Console.WriteLine($"{validation.AttachmentName} {validation.Report.Status} {comparison.Report.Status}");
+}
+```
+
+When XMP cannot choose between embedded invoices, neither check runs. Validation reports one
+format error and comparison reports `NotCheckable` with reason `AmbiguousInvoice`. Both list
+the competing names, including duplicates. A missing invoice leaves both lists empty and gives
+`NoInvoice` for comparison. An unreadable PDF still gives a format error in validation and throws
+`HybridPdfException` in comparison. The original methods keep their filename priority.
+
+Applications upgrading from `1.0.0-alpha.1` need a reference to `Raitung.Validation.Pdf`
+for `ValidatePdf`. The method and namespace are unchanged.
+
+## CEN rules
+
+The XRechnung and EN 16931 scenarios need the CEN EN 16931 validation rules.
+Raitung excludes these EUPL-1.2 rules from its NuGet packages.
+Download both archives from
+[ConnectingEurope release 1.3.16](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.16)
+and verify their hashes before loading them.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `en16931-cii-1.3.16.zip` | `1cd53cb8a84d38aedc82c0caede217da983a7934dd663f793a092fd66443c561` |
+| `en16931-ubl-1.3.16.zip` | `bafada015efbc5248bf5e05ad2191e1d9833ef96e9dd5f4bce420a747342da85` |
+
+```csharp
+CenRules cen = CenRules.FromArchives(File.OpenRead("en16931-cii-1.3.16.zip"), File.OpenRead("en16931-ubl-1.3.16.zip"));
+// or CenRules.FromDirectory("rules/cen-1.3.16") with cii/ and ubl/ unpacked below it,
+// or CenRules.FromSchematron(ciiStream, ublStream) with the preprocessed .sch files
+var xrechnung = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = cen });
+```
+
+`eng/fetch-cen-rules.sh` (`just fetch-cen-rules`) downloads and verifies both archives and unpacks
+them for `FromDirectory`. Other releases are accepted and the report flags the version difference.
+Without CEN rules, an XRechnung document yields `Invalid` if the XRechnung rules find an
+error. Otherwise it yields `NotCheckable` with `RulesNotSupplied`.
+
+A complete example that publishes with Native AOT is in
+[samples/Raitung.Samples.Aot](https://github.com/dariuszparys/raitung/blob/main/samples/Raitung.Samples.Aot/Program.cs).
+
+## Validate a Peppol BIS Billing document
+
+When an incoming UBL Invoice or CreditNote is intended for Peppol BIS Billing, choose
+`ValidationScenarios.PeppolBilling`. It selects the UBL schema by the root element and checks
+the specification identifier (BT-24) and business process identifier (BT-23) against the rules.
+The scope is the invoice XML. Peppol transport and envelope validation are separate from this check.
+
+From the repository root, run `just fetch-peppol-rules 3.1.0` to download and verify
+`CEN-EN16931-UBL.sch` and `PEPPOL-EN16931-UBL.sch`. Deploy the files together and select
+their release when loading them. Validation then runs offline.
+
+```csharp
+using Raitung.Validation;
+
+var validator = new InvoiceValidator(new InvoiceValidatorOptions
+{
+    Scenarios = ValidationScenarios.PeppolBilling,
+    PeppolBillingRules = PeppolBillingRules.FromDirectory(".tools/rules/peppol-3.1.0", PeppolBillingRelease.V310),
+});
+using var invoice = File.OpenRead("invoice.xml");
+var report = validator.Validate(invoice);
+Console.WriteLine(report.Status);
+if (report.Status == ValidationStatus.NotCheckable)
+{
+    Console.WriteLine(report.NotCheckableReason);
+}
+foreach (var finding in report.Findings)
+{
+    Console.WriteLine($"{finding.Source} {finding.RuleId} {finding.Location}: {finding.Message}");
+}
+foreach (var rules in report.RuleSets)
+{
+    Console.WriteLine($"{rules.Name} {rules.Version} {rules.State}");
+}
+```
+
+To reproduce a 3.0.22 verdict, run `just fetch-peppol-rules 3.0.22` and pass
+`".tools/rules/peppol-3.0.22"` with `PeppolBillingRelease.V3022`. The loader overloads without
+a release argument continue to select 3.0.22. The CEN layer is 1.3.16 for 3.0.22 and 1.3.17 for 3.1.0.
+
+The loader checks the SHA-256 of each file and throws `InvalidDataException` if it differs from
+the pinned release. The report lists each rule set's version and state. A format error stops
+validation before either rule set runs. If only one file is supplied, validation runs that layer
+and marks the other `NotSupplied`. If a rule cannot be evaluated, the report returns
+`NotCheckable` with reason `RuleErrors`, even when another rule reports a fatal finding.
+Otherwise, a fatal finding gives `Invalid`. If the available rules pass, a missing layer gives
+`NotCheckable` with reason `RulesNotSupplied`.
+Leave `PeppolBillingRules` unset to run the UBL schema check alone.
+
+## Schematron engine
+
+`Raitung.Schematron` is an ISO Schematron engine with an XPath 2.0 subset and
+`xsl:function`, written in C# without dependencies. Rules are compiled once and can be used from
+any number of threads. Where Saxon (which the KoSIT validator and Mustang run) departs from the
+XPath specification, the engine follows Saxon and reports a notice whenever that changes a result.
+Its findings match Saxon's on every document of the test corpora in the [oracle tests](../CONTRIBUTING.md#oracle).
+`document()` reads only files supplied with the rules. Loading rules with an unsupported
+construct raises an error.
+
+With `ValidationScenarios.KoSit`, the validator matches the KoSIT verdict on every
+document in the reference corpora.
+
+## Limitations
+
+Raitung checks technical conformance. Legal and tax assessment are outside its scope.
+We test against the KoSIT validator and Mustang. The official KoSIT validator remains the
+reference for XRechnung. New KoSIT, FeRD or CEN releases require updates to the packages
+or the rules you supply.
