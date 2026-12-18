@@ -88,7 +88,7 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
   `just fetch-oracles` and `just oracle-refresh` (Docker); if you can't run Docker, say so in the pull request.
 - Don't change the corpora under `tests/oracle/corpora/` to make a test pass. After a deliberate change to a writer,
   rewrite the generated corpora with `just update-generated-corpora`, then run
-  `just oracle-refresh cii-generated ubl-generated`.
+  `just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated`.
 - Don't change fixed test bytes or expected strings to make a test pass unless the change in output is intended.
   Explain the intended change in the pull request.
 

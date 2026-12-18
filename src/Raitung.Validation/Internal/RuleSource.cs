@@ -1,3 +1,4 @@
+using Raitung.Cii;
 using Raitung.Schematron;
 
 namespace Raitung.Validation.Internal;
@@ -32,8 +33,14 @@ internal abstract class RuleSource
 
     public static RuleSource XRechnungUbl { get; } = new Embedded("XRechnung UBL", "2.6.0", "xrechnung/", "ubl/XRechnung-UBL-validation.sch");
 
-    /// <summary>The FeRD rules of a Factur-X profile (<c>MINIMUM</c>, <c>BASIC-WL</c>, ...).</summary>
-    public static RuleSource Ferd(string profile) => new Embedded($"Factur-X {profile}", "1.09.2", "ferd/", $"FACTUR-X_{profile}.sch");
+    /// <summary>
+    /// The FeRD rules of a Factur-X profile (<c>MINIMUM</c>, <c>BASIC-WL</c>, ...), in the release that
+    /// <see cref="InvoiceValidatorOptions.FacturXRelease"/> selects.
+    /// </summary>
+    public static RuleSource Ferd(string profile) => new FacturX(
+        $"Factur-X {profile}",
+        new Embedded($"Factur-X {profile}", "1.09.2", "ferd/", $"FACTUR-X_{profile}.sch"),
+        new Embedded($"Factur-X {profile}", "1.10.0", "ferd-1.10/", $"FACTUR-X_{profile}.sch"));
 
     /// <summary>The version of the rules that will run, or <see langword="null"/> when unknown.</summary>
     public abstract string? Version(InvoiceValidatorOptions options);
@@ -60,6 +67,16 @@ internal abstract class RuleSource
 
         public override SchematronSchema? Resolve(InvoiceValidatorOptions options) =>
             options.SaxonCompatible ? _saxon.Value : _specification.Value;
+    }
+
+    private sealed class FacturX(string name, Embedded release1092, Embedded release110) : RuleSource(name)
+    {
+        public override string? Version(InvoiceValidatorOptions options) => Select(options).Version(options);
+
+        public override SchematronSchema? Resolve(InvoiceValidatorOptions options) => Select(options).Resolve(options);
+
+        private Embedded Select(InvoiceValidatorOptions options) =>
+            options.FacturXRelease == FacturXRelease.V110 ? release110 : release1092;
     }
 
     private sealed class Supplied(string name, string supplyHint, Func<InvoiceValidatorOptions, RuleFile?> file) : RuleSource(name, supplyHint)

@@ -91,6 +91,15 @@ foreach (var finding in validation.Findings.Where(f => f.Severity != IssueSeveri
     Console.WriteLine($"  {finding}");
 }
 
+// The same check with Factur-X 1.10 / ZUGFeRD 2.6. Both releases use the same BT-24, so the caller selects the
+// release; without a selection the validator applies 1.09.2. The report names the release it applied.
+var validation110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 }).Validate(xml);
+Console.WriteLine($"validation with Factur-X 1.10: {validation110} ({string.Join(", ", validation110.RuleSets)})");
+foreach (var finding in validation110.Findings.Where(f => f.Severity != IssueSeverity.Information))
+{
+    Console.WriteLine($"  {finding}");
+}
+
 // The same invoice as an XRechnung in UBL: the Leitweg-ID as buyer reference, BT-24 and BT-23 set by Prepare, the
 // BR-DE data checked before writing.
 var xrechnung = XRechnungInvoice.Prepare(invoice with { BuyerReference = LeitwegId.Create("04011000", "12345") });
@@ -161,7 +170,8 @@ if (pdfPath is not null)
 }
 
 // A warning-free sample: findings of any severity but information fail the run.
-var validationOk = validation.IsValid && validation.Findings.All(f => f.Severity == IssueSeverity.Information);
+var validationOk = validation.IsValid && validation.Findings.All(f => f.Severity == IssueSeverity.Information)
+    && validation110.IsValid && validation110.Findings.All(f => f.Severity == IssueSeverity.Information);
 return report.IsValid && totals.Count == 0 && roundTrip && validationOk && ublOk && peppolOk && hybridOk ? 0 : 1;
 
 static bool ValidatePeppol(Invoice invoice, string path)

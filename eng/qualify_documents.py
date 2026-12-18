@@ -193,7 +193,8 @@ def offline_command(native, manifest):
     command = ["docker", "run", "--rm", "--network", "none", "--read-only", "--workdir", "/probes",
                "--user", f"{os.getuid()}:{os.getgid()}", "--env", "HOME=/tmp",
                "--volume", f"{native}:/consumer:ro", "--volume", f"{manifest.parent}:/probes:ro"]
-    for folder in ("tests/oracle/corpora", ".tools/corpora", ".tools/rules"):
+    for folder in ("tests/oracle/corpora", "tests/Raitung.Documents.Tests/Fixtures/factur-x-1.10", ".tools/corpora",
+                   ".tools/rules"):
         command.extend(["--volume", f"{ROOT / folder}:/inputs/{folder}:ro"])
     return [*command, "mcr.microsoft.com/dotnet/runtime-deps:10.0-noble",
             "/consumer/DocumentConsumer", "/inputs", "/probes/fixtures.txt"]

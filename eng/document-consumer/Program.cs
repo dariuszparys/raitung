@@ -16,6 +16,7 @@ var defaultValidator = new InvoiceValidator(new InvoiceValidatorOptions
 });
 var peppol = Peppol("3.0.22", PeppolBillingRelease.V3022);
 var peppol31 = Peppol("3.1.0", PeppolBillingRelease.V310);
+var facturX110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
 await VerifyAsync(root, Path.GetDirectoryName(args[1])!, defaultValidator);
 var failed = false;
@@ -27,6 +28,7 @@ foreach (string relative in manifest)
         {
             "peppol-billing" or "peppol-examples" => peppol,
             "peppol-examples-3.1.0" => peppol31,
+            "cii-facturx-1.10" or "factur-x-1.10" => facturX110,
             _ => defaultValidator,
         };
         var input = File.ReadAllBytes(Path.Combine(root, relative));
@@ -35,6 +37,12 @@ foreach (string relative in manifest)
         var xml = selected?.Xml.ToArray() ?? input.ToArray();
         var report = validator.Validate(xml);
         Check(report.Syntax.HasValue, "Unrecognized direct syntax");
+        if (report.Scenario?.Name.StartsWith("Factur-X ", StringComparison.Ordinal) == true)
+        {
+            // The embedded release is the one the validator selected, and the default still is 1.09.2.
+            Check(report.RuleSets.Single().Version == (validator == facturX110 ? "1.10.0" : "1.09.2"), "Factur-X release");
+            Check(defaultValidator.Validate(xml).RuleSets.Single().Version == "1.09.2", "Default Factur-X release");
+        }
         var expected = Read(() => report.Syntax == InvoiceSyntax.Cii ? CiiReader.Read(xml) : UblReader.Read(xml));
 
         using var stream = new MemoryStream([0, .. input]) { Position = 1 };

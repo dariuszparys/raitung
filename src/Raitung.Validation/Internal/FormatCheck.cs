@@ -21,7 +21,10 @@ internal abstract class FormatCheck
 
     public static FormatCheck UblCreditNote { get; } = new Ubl("OASIS UBL 2.1 CreditNote XSD", "maindoc/UBL-CreditNote-2.1.xsd", Query.UblCreditNote, "CreditNote");
 
-    /// <summary>The FeRD schema of a Factur-X profile, as Mustang uses it.</summary>
+    /// <summary>
+    /// The FeRD schema of a Factur-X profile, as Mustang uses it, in the release that
+    /// <see cref="InvoiceValidatorOptions.FacturXRelease"/> selects.
+    /// </summary>
     public static FormatCheck ForProfile(InvoiceProfile profile) => new Cii($"Factur-X {profile.Name} XSD", profile);
 
     /// <summary>The schema for a document no scenario matched: the one the KoSIT validator uses for its syntax.</summary>
@@ -33,13 +36,13 @@ internal abstract class FormatCheck
     };
 
     /// <summary>Checks the document; every finding is a format error.</summary>
-    public abstract List<ValidationFinding> Check(byte[] xml);
+    public abstract List<ValidationFinding> Check(byte[] xml, InvoiceValidatorOptions options);
 
     private sealed class Cii(string name, InvoiceProfile profile) : FormatCheck(name)
     {
-        // The profile only selects the schema: XRECHNUNG's is the D16B one.
-        public override List<ValidationFinding> Check(byte[] xml) =>
-            CiiSchemaValidator.Validate(xml, profile).Issues.Select(issue => new ValidationFinding
+        // The profile only selects the schema: XRECHNUNG's is the D16B one, whatever the Factur-X release.
+        public override List<ValidationFinding> Check(byte[] xml, InvoiceValidatorOptions options) =>
+            CiiSchemaValidator.Validate(xml, profile, options.FacturXRelease).Issues.Select(issue => new ValidationFinding
             {
                 Kind = IssueKind.Format,
                 Severity = IssueSeverity.Error,
@@ -65,7 +68,7 @@ internal abstract class FormatCheck
 
         private static readonly ConcurrentDictionary<string, XmlSchemaSet> Schemas = new(StringComparer.Ordinal);
 
-        public override List<ValidationFinding> Check(byte[] xml)
+        public override List<ValidationFinding> Check(byte[] xml, InvoiceValidatorOptions options)
         {
             var findings = new List<ValidationFinding>();
             var settings = new XmlReaderSettings

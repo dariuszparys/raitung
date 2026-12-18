@@ -16,14 +16,11 @@
     <ram:IncludedSupplyChainTradeLineItem>
       <ram:AssociatedDocumentLineDocument>
         <ram:LineID>1</ram:LineID>
-        <ram:LineStatusCode>TYPE_LINE</ram:LineStatusCode>
         <ram:LineStatusReasonCode>GROUP</ram:LineStatusReasonCode>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
         <ram:Name>Arbeitsplatz komplett</ram:Name>
       </ram:SpecifiedTradeProduct>
-      <ram:SpecifiedLineTradeAgreement>
-      </ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery>
         <ram:BilledQuantity unitCode="C62">1</ram:BilledQuantity>
       </ram:SpecifiedLineTradeDelivery>
@@ -32,7 +29,6 @@
       <ram:AssociatedDocumentLineDocument>
         <ram:LineID>2</ram:LineID>
         <ram:ParentLineID>1</ram:ParentLineID>
-        <ram:LineStatusCode>TYPE_LINE</ram:LineStatusCode>
         <ram:LineStatusReasonCode>DETAIL</ram:LineStatusReasonCode>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>

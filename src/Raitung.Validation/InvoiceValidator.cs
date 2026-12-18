@@ -1,4 +1,5 @@
 using System.Xml;
+using Raitung.Cii;
 using Raitung.Schematron;
 using Raitung.Validation.Internal;
 
@@ -20,7 +21,15 @@ public sealed class InvoiceValidator
 
     /// <summary>Creates a validator.</summary>
     /// <param name="options">The settings; the defaults without CEN rules when <see langword="null"/>.</param>
-    public InvoiceValidator(InvoiceValidatorOptions? options = null) => _options = options ?? new InvoiceValidatorOptions();
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="InvoiceValidatorOptions.FacturXRelease"/> is an unknown release.</exception>
+    public InvoiceValidator(InvoiceValidatorOptions? options = null)
+    {
+        _options = options ?? new InvoiceValidatorOptions();
+        if (_options.FacturXRelease is not (FacturXRelease.V1092 or FacturXRelease.V110))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), _options.FacturXRelease, "Unsupported Factur-X release.");
+        }
+    }
 
     /// <summary>The settings.</summary>
     public InvoiceValidatorOptions Options => _options;
@@ -51,7 +60,7 @@ public sealed class InvoiceValidator
 
         var identifier = Query.SpecificationIdentifier(document, syntax);
         var scenario = _options.Scenarios.FirstOrDefault(s => s.Syntax == syntax && s.Matches(document));
-        var findings = (scenario?.FormatCheck ?? FormatCheck.ForSyntax(syntax)).Check(xml);
+        var findings = (scenario?.FormatCheck ?? FormatCheck.ForSyntax(syntax)).Check(xml, _options);
         var notices = new List<string>();
         var ruleSets = new List<RuleSetResult>();
 

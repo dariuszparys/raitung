@@ -894,3 +894,16 @@ questions of its implementation plan (issue #13).
   FeRD asks for a registration, so no script can fetch them. Both language editions hold the same files.
 - **Pin the French Factur-X 1.10 examples as a second local corpus, imported from a zip file or a folder.**
   They add sub-line cases that the ZUGFeRD 2.6 examples lack. Browsers unpack the download, so a folder is accepted.
+- **Let the caller select the Factur-X release, and apply 1.09.2 when none is selected.** Both releases use the
+  same specification identifiers, and existing calls must keep their verdict. Peppol release selection works alike.
+- **Select the Factur-X release in `InvoiceValidatorOptions`, not with a second set of scenarios.** A release
+  replaces the schema, rules and code lists of all five profiles, and scenarios are matched by the identifier alone.
+- **Define `FacturXRelease` in the core package.** The profile schemas live there, and `CiiSchemaValidator` needs
+  the release for a schema check without `Raitung.Validation`.
+- **Report the Factur-X 1.10 rule set as version `1.10.0`.** The published rule files declare this version.
+- **Keep Mustang-CLI 2.26.0 as the reference for 1.09.2 next to 2.27.0 for 1.10.** The 2.27.0 JAR holds the 1.10
+  files only, so it cannot reproduce a 1.09.2 verdict.
+- **Record the Factur-X 1.10 reference results as oracle corpora of their own.** The existing expectation files
+  stay unchanged byte for byte, which shows that the earlier results are still reproducible.
+- **Check the Factur-X 1.10 fixtures and examples through `InvoiceValidator` with the release selected.** The
+  earlier check counted only rules that failed to evaluate, so it missed an invalid line status code in a fixture.

@@ -1,3 +1,5 @@
+using Raitung.Cii;
+
 namespace Raitung.Validation;
 
 /// <summary>Settings of an <see cref="InvoiceValidator"/>.</summary>
@@ -12,6 +14,14 @@ public sealed record InvoiceValidatorOptions
 
     /// <summary>The paired UBL rule files used by <see cref="ValidationScenarios.PeppolBilling"/>.</summary>
     public PeppolBillingRules? PeppolBillingRules { get; init; }
+
+    /// <summary>
+    /// The Factur-X / ZUGFeRD release whose embedded profile schemas, rules and code lists the Factur-X scenarios
+    /// apply. The default is <see cref="Cii.FacturXRelease.V1092"/>, which reproduces the verdicts of earlier
+    /// versions. Both releases use the same specification identifiers, so the document does not select the release.
+    /// <see cref="RuleSetResult.Version"/> reports the release that was applied.
+    /// </summary>
+    public FacturXRelease FacturXRelease { get; init; } = FacturXRelease.V1092;
 
     /// <summary>
     /// The scenarios to choose from, in order. The first matching scenario applies. The default is

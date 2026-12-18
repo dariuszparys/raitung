@@ -1,8 +1,5 @@
-using System.Xml;
-using System.Xml.Schema;
 using Raitung.Cii;
 using Raitung.Pdf;
-using Raitung.Schematron;
 using Raitung.Tests;
 using Raitung.Validation;
 
@@ -12,7 +9,8 @@ namespace Raitung.Documents.Tests;
 /// Incoming Factur-X 1.10 / ZUGFeRD 2.6 (CII D25A-1) invoices by profile. Opening, XML recovery, model reading and
 /// validation are checked separately, because a document can pass one step and fail the next. The fixtures in
 /// <c>Fixtures/factur-x-1.10</c> are synthetic. Each <c>-with-delivery</c> file is also a valid Factur-X 1.09.2
-/// document and is the baseline; the other files use something only 1.10 allows.
+/// document and is the baseline; the other files use something only 1.10 allows. The oracle corpus
+/// <c>cii-facturx-1.10-receipt</c> records what Saxon and Mustang say about the same files.
 /// </summary>
 public sealed class FacturX110Tests
 {
@@ -24,7 +22,7 @@ public sealed class FacturX110Tests
     private const string Agreement = "/CrossIndustryInvoice/SupplyChainTradeTransaction/IncludedSupplyChainTradeLineItem/SpecifiedLineTradeAgreement";
 
     private static readonly InvoiceValidator Validator = new();
-    private static readonly string RepositoryRoot = FindRepositoryRoot();
+    private static readonly InvoiceValidator Validator110 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
     /// <summary>What each fixture gives today. <c>Lost</c> lists the elements that reading and writing the model does not keep.</summary>
     private static readonly Dictionary<string, Case> Expected = new(StringComparer.Ordinal)
@@ -179,49 +177,25 @@ public sealed class FacturX110Tests
 
     [Theory]
     [MemberData(nameof(Files))]
-    public void Every_fixture_is_valid_against_the_pinned_1_10_schema_and_rules(string file)
+    public void The_bundled_1_10_rules_accept_every_fixture_as_standalone_XML_and_from_a_hybrid(string file)
     {
-        var release = Path.Combine(RepositoryRoot, ".tools", "rules", "factur-x-1.10");
-        Assert.SkipUnless(Directory.Exists(release), "Run just fetch-test-inputs for the Factur-X 1.10 schemas and rules.");
-        var profile = Expected[file].Profile;
+        var expected = Expected[file];
         var xml = Read(file);
 
-        var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
-        schemas.Add(null, Path.Combine(release, "schema", profile, $"Factur-X_{profile.Replace("-", string.Empty, StringComparison.Ordinal)}.xsd"));
-        var errors = new List<string>();
-        var settings = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = schemas };
-        settings.ValidationEventHandler += (_, e) => errors.Add(e.Message);
-        using (var stream = new MemoryStream(xml))
-        using (var reader = XmlReader.Create(stream, settings))
+        foreach (var document in new[] { InvoiceReader.Open(xml), InvoiceReader.Open(Hybrid(xml)) })
         {
-            while (reader.Read())
-            {
-            }
+            var report = Validator110.Validate(document.Xml.ToArray());
+
+            Assert.Equal(ValidationStatus.Valid, report.Status);
+            Assert.Equal([new RuleSetResult($"Factur-X {expected.Profile}", "1.10.0", RuleSetState.Completed)], report.RuleSets);
+            Assert.Empty(report.Findings);
+            Assert.Equal(expected.Identifier, report.SpecificationIdentifier);
         }
-
-        Assert.Empty(errors);
-
-        var result = SchematronSchema.Load(Path.Combine(release, "schematron", $"FACTUR-X_{profile}.sch")).Validate(XdmDocument.Load(xml));
-        Assert.True(result.FiredRules > 0);
-        Assert.Empty(result.Findings.Where(finding => finding.Outcome == SchematronOutcome.Error).Select(finding => finding.Message));
     }
 
     private static byte[] Read(string file) => Fixtures.Read(Path.Combine("factur-x-1.10", file));
 
     private static byte[] Hybrid(byte[] xml) => HybridPdf.Create(Fixtures.Read("carrier.pdf"), xml);
-
-    private static string FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Raitung.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("The repository root (Raitung.slnx) was not found.");
-    }
 
     private sealed record Case(string Identifier, string Profile, bool ValidWith1092)
     {

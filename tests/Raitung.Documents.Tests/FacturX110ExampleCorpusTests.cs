@@ -1,10 +1,7 @@
 using System.Globalization;
 using System.Text;
-using System.Xml;
-using System.Xml.Schema;
 using Raitung.Cii;
 using Raitung.CodeLists;
-using Raitung.Schematron;
 using Raitung.Tests;
 using Raitung.Validation;
 
@@ -29,8 +26,6 @@ public sealed class FacturX110ExampleCorpusTests
     /// <summary>The French package: <c>NAME.pdf</c> belongs to <c>NAME_CII_Commentee.xml</c>, the same invoice with comments.</summary>
     private static readonly Corpus s_fnfe = new("factur-x-1.10-fr-examples", 204, ".pdf", "_CII_Commentee.xml", "just import-factur-x-fr-examples PACKAGE");
 
-    private static string ReleaseDirectory => Path.Combine(s_repositoryRoot, ".tools", "rules", "factur-x-1.10");
-
     private static string CenDirectory => Path.Combine(s_repositoryRoot, ".tools", "rules", "cen-1.3.16");
 
     [Fact]
@@ -54,15 +49,15 @@ public sealed class FacturX110ExampleCorpusTests
     private static void AssertRecorded(Corpus corpus)
     {
         Assert.SkipUnless(Directory.Exists(corpus.Directory), $"Import the examples with {corpus.ImportCommand}.");
-        Assert.SkipUnless(Directory.Exists(ReleaseDirectory) && Directory.Exists(CenDirectory), "Run just fetch-test-inputs for the Factur-X 1.10 and CEN rules.");
+        Assert.SkipUnless(Directory.Exists(CenDirectory), "Run just fetch-test-inputs for the CEN rules.");
         var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = CenRules.FromDirectory(CenDirectory) });
-        var release = new Dictionary<string, (XmlSchemaSet Schemas, SchematronSchema Rules)>(StringComparer.Ordinal);
+        var release110 = new InvoiceValidator(validator.Options with { FacturXRelease = FacturXRelease.V110 });
 
         var actual = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var path in Directory.GetFiles(corpus.Directory).Where(path => Path.GetExtension(path) is ".xml" or ".pdf"))
         {
             // macOS can return a decomposed name for a file that was written with a composed one.
-            actual.Add(Path.GetFileName(path).Normalize(NormalizationForm.FormC), Row(corpus, path, validator, release));
+            actual.Add(Path.GetFileName(path).Normalize(NormalizationForm.FormC), Row(corpus, path, validator, release110));
         }
 
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
@@ -82,14 +77,14 @@ public sealed class FacturX110ExampleCorpusTests
     }
 
     /// <summary>Columns: profile, container, embedded XML against the XML file of the same example, model, 1.09.2 verdict, 1.10 verdict.</summary>
-    private static string Row(Corpus corpus, string path, InvoiceValidator validator, Dictionary<string, (XmlSchemaSet Schemas, SchematronSchema Rules)> release)
+    private static string Row(Corpus corpus, string path, InvoiceValidator validator, InvoiceValidator release110)
     {
         var document = InvoiceReader.Open(File.ReadAllBytes(path));
         var xml = document.Xml.ToArray();
         var profile = InvoiceProfiles.Find(document.SpecificationIdentifier);
         var name = ProfileName(profile);
         return string.Join('\t', name, document.AttachmentName ?? "xml", Embedded(corpus, path, xml), Model(document, xml), Verdict(validator.Validate(xml)),
-            profile is null || profile == InvoiceProfiles.XRechnung ? "-" : Release110(name, xml, release));
+            profile is null || profile == InvoiceProfiles.XRechnung ? "-" : Verdict(release110.Validate(xml)));
     }
 
     private static string ProfileName(InvoiceProfile? profile) =>
@@ -154,37 +149,6 @@ public sealed class FacturX110ExampleCorpusTests
             ValidationStatus.NotCheckable => $"NotCheckable: {report.NotCheckableReason}",
             _ => $"{report.Status}: {string.Join(",", rules)}",
         };
-    }
-
-    private static string Release110(string profile, byte[] xml, Dictionary<string, (XmlSchemaSet Schemas, SchematronSchema Rules)> release)
-    {
-        if (!release.TryGetValue(profile, out var loaded))
-        {
-            var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
-            schemas.Add(null, Path.Combine(ReleaseDirectory, "schema", profile, $"Factur-X_{profile.Replace("-", string.Empty, StringComparison.Ordinal)}.xsd"));
-            loaded = (schemas, SchematronSchema.Load(Path.Combine(ReleaseDirectory, "schematron", $"FACTUR-X_{profile}.sch")));
-            release.Add(profile, loaded);
-        }
-
-        var schemaErrors = 0;
-        var settings = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = loaded.Schemas };
-        settings.ValidationEventHandler += (_, _) => schemaErrors++;
-        using (var stream = new MemoryStream(xml))
-        using (var reader = XmlReader.Create(stream, settings))
-        {
-            while (reader.Read())
-            {
-            }
-        }
-
-        if (schemaErrors > 0)
-        {
-            return "Invalid: schema";
-        }
-
-        var failed = loaded.Rules.Validate(XdmDocument.Load(xml)).Findings.Where(finding => finding.Outcome == SchematronOutcome.Error)
-            .Select(finding => finding.Id ?? "rule").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        return failed.Count == 0 ? "Valid" : $"Invalid: {string.Join(",", failed)}";
     }
 
     private static Dictionary<string, string> ReadExpected(Corpus corpus)

@@ -7,7 +7,7 @@
 # - for a hybrid PDF, its embedded XML compared with the commented XML file of the same example
 # - model: the number of elements with text that reading and then writing the model does not keep, or the read error
 # - verdict of the embedded Factur-X 1.09.2 rules
-# - verdict of the Factur-X 1.10 schema and Schematron from Mustang-CLI 2.27.0, run by Raitung's Schematron engine
+# - verdict of the embedded Factur-X 1.10 schemas and rules (FacturXRelease.V110)
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX_CII_Commentee.xml	BASIC-WL	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid

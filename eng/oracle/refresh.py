@@ -6,14 +6,18 @@ Called by eng/oracle/refresh.sh; see there for usage. Standard library only.
 Oracles (all in Docker, image eclipse-temurin:21-jre; no local Java needed):
   - Saxon-HE 12.8 from the KoSIT validator jar runs the Schematron XSLTs (rule sets cen-cii, ferd-*, xr-cii,
     cen-ubl, xr-ubl) through eng/oracle/run-rules.xsl: one JVM per rule set for all selected corpora.
+    The rule sets ferd-* are Factur-X 1.09.2 and ferd-1.10-* Factur-X 1.10; the latter run only over the corpora
+    that name them (cii-facturx-1.10* and *-facturx-1.10).
   - The KoSIT validator 1.6.3 with the official XRechnung configuration (rule set kosit): one JVM for all documents.
-  - Mustang-CLI 2.26.0 --action validate over the CII documents of the committed corpora, as a cross-check of the
-    rule set ferd-en16931. Its result is printed, not written to the expectation files.
+  - Mustang-CLI --action validate over the CII documents of the committed corpora: 2.26.0 as a cross-check of the
+    rule sets ferd-*, 2.27.0 of ferd-1.10-*. The comparison is printed. For the corpora cii-facturx-1.10*, the
+    verdict of each Mustang version is also written (rule sets mustang-2.26.0 and mustang-2.27.0).
 
 Expectation file format (UTF-8, LF): comment lines start with '#', then tab-separated lines
   <file name> <rule set> <kind> <id> <flag> <location>
-kind run (id = number of hits), hit (id, flag, normalised location), abort (id = error code or ?), and for the
-rule set kosit: kind kosit, id accept|reject|no-scenario|error, flag = scenario name, location xsd-valid|xsd-invalid.
+kind run (id = number of hits), hit (id, flag, normalised location), abort (id = error code or ?), for the
+rule set kosit: kind kosit, id accept|reject|no-scenario|error, flag = scenario name, location xsd-valid|xsd-invalid,
+and for the rule sets mustang-*: kind mustang, id valid|invalid, flag = profile, location xsd-valid|xsd-invalid.
 Lines are sorted; duplicates stay. Only IDs, flags and locations are written, never message texts.
 """
 
@@ -44,6 +48,8 @@ KOSIT_CONFIG = ".tools/oracle/kosit/config"
 KOSIT_SCENARIOS = KOSIT_CONFIG + "/scenarios.xml"
 MUSTANG_JAR = ".tools/oracle/mustang/Mustang-CLI-2.26.0.jar"
 FERD = ".tools/oracle/mustang/res/xslt/ZF_250"
+MUSTANG_110_JAR = ".tools/oracle/mustang/Mustang-CLI-2.27.0.jar"
+FERD_110 = ".tools/oracle/mustang/res-2.27.0/xslt/ZF_260"
 DRIVER = "eng/oracle/run-rules.xsl"
 
 
@@ -91,6 +97,33 @@ RULESETS = {
 for key, layer in PEPPOL_LAYERS.items():
     RULESETS[key] = (UBL, f".tools/oracle/work/saxon/{key}.xsl", f"OpenPeppol {layer.release}, {layer.source}")
 
+# Factur-X profile: (rule set suffix, file name part, display name, specification identifiers)
+PROFILES = [
+    ("minimum", "MINIMUM", "MINIMUM", ("urn:factur-x.eu:1p0:minimum", "urn:zugferd.de:2p0:minimum")),
+    ("basic-wl", "BASIC-WL", "BASIC WL", ("urn:factur-x.eu:1p0:basicwl", "urn:zugferd.de:2p0:basicwl")),
+    ("basic", "BASIC", "BASIC", ("urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
+                                 "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic")),
+    ("en16931", "EN16931", "EN 16931", ("urn:cen.eu:en16931:2017",)),
+    ("extended", "EXTENDED", "EXTENDED", ("urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
+                                          "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended")),
+]
+FERD_RULESETS = tuple(f"ferd-{suffix}" for suffix, _, _, _ in PROFILES)
+FERD_110_RULESETS = tuple(f"ferd-1.10-{suffix}" for suffix, _, _, _ in PROFILES)
+# The Factur-X 1.10 rule sets run only over the corpora that name them, so the other expectation files stay as they are.
+for suffix, part, display, _ in PROFILES:
+    RULESETS[f"ferd-1.10-{suffix}"] = (CII, f"{FERD_110}/FACTUR-X_{part}.xslt",
+                                       f"FeRD/Factur-X 1.10 {display}, Mustang-CLI 2.27.0")
+
+
+@dataclass(frozen=True)
+class Mustang:
+    version: str
+    jar: str
+    rulesets: tuple  # the rule sets its Schematron messages are compared with, in the order of PROFILES
+
+
+MUSTANGS = [Mustang("2.26.0", MUSTANG_JAR, FERD_RULESETS), Mustang("2.27.0", MUSTANG_110_JAR, FERD_110_RULESETS)]
+
 ROOTS = {
     "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice": CII,
     "{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice": UBL,
@@ -108,6 +141,8 @@ class Corpus:
     expected: str
     committed: bool  # inputs are checked in (Mustang cross-check runs over these)
     peppol_release: str = ""  # other corpora use the KoSIT configuration
+    rulesets: tuple = ()  # only these rule sets, without the KoSIT validator; empty: every rule set of the syntax
+    mustang_verdicts: bool = False  # write the verdict of each Mustang version that checks one of the rule sets
     documents: list = field(default_factory=list)  # [(file name, syntax, path)]
 
 
@@ -129,6 +164,18 @@ CORPORA = [
     Corpus("peppol-billing-3.1.0", "tests/oracle/corpora/peppol-billing", COMMITTED_EXPECTED, True, "3.1.0"),
     Corpus("peppol-examples", ".tools/corpora/peppol-examples", PRIVATE_EXPECTED, False, "3.0.22"),
     Corpus("peppol-examples-3.1.0", ".tools/corpora/peppol-examples-3.1.0", PRIVATE_EXPECTED, False, "3.1.0"),
+    # Factur-X 1.10 next to 1.09.2: fixtures for what the release changes, with both rule releases and both Mustangs.
+    Corpus("cii-facturx-1.10", "tests/oracle/corpora/cii-facturx-1.10", COMMITTED_EXPECTED, True,
+           rulesets=FERD_RULESETS + FERD_110_RULESETS, mustang_verdicts=True),
+    Corpus("cii-facturx-1.10-receipt", "tests/Raitung.Documents.Tests/Fixtures/factur-x-1.10", COMMITTED_EXPECTED, True,
+           rulesets=FERD_RULESETS + FERD_110_RULESETS, mustang_verdicts=True),
+    # The committed CII corpora again, with the Factur-X 1.10 rules only.
+    Corpus("cii-testdata-facturx-1.10", "tests/oracle/corpora/cii-testdata", COMMITTED_EXPECTED, True,
+           rulesets=FERD_110_RULESETS),
+    Corpus("cii-random-facturx-1.10", "tests/oracle/corpora/cii-random", COMMITTED_EXPECTED, True,
+           rulesets=FERD_110_RULESETS),
+    Corpus("cii-generated-facturx-1.10", "tests/oracle/corpora/cii-generated", COMMITTED_EXPECTED, True,
+           rulesets=FERD_110_RULESETS),
 ]
 
 # Error codes that point at the set-up, not at the document: static errors, unreadable resources, fn:transform itself.
@@ -222,9 +269,11 @@ def compile_peppol(releases):
 
 
 def applies(ruleset, corpus):
+    if corpus.rulesets:
+        return ruleset in corpus.rulesets
     if ruleset in PEPPOL_LAYERS:
         return corpus.peppol_release == PEPPOL_LAYERS[ruleset].release
-    return not corpus.peppol_release
+    return not corpus.peppol_release and ruleset not in FERD_110_RULESETS
 
 
 def layer_name(ruleset):
@@ -359,62 +408,80 @@ def read_kosit(mapping, rows, problems):
 
 # --- Mustang cross-check ---
 
-def mustang_task(corpora):
-    documents = [(c.name, name, path) for c in corpora if c.committed
+def mustang_task(mustang, corpora):
+    """Runs one Mustang version over the committed CII documents of the corpora that use one of its rule sets."""
+    documents = [(c.name, name, path) for c in corpora if c.committed and any(applies(r, c) for r in mustang.rulesets)
                  for name, syntax, path in c.documents if syntax == CII]
     if not documents:
         return None, {}
-    mapping = stage(documents, WORK / "mustang" / "in")
-    (WORK / "mustang" / "out").mkdir(parents=True)
-    script = ('cd mustang/in && ls | xargs -P "$1" -I{} sh -c '
+    work = WORK / f"mustang-{mustang.version}"
+    mapping = stage(documents, work / "in")
+    (work / "out").mkdir(parents=True)
+    script = ('cd "$3/in" && ls | xargs -P "$1" -I{} sh -c '
               '\'java -Xmx1g -jar "$0" --action validate --no-notices --source "{}" '
               '> "../out/{}" 2> "../out/{}.err"; echo "$?" > "../out/{}.exit"\' "$2"')
 
     def run():
         workers = str(max(2, min(8, (os.cpu_count() or 4) // 2)))
-        docker(["sh", "-c", script, "mustang", workers, str(CONTAINER_REPO / MUSTANG_JAR)],
-               WORK / "mustang" / "log.txt")
-        outputs = list((WORK / "mustang" / "out").glob("*.xml"))
+        docker(["sh", "-c", script, "mustang", workers, str(CONTAINER_REPO / mustang.jar), work.name],
+               work / "log.txt")
+        outputs = list((work / "out").glob("*.xml"))
         if len(outputs) != len(mapping):
-            raise InfrastructureError(f"Mustang wrote {len(outputs)} results for {len(mapping)} documents")
+            raise InfrastructureError(f"Mustang {mustang.version} wrote {len(outputs)} results for {len(mapping)} documents")
         return len(mapping)
     return run, mapping
 
 
-def read_mustang(mapping, rows, problems):
-    """Compares Mustang's Schematron messages (type 4) with the ferd-en16931 hits. Returns per-corpus counters."""
+def read_mustang(mustang, mapping, corpora, rows, problems):
+    """Compares Mustang's Schematron messages (type 4) with the hits of the profile's rule set, and records its
+    verdict for the corpora that ask for it. Returns per-corpus counters."""
     result = collections.defaultdict(collections.Counter)
+    profiles = {identifier: ruleset for ruleset, (_, _, _, identifiers) in zip(mustang.rulesets, PROFILES)
+                for identifier in identifiers}
+    verdicts = {c.name for c in corpora if c.mustang_verdicts}
+    label = f"Mustang {mustang.version}"
     for staged, (corpus, file) in sorted(mapping.items()):
         counter = result[corpus]
         try:
-            root = ET.parse(WORK / "mustang" / "out" / f"{staged}.xml").getroot()
+            root = ET.parse(WORK / f"mustang-{mustang.version}" / "out" / f"{staged}.xml").getroot()
         except ET.ParseError as error:
-            problems.append(f"Mustang: unreadable result for {corpus}/{file}: {error}")
+            problems.append(f"{label}: unreadable result for {corpus}/{file}: {error}")
             continue
         messages = list(root.find("xml/messages")) if root.find("xml/messages") is not None else []
-        if any(m.get("type") == "18" for m in messages):
+        profile = root.findtext("xml/info/profile", "").strip()
+        schema_error = any(m.get("type") == "18" for m in messages)
+        if corpus in verdicts:
+            status = root.find("summary").get("status") if root.find("summary") is not None else None
+            if status not in ("valid", "invalid"):
+                problems.append(f"{label}: no verdict for {corpus}/{file}")
+                continue
+            rows.setdefault((corpus, file), []).append(
+                (file, f"mustang-{mustang.version}", "mustang", status, profile,
+                 "xsd-invalid" if schema_error else "xsd-valid"))
+        if schema_error:
             counter["schema error"] += 1
             continue
-        if root.findtext("xml/info/profile", "").strip() != "urn:cen.eu:en16931:2017":
+        ruleset = profiles.get(profile)
+        if ruleset is None:
             counter["other profile"] += 1
             continue
-        mustang = collections.Counter()
+        found = collections.Counter()
         for message in messages:
             if message.get("type") == "4":
                 match = MUSTANG_ID.search(message.text or "")
-                mustang[(match.group(1) if match else "(no id)", normalize_location(message.get("location", "")))] += 1
-        ferd = rows.get((corpus, file), [])
-        if any(r[1] == "ferd-en16931" and r[2] == "abort" for r in ferd):
+                found[(match.group(1) if match else "(no id)", normalize_location(message.get("location", "")))] += 1
+        saxon = rows.get((corpus, file), [])
+        if any(r[1] == ruleset and r[2] == "abort" for r in saxon):
             counter["disagree"] += 1
-            print(f"  Mustang vs ferd-en16931: {corpus}/{file}: the XSLT aborted, Mustang did not")
+            print(f"  {label} vs {ruleset}: {corpus}/{file}: the XSLT aborted, Mustang did not")
             continue
-        oracle = collections.Counter((r[3], r[5]) for r in ferd if r[1] == "ferd-en16931" and r[2] == "hit")
-        if mustang == oracle:
+        oracle = collections.Counter((r[3], r[5]) for r in saxon if r[1] == ruleset and r[2] == "hit")
+        if found == oracle:
             counter["agree"] += 1
         else:
             counter["disagree"] += 1
-            print(f"  Mustang vs ferd-en16931: {corpus}/{file}: only Mustang {dict(mustang - oracle)}, "
-                  f"only XSLT {dict(oracle - mustang)}")
+            print(f"  {label} vs {ruleset}: {corpus}/{file}: only Mustang {dict(found - oracle)}, "
+                  f"only XSLT {dict(oracle - found)}")
     return result
 
 
@@ -438,7 +505,13 @@ def header(corpus, generated):
     for name, (syntax, stylesheet, origin) in RULESETS.items():
         if syntax in syntaxes and applies(name, corpus):
             lines.append(f"# Rule set {layer_name(name)}: {stylesheet} (sha256 {sha256(REPO / stylesheet)}; {origin})")
-    if corpus.peppol_release:
+    if corpus.rulesets:
+        for mustang in MUSTANGS:
+            if corpus.mustang_verdicts and any(applies(r, corpus) for r in mustang.rulesets):
+                lines.append(f"# Rule set mustang-{mustang.version}: Mustang-CLI {mustang.version} --action validate "
+                             f"--no-notices, {mustang.jar} (sha256 {sha256(REPO / mustang.jar)}); id = verdict, "
+                             "flag = profile, location = result of the XSD step")
+    elif corpus.peppol_release:
         for layer in PEPPOL_LAYERS.values():
             if layer.release == corpus.peppol_release:
                 lines.append(f"# Source {layer.name}: {layer.source} (sha256 {layer.digest})")
@@ -449,7 +522,10 @@ def header(corpus, generated):
                      f"{sha256(REPO / KOSIT_SCENARIOS)}) -r {KOSIT_CONFIG}; id = recommendation, flag = scenario, "
                      "location = result of the XSD step")
     kinds = "# Kinds: run (id = number of hits), hit, abort (id = error code)"
-    lines.append(kinds + ("." if corpus.peppol_release else ", kosit."))
+    if corpus.rulesets:
+        lines.append(kinds + (", mustang." if corpus.mustang_verdicts else "."))
+    else:
+        lines.append(kinds + ("." if corpus.peppol_release else ", kosit."))
     lines.append(f"# Generated: {generated}")
     lines.append("# " + "\t".join(["file", "ruleset", "kind", "id", "flag", "location"]))
     return lines
@@ -478,17 +554,18 @@ def summarize(corpus, rows, mustang):
     entries = [row for (name, _), items in rows.items() if name == corpus.name for row in items]
     kinds = collections.Counter(row[2] for row in entries)
     kosit = collections.Counter(row[3] for row in entries if row[2] == "kosit")
-    rulesets = sorted({row[1] for row in entries if row[1] != "kosit"})
+    rulesets = sorted({row[1] for row in entries if row[2] not in ("kosit", "mustang")})
     parts = [f"{len(corpus.documents)} files", f"{len(rulesets)} rule sets", f"{kinds['run']} runs",
              f"{kinds['hit']} hits", f"{kinds['abort']} aborts"]
     if kosit:
         parts.append("KoSIT " + ", ".join(f"{key} {kosit[key]}" for key in ("accept", "reject", "no-scenario", "error")
                                           if kosit[key] or key in ("accept", "reject")))
-    if corpus.name in mustang:
-        counter = mustang[corpus.name]
-        comparable = counter["agree"] + counter["disagree"]
-        parts.append(f"Mustang agrees {counter['agree']}/{comparable}"
-                     + "".join(f", {key} {counter[key]}" for key in ("other profile", "schema error") if counter[key]))
+    for version, counters in mustang.items():
+        if corpus.name in counters:
+            counter = counters[corpus.name]
+            comparable = counter["agree"] + counter["disagree"]
+            parts.append(f"Mustang {version} agrees {counter['agree']}/{comparable}"
+                         + "".join(f", {key} {counter[key]}" for key in ("other profile", "schema error") if counter[key]))
     return f"{corpus.name}: " + ", ".join(parts)
 
 
@@ -510,10 +587,14 @@ def main(argv):
     if missing:
         print(f"refresh: inputs missing for {', '.join(missing)} (run eng/fetch-test-inputs.sh)", file=sys.stderr)
         return 2
-    regular = [c for c in selected if not c.peppol_release]
+    regular = [c for c in selected if not c.peppol_release and not c.rulesets]
     tools = [KOSIT_JAR, MUSTANG_JAR, DRIVER]
     if regular:
-        tools.extend([KOSIT_SCENARIOS] + [rule[1] for key, rule in RULESETS.items() if key not in PEPPOL_LAYERS])
+        tools.append(KOSIT_SCENARIOS)
+    tools.extend(rule[1] for key, rule in RULESETS.items()
+                 if key not in PEPPOL_LAYERS and any(applies(key, c) for c in selected))
+    if not args.no_mustang:
+        tools.extend(m.jar for m in MUSTANGS if any(applies(r, c) for c in selected for r in m.rulesets))
     for tool in tools:
         if not (REPO / tool).exists():
             print(f"refresh: {tool} is missing (run eng/oracle/fetch-oracles.sh)", file=sys.stderr)
@@ -530,7 +611,7 @@ def main(argv):
         if WORK.exists():
             shutil.rmtree(WORK)
         (WORK / "saxon").mkdir(parents=True)
-        if len(regular) < len(selected):
+        if any(c.peppol_release for c in selected):
             compile_peppol({c.peppol_release for c in selected if c.peppol_release})
 
         tasks = {}
@@ -542,11 +623,16 @@ def main(argv):
         if regular:
             kosit_run, kosit_mapping = kosit_task(regular)
             tasks["kosit"] = kosit_run
-        mustang_mapping = {}
+        mustang_mappings = {}
         if not args.no_mustang:
-            mustang_run, mustang_mapping = mustang_task(selected)
-            if mustang_run:
-                tasks["mustang"] = mustang_run
+            for version in MUSTANGS:
+                mustang_run, mapping = mustang_task(version, selected)
+                if mustang_run:
+                    tasks[f"mustang-{version.version}"] = mustang_run
+                    mustang_mappings[version.version] = mapping
+        elif any(c.mustang_verdicts for c in selected):
+            raise InfrastructureError("--no-mustang leaves out the Mustang verdicts of "
+                                      + ", ".join(c.name for c in selected if c.mustang_verdicts))
 
         failures = []
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
@@ -567,7 +653,8 @@ def main(argv):
                 read_saxon(ruleset, rows, problems)
         if kosit_mapping:
             read_kosit(kosit_mapping, rows, problems)
-        mustang = read_mustang(mustang_mapping, rows, problems) if mustang_mapping else {}
+        mustang = {version.version: read_mustang(version, mustang_mappings[version.version], selected, rows, problems)
+                   for version in MUSTANGS if version.version in mustang_mappings}
         if problems:
             for problem in problems:
                 print("refresh: " + problem, file=sys.stderr)
