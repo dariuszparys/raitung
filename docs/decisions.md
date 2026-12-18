@@ -886,3 +886,11 @@ questions of its implementation plan (issue #13).
   names distinct and lets callers decode one bounded file even if a sibling or the invoice model is invalid.
 - **Qualify incoming invoices with a separate NuGet consumer under JIT and offline Native AOT.** Comparing
   restored package hashes prevents a cached release with the same version from hiding a packaging error.
+- **Read only the price group without a type code as the applied price.** Factur-X 1.10 EXTENDED repeats
+  the gross and net price groups for variations, so taking the last group can replace BT-146 with a variation.
+- **Check Factur-X 1.10 receipt with synthetic fixtures and the schemas and rules from the pinned Mustang JAR.**
+  No official example uses a structure that only 1.10 allows. The JAR checksum makes the check repeatable.
+- **Pin the official Factur-X 1.10 examples by file, and import them from a package the user downloads.**
+  FeRD asks for a registration, so no script can fetch them. Both language editions hold the same files.
+- **Pin the French Factur-X 1.10 examples as a second local corpus, imported from a zip file or a folder.**
+  They add sub-line cases that the ZUGFeRD 2.6 examples lack. Browsers unpack the download, so a folder is accepted.

@@ -51,7 +51,7 @@ fetch-cen-rules:
 fetch-peppol-rules release="3.0.22":
     sh eng/fetch-peppol-rules.sh --release {{quote(release)}}
 
-# Download the test inputs that are not checked in (CEN rules, XRechnung test suite, hybrid PDF samples) and build the fetched corpora
+# Download the test inputs that are not checked in (CEN rules, Factur-X 1.10 rules, XRechnung test suite, hybrid PDF samples) and build the fetched corpora
 fetch-test-inputs:
     sh eng/fetch-test-inputs.sh
 
@@ -59,6 +59,22 @@ fetch-test-inputs:
 # (needs the hybrid samples from just fetch-test-inputs)
 update-hybrid-samples:
     RAITUNG_UPDATE_HYBRID_SAMPLES=1 dotnet run --project tests/Raitung.Pdf.Tests -- -class Raitung.Pdf.Tests.HybridSampleCorpusTests
+
+# Import the official ZUGFeRD 2.6 / Factur-X 1.10 example invoices from the package downloaded from FeRD
+# (ZUGFeRD_2.6.0_DE.zip or ZUGFeRD_2.6.0_EN.zip) into .tools/corpora/factur-x-1.10-examples; they must never be committed
+import-factur-x-examples package:
+    python3 -I eng/factur_x_examples.py import ferd {{quote(package)}}
+
+# Import the French Factur-X 1.10 example invoices from the package downloaded from FNFE-MPE (the zip file or the
+# unpacked folder "5. FACTUR-X 1.10 - FR Examples all Profiles") into .tools/corpora/factur-x-1.10-fr-examples; they
+# must never be committed
+import-factur-x-fr-examples package:
+    python3 -I eng/factur_x_examples.py import fnfe {{quote(package)}}
+
+# Rewrite tests/Raitung.Documents.Tests/Expected/factur-x-1.10-examples.tsv and factur-x-1.10-fr-examples.tsv after an
+# intended change of a reader or validator (needs just fetch-test-inputs; rewrites the table of each imported corpus)
+update-factur-x-examples:
+    RAITUNG_UPDATE_FACTUR_X_EXAMPLES=1 dotnet run --project tests/Raitung.Documents.Tests -- -class Raitung.Documents.Tests.FacturX110ExampleCorpusTests
 
 # Download the oracle tools and rules (KoSIT, Mustang, XRechnung and Peppol) into .tools/
 fetch-oracles:
