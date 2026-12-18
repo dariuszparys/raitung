@@ -182,10 +182,14 @@ public static class InvoiceCalculator
             var tax = group.Rate is { } rate && !VatCategories.IsExemptFromTax(group.Category)
                 ? PriceMath.Product(taxable, rate, 100m)
                 : 0.00m;
-            var earlier = group.Supplied ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category && SameGroup(group, entry.Rate))
-                ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category);
-            var reason = earlier is not null && (group.Supplied is not null || (group.Key.Reason is null && group.Key.Code is null))
-                ? VatKey.Of(earlier) : group.Key;
+            var earlier = group.Supplied;
+            if (earlier is null && group.Key is { Reason: null, Code: null })
+            {
+                earlier = previous.FirstOrDefault(entry => entry.CategoryCode == group.Category && SameGroup(group, entry.Rate))
+                    ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category);
+            }
+
+            var reason = earlier is null ? group.Key : VatKey.Of(earlier);
             return new VatBreakdown
             {
                 TaxableAmount = taxable,

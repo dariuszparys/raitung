@@ -272,6 +272,12 @@ public sealed class FacturXPricingTests
         var calculated = InvoiceCalculator.Calculate(invoice with { VatBreakdown = [] });
         Assert.Equal([18m, 31m], calculated.VatBreakdown.Select(entry => entry.TaxableAmount));
         Assert.All(calculated.VatBreakdown, entry => Assert.Null(entry.TaxableAmountIncludingVat));
+        var replaced = invoice with
+        {
+            VatBreakdown = [invoice.VatBreakdown[0] with { CategoryCode = "G", ExemptionReason = "Export" }],
+        };
+        Assert.Equal(calculated.VatBreakdown, InvoiceCalculator.Calculate(replaced).VatBreakdown);
+        Assert.Equal(["Exemption A", "Exemption B"], calculated.VatBreakdown.Select(entry => entry.ExemptionReason));
         var whitespace = invoice with { Lines = [invoice.Lines[0] with { VatExemptionReason = "  Exemption\t  A  " }, invoice.Lines[1]] };
         Assert.Equal(whitespace, InvoiceCalculator.Calculate(whitespace));
         Assert.Empty(FacturXPricing.VerifyVatInclusive(whitespace));
