@@ -4,7 +4,7 @@ using Raitung.CodeLists;
 
 namespace Raitung.Validation.Tests;
 
-/// <summary>Keeps the validation example in README.md honest: same code, asserted.</summary>
+/// <summary>Checks the XML example in docs/validation.md.</summary>
 public sealed class ReadmeExampleTests
 {
     [Fact]
@@ -43,7 +43,7 @@ public sealed class ReadmeExampleTests
         });
         byte[] xml = CiiWriter.ToBytes(invoice);
 
-        // The README example from here on.
+        // The guide's example starts here.
         var validator = new InvoiceValidator();                         // the rules for Factur-X are embedded
         InvoiceValidationReport result = validator.Validate(xml);       // a byte[] or a Stream
         foreach (ValidationFinding finding in result.Findings)
@@ -57,7 +57,7 @@ public sealed class ReadmeExampleTests
 
         if (TestInputs.Cen is not null)
         {
-            var cen = CenRules.FromDirectory(TestInputs.CenDirectory);  // "rules/cen-1.3.16" in the README
+            var cen = CenRules.FromDirectory(TestInputs.CenDirectory);  // "rules/cen-1.3.16" in the guide
             var kosit = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = cen, Scenarios = ValidationScenarios.KoSit });
             Assert.Equal(ValidationStatus.Valid, kosit.Validate(xml).Status);
         }

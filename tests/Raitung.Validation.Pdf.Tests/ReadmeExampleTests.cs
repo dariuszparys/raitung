@@ -6,7 +6,7 @@ using Raitung.Pdf.Tests.Carriers;
 
 namespace Raitung.Validation.Pdf.Tests;
 
-/// <summary>Keeps the hybrid PDF validation example in README.md honest: same code, asserted.</summary>
+/// <summary>Checks the hybrid PDF example in docs/validation.md.</summary>
 public sealed class ReadmeExampleTests
 {
     [Fact]
@@ -49,7 +49,7 @@ public sealed class ReadmeExampleTests
         var validator = new InvoiceValidator();
         InvoiceValidationReport result = validator.Validate(xml);
 
-        // The README example from here on.
+        // The guide's example starts here.
         InvoiceValidationReport fromPdf = validator.ValidatePdf(hybrid);    // the embedded XML only
 
         Assert.Equal(result with { AttachmentName = "factur-x.xml" }, validator.ValidatePdf(hybrid));

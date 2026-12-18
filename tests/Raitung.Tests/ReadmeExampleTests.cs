@@ -4,7 +4,7 @@ using Raitung.CodeLists;
 
 namespace Raitung.Tests;
 
-/// <summary>Keeps the usage example in README.md honest: same code, asserted.</summary>
+/// <summary>Checks the CII example in docs/writing-invoices.md.</summary>
 public sealed class ReadmeExampleTests
 {
     [Fact]
