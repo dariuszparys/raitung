@@ -72,6 +72,8 @@ foreach (RuleSetResult rules in report110.RuleSets)
   EN 16931 (KoSIT) and Peppol scenarios.
 - To reproduce a 1.09.2 verdict, leave the option unset or pass `FacturXRelease.V1092`.
 - To run the schema check of a release alone, call `CiiSchemaValidator.Validate(xml, FacturXRelease.V110)`.
+- For the additional EXTENDED price relationships in sections 7.6.1 and 7.6.3, use
+  [the pricing checks](extended-pricing.md#calculate-or-verify) alongside the published XML rules.
 
 [What changes between the two releases](standards-compatibility.md#what-changes-with-factur-x-110)
 

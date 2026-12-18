@@ -1,8 +1,28 @@
+using Raitung.CodeLists;
+
 namespace Raitung.Calculation;
 
 /// <summary>Component keys for the two EXTENDED breakdown groupings in section 7.6.1.4.</summary>
 internal readonly record struct VatKey(string? Category, decimal? Rate, string? Reason, string? Code)
 {
+    // In category O the line omits its rate and the logistics fee can supply zero.
+    // They belong to the same group. The original component and breakdown rates stay on the model.
+    public VatKey Group => new(Category, GroupRate(Category, Rate), Normalize(Reason), Normalize(Code));
+
+    public static decimal? GroupRate(string? category, decimal? rate) => category == VatCategoryCodes.OutsideScope && rate == 0m ? null : rate;
+
+    // BR-FXEXT-X-08rev compares reason text and codes using XPath normalize-space().
+    private static string? Normalize(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var words = text.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Length == 0 ? null : string.Join(' ', words);
+    }
+
     public static VatKey Of(InvoiceLine line) => new(line.VatCategoryCode, line.VatRate, line.VatExemptionReason, line.VatExemptionReasonCode);
 
     public static VatKey Of(DocumentAllowanceCharge item) => new(item.VatCategoryCode, item.VatRate, item.VatExemptionReason, item.VatExemptionReasonCode);
@@ -21,7 +41,7 @@ internal sealed class VatAssignments
     {
         foreach (var entry in entries)
         {
-            var key = VatKey.Of(entry);
+            var key = VatKey.Of(entry).Group;
             if (!_byRate.TryAdd((key.Category, key.Rate), entry))
             {
                 _byRate[(key.Category, key.Rate)] = null;
@@ -38,6 +58,7 @@ internal sealed class VatAssignments
     // reason fields must identify a single entry. No previous entry is normal during calculation.
     public bool TryResolve(VatKey component, out VatBreakdown? entry)
     {
+        component = component.Group;
         if (!_byRate.TryGetValue((component.Category, component.Rate), out entry) || entry is not null)
         {
             return true;

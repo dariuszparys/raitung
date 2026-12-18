@@ -34,11 +34,7 @@ internal static class PriceMath
         for (var scale = digits ?? Precision; scale >= 0; scale--)
         {
             var denominator = divisor * s_powers[Precision - scale];
-            var coefficient = BigInteger.DivRem(numerator, denominator, out var remainder);
-            if (remainder * 2 >= denominator)
-            {
-                coefficient++;
-            }
+            var coefficient = Round(numerator, denominator);
 
             if (coefficient <= s_max)
             {
@@ -55,7 +51,25 @@ internal static class PriceMath
         throw new OverflowException("The invoice price calculation exceeds the decimal range.");
     }
 
-    private static BigInteger Scaled(decimal value)
+    // Compare scaled coefficients directly. A rounded expected price at the *supplied* precision
+    // can exceed 96 bits even when both input prices are small and representable.
+    public static bool Matches(decimal supplied, decimal price, decimal quantity, decimal basis, int digits)
+    {
+        var numerator = Scaled(price) * Scaled(quantity);
+        var unit = s_powers[Precision - digits];
+        var denominator = Scaled(basis) * unit;
+        var coefficient = Round(BigInteger.Abs(numerator), BigInteger.Abs(denominator));
+        return Scaled(supplied) == (numerator.Sign == denominator.Sign ? coefficient : -coefficient) * unit;
+    }
+
+    private static BigInteger Round(BigInteger numerator, BigInteger denominator)
+    {
+        var quotient = BigInteger.DivRem(numerator, denominator, out var remainder);
+        return remainder * 2 >= denominator ? quotient + 1 : quotient;
+    }
+
+    // Exact sums and differences of prices can have more significant digits than any single operand.
+    public static BigInteger Scaled(decimal value)
     {
         Span<int> bits = stackalloc int[4];
         decimal.GetBits(value, bits);

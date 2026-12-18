@@ -9,8 +9,8 @@ namespace Raitung.Cii;
 /// Writes an <see cref="Invoice"/> as UN/CEFACT Cross Industry Invoice. Factur-X defaults to 1.09.2.
 /// </summary>
 /// <remarks>
-/// The writer writes the model as it is and does not recalculate; call
-/// <see cref="Calculation.InvoiceCalculator.Calculate"/> first. The output is deterministic: UTF-8 without byte order
+/// The writer preserves the model's supplied amounts. Use <see cref="Calculation.InvoiceCalculator.Calculate"/>
+/// to derive totals from applied net prices when needed. The output is deterministic, in UTF-8 without byte order
 /// mark, <c>\n</c> line ends, two spaces of indentation, fixed namespace prefixes, invariant number formatting.
 /// <para>
 /// The writer never writes an empty element: text that is empty or only white space counts as absent, and an

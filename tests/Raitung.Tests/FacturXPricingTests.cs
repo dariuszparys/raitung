@@ -58,8 +58,19 @@ public sealed class FacturXPricingTests
         {
             TypeCode = PriceTypeCodes.OldPrice, Amount = 80m, Vat = new PriceVat { CategoryCode = "S", Rate = 7m, PriceIncludingVat = 85.60m },
         };
-        var historical = new PriceDetails { NetPrice = 100m, NetPriceVariations = [old] };
+        var oldGross = new GrossPriceVariation
+        {
+            TypeCode = PriceTypeCodes.OldPrice, Amount = 90m, PriceIncludingVat = 96.30m,
+            Adjustments = [new PriceAdjustment { IsCharge = false, Amount = 10m, AmountIncludingVat = 10.70m }],
+        };
+        var historical = new PriceDetails { NetPrice = 100m, NetPriceVariations = [old], GrossPriceVariations = [oldGross] };
         Assert.Empty(FacturXPricing.VerifyPrices(change with { Price = historical }));
+        var difference = new PriceDetails
+        {
+            NetPrice = 10m,
+            NetPriceVariations = [old with { Amount = 1e-28m, Vat = null }, new NetPriceVariation { TypeCode = PriceTypeCodes.NewPrice, Amount = 10m }],
+        };
+        Assert.Equal("BR-FXEXT-15", Assert.Single(FacturXPricing.VerifyPrices(change with { Price = difference })).RuleId);
     }
 
     [Fact]
@@ -114,6 +125,44 @@ public sealed class FacturXPricingTests
             Quantity = quantity,
             Price = new PriceDetails { NetPrice = amount, BaseQuantity = basis, NetPriceVat = new PriceVat { PriceIncludingVat = amount } },
         };
+    }
+
+    [Fact]
+    public void High_precision_percentages_do_not_round_intermediate_products()
+    {
+        const decimal percent = 7.9024999999999999999999999999m;
+        var invoice = TestInvoices.Extended();
+        var line = invoice.Lines[0] with
+        {
+            Quantity = 2m, VatRate = percent,
+            Allowances = [new LineAllowanceCharge { BaseAmount = 200m, Percentage = percent }],
+        };
+        var result = InvoiceCalculator.Calculate(invoice with
+        {
+            Lines = [line],
+            Charges = [new DocumentAllowanceCharge { BaseAmount = 200m, Percentage = percent, VatCategoryCode = "S", VatRate = percent }],
+        });
+        Assert.Equal(15.80m, result.Lines[0].Allowances[0].Amount);
+        Assert.Equal(15.80m, result.Charges[0].Amount);
+        Assert.Equal(15.80m, result.Totals.VatTotal);
+    }
+
+    [Fact]
+    public void Supplied_price_precision_can_exceed_that_of_the_expected_value()
+    {
+        var invoice = TestInvoices.Rounding();
+        var line = invoice.Lines[0];
+        var price = line.Price with { NetPrice = 1.2345678901234567890123456789m };
+        var wrong = line with { Price = price };
+        Assert.Equal("BR-FXEXT-26", Assert.Single(FacturXPricing.VerifyPrices(wrong)).RuleId);
+        Assert.Contains(FacturXPricing.VerifyVatInclusive(invoice with { Lines = [wrong] }), issue => issue.RuleId == "BR-FXEXT-26");
+        var converted = line.Price with
+        {
+            GrossPrice = 16.79831933m,
+            GrossPriceIncludingVat = 19.99m,
+            Adjustments = [new PriceAdjustment { IsCharge = false, Amount = 8.40336134m, AmountIncludingVat = 10m }],
+        };
+        Assert.Empty(FacturXPricing.VerifyPrices(line with { Price = converted }));
     }
 
     [Fact]
@@ -223,6 +272,9 @@ public sealed class FacturXPricingTests
         var calculated = InvoiceCalculator.Calculate(invoice with { VatBreakdown = [] });
         Assert.Equal([18m, 31m], calculated.VatBreakdown.Select(entry => entry.TaxableAmount));
         Assert.All(calculated.VatBreakdown, entry => Assert.Null(entry.TaxableAmountIncludingVat));
+        var whitespace = invoice with { Lines = [invoice.Lines[0] with { VatExemptionReason = "  Exemption\t  A  " }, invoice.Lines[1]] };
+        Assert.Equal(whitespace, InvoiceCalculator.Calculate(whitespace));
+        Assert.Empty(FacturXPricing.VerifyVatInclusive(whitespace));
         var ambiguous = invoice with { Allowances = [invoice.Allowances[0] with { VatExemptionReason = null }] };
         Assert.Contains(FacturXPricing.VerifyVatInclusive(ambiguous), issue => issue.RuleId == "BR-FXEXT-25");
         Assert.Throws<ArgumentException>(() => InvoiceCalculator.Calculate(ambiguous));
@@ -230,6 +282,35 @@ public sealed class FacturXPricingTests
         var second = invoice.VatBreakdown[1];
         var swapped = invoice with { VatBreakdown = [first with { TaxableAmountIncludingVat = 31m }, second with { TaxableAmountIncludingVat = 18m }] };
         Assert.Equal(2, FacturXPricing.VerifyVatInclusive(swapped).Count(issue => issue.RuleId == "BR-FXEXT-21"));
+    }
+
+    [Fact]
+    public void Outside_scope_lines_without_a_rate_and_logistics_with_zero_rate_share_one_breakdown()
+    {
+        var invoice = TestInvoices.ExemptionGroups();
+        var line = invoice.Lines[0] with
+        {
+            VatCategoryCode = "O", VatRate = null,
+            Price = new PriceDetails { NetPrice = 20m, NetPriceVat = new PriceVat { CategoryCode = "O", Rate = 0m, PriceIncludingVat = 20m } },
+        };
+        var fee = new LogisticsServiceCharge
+        {
+            Amount = 2m, Description = "Dispatch",
+            Taxes = [new LogisticsChargeVat { CategoryCode = "O", Rate = 0m, ExemptionReason = line.VatExemptionReason, AmountIncludingVat = 2m }],
+        };
+        foreach (var rate in new decimal?[] { null, 0m })
+        {
+            var sample = invoice with
+            {
+                Lines = [line], Allowances = [], Charges = [], LogisticsServiceCharges = [fee],
+                VatBreakdown = [invoice.VatBreakdown[0] with { CategoryCode = "O", Rate = rate, TaxableAmount = 22m, TaxableAmountIncludingVat = 22m }],
+                Totals = new DocumentTotals { LineNetTotal = 20m, ChargeTotal = 2m, TaxExclusiveTotal = 22m, VatTotal = 0m, TaxInclusiveTotal = 22m, AmountDue = 22m },
+            };
+            Assert.Empty(FacturXPricing.VerifyVatInclusive(sample));
+            Assert.Equal(sample, InvoiceCalculator.Calculate(sample));
+            var fresh = InvoiceCalculator.Calculate(sample with { VatBreakdown = [] });
+            Assert.Equal(22m, Assert.Single(fresh.VatBreakdown).TaxableAmount);
+        }
     }
 
     [Fact]
@@ -251,6 +332,10 @@ public sealed class FacturXPricingTests
         Check(invoice with { Totals = totals with { TaxInclusiveTotal = 587.87m } }, "BR-FXEXT-23");
         Check(invoice with { Totals = totals with { TaxExclusiveTotal = 494.05m } }, "BR-FXEXT-24");
         Check(invoice with { Totals = totals with { LineNetTotal = 492.02m } }, "BR-FXEXT-CO-10");
+        Assert.Equal(IssueSeverity.Error, Assert.Single(FacturXPricing.VerifyVatInclusive(invoice with
+        {
+            Totals = totals with { LineNetTotal = 492.02m },
+        })).Severity);
         Check(invoice with { Totals = totals with { AllowanceTotal = 2.02m } }, "BR-FXEXT-CO-11");
         Check(invoice with { Totals = totals with { ChargeTotal = 4.03m } }, "BR-FXEXT-CO-12");
         Assert.Empty(FacturXPricing.VerifyVatInclusive(invoice with

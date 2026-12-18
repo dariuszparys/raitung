@@ -10,8 +10,8 @@ namespace Raitung.Calculation;
 /// <remarks>
 /// <para>
 /// Every amount is rounded to two decimals where EN 16931 defines it (<see cref="Amounts.Round"/>); sums are exact sums
-/// of rounded amounts. That keeps the result consistent with the rules BR-CO-10 to BR-CO-17, which
-/// <see cref="TotalsVerifier"/> checks. Only top-level detail lines contribute to document and VAT totals.
+/// of rounded amounts. <see cref="TotalsVerifier"/> checks the ordinary EN 16931 rules BR-CO-10 to BR-CO-17.
+/// See <see cref="FacturXPricing"/> for EXTENDED checks. Only top-level detail lines contribute to document and VAT totals.
 /// XRechnung extension sub-lines and EXTENDED subtotal and informational lines retain their stored amounts.
 /// This calculation always starts from BT-146. It does not derive prices from variations, reapply price
 /// adjustments, or use supplied VAT-inclusive amounts to replace net amounts.
@@ -121,12 +121,12 @@ public static class InvoiceCalculator
 
     private static LineAllowanceCharge CalculateAllowanceCharge(LineAllowanceCharge item) =>
         item is { BaseAmount: { } baseAmount, Percentage: { } percentage }
-            ? item with { Amount = Amounts.Round(baseAmount * percentage / 100m) }
+            ? item with { Amount = PriceMath.Product(baseAmount, percentage, 100m) }
             : item;
 
     private static DocumentAllowanceCharge CalculateAllowanceCharge(DocumentAllowanceCharge item) =>
         item is { BaseAmount: { } baseAmount, Percentage: { } percentage }
-            ? item with { Amount = Amounts.Round(baseAmount * percentage / 100m) }
+            ? item with { Amount = PriceMath.Product(baseAmount, percentage, 100m) }
             : item;
 
     private static ValueList<VatBreakdown> CalculateVatBreakdown(
@@ -173,18 +173,19 @@ public static class InvoiceCalculator
         {
             var taxable = Amounts.Round(group.Taxable);
             var tax = group.Rate is { } rate && !VatCategories.IsExemptFromTax(group.Category)
-                ? Amounts.Round(taxable * rate / 100m)
+                ? PriceMath.Product(taxable, rate, 100m)
                 : 0.00m;
             var earlier = group.Supplied ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category && SameGroup(group, entry.Rate))
                 ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category);
-            var reason = group.Key.Reason is not null || group.Key.Code is not null ? group.Key : earlier is null ? default : VatKey.Of(earlier);
+            var reason = earlier is not null && (group.Supplied is not null || (group.Key.Reason is null && group.Key.Code is null))
+                ? VatKey.Of(earlier) : group.Key;
             return new VatBreakdown
             {
                 TaxableAmount = taxable,
                 TaxableAmountIncludingVat = group.Supplied?.TaxableAmountIncludingVat,
                 TaxAmount = tax,
                 CategoryCode = group.Category,
-                Rate = group.Rate,
+                Rate = group.Supplied?.Rate ?? group.Rate,
                 ExemptionReason = reason.Reason,
                 ExemptionReasonCode = reason.Code,
             };
@@ -205,6 +206,11 @@ public static class InvoiceCalculator
             }
 
             var selected = supplied is null ? key : VatKey.Of(supplied);
+            if (extended)
+            {
+                selected = selected.Group;
+            }
+
             foreach (var group in groups)
             {
                 if (extended ? group.Key == selected : group.Category == key.Category && SameGroup(group, key.Rate))

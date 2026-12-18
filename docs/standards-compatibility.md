@@ -50,7 +50,7 @@ the model and validating are separate steps, and an invoice can pass one step an
 | BASIC WL | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
 | BASIC | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
 | EN 16931 | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
-| EXTENDED | Yes | Byte for byte | Yes, without the new pricing terms. No, if a line has no VAT category. | As for MINIMUM. Also invalid if the invoice uses a new pricing element. | As for MINIMUM |
+| EXTENDED | Yes | Byte for byte | Yes, including [pricing](extended-pricing.md), subject to the line limits below | As for MINIMUM. Also invalid if the invoice uses a new pricing element. | As for MINIMUM |
 
 Each cell holds for standalone XML and for the same XML embedded in a hybrid PDF.
 
@@ -72,8 +72,9 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
 
 ### Limits when you read the model
 
-- The model has no members for price variations, the effective net price or the amounts that include VAT.
-  `CiiReader` skips them. `InvoiceDocument.Xml` and the validator still see them.
+- [EXTENDED pricing](extended-pricing.md) covers price variations, effective prices, price adjustments
+  and amounts including VAT. Use the 1.10 writer to preserve 1.10-only fields. A duplicate applied price,
+  different applied gross and net bases, or multiple line VAT assignments cause a read error in EXTENDED.
 - `CiiReader` reads the price group without a `TypeCode` as the applied price. Raitung 1.6.0 and earlier take the
   last net price group instead, so a variation that follows the applied price replaces BT-146.
 - If a line has no VAT category (BG-30), `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
@@ -93,8 +94,8 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
   [What changes](#what-changes-with-factur-x-110)
 - Mustang adds checks of its own to the FeRD rules, for example a warning for the line hierarchy of a `GROUP`
   line. Raitung applies the schema and the published rules only.
-- The release applies to `InvoiceValidator` and `CiiSchemaValidator`. `CiiWriter` and the code lists in
-  `Raitung.CodeLists` still follow 1.09.2.
+- Select the release separately on `CiiWriter`, `CiiSchemaValidator` and `InvoiceValidator`. The public
+  lookup tables in `Raitung.CodeLists` still follow 1.09.2. The validator uses the selected release's lists.
 
 ### What is tested, and what isn't
 
@@ -126,6 +127,11 @@ kept as [a negative fixture][fx110-changes].
 rule. They cover all five profiles, each with at least one invoice that 1.10 accepts and one that it rejects.
 [Verdicts](#what-changes-with-factur-x-110)
 
+**Writer output.** All six [generated EXTENDED pricing samples](../tests/oracle/corpora/cii-facturx-1.10-pricing)
+pass Mustang 2.27.0. The sample with two VAT exemptions at the same rate has two `BR-FXEXT-E-08ini` warnings
+under the earlier grouping rule. The split by exemption passes. Mustang 2.26.0 accepts `price-both-releases.xml`
+and rejects the other five at the schema. [Recorded results](../tests/oracle/expected/cii-facturx-1.10-pricing.tsv)
+
 **Official examples.** The ZUGFeRD 2.6 package holds 65 example invoices, each as an XML file and as a hybrid PDF:
 61 in the five Factur-X profiles and 4 XRechnung invoices. [Recorded result for each file][fx110-examples]
 
@@ -135,9 +141,8 @@ rule. They cover all five profiles, each with at least one invoice that 1.10 acc
 - Mustang-CLI 2.27.0 also reports all 61 XML files as valid. This comparison was run once, in December 2026;
   the oracle tooling doesn't record it, because the examples aren't in the repository.
 - The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC, EN 16931 and XRechnung examples.
-- Of the 28 EXTENDED examples, the model reads 26. Reading and then writing them loses between 1 and 68 elements
-  for each example, because the model has no members for most EXTENDED terms. Two examples with `GROUP` lines
-  can't be read.
+- Of the 28 EXTENDED examples, the model reads 26. One retains all recorded values, and 25 lose between
+  4 and 68 values outside the supported subset. Two examples with `GROUP` lines can't be read.
 
 **French examples.** The FNFE-MPE package "5. FACTUR-X 1.10 - FR Examples all Profiles" holds 102 example
 invoices, each as a commented XML file and as a hybrid PDF: 19 in each of the MINIMUM, BASIC WL, BASIC and
@@ -148,9 +153,13 @@ EN 16931 profiles and 26 in EXTENDED. [Recorded result for each file][fx110-fr-e
   structure that only 1.10 allows.
 - Mustang-CLI 2.27.0 also reports all 102 XML files as valid, in the same one-time comparison.
 - The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC and EN 16931 examples.
-- Of the 26 EXTENDED examples, the model reads 21. Twelve keep every element value; reading and then writing the
-  other nine loses between 1 and 16. Five examples with sub-lines can't be read: three have a line without a VAT
-  category (BG-30), and two have a line whose `ApplicableTradeTax` holds no category code.
+- Of the 26 EXTENDED examples, the model reads 21. Seventeen keep every recorded value, and four lose
+  between 1 and 12. Five examples with sub-lines can't be read. Three have a line without a VAT category
+  (BG-30), and two have a line whose `ApplicableTradeTax` holds no category code.
+
+The example tables compare element values after reading and rewriting with the default writer.
+For these readable examples the 1.10 writer produces the same elements apart from omitted empty
+delivery groups. This comparison does not imply byte-exact reconstruction of a sender's XML.
 
 The packages aren't in this repository, and FeRD asks for a registration before the download. To repeat the check:
 
