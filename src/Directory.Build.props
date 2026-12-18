@@ -5,6 +5,6 @@
   <PropertyGroup>
     <EnablePackageValidation>true</EnablePackageValidation>
     <ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
-    <PackageValidationBaselineVersion>1.5.2</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.6.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 </Project>
