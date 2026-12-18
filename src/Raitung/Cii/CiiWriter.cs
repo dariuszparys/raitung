@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 using Raitung.CodeLists;
@@ -33,30 +34,97 @@ public static class CiiWriter
 
     /// <summary>Writes the invoice to a stream.</summary>
     /// <param name="invoice">The invoice.</param>
-    /// <param name="output">The stream; it stays open.</param>
+    /// <param name="output">The caller's stream. It stays open on success and failure.</param>
+    /// <remarks>
+    /// Serialization finishes in memory before the first write. A serialization error leaves the stream unchanged.
+    /// If the stream itself fails while writing or flushing, it may already have accepted some or all of the XML.
+    /// </remarks>
+    /// <exception cref="ArgumentException">An invoice field contains an invalid XML character.</exception>
     /// <exception cref="InvalidOperationException">The invoice holds data CII cannot carry.</exception>
     public static void Write(Invoice invoice, Stream output)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(output);
-        if (invoice.ThirdPartyPayments.Count > 0 || invoice.Lines.Any(line => line.SubLines.Count > 0))
-        {
-            throw new InvalidOperationException("XRechnung sub invoice lines (BG-DEX-01) and third party payments (BG-DEX-09) can only be written as UBL Invoice.");
-        }
-
-        using var writer = XmlWriter.Create(output, s_settings);
-        new Writer(writer).WriteInvoice(invoice);
+        using var buffer = new XmlBuffer();
+        Serialize(invoice, buffer);
+        buffer.WriteTo(output);
+        output.Flush();
     }
 
     /// <summary>Writes the invoice to a byte array.</summary>
     /// <param name="invoice">The invoice.</param>
     /// <returns>The UTF-8 encoded XML.</returns>
+    /// <exception cref="ArgumentException">An invoice field contains an invalid XML character.</exception>
     /// <exception cref="InvalidOperationException">The invoice holds data CII cannot carry.</exception>
     public static byte[] ToBytes(Invoice invoice)
     {
-        using var stream = new MemoryStream();
-        Write(invoice, stream);
-        return stream.ToArray();
+        ArgumentNullException.ThrowIfNull(invoice);
+        using var buffer = new XmlBuffer();
+        Serialize(invoice, buffer);
+        return buffer.ToArray();
+    }
+
+    private static void Serialize(Invoice invoice, Stream buffer)
+    {
+        if (invoice.ThirdPartyPayments.Count > 0 || invoice.Lines.Any(line => line.SubLines.Count > 0))
+        {
+            throw new InvalidOperationException("XRechnung sub invoice lines (BG-DEX-01) and third party payments (BG-DEX-09) can only be written as UBL Invoice.");
+        }
+
+        using var writer = XmlWriter.Create(buffer, s_settings);
+        new Writer(writer).WriteInvoice(invoice);
+    }
+
+    // XmlWriter already emits blocks of UTF-8. Keep each block once, without growing a contiguous buffer or
+    // requesting a second copy for stream output. Only ToBytes needs to join the blocks of a large invoice.
+    private sealed class XmlBuffer : Stream
+    {
+        private readonly List<byte[]> _blocks = [];
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (!buffer.IsEmpty)
+            {
+                _blocks.Add(buffer.ToArray());
+            }
+        }
+
+        public void WriteTo(Stream output)
+        {
+            foreach (var block in _blocks)
+            {
+                output.Write(block, 0, block.Length);
+            }
+        }
+
+        public byte[] ToArray()
+        {
+            if (_blocks.Count == 1)
+            {
+                return _blocks[0];
+            }
+
+            var result = new byte[_blocks.Sum(block => block.Length)];
+            var offset = 0;
+            foreach (var block in _blocks)
+            {
+                block.CopyTo(result, offset);
+                offset += block.Length;
+            }
+
+            return result;
+        }
     }
 
     private sealed class Writer(XmlWriter w)
@@ -152,15 +220,11 @@ public static class CiiWriter
             foreach (var classification in item.Classifications)
             {
                 Start("DesignatedProductClassification");
-                if (classification.Code is { } code)
-                {
-                    Start("ClassCode");
-                    Attribute("listID", classification.ListId);
-                    Attribute("listVersionID", classification.ListVersionId);
-                    Content(code);
-                    End();
-                }
-
+                Start("ClassCode");
+                Attribute("listID", classification.ListId);
+                Attribute("listVersionID", classification.ListVersionId);
+                Content(classification.Code);
+                End();
                 End();
             }
 
@@ -278,7 +342,7 @@ public static class CiiWriter
                     Start("AttachmentBinaryObject");
                     Attribute("mimeCode", attachment.MimeCode);
                     Attribute("filename", attachment.FileName);
-                    Content(Convert.ToBase64String(attachment.Content.Span));
+                    BinaryContent(attachment.Content);
                     End();
                 }
 
@@ -368,6 +432,11 @@ public static class CiiWriter
             if (payment is not null)
             {
                 PaymentMeans(payment);
+            }
+
+            if (invoice.VatBreakdown.Count == 0)
+            {
+                CheckCharacters(invoice.VatPointDateCode, "ApplicableTradeTax/DueDateTypeCode (BT-8)");
             }
 
             var firstEntry = true;
@@ -488,6 +557,7 @@ public static class CiiWriter
                         "Payment instructions with accounts, a card or a debited account need a payment means type code (BT-81).");
                 }
 
+                CheckCharacters(payment.TypeText, "SpecifiedTradeSettlementPaymentMeans/Information (BT-82)");
                 return;
             }
 
@@ -810,6 +880,7 @@ public static class CiiWriter
 
         private void Attribute(string name, string? value)
         {
+            CheckCharacters(value, name, isAttribute: true);
             if (!string.IsNullOrWhiteSpace(value))
             {
                 _open[^1].Attributes.Add((name, value));
@@ -822,10 +893,61 @@ public static class CiiWriter
 
         private void Content(string? value)
         {
+            CheckCharacters(value);
             if (!string.IsNullOrWhiteSpace(value))
             {
                 Flush();
                 w.WriteString(value);
+            }
+        }
+
+        private void CheckCharacters(string? value, string? field = null, bool isAttribute = false)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            // Check before omitting white space. Vertical tab and form feed are white space but illegal in XML.
+            try
+            {
+                XmlConvert.VerifyXmlChars(value);
+            }
+            catch (XmlException ex)
+            {
+                var path = string.Join('/', _open.Select(element => element.Name));
+                if (field is not null)
+                {
+                    path += (isAttribute ? "/@" : "/") + field;
+                }
+
+                throw new ArgumentException($"Invalid XML in {path}. {ex.Message}", nameof(value), ex);
+            }
+        }
+
+        private void BinaryContent(ReadOnlyMemory<byte> content)
+        {
+            if (content.IsEmpty)
+            {
+                return;
+            }
+
+            Flush();
+            if (MemoryMarshal.TryGetArray(content, out var bytes))
+            {
+                w.WriteBase64(bytes.Array!, bytes.Offset, bytes.Count);
+                return;
+            }
+
+            // WriteBase64 needs an array, even if the caller supplied memory backed by a custom memory manager.
+            var remaining = content.Span;
+            var block = new byte[Math.Min(remaining.Length, 3 * 4096)];
+            while (!remaining.IsEmpty)
+            {
+                var count = Math.Min(remaining.Length, block.Length);
+                remaining[..count].CopyTo(block);
+                w.WriteBase64(block, 0, count);
+                remaining = remaining[count..];
             }
         }
 
