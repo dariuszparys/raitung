@@ -36,6 +36,15 @@ only the work log.
 The [upgrade checks](versioning.md#pdf-engine-upgrades) and `just qualify-documents`
 covered 641 inputs. All 104 public hybrids retained the same selected XML, validation
 findings and consistency results. As [with 0.7.0](blattkern-0.7.0.md), 91 were consistent,
-3 inconsistent and 10 not checkable. Seven of the ten have unreadable page text and
-three have unreadable invoice models. The four renderer outputs had identical embedded
+3 inconsistent and 10 not checkable. The four renderer outputs had identical embedded
 CII, text positions and pixels at 144 dpi across all eight pages.
+
+## Remaining limit on visible text
+
+Three of the ten files have unreadable invoice models. Each of the other seven draws
+five contact icons with malformed Unicode mappings in a Symbola font. Blattkern 0.8.0
+returns no glyphs for the affected page. Both `CheckConsistency` and
+`CheckConsistencyWithXmp` report `NotCheckable` with `PageNotReadable`.
+[Blattkern #94](https://github.com/dariuszparys/blattkern/issues/94) tracks exposing
+the readable text and gaps. [Raitung #127](https://github.com/dariuszparys/raitung/issues/127)
+tracks how to use that evidence without guessing missing characters.
