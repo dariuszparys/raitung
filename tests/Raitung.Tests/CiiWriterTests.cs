@@ -61,6 +61,36 @@ public sealed class CiiWriterTests
     }
 
     [Fact]
+    public void Extended_pricing_failures_do_not_touch_a_forward_only_stream()
+    {
+        var invoice = TestInvoices.Adjustments();
+        var fee = invoice.LogisticsServiceCharges[0];
+        using var forward = new ForwardOnlyStream();
+        Assert.Throws<ArgumentOutOfRangeException>(() => CiiWriter.Write(invoice, forward, (FacturXRelease)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CiiWriter.ToBytes(invoice, (FacturXRelease)999));
+        Assert.Throws<InvalidOperationException>(() => CiiWriter.Write(invoice, forward));
+        foreach (var invalid in new[]
+        {
+            invoice with { LogisticsServiceCharges = [fee with { Description = " " }] },
+            invoice with { LogisticsServiceCharges = [fee with { Taxes = [] }] },
+            invoice with { LogisticsServiceCharges = [fee with { Taxes = [fee.Taxes[0] with { CategoryCode = "" }] }] },
+            invoice with { Charges = [invoice.Charges[0] with { VatCategoryCode = "  " }] },
+            invoice with { Allowances = [invoice.Allowances[0] with { VatCategoryCode = null }] },
+        })
+        {
+            Assert.Throws<InvalidOperationException>(() => CiiWriter.Write(invalid, forward, FacturXRelease.V110));
+        }
+
+        var bad = invoice with { LogisticsServiceCharges = [fee with { Description = "\v" }] };
+        Assert.Throws<ArgumentException>(() => CiiWriter.Write(bad, forward, FacturXRelease.V110));
+        Assert.True(forward.CanWrite);
+        Assert.Equal(0, forward.Writes);
+        Assert.Equal(0, forward.Flushes);
+        CiiWriter.Write(invoice, forward, FacturXRelease.V110);
+        Assert.Equal(CiiWriter.ToBytes(invoice, FacturXRelease.V110), forward.Bytes);
+    }
+
+    [Fact]
     public void A_failure_after_a_large_attachment_leaves_no_partial_invoice()
     {
         var invoice = WithAttachment();

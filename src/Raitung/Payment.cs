@@ -105,11 +105,23 @@ public sealed record DocumentAllowanceCharge
     /// <summary>BT-96 / BT-103 VAT rate.</summary>
     public decimal? VatRate { get; init; }
 
+    /// <summary>BT-173 / BT-175 VAT exemption reason for an EXTENDED allowance or charge.</summary>
+    public string? VatExemptionReason { get; init; }
+
+    /// <summary>BT-174 / BT-176 VAT exemption reason code for an EXTENDED allowance or charge.</summary>
+    public string? VatExemptionReasonCode { get; init; }
+
     /// <summary>BT-97 / BT-104 reason.</summary>
     public string? Reason { get; init; }
 
     /// <summary>BT-98 (UNTDID 5189) / BT-105 (UNTDID 7161) reason code.</summary>
     public string? ReasonCode { get; init; }
+
+    /// <summary>BT-177 non-VAT tax code (UNTDID 5153) instead of BT-105, on an EXTENDED charge.</summary>
+    public string? NonVatTaxCode { get; init; }
+
+    /// <summary>BT-X-627 / BT-X-628 supplied allowance or charge including VAT in Factur-X 1.10 EXTENDED.</summary>
+    public decimal? AmountIncludingVat { get; init; }
 }
 
 /// <summary>BG-22 Document totals.</summary>
@@ -151,6 +163,9 @@ public sealed record VatBreakdown
 {
     /// <summary>BT-116 VAT category taxable amount.</summary>
     public decimal? TaxableAmount { get; init; }
+
+    /// <summary>BT-X-629 taxable amount including VAT for this breakdown in Factur-X 1.10 EXTENDED.</summary>
+    public decimal? TaxableAmountIncludingVat { get; init; }
 
     /// <summary>BT-117 VAT category tax amount.</summary>
     public decimal? TaxAmount { get; init; }

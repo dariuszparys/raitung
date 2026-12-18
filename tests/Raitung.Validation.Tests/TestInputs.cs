@@ -28,7 +28,7 @@ internal static class TestInputs
     public static string KositScenarios => Path.Combine(RepositoryRoot, ".tools", "oracle", "kosit", "config", "scenarios.xml");
 
     /// <summary>The fixtures for what Factur-X 1.10 changes; their expectations hold the verdicts of both Mustang versions.</summary>
-    public static readonly string[] FacturXReleaseCorpora = ["cii-facturx-1.10", "cii-facturx-1.10-receipt"];
+    public static readonly string[] FacturXReleaseCorpora = ["cii-facturx-1.10", "cii-facturx-1.10-receipt", "cii-facturx-1.10-pricing"];
 
     public static string? CorpusDirectory(string corpus) =>
         corpus == "cii-facturx-1.10-receipt"

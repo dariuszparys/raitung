@@ -886,7 +886,7 @@ questions of its implementation plan (issue #13).
   names distinct and lets callers decode one bounded file even if a sibling or the invoice model is invalid.
 - **Qualify incoming invoices with a separate NuGet consumer under JIT and offline Native AOT.** Comparing
   restored package hashes prevents a cached release with the same version from hiding a packaging error.
-- **Read only the price group without a type code as the applied price.** Factur-X 1.10 EXTENDED repeats
+- **In EXTENDED, read only the price group without a type code as the applied price.** Factur-X 1.10 repeats
   the gross and net price groups for variations, so taking the last group can replace BT-146 with a variation.
 - **Check Factur-X 1.10 receipt with synthetic fixtures and the schemas and rules from the pinned Mustang JAR.**
   No official example uses a structure that only 1.10 allows. The JAR checksum makes the check repeatable.
@@ -916,3 +916,22 @@ questions of its implementation plan (issue #13).
   even a forward-only stream untouched. Only `ToBytes` needs a contiguous result.
 - **Encode attachments directly through `XmlWriter.WriteBase64`.** This avoids allocating a second copy of
   the encoded document as a UTF-16 string while the UTF-8 blocks are held in memory.
+
+## Factur-X EXTENDED pricing
+
+- **Use the existing `FacturXRelease` for CII output.** Both releases share BT-24, so an explicit selection
+  enables D25A-1 fields and omission of the empty header delivery while existing calls keep D22B output.
+- **Keep the applied prices and one plain discount on their existing properties.** Independent ordered
+  variations and adjustments preserve repeated values without changing how existing callers obtain BT-146.
+- **Emit the applied price first.** Mustang 2.27.0 can use the first group in its extra arithmetic check
+  even though the published rules identify the applied group by the absence of a type code.
+- **Use the profile to interpret overlapping elements.** D16B price types, line status and logistics data
+  have different semantics. Only out-of-order lines and settlements need buffering until BT-24 is available.
+- **Fail on unrepresentable price data and lossy targets.** Guessing a price basis, selecting the last VAT
+  assignment or rounding an input decimal can change the amount the recipient processes.
+- **Separate price checks from both writing and XML validation.** The published rules omit informational
+  arithmetic relationships. An individual amount including VAT does not select the complete calculation method.
+- **Round the price product only at the specified step.** Scaled integers from the .NET runtime avoid a
+  second rounding when intermediate products or divisions exceed the precision of `decimal`.
+- **Distinguish exemption groups when needed.** Under BR-FXEXT-X-08b two breakdowns can share a category
+  and rate. Matching the reason text and code prevents carrying BT-X-629 into the wrong group.

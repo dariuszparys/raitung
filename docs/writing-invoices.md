@@ -64,6 +64,16 @@ and contents. This works with non-seekable streams too. An invalid XML character
 Once serialization succeeds, the writer writes at the current position and flushes the stream.
 An I/O error at this point can leave partial output. The caller owns the stream throughout.
 
+## Choose the Factur-X release
+
+The default writer uses Factur-X 1.09.2 (D22B). For Factur-X 1.10 (D25A-1), pass
+`FacturXRelease.V110` to `CiiWriter.ToBytes(invoice, release)` or `CiiWriter.Write(invoice, output, release)`.
+Both releases use the same BT-24 values. Select the [matching validation release](validation.md#select-the-factur-x-release)
+separately. The reader uses the supplied structure and profile.
+
+See [EXTENDED pricing](extended-pricing.md) to bill a price difference, preserve effective and VAT-inclusive
+amounts, and check supplied totals without recalculating the invoice.
+
 ## UBL and XRechnung
 
 This example continues with `invoice` from the [CII example](#calculate-totals-and-write-cii).
@@ -129,7 +139,7 @@ no dependencies and supports trimming and Native AOT.
 
 - `InvoiceCalculator` applies EN 16931 rounding. `TotalsVerifier` checks stored totals
   against BR-CO-10 through BR-CO-17.
-- The CII reader and writer support UN/CEFACT D22B and Factur-X 1.09.2. XSD validation
+- The CII reader and writer support Factur-X 1.09.2 and 1.10. XSD validation
   uses the bundled FeRD schemas for Factur-X and UN/CEFACT D16B for XRechnung.
   Schema errors include a line and position.
 - `XRechnungInvoice.Prepare` sets the XRechnung 3.0 specification identifier and business

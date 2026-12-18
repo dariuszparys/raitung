@@ -169,6 +169,8 @@ CORPORA = [
            rulesets=FERD_RULESETS + FERD_110_RULESETS, mustang_verdicts=True),
     Corpus("cii-facturx-1.10-receipt", "tests/Raitung.Documents.Tests/Fixtures/factur-x-1.10", COMMITTED_EXPECTED, True,
            rulesets=FERD_RULESETS + FERD_110_RULESETS, mustang_verdicts=True),
+    Corpus("cii-facturx-1.10-pricing", "tests/oracle/corpora/cii-facturx-1.10-pricing", COMMITTED_EXPECTED, True,
+           rulesets=FERD_RULESETS + FERD_110_RULESETS, mustang_verdicts=True),
     # The committed CII corpora again, with the Factur-X 1.10 rules only.
     Corpus("cii-testdata-facturx-1.10", "tests/oracle/corpora/cii-testdata", COMMITTED_EXPECTED, True,
            rulesets=FERD_110_RULESETS),

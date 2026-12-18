@@ -10,9 +10,11 @@ namespace Raitung.Calculation;
 /// <remarks>
 /// <para>
 /// Every amount is rounded to two decimals where EN 16931 defines it (<see cref="Amounts.Round"/>); sums are exact sums
-/// of rounded amounts. That keeps the result consistent with the rules BR-CO-10 to BR-CO-17, which
-/// <see cref="TotalsVerifier"/> checks. Only top-level lines contribute to document and VAT totals.
-/// XRechnung extension sub-lines retain their stored amounts.
+/// of rounded amounts. <see cref="TotalsVerifier"/> checks the ordinary EN 16931 rules BR-CO-10 to BR-CO-17.
+/// See <see cref="FacturXPricing"/> for EXTENDED checks. Only top-level detail lines contribute to document and VAT totals.
+/// XRechnung extension sub-lines and EXTENDED subtotal and informational lines retain their stored amounts.
+/// This calculation always starts from BT-146. It does not derive prices from variations, reapply price
+/// adjustments, or use supplied VAT-inclusive amounts to replace net amounts.
 /// </para>
 /// <para>
 /// Inputs that cannot be derived are taken from the invoice passed in: the paid amount (BT-113), the rounding amount
@@ -36,14 +38,21 @@ public static class InvoiceCalculator
             return invoice;
         }
 
-        var lines = invoice.Lines.Select(CalculateLine).ToValueList();
+        var extended = InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier);
+        if (!extended && invoice.VatBreakdown.Any(entry => entry.TaxableAmountIncludingVat is not null))
+        {
+            throw new ArgumentException("Rebuilding a non-EXTENDED VAT breakdown would discard BT-X-629.", nameof(invoice));
+        }
+
+        var lines = invoice.Lines.Select(line => Contributes(line) ? CalculateLine(line) : line).ToValueList();
         var allowances = invoice.Allowances.Select(CalculateAllowanceCharge).ToValueList();
         var charges = invoice.Charges.Select(CalculateAllowanceCharge).ToValueList();
-        var breakdown = CalculateVatBreakdown(lines, allowances, charges, invoice.VatBreakdown);
+        var fees = invoice.LogisticsServiceCharges;
+        var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended);
 
-        var lineTotal = Sum(lines.Select(line => line.NetAmount));
+        var lineTotal = Sum(lines.Where(Contributes).Select(line => line.NetAmount));
         decimal? allowanceTotal = allowances.Count > 0 ? Sum(allowances.Select(a => a.Amount)) : null;
-        decimal? chargeTotal = charges.Count > 0 ? Sum(charges.Select(c => c.Amount)) : null;
+        decimal? chargeTotal = charges.Count + fees.Count > 0 ? Amounts.Round(charges.Sum(c => c.Amount) + fees.Sum(f => f.Amount)) : null;
         var taxExclusive = Amounts.Round(lineTotal - (allowanceTotal ?? 0m) + (chargeTotal ?? 0m));
         var vatTotal = Sum(breakdown.Select(entry => entry.TaxAmount ?? 0m));
         var taxInclusive = Amounts.Round(taxExclusive + vatTotal);
@@ -87,12 +96,12 @@ public static class InvoiceCalculator
     {
         ArgumentNullException.ThrowIfNull(line);
         var baseQuantity = line.Price.BaseQuantity ?? 1m;
-        if (baseQuantity == 0m)
+        if (baseQuantity <= 0m)
         {
-            throw new ArgumentException($"Line '{line.Id}' has a price base quantity (BT-149) of zero.", nameof(line));
+            throw new ArgumentException($"Line '{line.Id}' needs a positive price base quantity (BT-149).", nameof(line));
         }
 
-        var priceAmount = Amounts.Round(line.Quantity * line.Price.NetPrice / baseQuantity);
+        var priceAmount = PriceMath.Product(line.Price.NetPrice, line.Quantity, baseQuantity);
         var charges = line.Charges.Sum(charge => charge.Amount);
         var allowances = line.Allowances.Sum(allowance => allowance.Amount);
         return Amounts.Round(priceAmount + charges - allowances);
@@ -108,79 +117,119 @@ public static class InvoiceCalculator
         return completed with { NetAmount = CalculateLineNetAmount(completed) };
     }
 
+    internal static bool Contributes(InvoiceLine line) => line.SubtypeCode switch
+    {
+        null or LineSubtypeCodes.Detail => true,
+        LineSubtypeCodes.Group or LineSubtypeCodes.Information => false,
+        _ => throw new ArgumentException($"Line '{line.Id}' has an unknown subtype (BT-X-8).", nameof(line)),
+    };
+
     private static LineAllowanceCharge CalculateAllowanceCharge(LineAllowanceCharge item) =>
         item is { BaseAmount: { } baseAmount, Percentage: { } percentage }
-            ? item with { Amount = Amounts.Round(baseAmount * percentage / 100m) }
+            ? item with { Amount = PriceMath.Product(baseAmount, percentage, 100m) }
             : item;
 
     private static DocumentAllowanceCharge CalculateAllowanceCharge(DocumentAllowanceCharge item) =>
         item is { BaseAmount: { } baseAmount, Percentage: { } percentage }
-            ? item with { Amount = Amounts.Round(baseAmount * percentage / 100m) }
+            ? item with { Amount = PriceMath.Product(baseAmount, percentage, 100m) }
             : item;
 
     private static ValueList<VatBreakdown> CalculateVatBreakdown(
         ValueList<InvoiceLine> lines,
         ValueList<DocumentAllowanceCharge> allowances,
         ValueList<DocumentAllowanceCharge> charges,
-        ValueList<VatBreakdown> previous)
+        ValueList<LogisticsServiceCharge> fees,
+        ValueList<VatBreakdown> previous,
+        bool extended)
     {
-        // Groups in order of first appearance: lines, then allowances, then charges.
+        // Keep first appearance order independently of the lookup. EXTENDED can split a single rate
+        // into many different exemptions, so scanning all prior groups for each line is costly.
         var groups = new List<VatGroup>();
+        var index = new Dictionary<VatKey, VatGroup>();
+        var assignments = extended ? new VatAssignments(previous) : null;
 
         foreach (var line in lines)
         {
-            Find(groups, line.VatCategoryCode, line.VatRate).Taxable += line.NetAmount;
+            if (Contributes(line))
+            {
+                Find(VatKey.Of(line)).Taxable += line.NetAmount;
+            }
         }
 
         foreach (var allowance in allowances)
         {
-            Find(groups, allowance.VatCategoryCode, allowance.VatRate).Taxable -= allowance.Amount;
+            Find(VatKey.Of(allowance)).Taxable -= allowance.Amount;
         }
 
         foreach (var charge in charges)
         {
-            Find(groups, charge.VatCategoryCode, charge.VatRate).Taxable += charge.Amount;
+            Find(VatKey.Of(charge)).Taxable += charge.Amount;
+        }
+
+        foreach (var fee in fees)
+        {
+            if (fee.Taxes is not [var vat])
+            {
+                throw new ArgumentException("A logistics charge (BG-X-42) needs one VAT assignment for calculation.", nameof(fees));
+            }
+
+            Find(VatKey.Of(vat)).Taxable += fee.Amount;
         }
 
         return groups.Select(group =>
         {
             var taxable = Amounts.Round(group.Taxable);
             var tax = group.Rate is { } rate && !VatCategories.IsExemptFromTax(group.Category)
-                ? Amounts.Round(taxable * rate / 100m)
+                ? PriceMath.Product(taxable, rate, 100m)
                 : 0.00m;
-            var earlier = previous.FirstOrDefault(entry => entry.CategoryCode == group.Category && SameGroup(group, entry.Rate))
-                ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category);
+            var earlier = group.Supplied;
+            if (earlier is null && group.Key is { Reason: null, Code: null })
+            {
+                earlier = previous.FirstOrDefault(entry => entry.CategoryCode == group.Category && SameGroup(group, entry.Rate))
+                    ?? previous.FirstOrDefault(entry => entry.CategoryCode == group.Category);
+            }
+
+            var reason = earlier is null ? group.Key : VatKey.Of(earlier);
             return new VatBreakdown
             {
                 TaxableAmount = taxable,
+                TaxableAmountIncludingVat = group.Supplied?.TaxableAmountIncludingVat,
                 TaxAmount = tax,
                 CategoryCode = group.Category,
-                Rate = group.Rate,
-                ExemptionReason = earlier?.ExemptionReason,
-                ExemptionReasonCode = earlier?.ExemptionReasonCode,
+                Rate = group.Supplied?.Rate ?? group.Rate,
+                ExemptionReason = reason.Reason,
+                ExemptionReasonCode = reason.Code,
             };
         }).ToValueList();
-    }
 
-    private static VatGroup Find(List<VatGroup> groups, string? category, decimal? rate)
-    {
-        if (category is null)
+        VatGroup Find(VatKey key)
         {
-            throw new ArgumentException(
-                "A document level allowance or charge has no VAT category code (BT-95 / BT-102); the VAT breakdown cannot be computed.");
-        }
+            if (key.Category is null)
+            {
+                throw new ArgumentException(
+                    "A document level allowance or charge has no VAT category code (BT-95 / BT-102); the VAT breakdown cannot be computed.");
+            }
 
-        foreach (var group in groups)
-        {
-            if (group.Category == category && SameGroup(group, rate))
+            VatBreakdown? supplied = null;
+            if (assignments is not null && !assignments.TryResolve(key, out supplied))
+            {
+                throw new ArgumentException("An EXTENDED VAT assignment is ambiguous (BG-23).", nameof(previous));
+            }
+
+            var selected = extended ? (supplied is null ? key : VatKey.Of(supplied)).Group : key;
+            var lookup = extended
+                ? selected
+                : new VatKey(key.Category, VatCategories.IsSplitByRate(key.Category) ? key.Rate : null, null, null);
+            if (index.TryGetValue(lookup, out var group))
             {
                 return group;
             }
-        }
 
-        var created = new VatGroup(category, rate);
-        groups.Add(created);
-        return created;
+            var created = new VatGroup(selected, supplied);
+            index.Add(lookup, created);
+            groups.Add(created);
+            return created;
+        }
     }
 
     private static bool SameGroup(VatGroup group, decimal? rate) =>
@@ -188,11 +237,15 @@ public static class InvoiceCalculator
 
     private static decimal Sum(IEnumerable<decimal> amounts) => Amounts.Round(amounts.Sum());
 
-    private sealed class VatGroup(string category, decimal? rate)
+    private sealed class VatGroup(VatKey key, VatBreakdown? supplied)
     {
-        public string Category { get; } = category;
+        public VatKey Key { get; } = key;
 
-        public decimal? Rate { get; } = rate;
+        public VatBreakdown? Supplied { get; } = supplied;
+
+        public string Category => Key.Category!;
+
+        public decimal? Rate => Key.Rate;
 
         public decimal Taxable { get; set; }
     }

@@ -27,7 +27,7 @@ internal static class Oracle
     public static readonly string[] FacturX110RuleSets = ["ferd-1.10-minimum", "ferd-1.10-basic-wl", "ferd-1.10-basic", "ferd-1.10-en16931", "ferd-1.10-extended"];
 
     /// <summary>The fixtures for what Factur-X 1.10 changes: expectations for the rules of both releases.</summary>
-    public static readonly string[] FacturXReleaseCorpora = ["cii-facturx-1.10", "cii-facturx-1.10-receipt"];
+    public static readonly string[] FacturXReleaseCorpora = ["cii-facturx-1.10", "cii-facturx-1.10-receipt", "cii-facturx-1.10-pricing"];
 
     /// <summary>The committed CII corpora again, with expectations for the Factur-X 1.10 rules only.</summary>
     public static readonly string[] FacturX110Corpora = ["cii-testdata-facturx-1.10", "cii-random-facturx-1.10", "cii-generated-facturx-1.10"];

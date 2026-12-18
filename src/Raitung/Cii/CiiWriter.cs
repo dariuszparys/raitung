@@ -6,21 +6,20 @@ using Raitung.CodeLists;
 namespace Raitung.Cii;
 
 /// <summary>
-/// Writes an <see cref="Invoice"/> as UN/CEFACT Cross Industry Invoice in the element order of the Factur-X 1.09.2
-/// schemas.
+/// Writes an <see cref="Invoice"/> as UN/CEFACT Cross Industry Invoice. Factur-X defaults to 1.09.2.
 /// </summary>
 /// <remarks>
-/// The writer writes the model as it is and does not recalculate; call
-/// <see cref="Calculation.InvoiceCalculator.Calculate"/> first. The output is deterministic: UTF-8 without byte order
+/// The writer preserves the model's supplied amounts. Use <see cref="Calculation.InvoiceCalculator.Calculate"/>
+/// to derive totals from applied net prices when needed. The output is deterministic, in UTF-8 without byte order
 /// mark, <c>\n</c> line ends, two spaces of indentation, fixed namespace prefixes, invariant number formatting.
 /// <para>
 /// The writer never writes an empty element: text that is empty or only white space counts as absent, and an
 /// optional group whose children are all absent is left out (EN 16931 rule PEPPOL-EN16931-R008). The one exception is
 /// <c>ram:ApplicableHeaderTradeDelivery</c>, which the schema requires even when the invoice has no delivery
-/// information (BG-13, BT-16, BT-15).
+/// information (BG-13, BT-16, BT-15). Factur-X 1.10 permits omitting this group.
 /// </para>
 /// </remarks>
-public static class CiiWriter
+public static partial class CiiWriter
 {
     private static readonly XmlWriterSettings s_settings = new()
     {
@@ -41,12 +40,21 @@ public static class CiiWriter
     /// </remarks>
     /// <exception cref="ArgumentException">An invoice field contains an invalid XML character.</exception>
     /// <exception cref="InvalidOperationException">The invoice holds data CII cannot carry.</exception>
-    public static void Write(Invoice invoice, Stream output)
+    public static void Write(Invoice invoice, Stream output) => Write(invoice, output, FacturXRelease.V1092);
+
+    /// <summary>Writes CII for the selected Factur-X release. BT-24 alone cannot select a release.</summary>
+    /// <param name="invoice">The invoice with its supplied amounts.</param>
+    /// <param name="output">The caller's stream. Serialization completes before the first write. The stream stays open.</param>
+    /// <param name="release">The Factur-X release. XRechnung keeps its D16B binding.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The release is unknown.</exception>
+    /// <exception cref="ArgumentException">An invoice field contains an invalid XML character.</exception>
+    /// <exception cref="InvalidOperationException">The target cannot carry the supplied data.</exception>
+    public static void Write(Invoice invoice, Stream output, FacturXRelease release)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(output);
         using var buffer = new XmlBuffer();
-        Serialize(invoice, buffer);
+        Serialize(invoice, buffer, release);
         buffer.WriteTo(output);
         output.Flush();
     }
@@ -56,23 +64,37 @@ public static class CiiWriter
     /// <returns>The UTF-8 encoded XML.</returns>
     /// <exception cref="ArgumentException">An invoice field contains an invalid XML character.</exception>
     /// <exception cref="InvalidOperationException">The invoice holds data CII cannot carry.</exception>
-    public static byte[] ToBytes(Invoice invoice)
+    public static byte[] ToBytes(Invoice invoice) => ToBytes(invoice, FacturXRelease.V1092);
+
+    /// <summary>Writes CII for the selected Factur-X release. BT-24 alone cannot select a release.</summary>
+    /// <param name="invoice">The invoice with its supplied amounts.</param>
+    /// <param name="release">The Factur-X release. XRechnung keeps its D16B binding.</param>
+    /// <returns>The UTF-8 encoded XML.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The release is unknown.</exception>
+    /// <exception cref="ArgumentException">An invoice field contains an invalid XML character.</exception>
+    /// <exception cref="InvalidOperationException">The target cannot carry the supplied data.</exception>
+    public static byte[] ToBytes(Invoice invoice, FacturXRelease release)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         using var buffer = new XmlBuffer();
-        Serialize(invoice, buffer);
+        Serialize(invoice, buffer, release);
         return buffer.ToArray();
     }
 
-    private static void Serialize(Invoice invoice, Stream buffer)
+    private static void Serialize(Invoice invoice, Stream buffer, FacturXRelease release)
     {
+        if (release is not (FacturXRelease.V1092 or FacturXRelease.V110))
+        {
+            throw new ArgumentOutOfRangeException(nameof(release), release, "Unsupported Factur-X release.");
+        }
+
         if (invoice.ThirdPartyPayments.Count > 0 || invoice.Lines.Any(line => line.SubLines.Count > 0))
         {
             throw new InvalidOperationException("XRechnung sub invoice lines (BG-DEX-01) and third party payments (BG-DEX-09) can only be written as UBL Invoice.");
         }
 
         using var writer = XmlWriter.Create(buffer, s_settings);
-        new Writer(writer).WriteInvoice(invoice);
+        new Writer(writer, InvoiceProfiles.Find(invoice.SpecificationIdentifier), release).WriteInvoice(invoice);
     }
 
     // XmlWriter already emits blocks of UTF-8. Keep each block once, without growing a contiguous buffer or
@@ -127,7 +149,7 @@ public static class CiiWriter
         }
     }
 
-    private sealed class Writer(XmlWriter w)
+    private sealed partial class Writer(XmlWriter w, InvoiceProfile? profile, FacturXRelease release)
     {
         private const string Rsm = CiiNamespaces.Rsm;
         private const string Ram = CiiNamespaces.Ram;
@@ -193,6 +215,13 @@ public static class CiiWriter
 
             Start("AssociatedDocumentLineDocument");
             Text("LineID", line.Id);
+            if (line.ParentLineId is not null || line.SubtypeCode is not null)
+            {
+                RequireExtended("BT-X-304 / BT-X-8");
+                Text("ParentLineID", line.ParentLineId);
+                Text("LineStatusReasonCode", line.SubtypeCode);
+            }
+
             if (line.Note is { } note)
             {
                 Start("IncludedNote");
@@ -237,7 +266,6 @@ public static class CiiWriter
 
             End();
 
-            var price = line.Price;
             Start("SpecifiedLineTradeAgreement");
             if (line.PurchaseOrderLineReference is { } orderLine)
             {
@@ -246,31 +274,7 @@ public static class CiiWriter
                 End();
             }
 
-            if (price.GrossPrice is { } gross)
-            {
-                Start("GrossPriceProductTradePrice");
-                Amount("ChargeAmount", gross);
-                BasisQuantity(price);
-                if (price.PriceDiscount is { } discount)
-                {
-                    Start("AppliedTradeAllowanceCharge");
-                    Indicator("ChargeIndicator", false);
-                    Amount("ActualAmount", discount);
-                    End();
-                }
-
-                End();
-            }
-            else if (price.PriceDiscount is not null)
-            {
-                throw new InvalidOperationException(
-                    $"Line '{line.Id}' has an item price discount (BT-147) without a gross price (BT-148); CII cannot carry it.");
-            }
-
-            Start("NetPriceProductTradePrice");
-            Amount("ChargeAmount", price.NetPrice);
-            BasisQuantity(price);
-            End();
+            Prices(line);
             End();
 
             Start("SpecifiedLineTradeDelivery");
@@ -280,7 +284,18 @@ public static class CiiWriter
             Start("SpecifiedLineTradeSettlement");
             Start("ApplicableTradeTax");
             Text("TypeCode", "VAT");
+            if (line.VatExemptionReason is not null || line.VatExemptionReasonCode is not null)
+            {
+                RequireExtended("BT-X-96 / BT-X-97");
+                Text("ExemptionReason", line.VatExemptionReason);
+            }
+
             Text("CategoryCode", line.VatCategoryCode);
+            if (line.VatExemptionReasonCode is not null)
+            {
+                Text("ExemptionReasonCode", line.VatExemptionReasonCode);
+            }
+
             Decimal("RateApplicablePercent", line.VatRate);
             End();
             Period("BillingSpecifiedPeriod", line.Period);
@@ -296,6 +311,12 @@ public static class CiiWriter
 
             Start("SpecifiedTradeSettlementLineMonetarySummation");
             Amount("LineTotalAmount", line.NetAmount);
+            if (line.AmountIncludingVat is { } total)
+            {
+                RequireExtended("BT-X-330");
+                Amount("GrandTotalAmount", total);
+            }
+
             End();
             if (line.ObjectIdentifier is { } objectId)
             {
@@ -379,7 +400,8 @@ public static class CiiWriter
 
         private void WriteDelivery(Invoice invoice)
         {
-            Start("ram", "ApplicableHeaderTradeDelivery", Ram, required: true);
+            var required = release == FacturXRelease.V1092 || profile is null || profile == InvoiceProfiles.XRechnung;
+            Start("ram", "ApplicableHeaderTradeDelivery", Ram, required);
             if (invoice.Delivery is { } delivery)
             {
                 if (delivery.Name is not null || delivery.LocationIdentifier is not null || delivery.Address is not null)
@@ -463,6 +485,7 @@ public static class CiiWriter
 
                 Text("DueDateTypeCode", invoice.VatPointDateCode);
                 Decimal("RateApplicablePercent", entry.Rate);
+                InclusiveAmount(entry.TaxableAmountIncludingVat, "BT-X-629");
                 End();
                 firstEntry = false;
             }
@@ -476,6 +499,11 @@ public static class CiiWriter
             foreach (var charge in invoice.Charges)
             {
                 DocumentAllowanceCharge(charge, isCharge: true);
+            }
+
+            foreach (var fee in invoice.LogisticsServiceCharges)
+            {
+                LogisticsCharge(fee);
             }
 
             if (invoice.PaymentTerms is not null || invoice.PaymentDueDate is not null || directDebit?.MandateReference is not null)
@@ -726,8 +754,9 @@ public static class CiiWriter
             Decimal("CalculationPercent", item.Percentage);
             Amount("BasisAmount", item.BaseAmount);
             Amount("ActualAmount", item.Amount);
-            Text("ReasonCode", item.ReasonCode);
+            AdjustmentCode(item.ReasonCode, item.NonVatTaxCode, isCharge, "BT-193");
             Text("Reason", item.Reason);
+            InclusiveTax("CategoryTradeTax", item.AmountIncludingVat, isCharge ? "BT-X-626" : "BT-X-625");
             End();
         }
 
@@ -738,15 +767,33 @@ public static class CiiWriter
             Decimal("CalculationPercent", item.Percentage);
             Amount("BasisAmount", item.BaseAmount);
             Amount("ActualAmount", item.Amount);
-            Text("ReasonCode", item.ReasonCode);
+            AdjustmentCode(item.ReasonCode, item.NonVatTaxCode, isCharge, "BT-177");
             Text("Reason", item.Reason);
+            if (item.VatExemptionReason is not null || item.VatExemptionReasonCode is not null)
+            {
+                RequireExtended("BT-173 to BT-176");
+                RequireValue(item.VatCategoryCode, "BT-95 / BT-102");
+            }
+
             if (item.VatCategoryCode is { } category)
             {
+                if (item.AmountIncludingVat is not null)
+                {
+                    RequireValue(category, "BT-95 / BT-102");
+                }
+
                 Start("CategoryTradeTax");
                 Text("TypeCode", "VAT");
+                Text("ExemptionReason", item.VatExemptionReason);
                 Text("CategoryCode", category);
+                Text("ExemptionReasonCode", item.VatExemptionReasonCode);
                 Decimal("RateApplicablePercent", item.VatRate);
+                InclusiveAmount(item.AmountIncludingVat, isCharge ? "BT-X-628" : "BT-X-627");
                 End();
+            }
+            else if (item.AmountIncludingVat is not null)
+            {
+                throw new InvalidOperationException("BT-X-627 / BT-X-628 needs a VAT category (BT-95 / BT-102).");
             }
             else if (item.VatRate is not null)
             {
@@ -755,19 +802,6 @@ public static class CiiWriter
             }
 
             End();
-        }
-
-        private void BasisQuantity(PriceDetails price)
-        {
-            if (price.BaseQuantity is { } quantity)
-            {
-                Quantity("BasisQuantity", quantity, price.BaseQuantityUnitCode);
-            }
-            else if (price.BaseQuantityUnitCode is not null)
-            {
-                throw new InvalidOperationException(
-                    "An item price base quantity unit (BT-150) needs a base quantity (BT-149); CII cannot carry it alone.");
-            }
         }
 
         private void Period(string name, Period? period)

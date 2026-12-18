@@ -146,6 +146,18 @@ public sealed class FacturXReleaseTests
     }
 
     [Fact]
+    public void All_generated_EXTENDED_pricing_invoices_are_valid_in_1_10()
+    {
+        foreach (var (name, create) in TestInvoices.Pricing)
+        {
+            var xml = CiiWriter.ToBytes(create(), FacturXRelease.V110);
+            var report = Release110.Validate(xml);
+            Assert.True(report.Status == ValidationStatus.Valid, $"{name}: {string.Join(", ", report.Errors)}");
+            Assert.Equal(name == "price-both-releases" ? ValidationStatus.Valid : ValidationStatus.Invalid, Default.Validate(xml).Status);
+        }
+    }
+
+    [Fact]
     public void The_fixtures_cover_every_profile_with_a_valid_and_an_invalid_1_10_invoice()
     {
         var verdicts = TestInputs.FacturXReleaseCorpora

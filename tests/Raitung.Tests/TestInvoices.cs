@@ -370,7 +370,180 @@ internal static class TestInvoices
         VatPointDateCode = null,
     };
 
-    /// <summary>Every generated sample, by name. These are the invoices checked with the XSD and with Mustang.</summary>
+    /// <summary>The EXTENDED pricing samples for the two Factur-X release oracles.</summary>
+    public static IReadOnlyDictionary<string, Func<Invoice>> Pricing { get; } = new Dictionary<string, Func<Invoice>>
+    {
+        ["price-decrease"] = PriceDecrease,
+        ["price-adjustments"] = Adjustments,
+        ["price-rounding"] = Rounding,
+        ["price-optional"] = OptionalPrices,
+        ["price-exemptions"] = ExemptionGroups,
+        ["price-both-releases"] = BothReleases,
+    };
+
+    public static Invoice Extended() => Simple() with { SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier };
+
+    public static Invoice PriceDecrease()
+    {
+        var invoice = Extended();
+        var line = invoice.Lines[0];
+        var oldGross = new GrossPriceVariation
+        {
+            TypeCode = PriceTypeCodes.OldPrice, Amount = 120.56780m, BaseQuantity = 2m, BaseQuantityUnitCode = line.UnitCode,
+        };
+        var newGross = oldGross with { TypeCode = PriceTypeCodes.NewPrice, Amount = 20.56780m };
+        var oldNet = new NetPriceVariation
+        {
+            TypeCode = PriceTypeCodes.OldPrice, Amount = 120.56780m, BaseQuantity = 2m, BaseQuantityUnitCode = line.UnitCode,
+        };
+        var newNet = oldNet with { TypeCode = PriceTypeCodes.NewPrice, Amount = 20.56780m };
+        var price = new PriceDetails
+        {
+            NetPrice = -100m,
+            GrossPrice = -100m,
+            BaseQuantity = 2m,
+            BaseQuantityUnitCode = line.UnitCode,
+            GrossPriceVariations = [oldGross, newGross],
+            NetPriceVariations = [newNet, oldNet],
+            EffectiveNetPrice = new EffectiveNetPrice { Amount = -100m, BaseQuantity = 2m, BaseQuantityUnitCode = line.UnitCode },
+        };
+        return InvoiceCalculator.Calculate(invoice with { Number = "FX-1", Lines = [line with { Price = price }] });
+    }
+
+    public static Invoice Adjustments()
+    {
+        var invoice = Extended();
+        var line = invoice.Lines[0];
+        var price = new PriceDetails
+        {
+            GrossPrice = 113m,
+            GrossPriceIncludingVat = 134.47m,
+            Adjustments =
+            [
+                new PriceAdjustment
+                {
+                    IsCharge = false, BaseAmount = 100m, Percentage = 10m, Amount = 10m, AmountIncludingVat = 11.90m,
+                    Reason = "Discount", ReasonCode = "95",
+                },
+                new PriceAdjustment { IsCharge = true, Amount = 1m, AmountIncludingVat = 1.19m, ReasonCode = "PC" },
+                new PriceAdjustment { IsCharge = false, Amount = 5m, AmountIncludingVat = 5.95m },
+                new PriceAdjustment { IsCharge = true, Amount = 1m, AmountIncludingVat = 1.19m, NonVatTaxCode = "AAE" },
+            ],
+            NetPrice = 100m,
+            NetPriceVat = new PriceVat { CategoryCode = "S", Rate = 19m, TaxAmount = 19m, PriceIncludingVat = 119m },
+            BaseQuantity = 2m,
+            BaseQuantityUnitCode = line.UnitCode,
+            EffectiveNetPrice = new EffectiveNetPrice { Amount = 98.40m, BaseQuantity = 2m, BaseQuantityUnitCode = line.UnitCode },
+        };
+        var detail = line with
+        {
+            Price = price,
+            Allowances = [new LineAllowanceCharge { Amount = 10m, AmountIncludingVat = 11.90m, ReasonCode = "95" }],
+            Charges = [new LineAllowanceCharge { Amount = 2m, AmountIncludingVat = 2.38m, NonVatTaxCode = "AAE", Reason = "Duty" }],
+            NetAmount = 492m,
+            AmountIncludingVat = 585.48m,
+        };
+        var allowance = new DocumentAllowanceCharge
+        {
+            VatCategoryCode = "S", VatRate = 19m, Amount = 2m, AmountIncludingVat = 2.38m, ReasonCode = "95",
+        };
+        var charge = allowance with { Amount = 1m, AmountIncludingVat = 1.19m, ReasonCode = null, NonVatTaxCode = "AAE", Reason = "Duty" };
+        var fee = new LogisticsServiceCharge
+        {
+            Description = "Dispatch", Amount = 3m,
+            Taxes = [new LogisticsChargeVat { CategoryCode = "S", Rate = 19m, AmountIncludingVat = 3.57m }],
+        };
+        return invoice with
+        {
+            Number = "FX-2", Lines = [detail], Allowances = [allowance], Charges = [charge], LogisticsServiceCharges = [fee],
+            VatBreakdown = [invoice.VatBreakdown[0] with { TaxableAmount = 494m, TaxAmount = 93.86m, TaxableAmountIncludingVat = 587.86m }],
+            Totals = new DocumentTotals
+            {
+                LineNetTotal = 492m, AllowanceTotal = 2m, ChargeTotal = 4m,
+                TaxExclusiveTotal = 494m, VatTotal = 93.86m, TaxInclusiveTotal = 587.86m, AmountDue = 587.86m,
+            },
+        };
+    }
+
+    public static Invoice Rounding()
+    {
+        var invoice = Extended();
+        var price = new PriceDetails { NetPrice = 8.39495798m, NetPriceVat = new PriceVat { PriceIncludingVat = 9.99m } };
+        return invoice with
+        {
+            Number = "FX-3",
+            Lines = [invoice.Lines[0] with { Quantity = 1m, Price = price, AmountIncludingVat = 9.99m, NetAmount = 8.39m }],
+            VatBreakdown = [invoice.VatBreakdown[0] with { TaxableAmount = 8.39m, TaxAmount = 1.60m, TaxableAmountIncludingVat = 9.99m }],
+            Totals = new DocumentTotals
+            {
+                LineNetTotal = 8.39m, TaxExclusiveTotal = 8.39m, VatTotal = 1.60m, TaxInclusiveTotal = 9.99m, AmountDue = 9.99m,
+            },
+        };
+    }
+
+    public static Invoice OptionalPrices()
+    {
+        var invoice = Extended();
+        var price = new PriceDetails
+        {
+            NetPrice = 100m,
+            GrossPriceVariations = [new GrossPriceVariation { TypeCode = PriceTypeCodes.OldPrice, Amount = 110m }],
+            NetPriceVariations = [new NetPriceVariation { TypeCode = PriceTypeCodes.NewPrice, Amount = 115.01234567890123456789012345m }],
+        };
+        return invoice with { Number = "FX-4", Lines = [invoice.Lines[0] with { Price = price }] };
+    }
+
+    public static Invoice BothReleases()
+    {
+        var invoice = Extended();
+        var price = new PriceDetails
+        {
+            GrossPrice = 110m,
+            Adjustments =
+            [
+                new PriceAdjustment { IsCharge = false, Amount = 4m, Reason = "Discount" },
+                new PriceAdjustment { IsCharge = false, Amount = 6m },
+            ],
+            NetPrice = 100m,
+            NetPriceVat = new PriceVat { TaxAmount = 19m, Rate = 19m, CategoryCode = "S" },
+        };
+        return invoice with { Number = "FX-5", Lines = [invoice.Lines[0] with { Price = price, AmountIncludingVat = 1190m }] };
+    }
+
+    public static Invoice ExemptionGroups()
+    {
+        var invoice = Extended();
+        var first = new DocumentAllowanceCharge
+        {
+            Reason = "Discount", VatCategoryCode = "E", VatRate = 0m, VatExemptionReason = "Exemption A", Amount = 2m, AmountIncludingVat = 2m,
+        };
+        var second = first with { Reason = "Fee", VatExemptionReason = "Exemption B", Amount = 1m, AmountIncludingVat = 1m };
+        return invoice with
+        {
+            Number = "FX-6",
+            Lines = [Exempt("1", 20m, first), Exempt("2", 30m, second)],
+            Allowances = [first],
+            Charges = [second],
+            VatBreakdown =
+            [
+                new VatBreakdown { CategoryCode = "E", Rate = 0m, ExemptionReason = "Exemption A", TaxAmount = 0m, TaxableAmount = 18m, TaxableAmountIncludingVat = 18m },
+                new VatBreakdown { CategoryCode = "E", Rate = 0m, ExemptionReason = "Exemption B", TaxAmount = 0m, TaxableAmount = 31m, TaxableAmountIncludingVat = 31m },
+            ],
+            Totals = new DocumentTotals
+            {
+                LineNetTotal = 50m, AllowanceTotal = 2m, ChargeTotal = 1m, TaxExclusiveTotal = 49m, VatTotal = 0m, TaxInclusiveTotal = 49m, AmountDue = 49m,
+            },
+        };
+
+        InvoiceLine Exempt(string id, decimal amount, DocumentAllowanceCharge adjustment) => invoice.Lines[0] with
+        {
+            Id = id, Quantity = 1m, NetAmount = amount, AmountIncludingVat = amount,
+            Price = new PriceDetails { NetPrice = amount, NetPriceVat = new PriceVat { PriceIncludingVat = amount } },
+            VatCategoryCode = "E", VatRate = 0m, VatExemptionReason = adjustment.VatExemptionReason,
+        };
+    }
+
+    /// <summary>Generated EN 16931 samples checked with the XSD and with Mustang.</summary>
     public static IReadOnlyDictionary<string, Func<Invoice>> Generated { get; } = new Dictionary<string, Func<Invoice>>
     {
         ["simple"] = Simple,

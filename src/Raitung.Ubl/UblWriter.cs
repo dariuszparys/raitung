@@ -113,6 +113,11 @@ public static class UblWriter
 
         public void WriteDocument()
         {
+            if (invoice.LogisticsServiceCharges.Count != 0)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry EXTENDED logistics service charges (BG-X-42).");
+            }
+
             var root = _creditNote ? "CreditNote" : "Invoice";
             w.WriteStartDocument();
             var rootNamespace = _creditNote ? UblNamespaces.CreditNote : UblNamespaces.Invoice;
@@ -498,6 +503,12 @@ public static class UblWriter
 
         private void DocumentAllowanceCharge(DocumentAllowanceCharge item, bool isCharge)
         {
+            if (item.AmountIncludingVat is not null || item.NonVatTaxCode is not null
+                || item.VatExemptionReason is not null || item.VatExemptionReasonCode is not null)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry EXTENDED document adjustments (BT-X-627 / BT-X-628 / BT-173 to BT-177).");
+            }
+
             Start("AllowanceCharge");
             Text("ChargeIndicator", isCharge ? "true" : "false");
             Text("AllowanceChargeReasonCode", item.ReasonCode);
@@ -519,6 +530,11 @@ public static class UblWriter
 
         private void LineAllowanceCharge(LineAllowanceCharge item, bool isCharge)
         {
+            if (item.AmountIncludingVat is not null || item.NonVatTaxCode is not null)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry EXTENDED line adjustments (BT-X-625 / BT-X-626 / BT-193).");
+            }
+
             Start("AllowanceCharge");
             Text("ChargeIndicator", isCharge ? "true" : "false");
             Text("AllowanceChargeReasonCode", item.ReasonCode);
@@ -538,6 +554,11 @@ public static class UblWriter
                 Amount("TaxAmount", vatTotal);
                 foreach (var entry in invoice.VatBreakdown)
                 {
+                    if (entry.TaxableAmountIncludingVat is not null)
+                    {
+                        throw new InvalidOperationException("The UBL binding cannot carry a VAT-inclusive taxable amount (BT-X-629).");
+                    }
+
                     Start("TaxSubtotal");
                     Amount("TaxableAmount", entry.TaxableAmount);
                     Amount("TaxAmount", entry.TaxAmount ?? throw new InvalidOperationException(
@@ -587,6 +608,12 @@ public static class UblWriter
 
         private void Line(string element, InvoiceLineBase line, decimal? quantity, PriceDetails? price)
         {
+            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null
+                || detail.VatExemptionReason is not null || detail.VatExemptionReasonCode is not null))
+            {
+                throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED terms (BT-X-330 / BT-X-304 / BT-X-8 / BT-X-96 / BT-X-97) outside the UBL binding.");
+            }
+
             Start(element);
             Text("ID", line.Id);
             Text("Note", line.Note);
@@ -706,6 +733,12 @@ public static class UblWriter
 
         private void Price(PriceDetails price, string lineId)
         {
+            if (price.GrossPriceVariations.Count != 0 || price.NetPriceVariations.Count != 0 || price.Adjustments.Count != 0
+                || price.EffectiveNetPrice is not null || price.GrossPriceIncludingVat is not null || price.NetPriceVat is not null)
+            {
+                throw new InvalidOperationException($"Line '{lineId}' has EXTENDED prices (BG-29) outside the UBL binding.");
+            }
+
             Start("Price");
             Amount("PriceAmount", price.NetPrice);
             if (price.BaseQuantity is { } baseQuantity)

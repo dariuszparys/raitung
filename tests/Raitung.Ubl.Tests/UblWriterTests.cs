@@ -38,6 +38,49 @@ public sealed class UblWriterTests
     }
 
     [Fact]
+    public void The_UBL_binding_cannot_discard_EXTENDED_prices_or_adjustments_even_on_XRechnung_sub_lines()
+    {
+        var sample = TestInvoices.Adjustments();
+        var detail = sample.Lines[0];
+        var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
+        var line = invoice.Lines[0];
+        var sub = new SubInvoiceLine { Id = "1.1", Item = line.Item, VatCategoryCode = line.VatCategoryCode };
+        var change = TestInvoices.PriceDecrease().Lines[0].Price;
+        foreach (var price in new[]
+        {
+            line.Price with { NetPriceVariations = change.NetPriceVariations },
+            line.Price with { GrossPriceVariations = change.GrossPriceVariations },
+            line.Price with { EffectiveNetPrice = change.EffectiveNetPrice },
+            line.Price with { GrossPrice = 113m, Adjustments = detail.Price.Adjustments },
+            line.Price with { GrossPrice = 113m, GrossPriceIncludingVat = 134.47m },
+            line.Price with { NetPriceVat = detail.Price.NetPriceVat },
+        })
+        {
+            Reject(invoice with { Lines = [line with { Price = price }] }, "BG-29");
+            Reject(invoice with { Lines = [line with { SubLines = [sub with { Price = price }] }] }, "BG-29");
+        }
+
+        Reject(invoice with { Lines = [line with { SubLines = [sub with { Allowances = detail.Allowances }] }] }, "BT-X-625");
+        Reject(invoice with { Lines = [line with { AmountIncludingVat = 1190m }] }, "BT-X-330");
+        Reject(invoice with { Lines = [line with { SubtypeCode = "GROUP" }] }, "BT-X-8");
+        Reject(invoice with { Lines = [line with { ParentLineId = "G" }] }, "BT-X-304");
+        Reject(invoice with { Lines = [line with { VatExemptionReason = "A" }] }, "BT-X-96");
+        Reject(invoice with { Lines = [line with { Charges = detail.Charges }] }, "BT-193");
+        Reject(invoice with { Charges = sample.Charges }, "BT-177");
+        Reject(invoice with { Allowances = sample.Allowances }, "BT-X-627");
+        Reject(invoice with { VatBreakdown = sample.VatBreakdown }, "BT-X-629");
+        Reject(invoice with { LogisticsServiceCharges = sample.LogisticsServiceCharges }, "BG-X-42");
+
+        static void Reject(Invoice supplied, string term)
+        {
+            using var output = new MemoryStream();
+            var error = Assert.Throws<InvalidOperationException>(() => UblWriter.Write(supplied, output));
+            Assert.Contains(term, error.Message, StringComparison.Ordinal);
+            Assert.Equal(0, output.Length);
+        }
+    }
+
+    [Fact]
     public void An_invoice_carries_due_date_and_project_reference_in_their_own_elements()
     {
         var text = Write(TestInvoices.Full());

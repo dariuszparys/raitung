@@ -1,5 +1,6 @@
 using System.Globalization;
 using Raitung;
+using Raitung.Calculation;
 using Raitung.Cii;
 using Raitung.Documents;
 using Raitung.Pdf;
@@ -28,7 +29,7 @@ foreach (string relative in manifest)
         {
             "peppol-billing" or "peppol-examples" => peppol,
             "peppol-examples-3.1.0" => peppol31,
-            "cii-facturx-1.10" or "factur-x-1.10" => facturX110,
+            "cii-facturx-1.10" or "cii-facturx-1.10-pricing" or "factur-x-1.10" => facturX110,
             _ => defaultValidator,
         };
         var input = File.ReadAllBytes(Path.Combine(root, relative));
@@ -44,6 +45,17 @@ foreach (string relative in manifest)
             Check(defaultValidator.Validate(xml).RuleSets.Single().Version == "1.09.2", "Default Factur-X release");
         }
         var expected = Read(() => report.Syntax == InvoiceSyntax.Cii ? CiiReader.Read(xml) : UblReader.Read(xml));
+        if (Path.GetFileName(Path.GetDirectoryName(relative)) == "cii-facturx-1.10-pricing")
+        {
+            var pricing = expected.Invoice ?? throw new InvalidDataException("Pricing model unavailable");
+            Check(report.Status == ValidationStatus.Valid, "Generated EXTENDED pricing validity");
+            Check(CiiWriter.ToBytes(pricing, FacturXRelease.V110).AsSpan().SequenceEqual(xml), "Pricing round trip");
+            Check(pricing.Lines.All(line => FacturXPricing.VerifyPrices(line).Count == 0), "Price consistency");
+            if (pricing.Number is "FX-2" or "FX-3" or "FX-6")
+            {
+                Check(FacturXPricing.VerifyVatInclusive(pricing).Count == 0, "VAT-inclusive pricing");
+            }
+        }
 
         using var stream = new MemoryStream([0, .. input]) { Position = 1 };
         var detected = InvoiceReader.Detect(input);

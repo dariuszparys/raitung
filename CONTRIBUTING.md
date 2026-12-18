@@ -115,7 +115,8 @@ just oracle-refresh peppol-billing peppol-billing-3.1.0 peppol-examples peppol-e
 ```
 
 The Factur-X rules exist in two releases. Mustang-CLI 2.26.0 is the reference for 1.09.2 and Mustang-CLI
-2.27.0 for 1.10. The corpora `cii-facturx-1.10` and `cii-facturx-1.10-receipt` record the rules of both
+2.27.0 for 1.10. The corpora `cii-facturx-1.10`, `cii-facturx-1.10-receipt`
+and `cii-facturx-1.10-pricing` record the rules of both
 releases and both Mustang verdicts. The corpora ending in `-facturx-1.10` run the 1.10 rules on the documents
 of `cii-testdata`, `cii-random` and `cii-generated`. After you change a fixture of the release, refresh its corpus.
 
@@ -130,7 +131,7 @@ their expectations.
 
 ```bash
 just update-generated-corpora
-just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated
+just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated cii-facturx-1.10-pricing
 ```
 
 For the design rationale, see [the decisions](docs/decisions.md). The early feasibility
