@@ -569,12 +569,13 @@ def summarize(corpus, rows, mustang):
     return f"{corpus.name}: " + ", ".join(parts)
 
 
-def main(argv):
+def parse_args(argv):
     parser = argparse.ArgumentParser(prog="refresh.sh", description=__doc__.split("\n")[0])
     parser.add_argument("corpus", nargs="*", help="corpora to refresh (default: all whose inputs exist)")
     parser.add_argument("--jobs", type=int, default=max(2, min(10, os.cpu_count() or 4)),
                         help="parallel Docker containers")
-    parser.add_argument("--no-mustang", action="store_true", help="skip the Mustang cross-check")
+    parser.add_argument("--no-mustang", action="store_true",
+                        help="skip the Mustang cross-check and omit corpora requiring Mustang verdicts by default")
     args = parser.parse_args(argv)
 
     known = {c.name: c for c in CORPORA}
@@ -583,6 +584,18 @@ def main(argv):
         parser.error(f"unknown corpus {', '.join(unknown)}; known: {', '.join(known)}")
     selected = [known[name] for name in args.corpus] if args.corpus else \
         [c for c in CORPORA if (REPO / c.inputs).is_dir() and any((REPO / c.inputs).iterdir())]
+    if args.no_mustang:
+        required = [c.name for c in selected if c.mustang_verdicts]
+        if required:
+            if args.corpus:
+                parser.error(f"cannot use --no-mustang with {', '.join(required)} (Mustang verdicts required)")
+            print(f"refresh: --no-mustang skips {', '.join(required)} (Mustang verdicts required)", file=sys.stderr)
+            selected = [c for c in selected if not c.mustang_verdicts]
+    return args, selected
+
+
+def main(argv):
+    args, selected = parse_args(argv)
     missing = [c.name for c in selected if not (REPO / c.inputs).is_dir()]
     if missing:
         print(f"refresh: inputs missing for {', '.join(missing)} (run eng/fetch-test-inputs.sh)", file=sys.stderr)
@@ -630,9 +643,6 @@ def main(argv):
                 if mustang_run:
                     tasks[f"mustang-{version.version}"] = mustang_run
                     mustang_mappings[version.version] = mapping
-        elif any(c.mustang_verdicts for c in selected):
-            raise InfrastructureError("--no-mustang leaves out the Mustang verdicts of "
-                                      + ", ".join(c.name for c in selected if c.mustang_verdicts))
 
         failures = []
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:

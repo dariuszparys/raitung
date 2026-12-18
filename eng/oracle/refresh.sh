@@ -10,6 +10,8 @@
 #           peppol-billing-3.1.0 peppol-examples-3.1.0 cii-facturx-1.10 cii-facturx-1.10-receipt
 #           cii-testdata-facturx-1.10 cii-random-facturx-1.10 cii-generated-facturx-1.10
 #           (default: all whose inputs exist)
+#   --no-mustang skips the cross-check. Corpora requiring Mustang verdicts are skipped by default
+#   and rejected if named explicitly.
 #
 # Before: eng/oracle/fetch-oracles.sh (oracle tools) and eng/fetch-test-inputs.sh (fetched corpora).
 # The committed corpora are regenerated with: python3 -I eng/oracle/corpora.py committed

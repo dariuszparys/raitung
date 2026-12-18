@@ -905,5 +905,7 @@ questions of its implementation plan (issue #13).
   files only, so it cannot reproduce a 1.09.2 verdict.
 - **Record the Factur-X 1.10 reference results as oracle corpora of their own.** The existing expectation files
   stay unchanged byte for byte, which shows that the earlier results are still reproducible.
+- **Skip corpora requiring Mustang verdicts by default with `--no-mustang` and reject explicit requests for them.**
+  This keeps the remaining corpora refreshable without writing incomplete expectations.
 - **Check the Factur-X 1.10 fixtures and examples through `InvoiceValidator` with the release selected.** The
   earlier check counted only rules that failed to evaluate, so it missed an invalid line status code in a fixture.
