@@ -11,7 +11,8 @@
 # The downloaded tools and rules are checked against their pinned SHA-256 digests.
 # Running it again skips what is already present and verified.
 #
-# Usage: eng/oracle/fetch-oracles.sh
+# Usage: eng/oracle/fetch-oracles.sh [--mustang-only]
+# --mustang-only verifies just the two JARs needed by the packed hybrid consumer.
 # Needs curl, unzip and Docker.
 set -eu
 
@@ -80,15 +81,19 @@ unpack() {
   echo "$label: unpacked to $dest"
 }
 
+download "Mustang-CLI 2.26.0" "$mustang_url" "$mustang_sha256" "$oracle/mustang/Mustang-CLI-2.26.0.jar"
+download "Mustang-CLI 2.27.0" "$mustang_110_url" "$mustang_110_sha256" "$oracle/mustang/Mustang-CLI-2.27.0.jar"
+if [ "${1:-}" = "--mustang-only" ]; then
+  exit 0
+fi
+
 download "KoSIT validator 1.6.3" "$kosit_jar_url" "$kosit_jar_sha256" "$oracle/kosit/validator-1.6.3-standalone.jar"
 download "KoSIT configuration 2026-08-31" "$kosit_config_url" "$kosit_config_sha256" "$oracle/downloads/kosit-config.zip"
 unpack "KoSIT configuration 2026-08-31" "$oracle/downloads/kosit-config.zip" "$kosit_config_sha256" "$oracle/kosit/config"
-download "Mustang-CLI 2.26.0" "$mustang_url" "$mustang_sha256" "$oracle/mustang/Mustang-CLI-2.26.0.jar"
 # FeRD profile rules 1.09.2 exactly as Mustang 2.26.0 runs them (the state on the Mustang master branch differs).
 unpack "Mustang-CLI 2.26.0 resources" "$oracle/mustang/Mustang-CLI-2.26.0.jar" "$mustang_sha256" "$oracle/mustang/res" \
   'schematron/ZF_250/*' 'xslt/ZF_250/*' 'xslt/en16931schematron/*' 'schema/ZF_250/*'
 # Mustang 2.27.0 holds the Factur-X 1.10 rules only, so 2.26.0 stays the reference for 1.09.2.
-download "Mustang-CLI 2.27.0" "$mustang_110_url" "$mustang_110_sha256" "$oracle/mustang/Mustang-CLI-2.27.0.jar"
 unpack "Mustang-CLI 2.27.0 resources" "$oracle/mustang/Mustang-CLI-2.27.0.jar" "$mustang_110_sha256" "$oracle/mustang/res-2.27.0" \
   'schematron/ZF_260/*' 'xslt/ZF_260/*' 'schema/ZF_260/*'
 download "XRechnung Schematron 2.6.0" "$xr_schematron_url" "$xr_schematron_sha256" "$oracle/downloads/xr-schematron.zip"

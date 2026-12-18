@@ -818,6 +818,8 @@ questions of its implementation plan (issue #13).
 
 ### Continuous integration
 
+- **Qualify packed hybrids with each release's Mustang and inspect the catalog and pages separately.**
+  The releases share XMP and BT-24, and a passing XML verdict can hide a mismatched PDF.
 - **Skip the test jobs for documentation-only pull requests.** Keeping the two required checks under
   their existing names lets GitHub record them as skipped without blocking the merge.
 

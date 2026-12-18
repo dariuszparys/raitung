@@ -43,6 +43,10 @@ pack:
 qualify-documents: fetch-test-inputs pack
     python3 -I -B eng/qualify_documents.py artifacts/packages --isolated
 
+# Test packed hybrids under offline JIT and Native AOT with both Mustang releases, veraPDF and Poppler
+qualify-hybrids: pack
+    python3 -I -B eng/qualify_hybrids.py artifacts/packages
+
 # Download the CEN EN 16931 rules 1.3.16 (EUPL-1.2) into .tools/rules/cen-1.3.16; they must never be committed
 fetch-cen-rules:
     sh eng/fetch-cen-rules.sh

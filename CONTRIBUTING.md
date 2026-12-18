@@ -9,7 +9,7 @@ approach can be agreed before you write the code.
 - .NET SDK 10
 - Python 3, for the scripts in `eng/`
 - Docker for the external validators (Mustang, veraPDF, KoSIT) and for the isolated invoice reader check on Linux
-- Poppler's `pdftoppm` for the conformance gate's visual checks
+- Poppler's `pdftoppm`, `pdftotext` and `pdfdetach` for visual and attachment checks
 - Optional: [just](https://github.com/casey/just), to run the recipes in `justfile`
 
 ## Build and test
@@ -34,6 +34,7 @@ approach can be agreed before you write the code.
 
    ```bash
    just conformance
+   just qualify-hybrids
    ```
 
 4. Optional: If you changed packaging, pack and check the packages:
@@ -77,6 +78,25 @@ identical grayscale pixels at 144 dpi.
 ```bash
 just conformance
 ```
+
+### Verify packed hybrids
+
+```bash
+just qualify-hybrids
+```
+
+This tests the [profile and release matrix](docs/hybrid-pdf.md#choose-the-factur-x-release)
+on Linux or macOS with Docker and Poppler. The temporary [consumer](eng/hybrid-consumer)
+restores all eight local packages in a fresh cache. The gate checks hashes, dependencies and
+the Blattkern pin, then disables networking for the JIT and trimmed Native AOT processes.
+It uses Linux containers in CI and `sandbox-exec` on macOS. Setup can require network access.
+
+The gate compares the two processes' bytes, checks the file specifications, XMP, selected XML
+and validation reports, then uses Poppler to extract the XML and compare text and page pixels.
+veraPDF checks PDF/A-3b. The two checksum-verified Mustang CLIs run separately, 2.26.0 for
+1.09.2 and 2.27.0 for 1.10. Both check the rendered EN 16931 examples. The €9.99 sample requires
+the [known Mustang rounding warning](docs/standards-compatibility.md) on XML and PDF. See `eng/out/hybrids/`
+for reports. The separate `just conformance` gate retains its 2.26.0 baseline.
 
 ### Verify the packed invoice reader
 

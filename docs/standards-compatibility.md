@@ -53,6 +53,8 @@ the model and validating are separate steps, and an invoice can pass one step an
 | EXTENDED | Yes | Byte for byte | Yes, including [pricing](extended-pricing.md), subject to the line limits below | As for MINIMUM. Also invalid if the invoice uses a new pricing element. | As for MINIMUM |
 
 Each cell holds for standalone XML and for the same XML embedded in a hybrid PDF.
+For the five XMP levels, the German and French attachment relationships, release choice
+and the narrower scope of page generation, see [hybrid PDFs](hybrid-pdf.md#choose-the-factur-x-release).
 
 ### What Factur-X 1.10 allows that 1.09.2 doesn't
 
@@ -131,6 +133,16 @@ rule. They cover all five profiles, each with at least one invoice that 1.10 acc
 pass Mustang 2.27.0. The sample with two VAT exemptions at the same rate has two `BR-FXEXT-E-08ini` warnings
 under the earlier grouping rule. The split by exemption passes. Mustang 2.26.0 accepts `price-both-releases.xml`
 and rejects the other five at the schema. [Recorded results](../tests/oracle/expected/cii-facturx-1.10-pricing.tsv)
+
+**Packed hybrid invoices.** [The package check](../CONTRIBUTING.md#verify-packed-hybrids) embeds the paired
+delivery fixtures for all five profiles. It also checks a negative price change, allowances and charges,
+and rounding from a VAT-inclusive price on supplied EXTENDED pages. Two applied net prices fail
+`BR-FXEXT-14` under 1.10 even though the PDF passes PDF/A-3b. The EN 16931 renderer's German invoice and
+English credit note are checked with both Mustang versions. These are synthetic cases.
+Mustang 2.27.0 accepts the €9.99 rounding case as standalone XML and PDF with zero failed rules.
+Its additional arithmetic check (warning 10) computes €9.98 by rounding VAT on €8.39 net.
+The [supplied €1.60 residual VAT](extended-pricing.md) follows section 7.6.3.3. The check requires
+that specific warning on both forms and rejects unexpected warnings.
 
 **Official examples.** The ZUGFeRD 2.6 package holds 65 example invoices, each as an XML file and as a hybrid PDF:
 61 in the five Factur-X profiles and 4 XRechnung invoices. [Recorded result for each file][fx110-examples]
