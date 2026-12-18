@@ -921,11 +921,21 @@ public static class CiiReader
                     case "BuyerOrderReferencedDocument":
                         orderLine = ReferencedDocumentValue().LineId;
                         break;
+                    // Factur-X 1.10 EXTENDED repeats a price group with a type code (BT-X-617, BT-X-618) for a price
+                    // variation. Only the group without one is the applied price (BR-FXEXT-13, BR-FXEXT-14).
                     case "GrossPriceProductTradePrice":
-                        gross = PriceValue();
+                        if (PriceValue() is { IsVariation: false } grossPrice)
+                        {
+                            gross = grossPrice;
+                        }
+
                         break;
                     case "NetPriceProductTradePrice":
-                        net = PriceValue();
+                        if (PriceValue() is { IsVariation: false } netPrice)
+                        {
+                            net = netPrice;
+                        }
+
                         break;
                     default:
                         r.Skip();
@@ -956,6 +966,10 @@ public static class CiiReader
             {
                 switch (name)
                 {
+                    case "TypeCode":
+                        price.IsVariation = true;
+                        r.Skip();
+                        break;
                     case "ChargeAmount":
                         price.Amount = DecimalValue();
                         break;
@@ -1644,6 +1658,8 @@ public static class CiiReader
 
     private sealed class PriceData
     {
+        public bool IsVariation { get; set; }
+
         public decimal? Amount { get; set; }
 
         public decimal? BaseQuantity { get; set; }

@@ -1,0 +1,140 @@
+# Expected results for the official ZUGFeRD 2.6 / Factur-X 1.10 example invoices in
+# .tools/corpora/factur-x-1.10-examples/ (130 files, listed in eng/factur-x-1.10-examples.sha256). After an intended
+# change, rewrite the rows with just update-factur-x-examples (these comment lines are kept) and check the diff.
+# Columns after the file name:
+# - profile from the specification identifier (BT-24)
+# - attachment name selected in a hybrid PDF, or xml for a standalone file
+# - for a hybrid PDF, its embedded XML compared with the XML file of the same example
+# - model: the number of elements with text that reading and then writing the model does not keep, or the read error
+# - verdict of the embedded Factur-X 1.09.2 rules (for XRechnung: CEN 1.3.16 and the XRechnung rules)
+# - verdict of the Factur-X 1.10 schema and Schematron from Mustang-CLI 2.27.0, run by Raitung's Schematron engine
+BASIC-WL_Buchungshilfe.xml	BASIC-WL	xml	-	read, 0 elements not kept	Valid	Valid
+BASIC-WL_Buchungshilfe_fx.pdf	BASIC-WL	factur-x.xml	same bytes	read, 0 elements not kept	Valid	Valid
+BASIC-WL_Einfach.xml	BASIC-WL	xml	-	read, 0 elements not kept	Valid	Valid
+BASIC-WL_Einfach_fx.pdf	BASIC-WL	factur-x.xml	same bytes	read, 0 elements not kept	Valid	Valid
+BASIC_Einfach.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
+BASIC_Einfach_fx.pdf	BASIC	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+BASIC_Rechnungskorrektur.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
+BASIC_Rechnungskorrektur_fx.pdf	BASIC	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+BASIC_Taxifahrt.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
+BASIC_Taxifahrt_fx.pdf	BASIC	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E01_01_1_Teilrechnung.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E01_01_1_Teilrechnung_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E02_01_2_Teilrechnung.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E02_01_2_Teilrechnung_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E03_01_AbweichenderZahlungsempf.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E03_01_AbweichenderZahlungsempf_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E04_01_Betriebskostenabrechnung_NEU.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E04_01_Betriebskostenabrechnung_NEU_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E05_01_Einfach.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E05_01_Einfach_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E06_01_Einfach_DueDate.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E06_01_Einfach_DueDate_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E07_01_Einfach_negativePaymentDue.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E07_01_Einfach_negativePaymentDue_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E08_01_Elektron_Anlage_XML.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E08_01_Elektron_Anlage_XML_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E09_01_ElektronischeAdresse.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E09_01_ElektronischeAdresse_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E10_01_Gutschrift.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E10_01_Gutschrift_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E11_01_Haftpflichtversicherung_Versicherungssteuer.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E11_01_Haftpflichtversicherung_Versicherungssteuer_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E12_01_Innergemeinschaftliche_Lieferungen.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E12_01_Innergemeinschaftliche_Lieferungen_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E13_01_Kleinunternehmer_ohneUStId.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E13_01_Kleinunternehmer_ohneUStId_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E14_01_Kraftfahrversicherung.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E14_01_Kraftfahrversicherung_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E15_01_Miete.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E15_01_Miete_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E16_01_OEPNV.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E16_01_OEPNV_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E17_01_Photovoltaik.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E17_01_Photovoltaik_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E18_01_Physiotherapeut.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E18_01_Physiotherapeut_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E19_01_Rabatte.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E19_01_Rabatte_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E20_01_Rechnungskorrektur.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E20_01_Rechnungskorrektur_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E22_01_RechnungsUebertragung.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E22_01_RechnungsUebertragung_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E22_01_Reisekosten.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E22_01_Reisekosten_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E23_01_Sachversicherung_berechneter_Steuersatz.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E23_01_Sachversicherung_berechneter_Steuersatz_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E24_01_SEPA_Prenotification.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E24_01_SEPA_Prenotification_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E25_01_steuerbefreite_Auslandslieferung.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E25_01_steuerbefreite_Auslandslieferung_fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+E26_01_Bruttopreisrechnung Hotel .xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
+E26_01_Bruttopreisrechnung Hotel _fx.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+MINIMUM_Buchungshilfe.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
+MINIMUM_Buchungshilfe_fx.pdf	MINIMUM	factur-x.xml	same bytes	read, 0 elements not kept	Valid	Valid
+MINIMUM_Rechnung.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
+MINIMUM_Rechnung_fx.pdf	MINIMUM	factur-x.xml	same bytes	read, 0 elements not kept	Valid	Valid
+X01_01_600700800900_Dauermietrechnung_unbefristet_.xml	EXTENDED	xml	-	read, 8 elements not kept	Valid	Valid
+X01_01_600700800900_Dauermietrechnung_unbefristet__fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 8 elements not kept	Valid	Valid
+X01_02_600700801000_NK_Abrechnung_zur_Dauermietrechnung.xml	EXTENDED	xml	-	read, 10 elements not kept	Valid	Valid
+X01_02_600700801000_NK_Abrechnung_zur_Dauermietrechnung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 10 elements not kept	Valid	Valid
+X01_03_7600700800900_Dauermietrechnung_KorrekturRE_.xml	EXTENDED	xml	-	read, 4 elements not kept	Valid	Valid
+X01_03_7600700800900_Dauermietrechnung_KorrekturRE__fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 4 elements not kept	Valid	Valid
+X02_01_SubInvoiceLines_Buero_Material_Bsp3__.xml	EXTENDED	xml	-	read, 18 elements not kept	Valid	Valid
+X02_01_SubInvoiceLines_Buero_Material_Bsp3___fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 18 elements not kept	Valid	Valid
+X03_01_Abschlagsrechnung_SubInvoiceLine_u_LV_Nr.xml	EXTENDED	xml	-	not read: Format Error (line 140, position 6): SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.	Valid	Valid
+X03_01_Abschlagsrechnung_SubInvoiceLine_u_LV_Nr_fx.pdf	EXTENDED	factur-x.xml	same but line endings	not read: Format Error (line 140, position 6): SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.	Valid	Valid
+X04_01_Sammelrechnung_3_Bestellungen.xml	EXTENDED	xml	-	read, 68 elements not kept	Valid	Valid
+X04_01_Sammelrechnung_3_Bestellungen_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 68 elements not kept	Valid	Valid
+X05_01_einfach_Bau__1_Abschlagsrechnung.xml	EXTENDED	xml	-	read, 4 elements not kept	Valid	Valid
+X05_01_einfach_Bau__1_Abschlagsrechnung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 4 elements not kept	Valid	Valid
+X05_02_einfach_Bau__2_Abschlagsrechnung.xml	EXTENDED	xml	-	read, 4 elements not kept	Valid	Valid
+X05_02_einfach_Bau__2_Abschlagsrechnung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 4 elements not kept	Valid	Valid
+X05_03_einfach_Bau_Schlussrechnung_mit_Steuer_Zusammenstellung.xml	EXTENDED	xml	-	read, 22 elements not kept	Valid	Valid
+X05_03_einfach_Bau_Schlussrechnung_mit_Steuer_Zusammenstellung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 22 elements not kept	Valid	Valid
+X05_06_Korrektur_Rechnung  (384).xml	EXTENDED	xml	-	read, 9 elements not kept	Valid	Valid
+X05_06_Korrektur_Rechnung  (384)_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 9 elements not kept	Valid	Valid
+X06_01_Fallschutz-Set_SubInvoiceLine_Bsp5.xml	EXTENDED	xml	-	read, 20 elements not kept	Valid	Valid
+X06_01_Fallschutz-Set_SubInvoiceLine_Bsp5_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 20 elements not kept	Valid	Valid
+X07_01_Fremdwaehrung.xml	EXTENDED	xml	-	read, 15 elements not kept	Valid	Valid
+X07_01_Fremdwaehrung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 15 elements not kept	Valid	Valid
+X08_01_Herkunftsland_Zolltarif-Nummer_HS_UNSPSC_TST_eCl_ss_STQ.xml	EXTENDED	xml	-	read, 59 elements not kept	Valid	Valid
+X08_01_Herkunftsland_Zolltarif-Nummer_HS_UNSPSC_TST_eCl_ss_STQ_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 59 elements not kept	Valid	Valid
+X09_01_InnergemeinschLieferungMehrereBestellungen.xml	EXTENDED	xml	-	read, 9 elements not kept	Valid	Valid
+X09_01_InnergemeinschLieferungMehrereBestellungen_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 9 elements not kept	Valid	Valid
+X10_01_Kleinunternehmer_ohneUStId.xml	EXTENDED	xml	-	read, 1 elements not kept	Valid	Valid
+X10_01_Kleinunternehmer_ohneUStId_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 1 elements not kept	Valid	Valid
+X11_01_Kostenrechnung.xml	EXTENDED	xml	-	read, 23 elements not kept	Valid	Valid
+X11_01_Kostenrechnung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 23 elements not kept	Valid	Valid
+X12_01_Maschinen-Serial_NR__BT-X-307.xml	EXTENDED	xml	-	read, 15 elements not kept	Valid	Valid
+X12_01_Maschinen-Serial_NR__BT-X-307_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 15 elements not kept	Valid	Valid
+X13_01_Projektabschlussrechnung.xml	EXTENDED	xml	-	read, 32 elements not kept	Valid	Valid
+X13_01_Projektabschlussrechnung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 32 elements not kept	Valid	Valid
+X14_01_Rechnungskorrektur.xml	EXTENDED	xml	-	read, 24 elements not kept	Valid	Valid
+X14_01_Rechnungskorrektur_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 24 elements not kept	Valid	Valid
+X15_01_steuerfreie_Innergemeinschaftliche_Lieferung.xml	EXTENDED	xml	-	read, 20 elements not kept	Valid	Valid
+X15_01_steuerfreie_Innergemeinschaftliche_Lieferung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 20 elements not kept	Valid	Valid
+X16_01_Stornogutschrift_zu_RE.xml	EXTENDED	xml	-	read, 15 elements not kept	Valid	Valid
+X16_01_Stornogutschrift_zu_RE_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 15 elements not kept	Valid	Valid
+X16_02_Rechnung_für_Storno_Gutschrift_.xml	EXTENDED	xml	-	read, 23 elements not kept	Valid	Valid
+X16_02_Rechnung_für_Storno_Gutschrift__fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 23 elements not kept	Valid	Valid
+X17_01_SubInvoiceLines_Hardware_Bsp2.xml	EXTENDED	xml	-	read, 14 elements not kept	Valid	Valid
+X17_01_SubInvoiceLines_Hardware_Bsp2_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 14 elements not kept	Valid	Valid
+X18_01_SubInvoiceLines_Kaffee_Bundle_Set_Bsp4___.xml	EXTENDED	xml	-	not read: Format Error (line 120, position 6): SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.	Valid	Valid
+X18_01_SubInvoiceLines_Kaffee_Bundle_Set_Bsp4____fx.pdf	EXTENDED	factur-x.xml	same but line endings	not read: Format Error (line 120, position 6): SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.	Valid	Valid
+X19_01_Warenrechnung.xml	EXTENDED	xml	-	read, 47 elements not kept	Valid	Valid
+X19_01_Warenrechnung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 47 elements not kept	Valid	Valid
+X20_01_SubInvoiceLines_Buero_Material_Bsp3__.xml	EXTENDED	xml	-	read, 18 elements not kept	Valid	Valid
+X20_01_SubInvoiceLines_Buero_Material_Bsp3___fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 18 elements not kept	Valid	Valid
+X21_01_RE_Energie__Hausverwalter.xml	EXTENDED	xml	-	read, 9 elements not kept	Valid	Valid
+X21_01_RE_Energie__Hausverwalter_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 9 elements not kept	Valid	Valid
+X22_01_Beispiel Zentralregulierung.xml	EXTENDED	xml	-	read, 40 elements not kept	Valid	Valid
+X22_01_Beispiel Zentralregulierung_fx.pdf	EXTENDED	factur-x.xml	same but line endings	read, 40 elements not kept	Valid	Valid
+XR01_01_Betriebskostenabrechnung.xml	XRECHNUNG	xml	-	read, 0 elements not kept	Valid	-
+XR01_01_Betriebskostenabrechnung_fx.pdf	XRECHNUNG	xrechnung.xml	same but line endings	read, 0 elements not kept	Valid	-
+XR02_01_Einfach.xml	XRECHNUNG	xml	-	read, 0 elements not kept	Valid	-
+XR02_01_Einfach_fx.pdf	XRECHNUNG	xrechnung.xml	same but line endings	read, 0 elements not kept	Valid	-
+XR03_01_Elektron.xml	XRECHNUNG	xml	-	read, 0 elements not kept	Valid	-
+XR03_01_Elektron_fx.pdf	XRECHNUNG	xrechnung.xml	same but line endings	read, 0 elements not kept	Valid	-
+XR04_01_Reisekostenabrechnung.xml	XRECHNUNG	xml	-	read, 0 elements not kept	Valid	-
+XR04_01_Reisekostenabrechnung_fx.pdf	XRECHNUNG	xrechnung.xml	same but line endings	read, 0 elements not kept	Valid	-

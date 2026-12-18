@@ -103,6 +103,25 @@ public sealed class CiiReaderTests
     }
 
     [Fact]
+    public void A_typed_price_variation_is_not_read_as_the_applied_price()
+    {
+        // Factur-X 1.10 EXTENDED: a gross or net price group with a type code (BT-X-617, BT-X-618) is a variation.
+        var document = XDocument.Load(new MemoryStream(Fixture));
+        XNamespace ram = CiiNamespaces.Ram;
+        foreach (var applied in document.Descendants()
+            .Where(e => e.Name == ram + "GrossPriceProductTradePrice" || e.Name == ram + "NetPriceProductTradePrice").ToList())
+        {
+            XElement Variation(string code) => new(applied.Name, new XElement(ram + "TypeCode", code), new XElement(ram + "ChargeAmount", "1.23"));
+            applied.AddBeforeSelf(Variation("AAL"));
+            applied.AddAfterSelf(Variation("AAK"));
+        }
+
+        var invoice = CiiReader.Read(ToBytes(document));
+
+        Assert.Equal(TestInvoices.Full(), invoice);
+    }
+
+    [Fact]
     public void Absent_optional_elements_give_empty_terms()
     {
         const string xml = """

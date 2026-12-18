@@ -27,6 +27,128 @@ scenarios apply the severity overrides from KoSIT's 2026-08-31 configuration.
 For each scenario, see which files the NuGet packages embed, which to supply, and how to verify the downloads in
 [Validation rule sources](validation-rule-sources.md).
 
+## Which ZUGFeRD 2.6 and Factur-X 1.10 invoices can you receive?
+
+ZUGFeRD 2.6 and Factur-X 1.10 are based on UN/CEFACT CII D25A-1 and apply from 4 January 2027.
+[FeRD announcement][ferd-26]. A 1.10 invoice carries the same specification identifier (BT-24) as a 1.09.2
+invoice, so the identifier doesn't tell you which release the sender used.
+
+The table shows what the source in this checkout does with a 1.10 invoice. Opening, recovering the XML, reading
+the model and validating are separate steps, and an invoice can pass one step and fail the next.
+
+| Profile | Detect and open | Recover the XML | Read the model | Validate with the embedded 1.09.2 rules |
+| --- | --- | --- | --- | --- |
+| MINIMUM | Yes | Byte for byte | Yes | Same verdict as before if the invoice has the header delivery group. Invalid if it omits the group. |
+| BASIC WL | Yes | Byte for byte | Yes | As for MINIMUM |
+| BASIC | Yes | Byte for byte | Yes | As for MINIMUM |
+| EN 16931 | Yes | Byte for byte | Yes | As for MINIMUM |
+| EXTENDED | Yes | Byte for byte | Yes, without the new pricing terms. No, if a line has no VAT category. | As for MINIMUM. Also invalid if the invoice uses a new pricing element. |
+
+Each cell holds for standalone XML and for the same XML embedded in a hybrid PDF.
+
+### What Factur-X 1.10 allows that 1.09.2 doesn't
+
+These differences come from comparing the 1.09.2 and 1.10 schemas of each profile:
+
+- **All profiles:** `ApplicableHeaderTradeDelivery` is optional.
+- **BASIC, EN 16931 and EXTENDED:** The schema limits a quantity's unit code to three characters.
+- **EXTENDED:**
+  - A line can repeat `GrossPriceProductTradePrice` and `NetPriceProductTradePrice` up to three times. A group
+    with a `TypeCode` (BT-X-617, BT-X-618; `AAK` or `AAL`) is a price variation. The group without one is the
+    applied price (BT-148, BT-146).
+  - A line can carry `EffectiveNetProductTradePrice`.
+  - A price's `IncludedTradeTax` and the header VAT breakdown can carry `GrandTotalAmount`, an amount that
+    includes VAT.
+  - A line can omit `SpecifiedLineTradeSettlement`, for example a `GROUP` line (BT-X-8).
+  - A line can reference more than one preceding invoice in `InvoiceReferencedDocument`.
+
+### Limits when you read the model
+
+- The model has no members for price variations, the effective net price or the amounts that include VAT.
+  `CiiReader` skips them. `InvoiceDocument.Xml` and the validator still see them.
+- `CiiReader` reads the price group without a `TypeCode` as the applied price. Raitung 1.6.0 and earlier take the
+  last net price group instead, so a variation that follows the applied price replaces BT-146.
+- If a line has no VAT category (BG-30), `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
+  available for validation and storage. This affects a `GROUP` line (BT-X-8) that omits `ApplicableTradeTax`,
+  which 1.09.2 also allows, and a line that omits `SpecifiedLineTradeSettlement`, which only 1.10 allows.
+- If a line's `ApplicableTradeTax` has no category code, `ReadInvoice` also throws `InvoiceReadException`. The
+  EXTENDED profile allows this in 1.09.2 and in 1.10; two French sub-line examples contain only a `DueDateTypeCode`.
+- A negative unit price is read as supplied.
+
+### Limits when you validate
+
+- The packages embed the Factur-X 1.09.2 schemas and rules. If an invoice uses a structure that only 1.10 allows,
+  the 1.09.2 schema rejects it. The report is `Invalid` with schema findings, and the rule set is `Skipped`.
+- If an invoice is valid in both releases, Raitung applies the 1.09.2 rules and code lists. Rules and codes that
+  1.10 adds, changes or removes aren't applied. [Issue #75][issue75] tracks validation with the 1.10 release.
+
+### What is tested, and what isn't
+
+**Synthetic fixtures.** The [fixtures][fx110-fixtures] cover all five profiles. For each profile, one fixture is
+valid in both releases and one omits the header delivery group. Five more EXTENDED fixtures cover price variations,
+a negative unit price, amounts that include VAT, the effective net price and a `GROUP` line without a settlement
+group. [Tests][fx110-tests]
+
+Each fixture is valid against the 1.10 schema and Schematron of its profile, taken from `schema/ZF_260` and
+`schematron/ZF_260` in [Mustang-CLI 2.27.0][mustang227]
+(JAR SHA-256 `731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70`). These files match the schemas,
+rules and code lists in the official package, apart from line endings and file names. Raitung's own Schematron
+engine runs the rules. To repeat the check from a checkout:
+
+```sh
+just fetch-test-inputs
+dotnet run --project tests/Raitung.Documents.Tests -- -class Raitung.Documents.Tests.FacturX110Tests
+```
+
+**Official examples.** The ZUGFeRD 2.6 package holds 65 example invoices, each as an XML file and as a hybrid PDF:
+61 in the five Factur-X profiles and 4 XRechnung invoices. [Recorded result for each file][fx110-examples]
+
+- All 130 files open. The XML embedded in each PDF equals the XML file of the same example, apart from line endings.
+- All 61 Factur-X examples are valid with the embedded 1.09.2 rules and with the 1.10 schema and rules. No example
+  uses a structure that only 1.10 allows, so the synthetic fixtures are the only test of those structures.
+- The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC, EN 16931 and XRechnung examples.
+- Of the 28 EXTENDED examples, the model reads 26. Reading and then writing them loses between 1 and 68 elements
+  for each example, because the model has no members for most EXTENDED terms. Two examples with `GROUP` lines
+  can't be read.
+
+**French examples.** The FNFE-MPE package "5. FACTUR-X 1.10 - FR Examples all Profiles" holds 102 example
+invoices, each as a commented XML file and as a hybrid PDF: 19 in each of the MINIMUM, BASIC WL, BASIC and
+EN 16931 profiles and 26 in EXTENDED. [Recorded result for each file][fx110-fr-examples]
+
+- All 204 files open. The XML embedded in each PDF equals the XML file of the same example, apart from line endings.
+- All 102 examples are valid with the embedded 1.09.2 rules and with the 1.10 schema and rules. No example uses a
+  structure that only 1.10 allows.
+- The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC and EN 16931 examples.
+- Of the 26 EXTENDED examples, the model reads 21. Twelve keep every element value; reading and then writing the
+  other nine loses between 1 and 16. Five examples with sub-lines can't be read: three have a line without a VAT
+  category (BG-30), and two have a line whose `ApplicableTradeTax` holds no category code.
+
+The packages aren't in this repository, and FeRD asks for a registration before the download. To repeat the check:
+
+1. Download a package: the German or the English ZUGFeRD 2.6 package from the [FeRD publication page][ferd-download],
+   or the French examples from the [FNFE-MPE Factur-X page][fnfe-download].
+2. Import the examples. The script checks each file against its SHA-256 in the manifest of the
+   [ZUGFeRD 2.6 examples][fx110-manifest] or the [French examples][fx110-fr-manifest].
+
+   ```sh
+   just import-factur-x-examples PACKAGE_ZIP
+   just import-factur-x-fr-examples FRENCH_PACKAGE
+   ```
+
+   Replace `PACKAGE_ZIP` with the path of the downloaded `ZUGFeRD_2.6.0_DE.zip` or `ZUGFeRD_2.6.0_EN.zip`.
+   Replace `FRENCH_PACKAGE` with the path of the downloaded French zip file or of the folder it was unpacked to.
+3. Run the test. Without an imported package, the test for that package is skipped.
+
+   ```sh
+   just fetch-test-inputs
+   dotnet run --project tests/Raitung.Documents.Tests -- -class Raitung.Documents.Tests.FacturX110ExampleCorpusTests
+   ```
+
+Not tested yet:
+
+- The verdicts of the Mustang 2.27.0 reference validator for the fixtures and the examples.
+- An invalid 1.10 invoice. Neither package has negative examples.
+
 ## What changes with Peppol BIS Billing 3.1.0?
 
 When both the seller and buyer are in Germany, rule `DE-R-T02` checks the URL of an external supporting document
@@ -91,3 +213,14 @@ Run `dotnet run` from the project directory. It prints `Valid` and `DE-R-T02 War
 [oracle3022]: https://github.com/dariuszparys/raitung/blob/042e6f96e13b0ba2ffd273e9812b438f5b9c2d71/tests/oracle/expected/peppol-billing.tsv
 [oracle310]: https://github.com/dariuszparys/raitung/blob/042e6f96e13b0ba2ffd273e9812b438f5b9c2d71/tests/oracle/expected/peppol-billing-3.1.0.tsv
 [peppol-usage]: https://github.com/dariuszparys/raitung/blob/042e6f96e13b0ba2ffd273e9812b438f5b9c2d71/README.md#validate-a-peppol-bis-billing-document
+[ferd-26]: https://www.ferd-net.de/aktuelles-veranstaltungen/aktuelles/news/zugferd-26-neues-release-bringt-die-e-rechnung-weiter-voran
+[issue75]: https://github.com/dariuszparys/raitung/issues/75
+[mustang227]: https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0
+[fx110-fixtures]: ../tests/Raitung.Documents.Tests/Fixtures/factur-x-1.10
+[fx110-tests]: ../tests/Raitung.Documents.Tests/FacturX110Tests.cs
+[ferd-download]: https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english
+[fx110-examples]: ../tests/Raitung.Documents.Tests/Expected/factur-x-1.10-examples.tsv
+[fx110-manifest]: ../eng/factur-x-1.10-examples.sha256
+[fnfe-download]: https://www.fnfe-mpe.org/factur-x/
+[fx110-fr-examples]: ../tests/Raitung.Documents.Tests/Expected/factur-x-1.10-fr-examples.tsv
+[fx110-fr-manifest]: ../eng/factur-x-1.10-fr-examples.sha256
