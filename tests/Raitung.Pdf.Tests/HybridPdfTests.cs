@@ -246,6 +246,36 @@ public sealed class HybridPdfTests
     }
 
     [Fact]
+    public void Embedding_preserves_generated_report_metadata_and_source_xml()
+    {
+        var carrier = CarrierFactory.BlattkernReport();
+        Assert.Null(HybridPdf.Extract(carrier));
+        Assert.Null(HybridPdf.ExtractWithXmp(carrier).Invoice);
+
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var hybrid = HybridPdf.Create(carrier, xml, s_options);
+        var invoice = HybridPdf.ExtractWithXmp(hybrid).Invoice;
+        Assert.NotNull(invoice);
+        Assert.Equal("factur-x.xml", invoice.FileName);
+        Assert.Equal(xml, invoice.Xml.ToArray());
+
+        var xmp = Metadata(hybrid);
+        XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        Assert.Equal("Hours & costs", Property(xmp, dc + "title"));
+        Assert.Equal("Muster GmbH", Property(xmp, dc + "creator"));
+        Assert.Equal("2026-12-01T09:30:00+01:00", Property(xmp, XNamespace.Get("http://ns.adobe.com/xap/1.0/") + "CreateDate"));
+        Assert.Equal("3", Property(xmp, s_pdfaid + "part"));
+        Assert.Equal(invoice.FileName, Property(xmp, s_fx + "DocumentFileName"));
+
+        var token = TestContext.Current.CancellationToken;
+        using var document = Blattkern.PdfDocument.Open(hybrid, token);
+        var source = Assert.Single(document.ListAttachments(token), file => file.DisplayName == "activity.xml");
+        Assert.Equal("Data", source.Relationship);
+        Assert.Equal(Blattkern.PdfAttachmentSources.EmbeddedFiles | Blattkern.PdfAttachmentSources.CatalogAf, source.Sources);
+        Assert.Equal("<activity hours=\"12\"/>"u8.ToArray(), document.ReadAttachment(source.Handle, token).ToArray());
+    }
+
+    [Fact]
     public void Profiles_choose_file_name_relationship_and_conformance_level()
     {
         var carrier = CarrierFactory.Simple();

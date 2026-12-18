@@ -38,8 +38,8 @@ renderer. `Raitung.Schematron` can also be used independently. The development b
 `Raitung.Documents` for opening incoming XML and PDF invoices without installing validation rules.
 
 Raitung 1.5.2 pins [Blattkern 0.6.4](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.4).
-Both PDF packages in the development branch pin [Blattkern 0.7.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.7.0)
-for [verified TrueType aliases and more specific font diagnostics](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.7.0.md).
+Both PDF packages on the development branch pin [Blattkern 0.8.0](https://github.com/dariuszparys/blattkern/releases/tag/v0.8.0).
+If your app also references Blattkern directly, [use the same version](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.8.0.md#changes-for-existing-callers).
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -344,7 +344,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.7.0/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.8.0/docs/PAGE-WRITING.md)
 
 To supply your own visible pages, pass the carrier PDF to `Raitung.Pdf`.
 
@@ -443,7 +443,8 @@ HybridPdfResult result = HybridPdf.CreateWithReport(carrier, xml, options);
 
 The resolver can run during both `HybridPdf.Check` and creation. Raitung uses only the bytes the
 caller supplies. The caller is responsible for the font licence. An exact PostScript name still
-works. With Blattkern 0.7.0, a case-sensitive family name can identify Regular and the family
+works. Since [Blattkern 0.7.0](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.7.0.md),
+a case-sensitive family name can identify Regular and the family
 followed by `,Bold` can identify Bold. The font metadata must confirm the family and style
 unambiguously. For example, `Arial,Bold` can match `Arial-BoldMT` when the supplied face and
 carrier descriptor agree. The repaired PDF uses the PostScript name. Each `AppliedRepairs`
