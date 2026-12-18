@@ -18,8 +18,9 @@ Raitung 1.5.2 remains on `[0.6.4]`.
 - `ExtractWithXmp` can report competing direct file specifications without decoding their
   payloads when the stream headers establish that both files are embedded. Selecting a
   corrupt payload still fails. An inconclusive header still requires a payload probe.
-- `CheckConsistency` returns `NotCheckable` with `PageNotReadable` for invalid UTF-16BE in
-  a font's `ToUnicode` map. Do not rely on partial page text for a positive match.
+- With Blattkern 0.7.0, invalid UTF-16BE in a font's `ToUnicode` map could cause
+  `CheckConsistency` to return `NotCheckable` with `PageNotReadable`. Raitung 1.6.0 uses
+  [Blattkern 0.8.1 to preserve readable text and identify gaps](blattkern-0.8.1.md).
 - The upgrade also includes the [0.6.5 archival checks](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.5).
   Conversion makes inherited resources explicit on pages with content. A retained stream
   without a separate line ending after its declared bytes can prevent an archival update.

@@ -2,9 +2,8 @@
 
 ## Changes for existing callers
 
-The development builds of `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern
-`[0.8.1]`. Align any direct reference with that exact version. Published Raitung 1.5.2
-uses `[0.6.4]`.
+In Raitung 1.6.0, `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern
+`[0.8.1]`. Align any direct reference with that exact version. Raitung 1.5.2 used `[0.6.4]`.
 
 `HybridPdf.CheckConsistency` and `CheckConsistencyWithXmp` can now compare the readable
 parts of a page whose font maps some glyphs to unpaired UTF-16 surrogates. The first

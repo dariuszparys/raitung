@@ -23,23 +23,28 @@ and checks.
 
 ## Status
 
-Raitung 1.5.2 accepts more carrier PDFs, including Microsoft Print to PDF and Spire.PDF
-offset variants. A space or tab after the PDF header version prevents a PDF/A-3 update.
-You can still extract an invoice from a file with that padding.
-See [Changes for existing callers](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.6.4.md#changes-for-existing-callers)
-for pre-flight diagnostics and the comparison with 1.5.1.
+Raitung 1.6.0 adds the optional `Raitung.Documents` package.
+[Open an incoming invoice](https://github.com/dariuszparys/raitung/blob/v1.6.0/README.md#open-an-incoming-invoice)
+from CII, UBL or a hybrid PDF and keep the original XML byte for byte.
+You can [inspect supporting documents](https://github.com/dariuszparys/raitung/blob/v1.6.0/README.md#inspect-supporting-documents)
+even when the invoice is missing a field needed to read the model.
+
+```sh
+dotnet add package Raitung.Documents --version 1.6.0
+```
 
 For offline validation of UBL invoices and credit notes against Peppol BIS Billing 3.1.0 on .NET 10,
 select `PeppolBillingRelease.V310`. Existing Peppol loader calls continue to select 3.0.22.
 Install `Raitung` for the CII model, `Raitung.Ubl` for UBL, `Raitung.Pdf` for
 hybrid PDFs, `Raitung.Validation` for invoice validation, or `Raitung.Validation.Pdf` to
 validate the invoice inside a hybrid PDF. `Raitung.Pdf.Rendering` provides the optional A4 invoice
-renderer. `Raitung.Schematron` can also be used independently. The development branch adds
-`Raitung.Documents` for opening incoming XML and PDF invoices without installing validation rules.
+renderer. `Raitung.Schematron` can also be used independently. Opening an invoice with
+`Raitung.Documents` does not require validation rules.
 
-Raitung 1.5.2 pins [Blattkern 0.6.4](https://github.com/dariuszparys/blattkern/releases/tag/v0.6.4).
-Both PDF packages on the development branch pin [Blattkern 0.8.1](https://github.com/dariuszparys/blattkern/releases/tag/v0.8.1).
-If your app also references Blattkern directly, [use the same version](https://github.com/dariuszparys/raitung/blob/main/docs/blattkern-0.8.1.md#changes-for-existing-callers).
+`Raitung.Pdf` and `Raitung.Pdf.Rendering` pin [Blattkern 0.8.1](https://github.com/dariuszparys/blattkern/releases/tag/v0.8.1).
+If your app references Blattkern directly, use that exact version.
+See [Changes for existing callers](https://github.com/dariuszparys/raitung/blob/v1.6.0/docs/blattkern-0.8.1.md#changes-for-existing-callers)
+for how to interpret PDF consistency results when some visible text cannot be decoded.
 If you are upgrading from `1.0.0-alpha.1` and call `ValidatePdf`, add a reference to
 `Raitung.Validation.Pdf`. The method and its namespace are the same.
 
@@ -476,7 +481,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@1.5.2
+#:package Raitung.Pdf@1.6.0
 
 using Raitung.Pdf;
 
