@@ -57,6 +57,13 @@ writer omits all three. Setting BT-24 alone does not convert a detailed invoice 
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
 
+`CiiWriter.Write(invoice, output)` keeps the serialized UTF-8 XML in memory until the invoice is
+complete. If serialization fails, the stream receives no writes or flushes and keeps its position
+and contents. This works with non-seekable streams too. An invalid XML character raises
+`ArgumentException` with the element or attribute path, even in otherwise blank text.
+Once serialization succeeds, the writer writes at the current position and flushes the stream.
+An I/O error at this point can leave partial output. The caller owns the stream throughout.
+
 ## UBL and XRechnung
 
 This example continues with `invoice` from the [CII example](#calculate-totals-and-write-cii).

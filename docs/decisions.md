@@ -909,3 +909,10 @@ questions of its implementation plan (issue #13).
   This keeps the remaining corpora refreshable without writing incomplete expectations.
 - **Check the Factur-X 1.10 fixtures and examples through `InvoiceValidator` with the release selected.** The
   earlier check counted only rules that failed to evaluate, so it missed an invalid line status code in a fixture.
+
+## Writing CII
+
+- **Stage the UTF-8 blocks emitted by `XmlWriter` before writing to the destination.** A late failure leaves
+  even a forward-only stream untouched. Only `ToBytes` needs a contiguous result.
+- **Encode attachments directly through `XmlWriter.WriteBase64`.** This avoids allocating a second copy of
+  the encoded document as a UTF-16 string while the UTF-8 blocks are held in memory.
