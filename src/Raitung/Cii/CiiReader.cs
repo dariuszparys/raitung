@@ -769,7 +769,7 @@ public static partial class CiiReader
                         basis = DecimalValue();
                         break;
                     case "ActualAmount":
-                        CheckSingle(amount is not null);
+                        CheckSingle(_extended && amount is not null);
                         amount = DecimalValue();
                         break;
                     case "ReasonCode":
@@ -789,7 +789,7 @@ public static partial class CiiReader
                         reason = TextValue();
                         break;
                     case "CategoryTradeTax" when _extended || use == TaxUse.DocumentAdjustment:
-                        CheckSingle(tax is not null);
+                        CheckSingle(_extended && tax is not null);
                         tax = TradeTaxValue(use);
                         break;
                     default:
@@ -957,7 +957,7 @@ public static partial class CiiReader
                                     {
                                         if (sum == "LineTotalAmount")
                                         {
-                                            CheckSingle(netAmount is not null);
+                                            CheckSingle(_extended && netAmount is not null);
                                             netAmount = DecimalValue();
                                         }
                                         else if (_extended && sum == "GrandTotalAmount")

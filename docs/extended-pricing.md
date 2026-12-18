@@ -43,7 +43,9 @@ Invoice received = CiiReader.Read(bytes);
 For a stream use `CiiWriter.Write(calculated, output, FacturXRelease.V110)`. Select the same
 [validation release](validation.md#select-the-factur-x-release). The two original writer overloads and
 the default validator still use 1.09.2. The 1.10 writer omits an empty header delivery group for the
-five Factur-X profiles. XRechnung keeps its D16B binding.
+five Factur-X profiles. XRechnung keeps its D16B binding. When storing a writer method in a delegate,
+specify its type, for example `Func<Invoice, byte[]> write = CiiWriter.ToBytes;`. With more than one
+overload, C# can no longer infer a delegate from the method name alone.
 
 ## Choose a price group
 
@@ -103,9 +105,11 @@ BASIC and EN 16931. A successful write alone gives no conformance verdict.
 - `InvoiceCalculator.Calculate` uses the applied net price, rounds the quantity times that price divided
   by its positive basis to cents, then applies line allowances and charges. Item adjustments already form
   part of the net price. The calculator includes logistics charges once in BT-108 and the VAT breakdown.
-  It leaves supplied inclusive amounts in place on matching groups. It does not derive these amounts.
+  It keeps supplied inclusive amounts on matching groups. Rebuilding the breakdown under a narrower
+  profile with BT-X-629 still present raises `ArgumentException`.
 - `FacturXPricing.CalculateEffectiveNetPrice(line)` computes the stored line net amount times the basis
-  divided by the invoiced quantity, retaining decimal precision. A zero quantity has no unique result.
+  divided by the invoiced quantity, retaining decimal precision. The basis is BT-X-624 if supplied,
+  otherwise BT-149 or one. A zero quantity has no unique result.
 - `FacturXPricing.VerifyPrices(line)` checks the basis and unit against BT-130, new minus old when an
   unambiguous pair is present, applied gross less discounts plus charges, and any supplied effective
   price against the stored BT-131. It checks corresponding prices excluding VAT at their supplied
@@ -155,8 +159,9 @@ describes the limitation for Germany.
   7.6.3.2 defines price pairs and the line totals. It gives no separate rounding rule for BT-X-37 or
   conversion formula for each individual line adjustment. Amounts and calculation results must fit
   in `decimal`. Percentage-based adjustments follow the ordinary calculator when you explicitly call it.
-- The model checks supplement the published XML rules. `TotalsVerifier` implements the ordinary EN 16931
-  checks. The FeRD XML rules do not independently test all price and VAT relationships in BR-FXEXT-15 to
+- `TotalsVerifier` implements ordinary EN 16931 checks. Its BR-CO-12 omits logistics fees and can flag a
+  valid EXTENDED charge total. Use `FacturXPricing` for the price and VAT-inclusive checks alongside
+  the selected XML validator. The FeRD XML rules do not test all relationships in BR-FXEXT-15 to
   BR-FXEXT-26. Neither a valid XML report nor empty calculation findings establish national tax compliance.
 - See the [official English package](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english),
   main specification sections 7.1.7–8, 7.6.1 and 7.6.3, the EXTENDED technical appendix and the 5387

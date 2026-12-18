@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
+using Raitung.Calculation;
 using Raitung.Cii;
 using Raitung.CodeLists;
 
@@ -184,6 +185,43 @@ public sealed class ExtendedPriceTests
         var simple = price with { PriceDiscount = null, Adjustments = [new PriceAdjustment { IsCharge = false, Amount = 20m }] };
         Assert.Equal(old, CiiWriter.ToBytes(WithPrice(simple), Current));
         Assert.Equal(price, CiiReader.Read(old).Lines[0].Price);
+    }
+
+    [Theory]
+    [InlineData("ChargeAmount")]
+    [InlineData("ActualAmount")]
+    [InlineData("CategoryTradeTax")]
+    [InlineData("LineTotalAmount")]
+    public void Repeated_D16B_fields_keep_their_legacy_mapping_but_are_singular_in_EXTENDED(string field)
+    {
+        var source = CiiWriter.ToBytes(XRechnungInvoices.Full());
+        var d16b = XDocument.Load(new MemoryStream(source));
+        Repeat(d16b);
+        Assert.Empty(CiiSchemaValidator.Validate(Bytes(d16b)).Issues);
+        Assert.Equal(CiiReader.Read(source), CiiReader.Read(Bytes(d16b)));
+
+        var extended = Document(TestInvoices.Adjustments());
+        Repeat(extended);
+        Reject(extended, field);
+
+        void Repeat(XDocument document)
+        {
+            var value = document.Descendants(Ram + field).First();
+            value.AddAfterSelf(new XElement(value));
+        }
+    }
+
+    [Fact]
+    public void Recalculation_cannot_silently_discard_BT_X_629_on_a_profile_change()
+    {
+        var source = TestInvoices.Extended();
+        var invoice = source with { VatBreakdown = [source.VatBreakdown[0] with { TaxableAmountIncludingVat = 1190m }] };
+        var read = CiiReader.Read(CiiWriter.ToBytes(invoice, Current));
+        Assert.Equal(invoice, InvoiceCalculator.Calculate(read));
+        var narrower = read with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier };
+        Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(narrower));
+        var error = Assert.Throws<ArgumentException>(() => InvoiceCalculator.Calculate(narrower));
+        Assert.Contains("BT-X-629", error.Message, StringComparison.Ordinal);
     }
 
     [Theory]

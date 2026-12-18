@@ -73,7 +73,8 @@ public static partial class CiiReader
 
                         break;
                     case "ChargeAmount":
-                        CheckSingle(amount is not null);
+                        // D16B permits repeated amounts. Keep its established last-value mapping.
+                        CheckSingle(_extended && amount is not null);
                         amount = DecimalValue();
                         break;
                     case "BasisQuantity":

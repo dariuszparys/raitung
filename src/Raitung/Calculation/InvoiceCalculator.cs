@@ -38,12 +38,17 @@ public static class InvoiceCalculator
             return invoice;
         }
 
+        var extended = InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier);
+        if (!extended && invoice.VatBreakdown.Any(entry => entry.TaxableAmountIncludingVat is not null))
+        {
+            throw new ArgumentException("Rebuilding a non-EXTENDED VAT breakdown would discard BT-X-629.", nameof(invoice));
+        }
+
         var lines = invoice.Lines.Select(line => Contributes(line) ? CalculateLine(line) : line).ToValueList();
         var allowances = invoice.Allowances.Select(CalculateAllowanceCharge).ToValueList();
         var charges = invoice.Charges.Select(CalculateAllowanceCharge).ToValueList();
         var fees = invoice.LogisticsServiceCharges;
-        var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown,
-            InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier));
+        var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended);
 
         var lineTotal = Sum(lines.Where(Contributes).Select(line => line.NetAmount));
         decimal? allowanceTotal = allowances.Count > 0 ? Sum(allowances.Select(a => a.Amount)) : null;
@@ -137,8 +142,10 @@ public static class InvoiceCalculator
         ValueList<VatBreakdown> previous,
         bool extended)
     {
-        // Groups in order of first appearance, with the supplied EXTENDED exemption grouping where present.
+        // Keep first appearance order independently of the lookup. EXTENDED can split a single rate
+        // into many different exemptions, so scanning all prior groups for each line is costly.
         var groups = new List<VatGroup>();
+        var index = new Dictionary<VatKey, VatGroup>();
         var assignments = extended ? new VatAssignments(previous) : null;
 
         foreach (var line in lines)
@@ -205,21 +212,17 @@ public static class InvoiceCalculator
                 throw new ArgumentException("An EXTENDED VAT assignment is ambiguous (BG-23).", nameof(previous));
             }
 
-            var selected = supplied is null ? key : VatKey.Of(supplied);
-            if (extended)
+            var selected = extended ? (supplied is null ? key : VatKey.Of(supplied)).Group : key;
+            var lookup = extended
+                ? selected
+                : new VatKey(key.Category, VatCategories.IsSplitByRate(key.Category) ? key.Rate : null, null, null);
+            if (index.TryGetValue(lookup, out var group))
             {
-                selected = selected.Group;
-            }
-
-            foreach (var group in groups)
-            {
-                if (extended ? group.Key == selected : group.Category == key.Category && SameGroup(group, key.Rate))
-                {
-                    return group;
-                }
+                return group;
             }
 
             var created = new VatGroup(selected, supplied);
+            index.Add(lookup, created);
             groups.Add(created);
             return created;
         }
