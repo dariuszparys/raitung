@@ -14,8 +14,8 @@ Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX_CII_Commentee.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX_CII_Commentee.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
-Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 16 elements not kept	Valid	Valid
-Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 16 elements not kept	Valid	Valid
+Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 12 elements not kept	Valid	Valid
+Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 12 elements not kept	Valid	Valid
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX.pdf	MINIMUM	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX_CII_Commentee.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
@@ -24,8 +24,8 @@ Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	
 Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX_CII_Commentee.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX_CII_Commentee.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
-Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 2 elements not kept	Valid	Valid
-Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 2 elements not kept	Valid	Valid
+Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX.pdf	MINIMUM	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260024-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX_CII_Commentee.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260025-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
@@ -44,8 +44,8 @@ Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	
 Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX_CII_Commentee.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX_CII_Commentee.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
-Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 10 elements not kept	Valid	Valid
-Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 10 elements not kept	Valid	Valid
+Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX.pdf	MINIMUM	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260026-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX_CII_Commentee.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260027-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
@@ -74,8 +74,8 @@ Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	
 Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX_CII_Commentee.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX_CII_Commentee.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
-Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 5 elements not kept	Valid	Valid
-Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 5 elements not kept	Valid	Valid
+Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX.pdf	MINIMUM	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260029-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX_CII_Commentee.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
@@ -84,8 +84,8 @@ Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	
 Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX_CII_Commentee.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX_CII_Commentee.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
-Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 10 elements not kept	Valid	Valid
-Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 10 elements not kept	Valid	Valid
+Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX.pdf	MINIMUM	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260030-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX_CII_Commentee.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
@@ -94,8 +94,8 @@ Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX.pdf	BASIC	factur-x.xml	
 Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_BASIC_FX_CII_Commentee.xml	BASIC	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX.pdf	EN16931	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_EN16931_FX_CII_Commentee.xml	EN16931	xml	-	read, 0 elements not kept	Valid	Valid
-Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 2 elements not kept	Valid	Valid
-Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 2 elements not kept	Valid	Valid
+Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
+Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX.pdf	MINIMUM	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 Facture_F20260031-LE_FOURNISSEUR-POUR-LE_CLIENT_MINIMUM_FX_CII_Commentee.xml	MINIMUM	xml	-	read, 0 elements not kept	Valid	Valid
 Facture_UC1_2023020_AFF-LE_FOURNISSEUR-POUR-L'ACHETEUR_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
@@ -130,8 +130,8 @@ UC13_AUTOF202600028_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	
 UC13_AUTOF202600028_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 1 elements not kept	Valid	Valid
 UC13_AUTOF202600035_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	not read: Format Error (line 51, position 12): SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.	Valid	Valid
 UC13_AUTOF202600035_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	not read: Format Error (line 51, position 12): SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.	Valid	Valid
-UC13_F202600037_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 7 elements not kept	Valid	Valid
-UC13_F202600037_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 7 elements not kept	Valid	Valid
+UC13_F202600037_EXTENDED_FX.pdf	EXTENDED	factur-x.xml	same but line endings	read, 5 elements not kept	Valid	Valid
+UC13_F202600037_EXTENDED_FX_CII_Commentee.xml	EXTENDED	xml	-	read, 5 elements not kept	Valid	Valid
 UC1_F202500003_00-INV_20250701_BASICWL_FX.pdf	BASIC-WL	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid
 UC1_F202500003_00-INV_20250701_BASICWL_FX_CII_Commentee.xml	BASIC-WL	xml	-	read, 0 elements not kept	Valid	Valid
 UC1_F202500003_00-INV_20250701_BASIC_FX.pdf	BASIC	factur-x.xml	same but line endings	read, 0 elements not kept	Valid	Valid

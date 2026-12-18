@@ -125,7 +125,13 @@ public sealed class FacturX110ExampleCorpusTests
             return $"not read: {exception.Message}";
         }
 
-        var written = XmlCanonical.Lines(CiiWriter.ToBytes(invoice)).Select(Normalize).ToList();
+        // These particular examples need no 1.10-only price structure. Keep the existing loss count
+        // comparable and check the new release separately, including the optional empty delivery group.
+        var baseline = XmlCanonical.Lines(CiiWriter.ToBytes(invoice));
+        var current = XmlCanonical.Lines(CiiWriter.ToBytes(invoice, FacturXRelease.V110));
+        const string empty = "/CrossIndustryInvoice/SupplyChainTradeTransaction/ApplicableHeaderTradeDelivery = ";
+        Assert.Equal(InvoiceProfiles.XRechnung.Matches(invoice.SpecificationIdentifier) ? baseline : baseline.Where(line => line != empty), current);
+        var written = baseline.Select(Normalize).ToList();
         var lost = XmlCanonical.Lines(xml).Where(line => line.Contains(" = ", StringComparison.Ordinal)).Select(Normalize).Count(line => !written.Remove(line));
         return string.Create(CultureInfo.InvariantCulture, $"read, {lost} elements not kept");
     }

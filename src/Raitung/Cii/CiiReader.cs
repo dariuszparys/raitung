@@ -1,4 +1,5 @@
 using System.Xml;
+using System.Xml.Linq;
 using Raitung.CodeLists;
 
 namespace Raitung.Cii;
@@ -13,10 +14,10 @@ namespace Raitung.Cii;
 /// <para>
 /// It fails with an <see cref="InvoiceReadException"/> only when the model cannot be built: the document is not
 /// well-formed, its root is not a CII invoice, an element the schema requires for the model is missing, or a number or
-/// date cannot be parsed.
+/// date cannot be represented, or the supplied price groups are ambiguous.
 /// </para>
 /// </remarks>
-public static class CiiReader
+public static partial class CiiReader
 {
     /// <summary>Reads an invoice from a stream.</summary>
     /// <param name="input">The stream with the XML document.</param>
@@ -56,14 +57,12 @@ public static class CiiReader
         return Read(stream);
     }
 
-    private sealed class Reader(XmlReader r)
+    private sealed partial class Reader(XmlReader r)
     {
         private const string Rsm = CiiNamespaces.Rsm;
         private const string Ram = CiiNamespaces.Ram;
         private const string Udt = CiiNamespaces.Udt;
         private const string Qdt = CiiNamespaces.Qdt;
-
-        private readonly IXmlLineInfo? _lineInfo = r as IXmlLineInfo;
 
         // Header data collected while walking the tree; the invoice is built at the end.
         private string? _number;
@@ -73,6 +72,8 @@ public static class CiiReader
         private string? _businessProcess;
         private readonly List<Note> _notes = [];
         private readonly List<InvoiceLine> _lines = [];
+        private List<XElement>? _beforeProfile;
+        private bool _extended;
         private string? _buyerReference;
         private Party? _seller;
         private Party? _buyer;
@@ -99,6 +100,7 @@ public static class CiiReader
         private Period? _invoicingPeriod;
         private readonly List<DocumentAllowanceCharge> _allowances = [];
         private readonly List<DocumentAllowanceCharge> _charges = [];
+        private readonly List<LogisticsServiceCharge> _logistics = [];
         private string? _paymentTerms;
         private DateOnly? _dueDate;
         private string? _mandate;
@@ -129,6 +131,7 @@ public static class CiiReader
                                     break;
                                 case "GuidelineSpecifiedDocumentContextParameter":
                                     _specificationIdentifier = ContextParameter();
+                                    _extended = InvoiceProfiles.Extended.Matches(_specificationIdentifier);
                                     break;
                                 default:
                                     r.Skip();
@@ -147,6 +150,17 @@ public static class CiiReader
                         break;
                 }
             });
+
+            if (_beforeProfile is not null)
+            {
+                foreach (var element in _beforeProfile)
+                {
+                    using var reader = element.CreateReader();
+                    r = reader;
+                    r.MoveToContent();
+                    TransactionChild(r.LocalName);
+                }
+            }
 
             return BuildInvoice(root);
         }
@@ -199,6 +213,7 @@ public static class CiiReader
                 PaymentInstructions = BuildPaymentInstructions(),
                 Allowances = _allowances.ToValueList(),
                 Charges = _charges.ToValueList(),
+                LogisticsServiceCharges = _logistics.ToValueList(),
                 Totals = new DocumentTotals
                 {
                     LineNetTotal = totals.LineTotal,
@@ -271,10 +286,29 @@ public static class CiiReader
 
         private void Transaction() => Children(Ram, name =>
         {
+            // D16B uses some of the same element names with different meanings. In a document out
+            // of schema order only, defer these children until BT-24 is known. Supporting documents
+            // in the header agreement still stream through the reader.
+            if (_specificationIdentifier is null && name is "IncludedSupplyChainTradeLineItem" or "ApplicableHeaderTradeSettlement")
+            {
+                using (var subtree = r.ReadSubtree())
+                {
+                    (_beforeProfile ??= []).Add(XElement.Load(subtree, LoadOptions.SetLineInfo));
+                }
+
+                r.Read();
+                return;
+            }
+
+            TransactionChild(name);
+        });
+
+        private void TransactionChild(string name)
+        {
             switch (name)
             {
                 case "IncludedSupplyChainTradeLineItem":
-                    _lines.Add(Line());
+                    ReadLine();
                     break;
                 case "ApplicableHeaderTradeAgreement":
                     Agreement();
@@ -289,7 +323,7 @@ public static class CiiReader
                     r.Skip();
                     break;
             }
-        });
+        }
 
         private void Agreement() => Children(Ram, name =>
         {
@@ -438,6 +472,9 @@ public static class CiiReader
                 case "SpecifiedTradeAllowanceCharge":
                     var (isCharge, item) = DocumentAllowanceChargeValue();
                     (isCharge ? _charges : _allowances).Add(item);
+                    break;
+                case "SpecifiedLogisticsServiceCharge" when _extended:
+                    _logistics.Add(LogisticsCharge());
                     break;
                 case "SpecifiedTradePaymentTerms":
                     PaymentTermsElement();
@@ -591,23 +628,26 @@ public static class CiiReader
 
         private VatBreakdown HeaderTax()
         {
-            var tax = TradeTaxValue();
+            var tax = TradeTaxValue(TaxUse.Breakdown);
             _vatPointDate ??= tax.TaxPointDate;
             _vatPointDateCode ??= tax.DueDateTypeCode;
             return new VatBreakdown
             {
                 TaxableAmount = tax.BasisAmount,
+                TaxableAmountIncludingVat = tax.IncludingVat,
                 TaxAmount = tax.CalculatedAmount,
-                CategoryCode = tax.CategoryCode,
+                CategoryCode = tax.RequiredCategory,
                 Rate = tax.Rate,
                 ExemptionReason = tax.ExemptionReason,
                 ExemptionReasonCode = tax.ExemptionReasonCode,
             };
         }
 
-        private TradeTaxData TradeTaxValue()
+        private TradeTaxData TradeTaxValue(TaxUse use)
         {
             var position = Position();
+            string? type = null;
+            decimal? includingVat = null;
             decimal? calculated = null;
             decimal? basis = null;
             string? category = null;
@@ -621,18 +661,26 @@ public static class CiiReader
                 switch (name)
                 {
                     case "CalculatedAmount":
+                        CheckSingle(_extended && calculated is not null);
                         calculated = DecimalValue();
                         break;
+                    case "TypeCode":
+                        CheckSingle(type is not null);
+                        type = Token();
+                        break;
                     case "ExemptionReason":
+                        CheckSingle(reason is not null);
                         reason = TextValue();
                         break;
                     case "BasisAmount":
                         basis = DecimalValue();
                         break;
                     case "CategoryCode":
+                        CheckSingle(category is not null);
                         category = Token();
                         break;
                     case "ExemptionReasonCode":
+                        CheckSingle(reasonCode is not null);
                         reasonCode = Token();
                         break;
                     case "TaxPointDate":
@@ -642,7 +690,12 @@ public static class CiiReader
                         dueDateType = Token();
                         break;
                     case "RateApplicablePercent":
+                        CheckSingle(rate is not null);
                         rate = DecimalValue();
+                        break;
+                    case "GrandTotalAmount" when _extended:
+                        CheckSingle(includingVat is not null);
+                        includingVat = DecimalValue();
                         break;
                     default:
                         r.Skip();
@@ -650,33 +703,45 @@ public static class CiiReader
                 }
             });
 
-            return new TradeTaxData(
-                calculated,
-                basis,
-                category ?? throw Error("CategoryCode is missing in a trade tax element.", position),
-                rate,
-                reason,
-                reasonCode,
-                taxPoint,
-                dueDateType);
+            if ((includingVat is not null || use is TaxUse.InclusiveAmount or TaxUse.NetPrice or TaxUse.Logistics) && type != "VAT")
+            {
+                throw Error("TypeCode VAT is required for price and VAT-inclusive tax information.", position);
+            }
+
+            if (use == TaxUse.InclusiveAmount && (includingVat is null || calculated is not null || category is not null
+                || rate is not null || reason is not null || reasonCode is not null))
+            {
+                throw Error("A gross price or adjustment tax group requires just TypeCode VAT and GrandTotalAmount.", position);
+            }
+
+            if (use == TaxUse.Line && includingVat is not null)
+            {
+                throw Error("BT-X-330 belongs to the line summation, not ApplicableTradeTax.", position);
+            }
+
+            return new TradeTaxData(position, calculated, basis, category, rate, reason, reasonCode, taxPoint, dueDateType, includingVat);
         }
 
         private (bool IsCharge, DocumentAllowanceCharge Item) DocumentAllowanceChargeValue()
         {
-            var data = AllowanceChargeData();
+            var data = AllowanceChargeData(TaxUse.DocumentAdjustment);
             return (data.IsCharge, new DocumentAllowanceCharge
             {
                 Amount = data.Amount,
                 BaseAmount = data.BaseAmount,
                 Percentage = data.Percentage,
-                VatCategoryCode = data.Tax?.CategoryCode,
+                VatCategoryCode = data.Tax?.RequiredCategory,
                 VatRate = data.Tax?.Rate,
+                VatExemptionReason = _extended ? data.Tax?.ExemptionReason : null,
+                VatExemptionReasonCode = _extended ? data.Tax?.ExemptionReasonCode : null,
                 Reason = data.Reason,
                 ReasonCode = data.ReasonCode,
+                NonVatTaxCode = data.NonVatTaxCode,
+                AmountIncludingVat = data.Tax?.IncludingVat,
             });
         }
 
-        private AllowanceChargeRecord AllowanceChargeData()
+        private AllowanceChargeRecord AllowanceChargeData(TaxUse use)
         {
             var position = Position();
             bool? isCharge = null;
@@ -684,6 +749,7 @@ public static class CiiReader
             decimal? basis = null;
             decimal? amount = null;
             string? reasonCode = null;
+            string? nonVatTaxCode = null;
             string? reason = null;
             TradeTaxData? tax = null;
             Children(Ram, name =>
@@ -691,25 +757,40 @@ public static class CiiReader
                 switch (name)
                 {
                     case "ChargeIndicator":
+                        CheckSingle(isCharge is not null);
                         isCharge = IndicatorValue();
                         break;
                     case "CalculationPercent":
+                        CheckSingle(percentage is not null);
                         percentage = DecimalValue();
                         break;
                     case "BasisAmount":
+                        CheckSingle(basis is not null);
                         basis = DecimalValue();
                         break;
                     case "ActualAmount":
+                        CheckSingle(amount is not null);
                         amount = DecimalValue();
                         break;
                     case "ReasonCode":
-                        reasonCode = Token();
+                        CheckSingle(reasonCode is not null || nonVatTaxCode is not null);
+                        if (_extended && r.GetAttribute("listID")?.Trim() == CiiFormat.NonVatTaxList)
+                        {
+                            nonVatTaxCode = Token();
+                        }
+                        else
+                        {
+                            reasonCode = Token();
+                        }
+
                         break;
                     case "Reason":
+                        CheckSingle(reason is not null);
                         reason = TextValue();
                         break;
-                    case "CategoryTradeTax":
-                        tax = TradeTaxValue();
+                    case "CategoryTradeTax" when _extended || use == TaxUse.DocumentAdjustment:
+                        CheckSingle(tax is not null);
+                        tax = TradeTaxValue(use);
                         break;
                     default:
                         r.Skip();
@@ -723,6 +804,7 @@ public static class CiiReader
                 basis,
                 percentage,
                 reasonCode,
+                nonVatTaxCode,
                 reason,
                 tax);
         }
@@ -770,14 +852,16 @@ public static class CiiReader
             return totals;
         }
 
-        private InvoiceLine Line()
+        private void ReadLine()
         {
             var position = Position();
             string? id = null;
+            string? parent = null;
+            string? subtype = null;
             string? note = null;
             Item? item = null;
             string? orderLine = null;
-            PriceDetails? price = null;
+            Prices? prices = null;
             decimal? quantity = null;
             string? unitCode = null;
             TradeTaxData? tax = null;
@@ -785,6 +869,7 @@ public static class CiiReader
             var allowances = new List<LineAllowanceCharge>();
             var charges = new List<LineAllowanceCharge>();
             decimal? netAmount = null;
+            decimal? includingVat = null;
             Identifier? objectId = null;
             string? accounting = null;
 
@@ -800,6 +885,14 @@ public static class CiiReader
                                 case "LineID":
                                     id = Token();
                                     break;
+                                case "ParentLineID" when _extended:
+                                    CheckSingle(parent is not null);
+                                    parent = Token();
+                                    break;
+                                case "LineStatusReasonCode" when _extended:
+                                    CheckSingle(subtype is not null);
+                                    subtype = Token();
+                                    break;
                                 case "IncludedNote":
                                     note = NoteValue().Text;
                                     break;
@@ -813,7 +906,8 @@ public static class CiiReader
                         item = ItemValue();
                         break;
                     case "SpecifiedLineTradeAgreement":
-                        (orderLine, price) = LineAgreement();
+                        CheckSingle(prices is not null);
+                        (orderLine, prices) = LineAgreement();
                         break;
                     case "SpecifiedLineTradeDelivery":
                         Children(Ram, child =>
@@ -835,13 +929,18 @@ public static class CiiReader
                             switch (child)
                             {
                                 case "ApplicableTradeTax":
-                                    tax = TradeTaxValue();
+                                    if (_extended && tax is not null)
+                                    {
+                                        throw Error("The model supports only one VAT assignment per EXTENDED line (BG-30).");
+                                    }
+
+                                    tax = TradeTaxValue(TaxUse.Line);
                                     break;
                                 case "BillingSpecifiedPeriod":
                                     period = PeriodValue();
                                     break;
                                 case "SpecifiedTradeAllowanceCharge":
-                                    var data = AllowanceChargeData();
+                                    var data = AllowanceChargeData(TaxUse.InclusiveAmount);
                                     (data.IsCharge ? charges : allowances).Add(new LineAllowanceCharge
                                     {
                                         Amount = data.Amount,
@@ -849,6 +948,8 @@ public static class CiiReader
                                         Percentage = data.Percentage,
                                         Reason = data.Reason,
                                         ReasonCode = data.ReasonCode,
+                                        NonVatTaxCode = data.NonVatTaxCode,
+                                        AmountIncludingVat = data.Tax?.IncludingVat,
                                     });
                                     break;
                                 case "SpecifiedTradeSettlementLineMonetarySummation":
@@ -856,7 +957,13 @@ public static class CiiReader
                                     {
                                         if (sum == "LineTotalAmount")
                                         {
+                                            CheckSingle(netAmount is not null);
                                             netAmount = DecimalValue();
+                                        }
+                                        else if (_extended && sum == "GrandTotalAmount")
+                                        {
+                                            CheckSingle(includingVat is not null);
+                                            includingVat = DecimalValue();
                                         }
                                         else
                                         {
@@ -888,109 +995,31 @@ public static class CiiReader
             });
 
             var lineTax = tax ?? throw Error("SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.", position);
-            return new InvoiceLine
+            var category = lineTax.RequiredCategory;
+            _lines.Add(new InvoiceLine
             {
                 Id = id ?? throw Error("AssociatedDocumentLineDocument/LineID (BT-126) is missing.", position),
+                ParentLineId = parent,
+                SubtypeCode = subtype,
                 Note = note,
                 ObjectIdentifier = objectId,
                 Quantity = quantity ?? throw Error("BilledQuantity (BT-129) is missing.", position),
                 UnitCode = unitCode,
                 NetAmount = netAmount ?? throw Error("LineTotalAmount (BT-131) is missing.", position),
+                AmountIncludingVat = includingVat,
                 PurchaseOrderLineReference = orderLine,
                 BuyerAccountingReference = accounting,
                 Period = period,
                 Allowances = allowances.ToValueList(),
                 Charges = charges.ToValueList(),
-                Price = price ?? throw Error("NetPriceProductTradePrice (BT-146) is missing.", position),
-                VatCategoryCode = lineTax.CategoryCode,
+                Price = prices?.Build(_extended)
+                    ?? throw Error("NetPriceProductTradePrice (BT-146) is missing.", position),
+                VatCategoryCode = category,
                 VatRate = lineTax.Rate,
+                VatExemptionReason = _extended ? lineTax.ExemptionReason : null,
+                VatExemptionReasonCode = _extended ? lineTax.ExemptionReasonCode : null,
                 Item = item ?? throw Error("SpecifiedTradeProduct (BG-31) is missing.", position),
-            };
-        }
-
-        private (string? OrderLine, PriceDetails? Price) LineAgreement()
-        {
-            var position = Position();
-            string? orderLine = null;
-            PriceData? gross = null;
-            PriceData? net = null;
-            Children(Ram, name =>
-            {
-                switch (name)
-                {
-                    case "BuyerOrderReferencedDocument":
-                        orderLine = ReferencedDocumentValue().LineId;
-                        break;
-                    // Factur-X 1.10 EXTENDED repeats a price group with a type code (BT-X-617, BT-X-618) for a price
-                    // variation. Only the group without one is the applied price (BR-FXEXT-13, BR-FXEXT-14).
-                    case "GrossPriceProductTradePrice":
-                        if (PriceValue() is { IsVariation: false } grossPrice)
-                        {
-                            gross = grossPrice;
-                        }
-
-                        break;
-                    case "NetPriceProductTradePrice":
-                        if (PriceValue() is { IsVariation: false } netPrice)
-                        {
-                            net = netPrice;
-                        }
-
-                        break;
-                    default:
-                        r.Skip();
-                        break;
-                }
             });
-
-            if (net is null)
-            {
-                return (orderLine, null);
-            }
-
-            var price = new PriceDetails
-            {
-                NetPrice = net.Amount ?? throw Error("NetPriceProductTradePrice/ChargeAmount (BT-146) is missing.", position),
-                GrossPrice = gross?.Amount,
-                PriceDiscount = gross?.Discount,
-                BaseQuantity = net.BaseQuantity ?? gross?.BaseQuantity,
-                BaseQuantityUnitCode = net.BaseQuantity is not null ? net.BaseQuantityUnit : gross?.BaseQuantityUnit,
-            };
-            return (orderLine, price);
-        }
-
-        private PriceData PriceValue()
-        {
-            var price = new PriceData();
-            Children(Ram, name =>
-            {
-                switch (name)
-                {
-                    case "TypeCode":
-                        price.IsVariation = true;
-                        r.Skip();
-                        break;
-                    case "ChargeAmount":
-                        price.Amount = DecimalValue();
-                        break;
-                    case "BasisQuantity":
-                        price.BaseQuantityUnit = r.GetAttribute("unitCode")?.Trim();
-                        price.BaseQuantity = DecimalValue();
-                        break;
-                    case "AppliedTradeAllowanceCharge":
-                        var data = AllowanceChargeData();
-                        if (!data.IsCharge)
-                        {
-                            price.Discount = data.Amount;
-                        }
-
-                        break;
-                    default:
-                        r.Skip();
-                        break;
-                }
-            });
-            return price;
         }
 
         private Item ItemValue()
@@ -1589,11 +1618,11 @@ public static class CiiReader
             }
         }
 
-        private Position Position() => new(_lineInfo?.LineNumber, _lineInfo?.LinePosition);
+        private Position Position() => r is IXmlLineInfo info ? new(info.LineNumber, info.LinePosition) : default;
 
         private InvoiceReadException Error(string message) => Error(message, Position());
 
-        private static InvoiceReadException Error(string message, Position position) => new(new ValidationIssue
+        internal static InvoiceReadException Error(string message, Position position) => new(new ValidationIssue
         {
             Kind = IssueKind.Format,
             Severity = IssueSeverity.Error,
@@ -1612,15 +1641,22 @@ public static class CiiReader
         string? DebitedAccount,
         CreditTransfer? Transfer);
 
+    private enum TaxUse { Breakdown, Line, DocumentAdjustment, InclusiveAmount, NetPrice, Logistics }
+
     private sealed record TradeTaxData(
+        Position Position,
         decimal? CalculatedAmount,
         decimal? BasisAmount,
-        string CategoryCode,
+        string? CategoryCode,
         decimal? Rate,
         string? ExemptionReason,
         string? ExemptionReasonCode,
         DateOnly? TaxPointDate,
-        string? DueDateTypeCode);
+        string? DueDateTypeCode,
+        decimal? IncludingVat)
+    {
+        public string RequiredCategory => CategoryCode ?? throw Reader.Error("CategoryCode is missing in a trade tax element.", Position);
+    }
 
     private sealed record AllowanceChargeRecord(
         bool IsCharge,
@@ -1628,6 +1664,7 @@ public static class CiiReader
         decimal? BaseAmount,
         decimal? Percentage,
         string? ReasonCode,
+        string? NonVatTaxCode,
         string? Reason,
         TradeTaxData? Tax);
 
@@ -1654,19 +1691,6 @@ public static class CiiReader
         public decimal? Prepaid { get; set; }
 
         public decimal? DuePayable { get; set; }
-    }
-
-    private sealed class PriceData
-    {
-        public bool IsVariation { get; set; }
-
-        public decimal? Amount { get; set; }
-
-        public decimal? BaseQuantity { get; set; }
-
-        public string? BaseQuantityUnit { get; set; }
-
-        public decimal? Discount { get; set; }
     }
 
     private sealed class ReferencedDocumentData

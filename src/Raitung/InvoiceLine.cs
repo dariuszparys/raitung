@@ -3,8 +3,23 @@ namespace Raitung;
 /// <summary>BG-25 Invoice line.</summary>
 public sealed record InvoiceLine : InvoiceLineBase
 {
+    /// <summary>BT-X-304 parent line identifier in Factur-X EXTENDED.</summary>
+    public string? ParentLineId { get; init; }
+
+    /// <summary>BT-X-8 line subtype in Factur-X EXTENDED. See <see cref="CodeLists.LineSubtypeCodes"/>.</summary>
+    public string? SubtypeCode { get; init; }
+
     /// <summary>BT-129 Invoiced quantity.</summary>
     public required decimal Quantity { get; init; }
+
+    /// <summary>BT-X-330 supplied line total including VAT in Factur-X EXTENDED.</summary>
+    public decimal? AmountIncludingVat { get; init; }
+
+    /// <summary>BT-X-96 VAT exemption reason used to assign an EXTENDED line to a VAT breakdown.</summary>
+    public string? VatExemptionReason { get; init; }
+
+    /// <summary>BT-X-97 VAT exemption reason code used to assign an EXTENDED line to a VAT breakdown.</summary>
+    public string? VatExemptionReasonCode { get; init; }
 
     /// <summary>BG-29 Price details.</summary>
     public required PriceDetails Price { get; init; }
@@ -90,18 +105,27 @@ public sealed record LineAllowanceCharge
 
     /// <summary>BT-140 (UNTDID 5189) / BT-145 (UNTDID 7161) reason code.</summary>
     public string? ReasonCode { get; init; }
+
+    /// <summary>BT-193 non-VAT tax code (UNTDID 5153) instead of BT-145, on an EXTENDED charge.</summary>
+    public string? NonVatTaxCode { get; init; }
+
+    /// <summary>BT-X-625 / BT-X-626 supplied line allowance or charge including VAT in Factur-X 1.10 EXTENDED.</summary>
+    public decimal? AmountIncludingVat { get; init; }
 }
 
 /// <summary>BG-29 Price details.</summary>
 public sealed record PriceDetails
 {
-    /// <summary>BT-146 Item net price.</summary>
+    /// <summary>BT-146 applied item net price, after price discounts and charges and before VAT.</summary>
     public required decimal NetPrice { get; init; }
 
-    /// <summary>BT-147 Item price discount. CII can only carry it together with <see cref="GrossPrice"/>.</summary>
+    /// <summary>
+    /// BT-147 single item price discount. CII requires <see cref="GrossPrice"/>. Use <see cref="Adjustments"/>
+    /// instead for multiple discounts, charges or additional discount details.
+    /// </summary>
     public decimal? PriceDiscount { get; init; }
 
-    /// <summary>BT-148 Item gross price.</summary>
+    /// <summary>BT-148 applied item gross price, before price discounts, charges and VAT.</summary>
     public decimal? GrossPrice { get; init; }
 
     /// <summary>BT-149 Item price base quantity.</summary>
@@ -109,6 +133,24 @@ public sealed record PriceDetails
 
     /// <summary>BT-150 Item price base quantity unit of measure code.</summary>
     public string? BaseQuantityUnitCode { get; init; }
+
+    /// <summary>BT-147-00 / BT-X-302-00 adjustments to the applied gross price, in order, in Factur-X EXTENDED.</summary>
+    public ValueList<PriceAdjustment> Adjustments { get; init; } = [];
+
+    /// <summary>BT-X-621 applied gross price including VAT in Factur-X 1.10 EXTENDED.</summary>
+    public decimal? GrossPriceIncludingVat { get; init; }
+
+    /// <summary>BG-X-4 VAT on the applied item net price in Factur-X EXTENDED.</summary>
+    public PriceVat? NetPriceVat { get; init; }
+
+    /// <summary>BT-148-00 gross prices with a type (BT-X-617) in Factur-X 1.10 EXTENDED, in variation order.</summary>
+    public ValueList<GrossPriceVariation> GrossPriceVariations { get; init; } = [];
+
+    /// <summary>BT-146-00 net prices with a type (BT-X-618) in Factur-X 1.10 EXTENDED, in variation order.</summary>
+    public ValueList<NetPriceVariation> NetPriceVariations { get; init; } = [];
+
+    /// <summary>BT-X-623-00 supplied effective net price after line adjustments in Factur-X 1.10 EXTENDED.</summary>
+    public EffectiveNetPrice? EffectiveNetPrice { get; init; }
 }
 
 /// <summary>BG-31 Item information.</summary>

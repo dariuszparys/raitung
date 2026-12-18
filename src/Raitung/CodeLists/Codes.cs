@@ -1,5 +1,28 @@
 namespace Raitung.CodeLists;
 
+/// <summary>BT-X-617 / BT-X-618 price types in Factur-X 1.10 EXTENDED (UNTDID 5387).</summary>
+public static class PriceTypeCodes
+{
+    /// <summary>BT-X-617 / BT-X-618 new price.</summary>
+    public const string NewPrice = "AAK";
+
+    /// <summary>BT-X-617 / BT-X-618 old price.</summary>
+    public const string OldPrice = "AAL";
+}
+
+/// <summary>BT-X-8 invoice line subtypes in Factur-X EXTENDED.</summary>
+public static class LineSubtypeCodes
+{
+    /// <summary>BT-X-8 a line contributing to the invoice total, also the default when absent.</summary>
+    public const string Detail = "DETAIL";
+
+    /// <summary>BT-X-8 a subtotal of other lines.</summary>
+    public const string Group = "GROUP";
+
+    /// <summary>BT-X-8 an informational line.</summary>
+    public const string Information = "INFORMATION";
+}
+
 /// <summary>Frequently used document type codes for BT-3 (UNTDID 1001). The full list is <see cref="CodeLists.DocumentTypes"/>.</summary>
 public static class InvoiceTypeCodes
 {

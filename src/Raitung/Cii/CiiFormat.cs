@@ -7,6 +7,8 @@ internal static class CiiFormat
 {
     public const string DateFormatCode = "102";
 
+    public const string NonVatTaxList = "5153";
+
     private const string DatePattern = "yyyyMMdd";
 
     /// <summary>An amount: at least two decimals, never a negative zero.</summary>
@@ -26,12 +28,19 @@ internal static class CiiFormat
 
     public static string Date(DateOnly value) => value.ToString(DatePattern, CultureInfo.InvariantCulture);
 
-    public static bool TryParseDecimal(string text, out decimal value) =>
-        decimal.TryParse(
-            text.Trim(),
-            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,
-            out value);
+    public static bool TryParseDecimal(string text, out decimal value)
+    {
+        var number = text.AsSpan().Trim();
+        if (!decimal.TryParse(number, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value))
+        {
+            return false;
+        }
+
+        // Decimal.TryParse can succeed by rounding a fractional digit. Accept redundant trailing zeros,
+        // but never turn a supplied amount into a different number (including a tiny price into zero).
+        var point = number.IndexOf('.');
+        return point < 0 || number[(point + 1)..].TrimEnd('0').Length <= value.Scale;
+    }
 
     public static bool TryParseDate(string text, out DateOnly value) =>
         DateOnly.TryParseExact(text.Trim(), DatePattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);

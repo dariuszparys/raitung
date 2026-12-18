@@ -116,6 +116,9 @@ public sealed record Invoice
     /// <summary>BG-21 Document level charges.</summary>
     public ValueList<DocumentAllowanceCharge> Charges { get; init; } = [];
 
+    /// <summary>BG-X-42 logistics service charges in Factur-X EXTENDED, included once in BT-108.</summary>
+    public ValueList<LogisticsServiceCharge> LogisticsServiceCharges { get; init; } = [];
+
     /// <summary>BG-22 Document totals. Filled in by <see cref="Calculation.InvoiceCalculator"/>.</summary>
     public DocumentTotals Totals { get; init; } = new();
 

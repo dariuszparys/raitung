@@ -19,12 +19,11 @@ public sealed class FacturX110Tests
     private const string Basic = "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic";
     private const string En16931 = "urn:cen.eu:en16931:2017";
     private const string Extended = "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended";
-    private const string Agreement = "/CrossIndustryInvoice/SupplyChainTradeTransaction/IncludedSupplyChainTradeLineItem/SpecifiedLineTradeAgreement";
 
     private static readonly InvoiceValidator Validator = new();
     private static readonly InvoiceValidator Validator110 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
-    /// <summary>What each fixture gives today. <c>Lost</c> lists the elements that reading and writing the model does not keep.</summary>
+    /// <summary>The profile, baseline verdict and any model limitation for each incoming invoice.</summary>
     private static readonly Dictionary<string, Case> Expected = new(StringComparer.Ordinal)
     {
         ["minimum-with-delivery.xml"] = new(Minimum, "MINIMUM", ValidWith1092: true),
@@ -38,31 +37,9 @@ public sealed class FacturX110Tests
         ["extended-with-delivery.xml"] = new(Extended, "EXTENDED", ValidWith1092: true),
         ["extended-without-delivery.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
         ["extended-negative-price.xml"] = new(Extended, "EXTENDED", ValidWith1092: true),
-        ["extended-price-variations.xml"] = new(Extended, "EXTENDED", ValidWith1092: false)
-        {
-            Lost =
-            [
-                $"{Agreement}/GrossPriceProductTradePrice/TypeCode = AAL",
-                $"{Agreement}/GrossPriceProductTradePrice/ChargeAmount = 120.00",
-                $"{Agreement}/NetPriceProductTradePrice/TypeCode = AAK",
-                $"{Agreement}/NetPriceProductTradePrice/ChargeAmount = 95.00",
-            ],
-        },
-        ["extended-vat-inclusive.xml"] = new(Extended, "EXTENDED", ValidWith1092: false)
-        {
-            Lost =
-            [
-                $"{Agreement}/NetPriceProductTradePrice/IncludedTradeTax/TypeCode = VAT",
-                $"{Agreement}/NetPriceProductTradePrice/IncludedTradeTax/CategoryCode = S",
-                $"{Agreement}/NetPriceProductTradePrice/IncludedTradeTax/RateApplicablePercent = 19",
-                $"{Agreement}/NetPriceProductTradePrice/IncludedTradeTax/GrandTotalAmount = 119.00",
-                "/CrossIndustryInvoice/SupplyChainTradeTransaction/ApplicableHeaderTradeSettlement/ApplicableTradeTax/GrandTotalAmount = 1190.00",
-            ],
-        },
-        ["extended-effective-net-price.xml"] = new(Extended, "EXTENDED", ValidWith1092: false)
-        {
-            Lost = [$"{Agreement}/EffectiveNetProductTradePrice/ChargeAmount = 98.00"],
-        },
+        ["extended-price-variations.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
+        ["extended-vat-inclusive.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
+        ["extended-effective-net-price.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
         ["extended-group-line.xml"] = new(Extended, "EXTENDED", ValidWith1092: false)
         {
             ReadError = "SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.",
@@ -130,16 +107,37 @@ public sealed class FacturX110Tests
 
     [Theory]
     [MemberData(nameof(Files))]
-    public void Reading_and_writing_the_model_loses_only_the_recorded_elements(string file)
+    public void The_1_10_writer_keeps_every_supplied_value_in_a_readable_fixture(string file)
     {
-        var expected = Expected[file];
-        Assert.SkipWhen(expected.ReadError is not null, "The model cannot be read.");
         var xml = Read(file);
+        var document = InvoiceReader.Open(xml);
+        if (Expected[file].ReadError is { } message)
+        {
+            var exception = Assert.Throws<InvoiceReadException>(document.ReadInvoice);
+            Assert.EndsWith(message, exception.Message, StringComparison.Ordinal);
+            Assert.Equal(xml, document.Xml.ToArray());
+            return;
+        }
 
-        var written = XmlCanonical.Lines(CiiWriter.ToBytes(InvoiceReader.Open(xml).ReadInvoice())).ToList();
+        var invoice = document.ReadInvoice();
+        var output = CiiWriter.ToBytes(invoice, FacturXRelease.V110);
+        var written = XmlCanonical.Lines(output).ToList();
         var lost = XmlCanonical.Lines(xml).Where(line => line.Contains(" = ", StringComparison.Ordinal) && !written.Remove(line));
 
-        Assert.Equal(expected.Lost, lost);
+        // MINIMUM supplies an empty delivery group required by 1.09.2. D25A-1 lets us omit it.
+        const string empty = "/CrossIndustryInvoice/SupplyChainTradeTransaction/ApplicableHeaderTradeDelivery = ";
+        if (file == "minimum-with-delivery.xml")
+        {
+            Assert.Equal([empty], lost);
+            Assert.Contains(empty, XmlCanonical.Lines(CiiWriter.ToBytes(invoice)));
+        }
+        else
+        {
+            Assert.Empty(lost);
+        }
+
+        Assert.Equal(invoice, CiiReader.Read(output));
+        Assert.Equal(ValidationStatus.Valid, Validator110.Validate(output).Status);
     }
 
     [Fact]
@@ -199,8 +197,6 @@ public sealed class FacturX110Tests
 
     private sealed record Case(string Identifier, string Profile, bool ValidWith1092)
     {
-        public string[] Lost { get; init; } = [];
-
         public string? ReadError { get; init; }
     }
 }

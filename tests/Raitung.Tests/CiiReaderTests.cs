@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml.Linq;
+using Raitung.Calculation;
 using Raitung.Cii;
 
 namespace Raitung.Tests;
@@ -13,8 +14,6 @@ public sealed class CiiReaderTests
     public static readonly string[] UnmappedElements =
     [
         "IncludedNote/SubjectCode on a line (no business term on line level)",
-        "NetPriceProductTradePrice/AppliedTradeAllowanceCharge (only the gross price carries BT-147)",
-        "AppliedTradeAllowanceCharge children other than ChargeIndicator and ActualAmount",
         "ApplicableTradeTax children on a line other than TypeCode, CategoryCode and RateApplicablePercent",
         "ReferencedDocument children that have no business term at their position (for example TypeCode in InvoiceReferencedDocument)",
         "TaxPointDate together with DueDateTypeCode (BR-CO-03 makes them exclusive; each is covered by its own test)",
@@ -103,6 +102,62 @@ public sealed class CiiReaderTests
     }
 
     [Fact]
+    public void The_single_D16B_price_remains_applied_even_with_a_type_code()
+    {
+        var source = CiiWriter.ToBytes(XRechnungInvoices.Full());
+        var document = XDocument.Load(new MemoryStream(source));
+        XNamespace ram = CiiNamespaces.Ram;
+        var agreement = document.Descendants(ram + "SpecifiedLineTradeAgreement").First();
+        agreement.Element(ram + "GrossPriceProductTradePrice")!.AddFirst(new XElement(ram + "TypeCode", "AAL"));
+        agreement.Element(ram + "NetPriceProductTradePrice")!.AddFirst(new XElement(ram + "TypeCode", "AAA"));
+
+        // D16B permits this field. CII-SR-114 and CII-SR-136 flag it as a warning.
+        Assert.True(CiiSchemaValidator.Validate(ToBytes(document)).IsValid);
+        Assert.Equal(CiiReader.Read(source), CiiReader.Read(ToBytes(document)));
+
+        var root = document.Root!;
+        root.ReplaceNodes(root.Elements().Reverse().ToArray());
+        Assert.Equal(CiiReader.Read(source), CiiReader.Read(ToBytes(document)));
+    }
+
+    [Fact]
+    public void D16B_fields_outside_EN_16931_do_not_become_EXTENDED_prices_fees_or_subtotals()
+    {
+        var source = CiiWriter.ToBytes(XRechnungInvoices.Full());
+        var original = CiiReader.Read(source);
+        var document = XDocument.Load(new MemoryStream(source));
+        XNamespace ram = CiiNamespaces.Ram;
+        var line = document.Descendants(ram + "IncludedSupplyChainTradeLineItem").First();
+        line.Descendants(ram + "LineID").First().AddAfterSelf(new XElement(ram + "ParentLineID", "0"),
+            new XElement(ram + "LineStatusReasonCode", "INFORMATION"));
+        var discount = line.Descendants(ram + "AppliedTradeAllowanceCharge").Single();
+        discount.Add(new XElement(ram + "Reason", "Volume"));
+        line.Descendants(ram + "NetPriceProductTradePrice").Single().Add(new XElement(discount),
+            new XElement(ram + "IncludedTradeTax", new XElement(ram + "CalculatedAmount", "19.00"), new XElement(ram + "TypeCode", "VAT")));
+        line.Descendants(ram + "LineTotalAmount").Single().AddAfterSelf(new XElement(ram + "GrandTotalAmount", "1047.20"));
+        line.Descendants(ram + "ApplicableTradeTax").Single().AddFirst(new XElement(ram + "CalculatedAmount", "1.00"),
+            new XElement(ram + "CalculatedAmount", "2.00"));
+        var fee = new XElement(ram + "SpecifiedLogisticsServiceCharge", new XElement(ram + "Description", "Dispatch"),
+            new XElement(ram + "AppliedAmount", "2.00"));
+        document.Descendants(ram + "SpecifiedTradePaymentTerms").First().AddBeforeSelf(fee);
+        fee.AddAfterSelf(new XElement(fee.Name, fee.Elements(), new XElement(ram + "AppliedTradeTax",
+            new XElement(ram + "TypeCode", "VAT"), new XElement(ram + "CategoryCode", "S"), new XElement(ram + "RateApplicablePercent", "19"))));
+
+        Assert.Empty(CiiSchemaValidator.Validate(ToBytes(document)).Issues);
+        Check();
+        document.Root!.ReplaceNodes(document.Root.Elements().Reverse().ToArray());
+        Check();
+
+        void Check()
+        {
+            var read = CiiReader.Read(ToBytes(document));
+            Assert.Equal(original, read);
+            Assert.Equal(original.Totals, InvoiceCalculator.Calculate(read).Totals);
+            Assert.Equal(source, CiiWriter.ToBytes(read, FacturXRelease.V110));
+        }
+    }
+
+    [Fact]
     public void A_typed_price_variation_is_not_read_as_the_applied_price()
     {
         // Factur-X 1.10 EXTENDED: a gross or net price group with a type code (BT-X-617, BT-X-618) is a variation.
@@ -117,8 +172,25 @@ public sealed class CiiReaderTests
         }
 
         var invoice = CiiReader.Read(ToBytes(document));
+        var original = TestInvoices.Full();
+        var expected = original.Lines.Select(line => line with
+        {
+            Price = line.Price with
+            {
+                GrossPriceVariations = line.Price.GrossPrice is null ? [] :
+                [
+                    new GrossPriceVariation { TypeCode = "AAL", Amount = 1.23m },
+                    new GrossPriceVariation { TypeCode = "AAK", Amount = 1.23m },
+                ],
+                NetPriceVariations =
+                [
+                    new NetPriceVariation { TypeCode = "AAL", Amount = 1.23m },
+                    new NetPriceVariation { TypeCode = "AAK", Amount = 1.23m },
+                ],
+            },
+        }).ToValueList();
 
-        Assert.Equal(TestInvoices.Full(), invoice);
+        Assert.Equal(original with { Lines = expected }, invoice);
     }
 
     [Fact]

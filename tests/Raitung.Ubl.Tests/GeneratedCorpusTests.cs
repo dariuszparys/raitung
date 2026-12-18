@@ -1,5 +1,6 @@
 using System.Text;
 using Raitung.Cii;
+using Raitung.Tests;
 using Raitung.Validation.Tests;
 
 namespace Raitung.Ubl.Tests;
@@ -14,16 +15,24 @@ public sealed class GeneratedCorpusTests
 {
     private const string UpdateVariable = "RAITUNG_UPDATE_CORPORA";
 
-    public static TheoryData<string> Corpora => new("cii-generated", "ubl-generated");
+    private const string Pricing = "cii-facturx-1.10-pricing";
+
+    public static TheoryData<string> Corpora => new("cii-generated", "ubl-generated", Pricing);
 
     [Theory]
     [MemberData(nameof(Corpora))]
     public void The_committed_corpus_is_what_the_writer_writes(string corpus)
     {
         var directory = Path.Combine(TestInputs.RepositoryRoot, "tests", "oracle", "corpora", corpus);
-        var expected = UblSamples.All.ToDictionary(
+        var samples = corpus == Pricing ? TestInvoices.Pricing : UblSamples.All;
+        var expected = samples.ToDictionary(
             sample => sample.Key + ".xml",
-            sample => corpus == "cii-generated" ? CiiWriter.ToBytes(sample.Value()) : UblWriter.ToBytes(sample.Value()),
+            sample => corpus switch
+            {
+                "cii-generated" => CiiWriter.ToBytes(sample.Value()),
+                Pricing => CiiWriter.ToBytes(sample.Value(), FacturXRelease.V110),
+                _ => UblWriter.ToBytes(sample.Value()),
+            },
             StringComparer.Ordinal);
 
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")

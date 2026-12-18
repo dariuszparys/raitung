@@ -1,0 +1,377 @@
+using Raitung.CodeLists;
+
+namespace Raitung.Calculation;
+
+/// <summary>Calculations and independent consistency checks for Factur-X 1.10 EXTENDED pricing.</summary>
+/// <remarks>
+/// These operations use the supplied monetary values without changing the invoice. They do not select a
+/// release, run XML validation or determine whether the VAT-inclusive method is suitable for a jurisdiction.
+/// </remarks>
+public static class FacturXPricing
+{
+    /// <summary>Calculates BT-X-623 from the stored line net amount BT-131 and quantity BT-129 (BR-FXEXT-16).</summary>
+    /// <param name="line">The invoice line. The price basis is BT-X-624 if supplied, otherwise BT-149 or one.</param>
+    /// <returns>The effective net price at decimal precision, without rounding it to cents.</returns>
+    /// <exception cref="ArgumentException">The quantity is zero or the price basis is not positive.</exception>
+    public static decimal CalculateEffectiveNetPrice(InvoiceLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var basis = line.Price.EffectiveNetPrice?.BaseQuantity ?? line.Price.BaseQuantity ?? 1m;
+        if (line.Quantity == 0m || basis <= 0m)
+        {
+            throw new ArgumentException($"Line '{line.Id}' needs nonzero BT-129 and a positive price basis (BT-X-624) for BT-X-623.", nameof(line));
+        }
+
+        return PriceMath.Product(line.NetAmount, basis, line.Quantity, digits: null);
+    }
+
+    /// <summary>Calculates BT-X-330 from the applied price including VAT and line adjustments (BR-FXEXT-18).</summary>
+    /// <param name="line">The line supplying BT-X-619 and BT-X-625 / BT-X-626 for each line allowance and charge.</param>
+    /// <returns>The amount rounded once, after the line adjustments, half away from zero.</returns>
+    /// <exception cref="ArgumentException">The basis is not positive or an input including VAT is missing.</exception>
+    public static decimal CalculateLineAmountIncludingVat(InvoiceLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return LineIncludingVat(line) ?? throw new ArgumentException(
+            $"Line '{line.Id}' needs a positive price basis (BT-149), BT-X-619 and all applicable BT-X-625 / BT-X-626 amounts.", nameof(line));
+    }
+
+    private static decimal? LineIncludingVat(InvoiceLine line)
+    {
+        var basis = line.Price.BaseQuantity ?? 1m;
+        if (basis <= 0m || line.Price.NetPriceVat?.PriceIncludingVat is not { } price)
+        {
+            return null;
+        }
+
+        decimal? adjustment = 0m;
+        foreach (var allowance in line.Allowances)
+        {
+            adjustment -= allowance.AmountIncludingVat;
+        }
+
+        foreach (var charge in line.Charges)
+        {
+            adjustment += charge.AmountIncludingVat;
+        }
+
+        return adjustment is { } offset ? PriceMath.Product(price, line.Quantity, basis, offset) : null;
+    }
+
+    /// <summary>Checks an EXTENDED line's supplied bases, price changes, effective price and VAT price pairs.</summary>
+    /// <param name="line">A line with its supplied amounts. One old and one new price denote a price difference.</param>
+    /// <returns>Findings for inconsistent prices. An isolated VAT-inclusive price does not select a calculation method.</returns>
+    public static ValueList<ValidationIssue> VerifyPrices(InvoiceLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var verifier = new Verifier();
+        verifier.Prices(line);
+        return verifier.Issues.ToValueList();
+    }
+
+    /// <summary>Checks the complete VAT-inclusive method in section 7.6.3, including <see cref="VerifyPrices"/>.</summary>
+    /// <param name="invoice">The EXTENDED invoice. Each component must have exactly one applicable VAT breakdown.</param>
+    /// <returns>Findings for inconsistencies, missing inputs or ambiguous VAT assignments. Does not replace XML validation.</returns>
+    /// <exception cref="ArgumentException">The profile is not EXTENDED or a line has an unknown subtype.</exception>
+    public static ValueList<ValidationIssue> VerifyVatInclusive(Invoice invoice)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        if (!InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier))
+        {
+            throw new ArgumentException("The complete VAT-inclusive method requires Factur-X EXTENDED.", nameof(invoice));
+        }
+
+        var verifier = new Verifier();
+        verifier.InclusiveTotals(invoice);
+        return verifier.Issues.ToValueList();
+    }
+
+    private sealed class Verifier
+    {
+        public List<ValidationIssue> Issues { get; } = [];
+
+        private void Report(string? rule, string message) => Issues.Add(new ValidationIssue
+        {
+            Kind = IssueKind.BusinessRule,
+            Severity = rule is "BR-FX-01" or "BR-FX-02" ? IssueSeverity.Error : IssueSeverity.Information,
+            RuleId = rule,
+            Message = message,
+        });
+
+        public void Prices(InvoiceLine line)
+        {
+            var price = line.Price;
+            var id = line.Id;
+            Basis(price.BaseQuantity, price.BaseQuantityUnitCode, "BT-149");
+            if (price.EffectiveNetPrice is { } effective)
+            {
+                Basis(effective.BaseQuantity, effective.BaseQuantityUnitCode, "BT-X-624");
+                if (effective.BaseQuantity != price.BaseQuantity)
+                {
+                    Report("BR-FX-01", $"Line '{id}' has different applied and effective price bases (BT-149 / BT-X-624).");
+                }
+
+                // Check both directions. Reconstructing cents alone can hide a large error on a small quantity.
+                var basis = effective.BaseQuantity ?? price.BaseQuantity ?? 1m;
+                if (basis <= 0m || line.Quantity == 0m
+                    || PriceMath.Product(effective.Amount, line.Quantity, basis) != line.NetAmount
+                    || PriceMath.Product(line.NetAmount, basis, line.Quantity, digits: Precision(effective.Amount)) != effective.Amount)
+                {
+                    Report("BR-FXEXT-16", $"Line '{id}' cannot reproduce BT-131 from its effective price (BT-X-623) and quantity.");
+                }
+            }
+
+            var rate = ConversionRate(line.VatCategoryCode, line.VatRate);
+            Net(price.NetPrice, price.NetPriceVat, applied: true);
+            if (price.GrossPrice is { } gross)
+            {
+                Gross(gross, price.GrossPriceIncludingVat, price.Adjustments);
+                var adjusted = gross - (price.PriceDiscount ?? 0m) + price.Adjustments.Sum(item => item.IsCharge ? item.Amount : -item.Amount);
+                if (adjusted != price.NetPrice)
+                {
+                    Report(null, $"Line '{id}' has a net price (BT-146) different from gross less discounts plus charges.");
+                }
+
+                if (price.GrossPriceIncludingVat is { } inclusive && price.NetPriceVat?.PriceIncludingVat is { } net
+                    && price.PriceDiscount is null && price.Adjustments.All(item => item.AmountIncludingVat.HasValue)
+                    && inclusive + price.Adjustments.Sum(item => item.IsCharge ? item.AmountIncludingVat : -item.AmountIncludingVat) != net)
+                {
+                    Report("BR-FXEXT-26", $"Line '{id}' has inconsistent gross, adjustment and net prices including VAT (BT-X-619 to BT-X-622).");
+                }
+            }
+
+            foreach (var variation in price.GrossPriceVariations)
+            {
+                Basis(variation.BaseQuantity, variation.BaseQuantityUnitCode, "BT-149-1");
+                Gross(variation.Amount, variation.PriceIncludingVat, variation.Adjustments);
+            }
+
+            foreach (var variation in price.NetPriceVariations)
+            {
+                Basis(variation.BaseQuantity, variation.BaseQuantityUnitCode, "BT-149");
+                Net(variation.Amount, variation.Vat, applied: false);
+            }
+
+            if (price.NetPriceVariations is [var first, var second])
+            {
+                Difference(first.TypeCode, first.Amount, first.BaseQuantity, first.BaseQuantityUnitCode,
+                    second.TypeCode, second.Amount, second.BaseQuantity, second.BaseQuantityUnitCode, price.NetPrice, "BT-146");
+            }
+
+            if (price.GrossPrice is { } applied && price.GrossPriceVariations is [var a, var b])
+            {
+                Difference(a.TypeCode, a.Amount, a.BaseQuantity, a.BaseQuantityUnitCode,
+                    b.TypeCode, b.Amount, b.BaseQuantity, b.BaseQuantityUnitCode, applied, "BT-148");
+            }
+
+            void Basis(decimal? quantity, string? unit, string term)
+            {
+                if (quantity is <= 0m)
+                {
+                    Report("BR-FX-07", $"Line '{id}' needs a positive price basis ({term}).");
+                }
+
+                if (quantity is not null && (string.IsNullOrWhiteSpace(unit) || unit != line.UnitCode))
+                {
+                    Report("BR-FX-02", $"Line '{id}' needs the invoiced unit (BT-130) on the price basis ({term}).");
+                }
+            }
+
+            void Difference(string type1, decimal amount1, decimal? basis1, string? unit1, string type2,
+                decimal amount2, decimal? basis2, string? unit2, decimal applied, string term)
+            {
+                if (type1 == type2)
+                {
+                    return;
+                }
+
+                var difference = type1 == PriceTypeCodes.NewPrice ? amount1 - amount2 : amount2 - amount1;
+                if (basis1 != basis2 || unit1 != unit2 || basis1 != price.BaseQuantity || unit1 != price.BaseQuantityUnitCode || difference != applied)
+                {
+                    Report("BR-FXEXT-15", $"Line '{id}' needs {term} to be new (AAK) minus old (AAL) on the same basis.");
+                }
+            }
+
+            void Net(decimal amount, PriceVat? vat, bool applied)
+            {
+                if (vat?.PriceIncludingVat is { } inclusive)
+                {
+                    if (applied && ((vat.CategoryCode is not null && vat.CategoryCode != line.VatCategoryCode)
+                        || (vat.Rate is not null && vat.Rate != line.VatRate)))
+                    {
+                        Report("BR-FXEXT-26", $"Line '{id}' has conflicting price and line VAT treatment (BG-X-4 / BG-30).");
+                    }
+
+                    var ownRate = applied ? rate : ConversionRate(vat.CategoryCode ?? line.VatCategoryCode, vat.Rate ?? line.VatRate);
+                    Pair(amount, inclusive, ownRate, "BT-146 / BT-X-619");
+                }
+            }
+
+            void Gross(decimal amount, decimal? inclusive, ValueList<PriceAdjustment> adjustments)
+            {
+                Pair(amount, inclusive, rate, "BT-148 / BT-X-621");
+                foreach (var adjustment in adjustments)
+                {
+                    Pair(adjustment.Amount, adjustment.AmountIncludingVat, rate, adjustment.IsCharge ? "BT-X-302 / BT-X-622" : "BT-147 / BT-X-620");
+                }
+            }
+
+            void Pair(decimal amount, decimal? inclusive, decimal? percent, string terms)
+            {
+                // Prices have no fixed scale. Compare at the supplied net precision, at least cents.
+                if (inclusive is { } value && (percent is null || ExcludingVat(value, percent.Value, Precision(amount)) != amount))
+                {
+                    Report("BR-FXEXT-26", $"Line '{id}' has inconsistent or unverifiable prices ({terms}).");
+                }
+            }
+        }
+
+        private static decimal? ConversionRate(string? category, decimal? rate) =>
+            category is not null && VatCategories.IsExemptFromTax(category) ? 0m
+            : category is not null && VatCategories.IsSplitByRate(category) && rate >= 0m ? rate : null;
+
+        private static int Precision(decimal amount) => Math.Max(2, (int)amount.Scale);
+
+        private static decimal ExcludingVat(decimal inclusive, decimal rate, int digits = 2) =>
+            PriceMath.Product(inclusive, 100m, 100m + rate, digits: digits);
+
+        public void InclusiveTotals(Invoice invoice)
+        {
+            var assignments = new VatAssignments(invoice.VatBreakdown);
+            var contributions = new Dictionary<VatKey, decimal?>();
+            foreach (var entry in invoice.VatBreakdown)
+            {
+                var key = VatKey.Of(entry);
+                if (!contributions.TryAdd(key, 0m))
+                {
+                    contributions[key] = null;
+                    Report("BR-FXEXT-25", $"Duplicate VAT breakdown for category '{entry.CategoryCode}', rate and exemption.");
+                }
+            }
+
+            decimal? total = 0m;
+            var count = 0;
+            foreach (var line in invoice.Lines.Where(InvoiceCalculator.Contributes))
+            {
+                Prices(line);
+                if (LineIncludingVat(line) is not { } expected || expected != line.AmountIncludingVat)
+                {
+                    Report("BR-FXEXT-18", $"Line '{line.Id}' cannot reproduce BT-X-330 from BT-X-619 and its line adjustments.");
+                }
+
+                Add(VatKey.Of(line), line.AmountIncludingVat, line.NetAmount, $"Line '{line.Id}' (BT-X-330)", isLine: true);
+            }
+
+            foreach (var allowance in invoice.Allowances)
+            {
+                Add(VatKey.Of(allowance), -allowance.AmountIncludingVat, -allowance.Amount, "Allowance (BT-X-627)");
+            }
+
+            foreach (var charge in invoice.Charges)
+            {
+                Add(VatKey.Of(charge), charge.AmountIncludingVat, charge.Amount, "Charge (BT-X-628)");
+            }
+
+            foreach (var fee in invoice.LogisticsServiceCharges)
+            {
+                if (fee.Taxes is not [var tax])
+                {
+                    Report("BR-FXEXT-25", "Each logistics charge (BG-X-42) needs one VAT assignment for calculation.");
+                    return;
+                }
+
+                Add(VatKey.Of(tax), tax.AmountIncludingVat, fee.Amount, "Logistics charge (BT-X-630)");
+            }
+
+            foreach (var entry in invoice.VatBreakdown)
+            {
+                if (contributions[VatKey.Of(entry)] is { } sum && entry.TaxableAmountIncludingVat != Amounts.Round(sum))
+                {
+                    Report("BR-FXEXT-21", $"VAT category '{entry.CategoryCode}' has a missing or inconsistent total including VAT (BT-X-629).");
+                }
+
+                if (entry.TaxableAmountIncludingVat is { } inclusive && !SupportedSplit(entry, inclusive))
+                {
+                    Report("BR-FXEXT-22", $"VAT category '{entry.CategoryCode}' cannot reproduce BT-116 and BT-117 from BT-X-629.");
+                }
+            }
+
+            var totals = invoice.Totals;
+            if (total is not null && total != totals.TaxInclusiveTotal)
+            {
+                Report("BR-FXEXT-23", "BT-112 differs from the sum of contributing amounts including VAT.");
+            }
+
+            NetTotals(invoice, count);
+
+            void Add(VatKey key, decimal? inclusive, decimal net, string source, bool isLine = false)
+            {
+                count++;
+                total += inclusive;
+                if (!assignments.TryResolve(key, out var entry) || entry is null)
+                {
+                    Report("BR-FXEXT-25", $"{source} needs a unique matching VAT breakdown.");
+                    return;
+                }
+
+                contributions[VatKey.Of(entry)] += inclusive;
+                if (inclusive is null)
+                {
+                    Report("BR-FXEXT-25", $"{source} needs a VAT-inclusive amount.");
+                }
+                else if (ConversionRate(key.Category, key.Rate) is not { } percent || ExcludingVat(inclusive.Value, percent) != net)
+                {
+                    Report(isLine ? "BR-FXEXT-19" : "BR-FXEXT-20", $"{source} does not reproduce the net amount at its VAT rate.");
+                }
+            }
+        }
+
+        private void NetTotals(Invoice invoice, int count)
+        {
+            var totals = invoice.Totals;
+            var lines = Amounts.RoundAsSchematron(invoice.Lines.Where(InvoiceCalculator.Contributes).Sum(line => line.NetAmount));
+            var allowances = Amounts.RoundAsSchematron(invoice.Allowances.Sum(item => item.Amount));
+            var charges = Amounts.RoundAsSchematron(invoice.Charges.Sum(item => item.Amount) + invoice.LogisticsServiceCharges.Sum(item => item.Amount));
+            var chargeCount = invoice.Charges.Count + invoice.LogisticsServiceCharges.Count;
+            // CO-10 uses the number of all lines for its tolerance, CO-13 and CO-15 only count contributors.
+            Check("BR-FXEXT-CO-10", "BT-106", totals.LineNetTotal, lines, invoice.Lines.Count);
+            Check("BR-FXEXT-CO-11", "BT-107", totals.AllowanceTotal, allowances, invoice.Allowances.Count);
+            Check("BR-FXEXT-CO-12", "BT-108", totals.ChargeTotal, charges, chargeCount);
+            Check("BR-FXEXT-CO-13", "BT-109", totals.TaxExclusiveTotal, lines - allowances + charges, count);
+            Check("BR-FXEXT-CO-15", "BT-109", totals.TaxExclusiveTotal, totals.TaxInclusiveTotal - (totals.VatTotal ?? 0m), count);
+            if (invoice.VatBreakdown.Any(entry => entry.TaxAmount is null) || totals.VatTotal != invoice.VatBreakdown.Sum(entry => entry.TaxAmount))
+            {
+                Report("BR-CO-14", "BT-110 must equal the sum of the VAT amounts (BT-117).");
+            }
+
+            if (invoice.VatBreakdown.Any(entry => entry.TaxableAmount is null)
+                || Math.Abs(totals.TaxExclusiveTotal - invoice.VatBreakdown.Sum(entry => entry.TaxableAmount ?? 0m)) > 0.01m * count)
+            {
+                Report("BR-FXEXT-24", "BT-109 must agree with the sum of taxable amounts (BT-116).");
+            }
+
+            void Check(string rule, string term, decimal? supplied, decimal expected, int components)
+            {
+                if (supplied is { } value ? Math.Abs(value - expected) > 0.01m * components : components > 0)
+                {
+                    Report(rule, $"The supplied {term} does not agree with its components.");
+                }
+            }
+        }
+
+        private static bool SupportedSplit(VatBreakdown entry, decimal inclusive)
+        {
+            if (ConversionRate(entry.CategoryCode, entry.Rate) is not { } rate
+                || entry.TaxableAmount is not { } net || entry.TaxAmount is not { } tax)
+            {
+                return false;
+            }
+
+            // Section 7.6.3.3 allows either residual, VAT on the rounded base or both shares rounded independently.
+            var roundedNet = ExcludingVat(inclusive, rate);
+            var roundedTax = PriceMath.Product(inclusive, rate, 100m + rate);
+            return (tax == roundedTax && net == inclusive - tax)
+                || (net == roundedNet && (tax == inclusive - net || tax == PriceMath.Product(net, rate, 100m) || tax == roundedTax));
+        }
+    }
+}
