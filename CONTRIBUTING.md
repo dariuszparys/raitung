@@ -114,6 +114,15 @@ just fetch-oracles
 just oracle-refresh peppol-billing peppol-billing-3.1.0 peppol-examples peppol-examples-3.1.0
 ```
 
+The Factur-X rules exist in two releases. Mustang-CLI 2.26.0 is the reference for 1.09.2 and Mustang-CLI
+2.27.0 for 1.10. The corpora `cii-facturx-1.10` and `cii-facturx-1.10-receipt` record the rules of both
+releases and both Mustang verdicts. The corpora ending in `-facturx-1.10` run the 1.10 rules on the documents
+of `cii-testdata`, `cii-random` and `cii-generated`. After you change a fixture of the release, refresh its corpus.
+
+```bash
+just oracle-refresh cii-facturx-1.10 cii-facturx-1.10-receipt
+```
+
 The KoSIT validator accepts the generated EN 16931 and XRechnung examples in both CII
 and UBL (`tests/oracle/corpora/*-generated`). A test fails if the writers' output drifts
 from them. After a deliberate change to a writer, regenerate the examples and refresh
@@ -121,7 +130,7 @@ their expectations.
 
 ```bash
 just update-generated-corpora
-just oracle-refresh cii-generated ubl-generated
+just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated
 ```
 
 For the design rationale, see [the decisions](docs/decisions.md). The early feasibility

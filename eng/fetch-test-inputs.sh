@@ -9,8 +9,8 @@
 #   .tools/corpora/<corpus>/             cii-/ubl-xr-testsuite, cii-/ubl-xr-mutants, cii-/ubl-cen-examples
 #                                        (built by eng/oracle/corpora.py fetched)
 #   .tools/rules/factur-x-1.10/          Factur-X 1.10 / ZUGFeRD 2.6 XSDs and Schematron (Apache-2.0), folders
-#                                        schema/ZF_260 and schematron/ZF_260 of Mustang-CLI 2.27.0; the tests use them
-#                                        to check the fixtures, the packages still embed Factur-X 1.09.2
+#                                        schema/ZF_260 and schematron/ZF_260 of Mustang-CLI 2.27.0; a test compares
+#                                        the files that the packages embed with them, byte for byte
 #   .tools/corpora/hybrid-samples/       ZUGFeRD/corpus at 02d4b5684738cb2d9faac2cec6599dc0e86c16d5: the PDFs listed in
 #                                        eng/hybrid-samples.sha256, from XML-Rechnung/FX/ and ZUGFeRDv2/correct/
 #                                        (repository licence Apache-2.0; the FeRD samples carry FeRD's usage terms)

@@ -85,7 +85,7 @@ oracle-refresh *corpora:
     sh eng/oracle/refresh.sh {{corpora}}
 
 # Rewrite the corpora of written samples (tests/oracle/corpora/*-generated) after a writer change; then refresh their
-# expectations with: just oracle-refresh cii-generated ubl-generated
+# expectations with: just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated
 update-generated-corpora:
     RAITUNG_UPDATE_CORPORA=1 dotnet run --project tests/Raitung.Ubl.Tests -- -class Raitung.Ubl.Tests.GeneratedCorpusTests
 

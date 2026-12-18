@@ -22,6 +22,16 @@ internal static class Oracle
 
     public static readonly string[] UblRuleSets = ["cen-ubl", "xr-ubl"];
 
+    public static readonly string[] FacturXRuleSets = ["ferd-minimum", "ferd-basic-wl", "ferd-basic", "ferd-en16931", "ferd-extended"];
+
+    public static readonly string[] FacturX110RuleSets = ["ferd-1.10-minimum", "ferd-1.10-basic-wl", "ferd-1.10-basic", "ferd-1.10-en16931", "ferd-1.10-extended"];
+
+    /// <summary>The fixtures for what Factur-X 1.10 changes: expectations for the rules of both releases.</summary>
+    public static readonly string[] FacturXReleaseCorpora = ["cii-facturx-1.10", "cii-facturx-1.10-receipt"];
+
+    /// <summary>The committed CII corpora again, with expectations for the Factur-X 1.10 rules only.</summary>
+    public static readonly string[] FacturX110Corpora = ["cii-testdata-facturx-1.10", "cii-random-facturx-1.10", "cii-generated-facturx-1.10"];
+
     public static readonly string[] CiiCorpora = ["cii-testdata", "cii-random", "cii-generated", "cii-xr-testsuite", "cii-xr-mutants", "cii-cen-examples"];
 
     public static readonly string[] UblCorpora = ["ubl-testdata", "ubl-random", "ubl-generated", "ubl-xr-testsuite", "ubl-xr-mutants", "ubl-cen-examples"];
@@ -39,10 +49,22 @@ internal static class Oracle
         throw new InvalidOperationException("The repository root (Raitung.slnx) was not found.");
     }
 
-    /// <summary>The corpus directory: checked in under tests/oracle/corpora, or fetched into .tools/corpora.</summary>
-    public static string? CorpusDirectory(string corpus) =>
-        new[] { Path.Combine(RepositoryRoot, "tests", "oracle", "corpora", corpus), Path.Combine(RepositoryRoot, ".tools", "corpora", corpus) }
+    /// <summary>
+    /// The corpus directory: checked in under tests/oracle/corpora, or fetched into .tools/corpora. Some corpora
+    /// reuse the documents of another one with other rule sets (eng/oracle/refresh.py lists them).
+    /// </summary>
+    public static string? CorpusDirectory(string corpus)
+    {
+        const string Release = "-facturx-1.10";
+        if (corpus == "cii-facturx-1.10-receipt")
+        {
+            return Path.Combine(RepositoryRoot, "tests", "Raitung.Documents.Tests", "Fixtures", "factur-x-1.10");
+        }
+
+        var inputs = corpus.EndsWith(Release, StringComparison.Ordinal) && corpus != "cii" + Release ? corpus[..^Release.Length] : corpus;
+        return new[] { Path.Combine(RepositoryRoot, "tests", "oracle", "corpora", inputs), Path.Combine(RepositoryRoot, ".tools", "corpora", inputs) }
             .FirstOrDefault(Directory.Exists);
+    }
 
     public static string? ExpectationFile(string corpus) =>
         new[] { Path.Combine(RepositoryRoot, "tests", "oracle", "expected", corpus + ".tsv"), Path.Combine(RepositoryRoot, ".tools", "oracle", "expected", corpus + ".tsv") }
@@ -71,8 +93,10 @@ internal static class Oracle
                 return SchematronSchema.Load(SchematronResources.FromDirectory(Path.Combine(rules, "xrechnung")), "ubl/XRechnung-UBL-validation.sch");
             default:
                 {
-                    var profile = name["ferd-".Length..].ToUpperInvariant();
-                    return SchematronSchema.Load(Path.Combine(rules, "ferd", $"FACTUR-X_{profile}.sch"));
+                    const string Release110 = "ferd-1.10-";
+                    var release110 = name.StartsWith(Release110, StringComparison.Ordinal);
+                    var profile = name[(release110 ? Release110 : "ferd-").Length..].ToUpperInvariant();
+                    return SchematronSchema.Load(Path.Combine(rules, release110 ? "ferd-1.10" : "ferd", $"FACTUR-X_{profile}.sch"));
                 }
         }
     }

@@ -2,13 +2,14 @@
 
 Find your `Raitung.Validation` version in the last column. A starting version applies through this
 checkout unless the row gives a last version. For example, 1.0.0 and 1.1.0 have the same coverage.
-Versions 1.2.0 and 1.3.0 also support Peppol 3.0.22, and 1.4.0 adds Peppol 3.1.0.
+Versions 1.2.0 and 1.3.0 also support Peppol 3.0.22, 1.4.0 adds Peppol 3.1.0, and 1.7.0 adds Factur-X 1.10.
 The table describes the source, including versions in preparation. NuGet lists the versions available
 to install. [Published packages][packages] · [Release history][releases]
 
 | Validation scenario and tested rules | Document syntax | Raitung.Validation versions |
 | --- | --- | --- |
 | Factur-X 1.09.2 / ZUGFeRD 2.5 (MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED) | CII D22B | From [1.0.0][v100] |
+| Factur-X 1.10 / ZUGFeRD 2.6 (MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED) | CII D25A-1 | From 1.7.0 |
 | EN 16931 (CEN 1.3.16) | CII D16B (KoSIT), UBL 2.1 Invoice and CreditNote | From [1.0.0][v100] |
 | XRechnung 3.0.2, including CVD (CEN 1.3.16 + XRechnung rules 2.6.0) | CII D16B, UBL 2.1 Invoice and CreditNote | From [1.0.0][v100] |
 | XRechnung 3.0.2 Extension (CEN 1.3.16 + XRechnung rules 2.6.0) | CII D16B, UBL 2.1 Invoice | From [1.0.0][v100] |
@@ -18,6 +19,13 @@ to install. [Published packages][packages] · [Release history][releases]
 Peppol validation is opt-in. The loader overloads without a release argument select 3.0.22.
 In the 1.4.0 source, pass `PeppolBillingRelease.V310` to select 3.1.0 or `PeppolBillingRelease.V3022`
 to select 3.0.22 explicitly. [Usage example][peppol-usage]
+
+Factur-X 1.10 validation is opt-in too, because both Factur-X releases use the same specification identifiers.
+A validator without a release applies 1.09.2, as every version before 1.7.0 does. In the 1.7.0 source, set
+`InvoiceValidatorOptions.FacturXRelease` to `FacturXRelease.V110` to apply the 1.10 schemas, rules and code lists,
+or to `FacturXRelease.V1092` to select 1.09.2 explicitly. The report's `RuleSets` names the applied release as
+version `1.09.2` or `1.10.0`. [Usage example](validation.md#select-the-factur-x-release) ·
+[Verdict comparison](#what-changes-with-factur-x-110)
 
 For CII with specification identifier `urn:cen.eu:en16931:2017`, the default validator selects the Factur-X
 EN 16931 profile. Select `ValidationScenarios.KoSit` to run the CEN rules for that identifier. The XRechnung
@@ -36,13 +44,13 @@ invoice, so the identifier doesn't tell you which release the sender used.
 The table shows what the source in this checkout does with a 1.10 invoice. Opening, recovering the XML, reading
 the model and validating are separate steps, and an invoice can pass one step and fail the next.
 
-| Profile | Detect and open | Recover the XML | Read the model | Validate with the embedded 1.09.2 rules |
-| --- | --- | --- | --- | --- |
-| MINIMUM | Yes | Byte for byte | Yes | Same verdict as before if the invoice has the header delivery group. Invalid if it omits the group. |
-| BASIC WL | Yes | Byte for byte | Yes | As for MINIMUM |
-| BASIC | Yes | Byte for byte | Yes | As for MINIMUM |
-| EN 16931 | Yes | Byte for byte | Yes | As for MINIMUM |
-| EXTENDED | Yes | Byte for byte | Yes, without the new pricing terms. No, if a line has no VAT category. | As for MINIMUM. Also invalid if the invoice uses a new pricing element. |
+| Profile | Detect and open | Recover the XML | Read the model | Validate with 1.09.2 (no release selected) | Validate with 1.10 (`FacturXRelease.V110`) |
+| --- | --- | --- | --- | --- | --- |
+| MINIMUM | Yes | Byte for byte | Yes | Same verdict as before if the invoice has the header delivery group. Invalid if it omits the group. | Yes, with the 1.10 schema, rules and code lists of the profile |
+| BASIC WL | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
+| BASIC | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
+| EN 16931 | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
+| EXTENDED | Yes | Byte for byte | Yes, without the new pricing terms. No, if a line has no VAT category. | As for MINIMUM. Also invalid if the invoice uses a new pricing element. | As for MINIMUM |
 
 Each cell holds for standalone XML and for the same XML embedded in a hybrid PDF.
 
@@ -77,10 +85,16 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
 
 ### Limits when you validate
 
-- The packages embed the Factur-X 1.09.2 schemas and rules. If an invoice uses a structure that only 1.10 allows,
-  the 1.09.2 schema rejects it. The report is `Invalid` with schema findings, and the rule set is `Skipped`.
-- If an invoice is valid in both releases, Raitung applies the 1.09.2 rules and code lists. Rules and codes that
-  1.10 adds, changes or removes aren't applied. [Issue #75][issue75] tracks validation with the 1.10 release.
+- The invoice doesn't name its release, and Raitung doesn't guess it from the content or a date. A validator
+  without a release applies 1.09.2. Select `FacturXRelease.V110` for an invoice that follows ZUGFeRD 2.6.
+- With 1.09.2, the schema rejects a structure that only 1.10 allows. The report is `Invalid` with schema findings,
+  and the rule set is `Skipped`. Codes and rules that 1.10 adds, changes or removes aren't applied.
+- With 1.10, an invoice that 1.09.2 accepts can get another verdict or other findings.
+  [What changes](#what-changes-with-factur-x-110)
+- Mustang adds checks of its own to the FeRD rules, for example a warning for the line hierarchy of a `GROUP`
+  line. Raitung applies the schema and the published rules only.
+- The release applies to `InvoiceValidator` and `CiiSchemaValidator`. `CiiWriter` and the code lists in
+  `Raitung.CodeLists` still follow 1.09.2.
 
 ### What is tested, and what isn't
 
@@ -89,23 +103,37 @@ valid in both releases and one omits the header delivery group. Five more EXTEND
 a negative unit price, amounts that include VAT, the effective net price and a `GROUP` line without a settlement
 group. [Tests][fx110-tests]
 
-Each fixture is valid against the 1.10 schema and Schematron of its profile, taken from `schema/ZF_260` and
+With `FacturXRelease.V110`, each fixture is valid and has no findings, as standalone XML and from a hybrid PDF.
+Mustang-CLI 2.27.0 gives the same verdict for each fixture, and Mustang-CLI 2.26.0 gives the 1.09.2 verdict.
+[Recorded reference results][fx110-receipt-oracle]. The embedded 1.10 files come from `schema/ZF_260` and
 `schematron/ZF_260` in [Mustang-CLI 2.27.0][mustang227]
-(JAR SHA-256 `731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70`). These files match the schemas,
-rules and code lists in the official package, apart from line endings and file names. Raitung's own Schematron
-engine runs the rules. To repeat the check from a checkout:
+(JAR SHA-256 `731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70`). They match the schemas, rules
+and code lists in the official package, apart from line endings and file names. To repeat the check from a
+checkout:
 
 ```sh
 just fetch-test-inputs
 dotnet run --project tests/Raitung.Documents.Tests -- -class Raitung.Documents.Tests.FacturX110Tests
+dotnet run --project tests/Raitung.Validation.Tests -- -class Raitung.Validation.Tests.FacturXReleaseTests
 ```
+
+Versions of this page before 1.7.0 called every fixture valid against the 1.10 rules. The test behind that
+statement checked only that no rule failed to evaluate. One fixture was invalid in both releases: the `GROUP`
+line fixture used a line status code that the code list doesn't hold. The fixture is corrected, and the code is
+kept as [a negative fixture][fx110-changes].
+
+**Codes and rules that 1.10 changes.** Sixteen more [fixtures][fx110-changes] each change one code or break one
+rule. They cover all five profiles, each with at least one invoice that 1.10 accepts and one that it rejects.
+[Verdicts](#what-changes-with-factur-x-110)
 
 **Official examples.** The ZUGFeRD 2.6 package holds 65 example invoices, each as an XML file and as a hybrid PDF:
 61 in the five Factur-X profiles and 4 XRechnung invoices. [Recorded result for each file][fx110-examples]
 
 - All 130 files open. The XML embedded in each PDF equals the XML file of the same example, apart from line endings.
-- All 61 Factur-X examples are valid with the embedded 1.09.2 rules and with the 1.10 schema and rules. No example
+- All 61 Factur-X examples are valid with the embedded 1.09.2 rules and with the embedded 1.10 rules. No example
   uses a structure that only 1.10 allows, so the synthetic fixtures are the only test of those structures.
+- Mustang-CLI 2.27.0 also reports all 61 XML files as valid. This comparison was run once, in December 2026;
+  the oracle tooling doesn't record it, because the examples aren't in the repository.
 - The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC, EN 16931 and XRechnung examples.
 - Of the 28 EXTENDED examples, the model reads 26. Reading and then writing them loses between 1 and 68 elements
   for each example, because the model has no members for most EXTENDED terms. Two examples with `GROUP` lines
@@ -116,8 +144,9 @@ invoices, each as a commented XML file and as a hybrid PDF: 19 in each of the MI
 EN 16931 profiles and 26 in EXTENDED. [Recorded result for each file][fx110-fr-examples]
 
 - All 204 files open. The XML embedded in each PDF equals the XML file of the same example, apart from line endings.
-- All 102 examples are valid with the embedded 1.09.2 rules and with the 1.10 schema and rules. No example uses a
+- All 102 examples are valid with the embedded 1.09.2 rules and with the embedded 1.10 rules. No example uses a
   structure that only 1.10 allows.
+- Mustang-CLI 2.27.0 also reports all 102 XML files as valid, in the same one-time comparison.
 - The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC and EN 16931 examples.
 - Of the 26 EXTENDED examples, the model reads 21. Twelve keep every element value; reading and then writing the
   other nine loses between 1 and 16. Five examples with sub-lines can't be read: three have a line without a VAT
@@ -144,10 +173,72 @@ The packages aren't in this repository, and FeRD asks for a registration before 
    dotnet run --project tests/Raitung.Documents.Tests -- -class Raitung.Documents.Tests.FacturX110ExampleCorpusTests
    ```
 
-Not tested yet:
+Not tested:
 
-- The verdicts of the Mustang 2.27.0 reference validator for the fixtures and the examples.
-- An invalid 1.10 invoice. Neither package has negative examples.
+- An invalid invoice from a publisher. Neither package has negative examples, so every invalid 1.10 invoice in the
+  tests is synthetic.
+- The PDF/A and XMP requirements of ZUGFeRD 2.6. The release selects the checks of the embedded XML only.
+
+## What changes with Factur-X 1.10?
+
+The schema differences are listed under
+[What Factur-X 1.10 allows that 1.09.2 doesn't](#what-factur-x-110-allows-that-1092-doesnt). The rules and code
+lists of the two releases differ as follows. The list comes from comparing the files of each profile.
+
+- **Rule identifiers:** Every assertion has an identifier and a severity flag. The rules for the Canary Islands
+  (IGIC) and for Ceuta and Melilla (IPSI) are renamed from `BR-AF-*` and `BR-AG-*` to `BR-IG-*` and `BR-IP-*`.
+  `CII-SR-464` and `CII-SR-471` are removed.
+- **BASIC WL, BASIC and EN 16931:** `BR-CO-25` is new, as a warning: an invoice with an amount due needs a due
+  date or payment terms.
+- **EXTENDED:** `BR-FXEXT-13` and `BR-FXEXT-14` allow one gross and one net price group without a `TypeCode`.
+  `BR-FXEXT-27` and the warning `BR-FXEXT-CO-32` are new. `BR-FXEXT-04`, `CII-SR-465` and `CII-SR-466` are
+  removed.
+- **Code lists:** New ISO 6523 scheme identifiers, among them `0249` to `0251`, the electronic address scheme
+  `9960`, and the Spanish VAT exemption reason codes `VATEX-ES-*`.
+
+The table shows the verdict and the rules with a warning or an error for each fixture, with no release selected
+and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verdict in each cell.
+[Fixtures][fx110-changes] · [Recorded reference results][fx110-changes-oracle] · [Test][fx110-release-tests]
+
+| Fixture | Change | 1.09.2 | 1.10 |
+| --- | --- | --- | --- |
+| `minimum-legal-scheme-0251` | Scheme `0251` for the seller's legal registration | Invalid: `FX-SCH-A-000410` | Valid |
+| `minimum-legal-scheme-unknown` | Scheme `9999`, which neither release knows | Invalid: `FX-SCH-A-000410` | Invalid: `FX-SCH-A-000410` |
+| `basic-wl-exemption-vatex-es` | Exemption reason code `VATEX-ES-IVA20` | Invalid: `FX-SCH-A-000181` | Valid |
+| `basic-wl-exemption-code-unknown` | Exemption reason code `VATEX-XX-1` | Invalid: `FX-SCH-A-000181` | Invalid: `FX-SCH-A-000181` |
+| `basic-wl-no-payment-terms` | No due date and no payment terms | Valid | Valid, warning `BR-CO-25` |
+| `basic-exemption-vatex-es` | Exemption reason code `VATEX-ES-IVA20` | Invalid: `FX-SCH-A-000510` | Valid |
+| `basic-no-payment-terms` | No due date and no payment terms | Valid | Valid, warning `BR-CO-25` |
+| `basic-unit-code-too-long` | Unit code `HOUR` | Invalid: `FX-SCH-A-000534` | Invalid: schema |
+| `en16931-global-id-scheme-0249` | Scheme `0249` for the seller's global identifier | Invalid: `FX-SCH-A-000579` | Valid |
+| `en16931-no-payment-terms` | No due date and no payment terms | Valid | Valid, warning `BR-CO-25` |
+| `en16931-igic` | VAT category `L` (IGIC) | Valid | Valid |
+| `en16931-igic-without-seller-tax-id` | Category `L` without a seller VAT identifier | Invalid: `BR-AF-02` | Invalid: `BR-IG-02` |
+| `en16931-exemption-code-unknown` | Exemption reason code `VATEX-XX-1` | Invalid: `FX-SCH-A-000589` | Invalid: `FX-SCH-A-000589` |
+| `extended-exemption-vatex-es` | Exemption reason code `VATEX-ES-IVA20` | Invalid: `FX-SCH-A-000855`, warning `BR-FXEXT-E-08rev` | Valid, warning `BR-FXEXT-E-08rev` |
+| `extended-two-applied-net-prices` | Two net price groups without a `TypeCode` | Invalid: schema | Invalid: `BR-FXEXT-14` |
+| `extended-line-status-code-unknown` | Line status code `TYPE_LINE` | Invalid: `FX-SCH-A-000334` | Invalid: `FX-SCH-A-000334` |
+
+### Reproduce a 1.09.2 verdict
+
+A validator without a release gives the 1.09.2 verdict in every Raitung version, so no code change is needed. To
+state the release in code, pass `FacturXRelease.V1092`. Save a [fixture][fx110-changes] such as
+`en16931-no-payment-terms.xml` and validate it with both releases:
+
+```csharp
+using Raitung.Cii;
+using Raitung.Validation;
+
+var xml = File.ReadAllBytes("en16931-no-payment-terms.xml");
+foreach (var release in new[] { FacturXRelease.V1092, FacturXRelease.V110 })
+{
+    var report = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = release }).Validate(xml);
+    Console.WriteLine($"{report.RuleSets[0].Version} {report.Status} {string.Join(" ", report.Findings.Select(f => f.RuleId))}");
+}
+```
+
+It prints `1.09.2 Valid` and `1.10.0 Valid BR-CO-25`. The reference validators are Mustang-CLI 2.26.0 for 1.09.2
+and Mustang-CLI 2.27.0 for 1.10; Mustang-CLI 2.27.0 holds the 1.10 files only.
 
 ## What changes with Peppol BIS Billing 3.1.0?
 
@@ -214,10 +305,13 @@ Run `dotnet run` from the project directory. It prints `Valid` and `DE-R-T02 War
 [oracle310]: https://github.com/dariuszparys/raitung/blob/042e6f96e13b0ba2ffd273e9812b438f5b9c2d71/tests/oracle/expected/peppol-billing-3.1.0.tsv
 [peppol-usage]: https://github.com/dariuszparys/raitung/blob/042e6f96e13b0ba2ffd273e9812b438f5b9c2d71/README.md#validate-a-peppol-bis-billing-document
 [ferd-26]: https://www.ferd-net.de/aktuelles-veranstaltungen/aktuelles/news/zugferd-26-neues-release-bringt-die-e-rechnung-weiter-voran
-[issue75]: https://github.com/dariuszparys/raitung/issues/75
 [mustang227]: https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0
 [fx110-fixtures]: ../tests/Raitung.Documents.Tests/Fixtures/factur-x-1.10
 [fx110-tests]: ../tests/Raitung.Documents.Tests/FacturX110Tests.cs
+[fx110-receipt-oracle]: ../tests/oracle/expected/cii-facturx-1.10-receipt.tsv
+[fx110-changes]: ../tests/oracle/corpora/cii-facturx-1.10
+[fx110-changes-oracle]: ../tests/oracle/expected/cii-facturx-1.10.tsv
+[fx110-release-tests]: ../tests/Raitung.Validation.Tests/FacturXReleaseTests.cs
 [ferd-download]: https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english
 [fx110-examples]: ../tests/Raitung.Documents.Tests/Expected/factur-x-1.10-examples.tsv
 [fx110-manifest]: ../eng/factur-x-1.10-examples.sha256

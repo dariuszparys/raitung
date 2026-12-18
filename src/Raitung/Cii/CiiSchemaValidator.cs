@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Xml;
 using System.Xml.Schema;
 using Raitung.CodeLists;
@@ -12,19 +13,45 @@ namespace Raitung.Cii;
 /// <remarks>
 /// Every finding is an <see cref="IssueKind.Format"/> error with line and position: a document that is not
 /// well-formed, has a root other than a CII invoice, or violates the schema is not an e-invoice.
+/// The Factur-X profiles have one schema for each <see cref="FacturXRelease"/>. The overloads without a release use
+/// <see cref="FacturXRelease.V1092"/>. The release does not change the schema of the XRechnung profile.
 /// </remarks>
 public static class CiiSchemaValidator
 {
+    private const string FacturX = "Raitung/Schemas/FacturX/";
+    private const string FacturX110 = "Raitung/Schemas/FacturX-1.10/";
+
     private static readonly ConcurrentDictionary<string, XmlSchemaSet> s_schemas = new(StringComparer.Ordinal);
+
+    /// <summary>The Factur-X 1.10 schema of each profile, by the resource name of its 1.09.2 schema.</summary>
+    private static readonly FrozenDictionary<string, string> s_release110 = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [FacturX + "MINIMUM/FACTUR-X_MINIMUM.xsd"] = FacturX110 + "MINIMUM/Factur-X_MINIMUM.xsd",
+        [FacturX + "BASIC-WL/FACTUR-X_BASICWL.xsd"] = FacturX110 + "BASIC-WL/Factur-X_BASICWL.xsd",
+        [FacturX + "BASIC/FACTUR-X_BASIC.xsd"] = FacturX110 + "BASIC/Factur-X_BASIC.xsd",
+        [FacturX + "EN16931/FACTUR-X_EN16931.xsd"] = FacturX110 + "EN16931/Factur-X_EN16931.xsd",
+        [FacturX + "EXTENDED/FACTUR-X_EXTENDED.xsd"] = FacturX110 + "EXTENDED/Factur-X_EXTENDED.xsd",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
     /// Validates a document against the schema of the profile its specification identifier (BT-24) names.
     /// </summary>
     /// <param name="xml">The XML document.</param>
     /// <returns>The report; format errors only.</returns>
-    public static ValidationReport Validate(byte[] xml)
+    public static ValidationReport Validate(byte[] xml) => Validate(xml, FacturXRelease.V1092);
+
+    /// <summary>
+    /// Validates a document against the schema of the profile its specification identifier (BT-24) names, in the
+    /// given Factur-X release.
+    /// </summary>
+    /// <param name="xml">The XML document.</param>
+    /// <param name="release">The Factur-X release whose schema checks a Factur-X profile.</param>
+    /// <returns>The report; format errors only.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="release"/> is an unknown release.</exception>
+    public static ValidationReport Validate(byte[] xml, FacturXRelease release)
     {
         ArgumentNullException.ThrowIfNull(xml);
+        CheckRelease(release);
         string? identifier;
         try
         {
@@ -48,30 +75,51 @@ public static class CiiSchemaValidator
             });
         }
 
-        return Validate(xml, profile);
+        return Validate(xml, profile, release);
     }
 
     /// <summary>Validates a document against the schema of the given profile.</summary>
     /// <param name="xml">The XML document.</param>
     /// <param name="profile">The profile; it must bundle a CII schema.</param>
     /// <returns>The report; format errors only.</returns>
-    public static ValidationReport Validate(byte[] xml, InvoiceProfile profile)
+    public static ValidationReport Validate(byte[] xml, InvoiceProfile profile) => Validate(xml, profile, FacturXRelease.V1092);
+
+    /// <summary>Validates a document against the schema of the given profile in the given Factur-X release.</summary>
+    /// <param name="xml">The XML document.</param>
+    /// <param name="profile">The profile; it must bundle a CII schema.</param>
+    /// <param name="release">The Factur-X release whose schema checks a Factur-X profile.</param>
+    /// <returns>The report; format errors only.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="release"/> is an unknown release.</exception>
+    public static ValidationReport Validate(byte[] xml, InvoiceProfile profile, FacturXRelease release)
     {
         ArgumentNullException.ThrowIfNull(xml);
         using var stream = new MemoryStream(xml, writable: false);
-        return Validate(stream, profile);
+        return Validate(stream, profile, release);
     }
 
     /// <summary>Validates a document against the schema of the given profile.</summary>
     /// <param name="xml">The stream with the XML document.</param>
     /// <param name="profile">The profile; it must bundle a CII schema.</param>
     /// <returns>The report; format errors only.</returns>
-    public static ValidationReport Validate(Stream xml, InvoiceProfile profile)
+    public static ValidationReport Validate(Stream xml, InvoiceProfile profile) => Validate(xml, profile, FacturXRelease.V1092);
+
+    /// <summary>Validates a document against the schema of the given profile in the given Factur-X release.</summary>
+    /// <param name="xml">The stream with the XML document.</param>
+    /// <param name="profile">The profile; it must bundle a CII schema.</param>
+    /// <param name="release">The Factur-X release whose schema checks a Factur-X profile.</param>
+    /// <returns>The report; format errors only.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="release"/> is an unknown release.</exception>
+    public static ValidationReport Validate(Stream xml, InvoiceProfile profile, FacturXRelease release)
     {
         ArgumentNullException.ThrowIfNull(xml);
         ArgumentNullException.ThrowIfNull(profile);
+        CheckRelease(release);
         var resource = profile.CiiSchemaResource
             ?? throw new ArgumentException($"No CII schema is bundled for profile {profile.Name}.", nameof(profile));
+        if (release == FacturXRelease.V110 && s_release110.TryGetValue(resource, out var release110))
+        {
+            resource = release110;
+        }
 
         var issues = new List<ValidationIssue>();
         var settings = SecureXml.ReaderSettings();
@@ -115,6 +163,14 @@ public static class CiiSchemaValidator
         }
 
         return new ValidationReport(issues.ToValueList());
+    }
+
+    private static void CheckRelease(FacturXRelease release)
+    {
+        if (release is not (FacturXRelease.V1092 or FacturXRelease.V110))
+        {
+            throw new ArgumentOutOfRangeException(nameof(release), release, "Unsupported Factur-X release.");
+        }
     }
 
     private static XmlSchemaSet Compile(string resource)

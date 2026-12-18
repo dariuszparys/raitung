@@ -26,6 +26,18 @@ Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2
 Changes:  line endings normalized to LF
 
 ================================================================================
+Factur-X 1.10 XML schemas (all profiles)
+================================================================================
+
+Files:    src/Raitung/Schemas/FacturX-1.10/{MINIMUM,BASIC-WL,BASIC,EN16931,EXTENDED}/*.xsd (embedded in the
+          Raitung assembly)
+Origin:   FeRD and FNFE-MPE, Factur-X 1.10 / ZUGFeRD 2.6 (CII D25A-1), as shipped in Mustang-CLI 2.27.0
+          (https://github.com/ZUGFeRD/mustangproject, release core-2.27.0, Mustang-CLI-2.27.0.jar,
+          SHA-256 731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70), path schema/ZF_260 in the jar
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  none
+
+================================================================================
 UN/CEFACT Cross Industry Invoice XML schema D16B
 ================================================================================
 
@@ -107,6 +119,20 @@ Origin:   FeRD (Forum elektronische Rechnung Deutschland) and FNFE-MPE, Factur-X
           as shipped in Mustang-CLI 2.26.0 (https://github.com/ZUGFeRD/mustangproject, release core-2.26.0,
           Mustang-CLI-2.26.0.jar, SHA-256 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736),
           path schematron/ZF_250 inside the jar
+Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Changes:  none
+
+================================================================================
+Factur-X 1.10 Schematron rules and code list databases (all profiles)
+================================================================================
+
+Files:    src/Raitung.Validation/Rules/ferd-1.10/FACTUR-X_{MINIMUM,BASIC-WL,BASIC,EN16931,EXTENDED}.sch
+          and the matching *_codedb.xml (embedded in the Raitung.Validation assembly)
+Origin:   FeRD (Forum elektronische Rechnung Deutschland) and FNFE-MPE, Factur-X 1.10.0 / ZUGFeRD 2.6
+          (release date 2026-12-08, effective 2027-01-04, as the files state), as shipped in Mustang-CLI 2.27.0
+          (https://github.com/ZUGFeRD/mustangproject, release core-2.27.0, Mustang-CLI-2.27.0.jar,
+          SHA-256 731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70),
+          path schematron/ZF_260 inside the jar
 Licence:  Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
 Changes:  none
 

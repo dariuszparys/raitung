@@ -35,13 +35,45 @@ turns it off).
 
 The validator checks well-formedness and the schema first. A format error ends the check.
 The specification identifier (BT-24) selects the business rules. Raitung includes the FeRD
-rules for the Factur-X / ZUGFeRD profiles MINIMUM through EXTENDED. XRechnung 3.0.2
+rules for the Factur-X / ZUGFeRD profiles MINIMUM through EXTENDED, in the releases 1.09.2 and 1.10;
+[you select the release](#select-the-factur-x-release). XRechnung 3.0.2
 uses the KoSIT configuration, its severity overrides, XRechnung 2.6.0 rules and
 [separately supplied CEN rules](#cen-rules).
 
 By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X EN 16931 profile
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
 and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
+
+## Select the Factur-X release
+
+Factur-X 1.10 (ZUGFeRD 2.6) applies from 4 January 2027. It uses the same specification identifiers as
+Factur-X 1.09.2 (ZUGFeRD 2.5), so the invoice doesn't tell the validator which release the sender used.
+`Raitung.Validation` embeds the schemas, rules and code lists of both releases for all five profiles.
+
+A validator without a release applies 1.09.2, so existing calls keep their verdict. Set `FacturXRelease`
+to apply 1.10:
+
+```csharp
+using Raitung.Cii;
+using Raitung.Validation;
+
+var validator110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
+InvoiceValidationReport report110 = validator110.Validate(xml);
+foreach (RuleSetResult rules in report110.RuleSets)
+{
+    Console.WriteLine($"{rules.Name} {rules.Version} {rules.State}");   // Factur-X EN16931 1.10.0 Completed
+}
+```
+
+- The release selects the schema, the rules and the code lists of the profile together.
+- `RuleSets` names the release that was applied: version `1.09.2` or `1.10.0`. If a schema error ends the
+  check, the rule set has the state `Skipped` and still names the release.
+- The option applies to `Validate`, `ValidatePdf` and `ValidatePdfWithXmp`. It doesn't change the XRechnung,
+  EN 16931 (KoSIT) and Peppol scenarios.
+- To reproduce a 1.09.2 verdict, leave the option unset or pass `FacturXRelease.V1092`.
+- To run the schema check of a release alone, call `CiiSchemaValidator.Validate(xml, FacturXRelease.V110)`.
+
+[What changes between the two releases](standards-compatibility.md#what-changes-with-factur-x-110)
 
 ## Validate the XML in a PDF
 

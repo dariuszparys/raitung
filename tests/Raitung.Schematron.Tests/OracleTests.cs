@@ -26,6 +26,22 @@ public sealed class OracleTests
             }
         }
 
+        foreach (var corpus in Oracle.FacturXReleaseCorpora)
+        {
+            foreach (var ruleSet in Oracle.FacturXRuleSets.Concat(Oracle.FacturX110RuleSets))
+            {
+                data.Add(corpus, ruleSet);
+            }
+        }
+
+        foreach (var corpus in Oracle.FacturX110Corpora)
+        {
+            foreach (var ruleSet in Oracle.FacturX110RuleSets)
+            {
+                data.Add(corpus, ruleSet);
+            }
+        }
+
         return data;
     }
 

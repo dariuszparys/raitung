@@ -7,7 +7,7 @@
 # - for a hybrid PDF, its embedded XML compared with the XML file of the same example
 # - model: the number of elements with text that reading and then writing the model does not keep, or the read error
 # - verdict of the embedded Factur-X 1.09.2 rules (for XRechnung: CEN 1.3.16 and the XRechnung rules)
-# - verdict of the Factur-X 1.10 schema and Schematron from Mustang-CLI 2.27.0, run by Raitung's Schematron engine
+# - verdict of the embedded Factur-X 1.10 schemas and rules (FacturXRelease.V110)
 BASIC-WL_Buchungshilfe.xml	BASIC-WL	xml	-	read, 0 elements not kept	Valid	Valid
 BASIC-WL_Buchungshilfe_fx.pdf	BASIC-WL	factur-x.xml	same bytes	read, 0 elements not kept	Valid	Valid
 BASIC-WL_Einfach.xml	BASIC-WL	xml	-	read, 0 elements not kept	Valid	Valid

@@ -2,14 +2,22 @@
 
 ## Files embedded in the NuGet packages
 
-The [stable releases in the compatibility table](standards-compatibility.md) embed the same resources. The archive checksums identify the upstream downloads from which the files were taken.
+The [stable releases in the compatibility table](standards-compatibility.md) embed the same resources, and 1.7.0 adds the two Factur-X 1.10 rows. The archive checksums identify the upstream downloads from which the files were taken.
 
 | Standard | Package contents | Upstream source, SHA-256 and licence |
 | --- | --- | --- |
 | Factur-X 1.09.2 / ZUGFeRD 2.5 | `Raitung.Validation` embeds `FACTUR-X_<profile>.sch` and the matching `FACTUR-X_<profile>_codedb.xml` for MINIMUM, BASIC-WL, BASIC, EN16931 and EXTENDED. | `schematron/ZF_250/` in [Mustang-CLI 2.26.0][mustang]. [JAR SHA-256 and Apache-2.0 notice][ferd-rules]. |
 | Factur-X profile schemas | `Raitung` embeds the CII XSDs for the same five profiles. | [Mustang commit for EN16931][mustang-en] and `schema/ZF_250/` in [Mustang-CLI 2.26.0][mustang] for the other four. [Sources, JAR SHA-256 and Apache-2.0 notice][ferd-schemas]. |
+| Factur-X 1.10 / ZUGFeRD 2.6 | `Raitung.Validation` embeds `FACTUR-X_<profile>.sch` and the matching `FACTUR-X_<profile>_codedb.xml` for the same five profiles. The files declare version 1.10.0. | `schematron/ZF_260/` in [Mustang-CLI 2.27.0][mustang227], JAR SHA-256 `731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70`. [Apache-2.0 notice][notices]. |
+| Factur-X 1.10 profile schemas | `Raitung` embeds the CII D25A-1 XSDs for the same five profiles. | `schema/ZF_260/` in the same JAR. [Apache-2.0 notice][notices]. |
 | XRechnung 3.0.2 | `Raitung.Validation` embeds `common.sch`, `cii/XRechnung-CII-validation.sch` and `ubl/XRechnung-UBL-validation.sch`. The caller supplies the CEN layer below. | `schematron/` in [KoSIT XRechnung Schematron 2.6.0][xr]. [ZIP SHA-256 and Apache-2.0 notice][xr-notice]. |
 | CII D16B and UBL 2.1 schemas | `Raitung` embeds the UN/CEFACT D16B XSDs. `Raitung.Validation` embeds the UBL Invoice and CreditNote XSDs and their common schema modules. | [KoSIT configuration 2026-08-31][config], directories `resources/cii/16b/xsd` and `resources/ubl/2.1/xsd`. [ZIP SHA-256 and UN/CEFACT, OASIS and component notices][schema-notices]. |
+
+Each package holds both Factur-X releases, and [the caller selects one](validation.md#select-the-factur-x-release).
+The 1.10 files are copied byte for byte from the JAR. `just fetch-test-inputs` downloads the JAR, checks its
+SHA-256 and unpacks the files, and a test compares the embedded files with them. FeRD and FNFE-MPE publish the
+same schemas, rules and code lists in the ZUGFeRD 2.6 package, which needs a registration to download; apart from
+line endings and file names, the files match.
 
 ## Files supplied by the caller
 
@@ -27,6 +35,8 @@ The [stable releases in the compatibility table](standards-compatibility.md) emb
 Both `CEN-EN16931-UBL.sch` headers declare EUPL-1.2. For **`PEPPOL-EN16931-UBL.sch`**, both headers record CEN's permission to reproduce business terms. The licence for redistributing this Schematron file still needs confirmation from OpenPeppol. [3.0.22 notice][old-peppol] · [3.1.0 notice][new-peppol].
 
 [mustang]: https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.26.0
+[mustang227]: https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0
+[notices]: ../THIRD-PARTY-NOTICES
 [mustang-en]: https://github.com/ZUGFeRD/mustangproject/tree/56dc21c9c62fbb0c2bf035116b33a1caa1155290/validator/src/main/resources/schema/ZF_250/EN16931
 [ferd-rules]: https://github.com/dariuszparys/raitung/blob/v1.3.0/THIRD-PARTY-NOTICES#L101-L111
 [ferd-schemas]: https://github.com/dariuszparys/raitung/blob/v1.3.0/THIRD-PARTY-NOTICES#L5-L26

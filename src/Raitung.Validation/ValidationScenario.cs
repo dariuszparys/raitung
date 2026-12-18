@@ -85,7 +85,8 @@ public sealed class ValidationScenario
 /// <summary>
 /// The predefined scenarios: the Factur-X / ZUGFeRD profiles with the FeRD rules, and the scenarios of the KoSIT
 /// validator configuration for XRechnung 3.0.2 (release 2026-08-31) with the CEN EN 16931 1.3.16 and XRechnung
-/// 2.6.0 rules.
+/// 2.6.0 rules. The Factur-X scenarios apply the release in <see cref="InvoiceValidatorOptions.FacturXRelease"/>:
+/// Factur-X 1.09.2 unless the caller selects 1.10.
 /// </summary>
 public static class ValidationScenarios
 {
