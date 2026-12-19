@@ -195,6 +195,108 @@ public sealed class ImportTests
         Assert.Equal("/", report.Findings[^1].SourcePath);
     }
 
+    [Fact]
+    public void The_first_populated_occurrence_wins_across_ubl_wrappers()
+    {
+        var xml = Parse(Fixtures.Read("ubl/simple.xml"));
+        var party = xml.Descendants(s_cac + "Party").First();
+        party.Add(new XElement(s_cac + "PartyName", new XElement(s_cbc + "Name", " ")),
+            new XElement(s_cac + "PartyName", new XElement(s_cbc + "Name", "Present")));
+        xml.Element(s_cac + "Delivery")!.AddBeforeSelf(new XElement(s_cac + "Delivery", new XElement(s_cbc + "Instructions", "Other")));
+        xml.Descendants(s_cac + "TaxCategory").Single().Add(
+            new XElement(s_cbc + "TaxExemptionReason", "Retained"), new XElement(s_cbc + "TaxExemptionReason", "Lost"));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("Present", report.Invoice.Seller.TradingName);
+        Assert.NotNull(report.Invoice.Delivery!.ActualDeliveryDate);
+        Assert.Equal("Retained", report.Invoice.VatBreakdown[0].ExemptionReason);
+        Assert.False(report.IsComplete);
+        Assert.Equal(2, report.Findings.Count);
+        Assert.Equal(ImportEffect.Unassessed, report.Findings[0].Effect);
+        Assert.EndsWith("Delivery[1]/Instructions[1]", report.Findings[0].SourcePath, StringComparison.Ordinal);
+        Assert.Equal(ImportEffect.Collapsed, report.Findings[1].Effect);
+        Assert.EndsWith("TaxExemptionReason[2]", report.Findings[1].SourcePath, StringComparison.Ordinal);
+        Assert.Equal("BT-120", report.Findings[1].Field?.Term);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Equivalent_boolean_spellings_on_price_discounts_are_lossless(bool cii)
+    {
+        var model = UblReader.Read(Fixtures.Read("ubl/simple.xml"));
+        var line = model.Lines[0];
+        model = model with { Lines = [line with { Price = line.Price with { GrossPrice = 101m, PriceDiscount = 1m } }] };
+        var xml = Parse(cii ? CiiWriter.ToBytes(model) : UblWriter.ToBytes(model));
+        var indicator = xml.Descendants(cii ? XName.Get("Indicator", CiiNamespaces.Udt) : s_cbc + "ChargeIndicator").Single();
+        indicator.Value = "0";
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal(1m, report.Invoice.Lines[0].Price.PriceDiscount);
+        Assert.Empty(report.Findings);
+    }
+
+    [Fact]
+    public void Cii_keeps_the_last_payment_description_of_the_first_method()
+    {
+        var xml = Parse(Fixtures.Read("cii/simple.xml"));
+        var method = xml.Descendants(s_ram + "SpecifiedTradeSettlementPaymentMeans").Single();
+        method.Element(s_ram + "TypeCode")!.AddAfterSelf(
+            new XElement(s_ram + "Information", "First"), new XElement(s_ram + "Information", "Second"));
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("Second", report.Invoice.PaymentInstructions!.TypeText);
+        var discarded = Assert.Single(report.Findings);
+        Assert.Equal(ImportEffect.Collapsed, discarded.Effect);
+        Assert.Equal("BT-82", discarded.Field?.Term);
+        Assert.EndsWith("Information[1]", discarded.SourcePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Repeated_ubl_periods_and_classifications_retain_the_correct_source_locations()
+    {
+        var xml = Parse(Fixtures.Read("ubl/simple.xml"));
+        var line = xml.Element(s_cac + "InvoiceLine")!;
+        var first = new XElement(s_cac + "InvoicePeriod", new XElement(s_cbc + "StartDate", "2026-03-01"));
+        var last = new XElement(s_cac + "InvoicePeriod", new XElement(s_cbc + "StartDate", "2026-04-01"));
+        xml.Add(first, last);
+        line.Add(first, last);
+        line.Add(new XElement(s_cac + "OrderLineReference", new XElement(s_cbc + "LineID", "A")),
+            new XElement(s_cac + "OrderLineReference", new XElement(s_cbc + "LineID", "B")));
+        var tax = line.Descendants(s_cac + "ClassifiedTaxCategory").Single();
+        tax.AddAfterSelf(new XElement(tax.Name, new XElement(s_cbc + "ID", "Z"), new XElement(s_cbc + "Percent", 0)));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.True(report.IsComplete);
+        Assert.Equal(5, report.Findings.Count);
+        Assert.All(report.Findings, f =>
+        {
+            Assert.Equal(ImportEffect.Collapsed, f.Effect);
+            Assert.Contains("[2]", f.SourcePath, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void Subject_and_text_can_share_a_ubl_note_without_a_loss()
+    {
+        var xml = Parse(Fixtures.Read("ubl/credit-note.xml"));
+        xml.Add(new XElement(s_cbc + "Note", "#AAI#Text"), new XElement(s_cbc + "Note", "Second"));
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("AAI", report.Invoice.Notes[0].SubjectCode);
+        Assert.Equal("Text", report.Invoice.Notes[0].Text);
+        Assert.Equal("Second", report.Invoice.Notes[1].Text);
+        Assert.Empty(report.Findings);
+    }
+
+    [Fact]
+    public void A_document_beyond_the_inspection_limits_still_returns_the_original_read()
+    {
+        var xml = Parse(Fixtures.Read("ubl/simple.xml"));
+        xml.Add(new XElement(s_cbc + new string('A', 257)));
+        var report = ReadBoth(Bytes(xml));
+        Assert.False(report.IsComplete);
+        Assert.Equal(ImportEffect.Unassessed, Assert.Single(report.Findings).Effect);
+        Assert.Equal("/", report.Findings[0].SourcePath);
+    }
+
     private static XElement Parse(byte[] bytes) => XElement.Load(new MemoryStream(bytes));
 
     private static byte[] Bytes(XElement xml) => Encoding.UTF8.GetBytes(xml.ToString());

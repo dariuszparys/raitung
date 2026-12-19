@@ -16,16 +16,22 @@ internal sealed partial class ImportInspector
         Value(root, s_cbc + "ID", invoice.Number, "Number", "BT-1");
         Value(root, s_cbc + "IssueDate", invoice.IssueDate, "IssueDate", "BT-2");
         Value(root, s_cbc + (credit ? "CreditNoteTypeCode" : "InvoiceTypeCode"), invoice.TypeCode, "TypeCode", "BT-3");
+        Repeated(root.Elements(s_cbc + "Note"), invoice.Notes, "Notes", "BG-1", (element, note, path) =>
+        {
+            var text = note.SubjectCode is null ? note.Text : "#" + note.SubjectCode + "#" + note.Text;
+            Values([element], text, new(path + ".Text", "BT-22"));
+        });
         Value(root, s_cbc + "DocumentCurrencyCode", invoice.CurrencyCode, "CurrencyCode", "BT-5");
         Value(root, s_cbc + "TaxCurrencyCode", invoice.VatAccountingCurrencyCode, "VatAccountingCurrencyCode", "BT-6");
         Value(root, s_cbc + "TaxPointDate", invoice.VatPointDate, "VatPointDate", "BT-7");
         Value(root, s_cbc + "BuyerReference", invoice.BuyerReference, "BuyerReference", "BT-10");
         Value(root, s_cbc + "AccountingCost", invoice.BuyerAccountingReference, "BuyerAccountingReference", "BT-19");
-        PeriodFields(One(root, s_cac + "InvoicePeriod"), invoice.InvoicingPeriod);
+        PeriodFields(FirstGroup(root, "InvoicePeriod", new("InvoicingPeriod", "BG-14"),
+            e => e.Element(s_cbc + "StartDate") is not null || e.Element(s_cbc + "EndDate") is not null), invoice.InvoicingPeriod);
         var order = One(root, s_cac + "OrderReference");
         Value(order, s_cbc + "SalesOrderID", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
-        Value(One(root, s_cac + "ProjectReference", new("Project.Id", "BT-11"), first: true), s_cbc + "ID", invoice.Project?.Id, "Project.Id", "BT-11", first: true);
-        Value(One(root, s_cac + "ContractDocumentReference", new("ContractReference", "BT-12"), first: true), s_cbc + "ID", invoice.ContractReference, "ContractReference", "BT-12", first: true);
+        FirstValue(root, "ProjectReference", "ID", invoice.Project?.Id, new("Project.Id", "BT-11"));
+        FirstValue(root, "ContractDocumentReference", "ID", invoice.ContractReference, new("ContractReference", "BT-12"));
         Value(order, s_cbc + "ID", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
         Repeated(root.Elements(s_cac + "BillingReference"), invoice.PrecedingInvoices, "PrecedingInvoices", "BG-3", (element, preceding, path) =>
         {
@@ -35,12 +41,16 @@ internal sealed partial class ImportInspector
         });
         UblParty(One(root, s_cac + "AccountingSupplierParty", new("Seller", "BG-4")), invoice.Seller, seller: true);
         UblParty(One(root, s_cac + "AccountingCustomerParty", new("Buyer", "BG-7")), invoice.Buyer, seller: false);
-        var delivery = One(root, s_cac + "Delivery", new("Delivery", "BG-13"), first: true);
+        var delivery = FirstGroup(root, "Delivery", new("Delivery", "BG-13"), e =>
+            e.Element(s_cbc + "ActualDeliveryDate") is not null ||
+            e.Elements(s_cac + "DeliveryLocation").Any(l => l.Element(s_cac + "Address") is not null ||
+                l.Elements(s_cbc + "ID").Any(id => !string.IsNullOrWhiteSpace(id.Value))) ||
+            e.Elements(s_cac + "DeliveryParty").Elements(s_cac + "PartyName").Elements(s_cbc + "Name").Any(n => !string.IsNullOrWhiteSpace(n.Value)));
         Value(delivery, s_cbc + "ActualDeliveryDate", invoice.Delivery?.ActualDeliveryDate, "Delivery.ActualDeliveryDate", "BT-72");
         var location = One(delivery, s_cac + "DeliveryLocation");
         Address(One(location, s_cac + "Address"), invoice.Delivery?.Address, "Delivery.Address", 75, "BT-165");
         var party = One(delivery, s_cac + "DeliveryParty");
-        Value(One(party, s_cac + "PartyName", new("Delivery.Name", "BT-70"), first: true), s_cbc + "Name", invoice.Delivery?.Name, "Delivery.Name", "BT-70", first: true);
+        FirstValue(party, "PartyName", "Name", invoice.Delivery?.Name, new("Delivery.Name", "BT-70"));
         IdentifierValue(location, s_cbc + "ID", invoice.Delivery?.LocationIdentifier, "Delivery.LocationIdentifier", "BT-71");
         UblPayment(root);
         Adjustments(root);
@@ -54,6 +64,56 @@ internal sealed partial class ImportInspector
         Repeated(taxes.Elements(s_cac + "TaxSubtotal"), invoice.VatBreakdown, "VatBreakdown", "BG-23", Breakdown);
         Totals(One(root, s_cac + "LegalMonetaryTotal", new("Totals", "BG-22")));
         Repeated(root.Elements(s_cac + (credit ? "CreditNoteLine" : "InvoiceLine")), invoice.Lines, "Lines", "BG-25", UblLine);
+    }
+
+    // The UBL reader selects the first populated value across all wrappers, even if an earlier
+    // wrapper has children. Keep other children visible to the coverage check.
+    private void FirstValue(XElement? parent, string wrapper, string name, string? value, InvoiceField field)
+    {
+        var groups = parent?.Elements(s_cac + wrapper) ?? [];
+        foreach (var group in groups)
+        {
+            Group(group, field);
+        }
+
+        Values(groups.Elements(s_cbc + name), value, field, first: true);
+    }
+
+    private XElement? FirstGroup(XElement parent, string name, InvoiceField field, Func<XElement, bool> populated)
+    {
+        XElement? selected = null;
+        foreach (var group in parent.Elements(s_cac + name))
+        {
+            Group(group, field);
+            if (populated(group))
+            {
+                if (selected is null)
+                {
+                    selected = group;
+                }
+                else
+                {
+                    _assessed[group] = new(field, ImportEffect.Collapsed);
+                }
+            }
+        }
+
+        return selected;
+    }
+
+    // Each category supplies its last ID and percent. The first populated values can come
+    // from different categories, so selecting one category for both would lose provenance.
+    private void UblCategories(IEnumerable<XElement> categories, string? code, decimal? rate, InvoiceField field, string codeTerm, string rateTerm)
+    {
+        foreach (var category in categories)
+        {
+            Group(category, field);
+            Value(One(category, s_cac + "TaxScheme"), s_cbc + "ID", "VAT", field.Path, field.Term);
+        }
+
+        IEnumerable<XElement> Last(string name) => categories.Select(e => e.Elements(s_cbc + name).LastOrDefault()).OfType<XElement>();
+        Values(Last("ID"), code, new(field.Path + ".VatCategoryCode", codeTerm), first: true);
+        Values(Last("Percent"), rate, new(field.Path + ".VatRate", rateTerm), first: true);
     }
 
     private void UblParty(XElement? holder, Party party, bool seller)
@@ -70,8 +130,7 @@ internal sealed partial class ImportInspector
 
         PartyIdentifiers(identifiers.Elements(s_cbc + "ID").Where(x => !string.Equals(x.Attribute("schemeID")?.Value, "SEPA", StringComparison.OrdinalIgnoreCase)),
             party, path, seller ? "BT-29" : "BT-46");
-        var trading = One(element, s_cac + "PartyName", new(path + ".TradingName", seller ? "BT-28" : "BT-45"), first: true);
-        Value(trading, s_cbc + "Name", party.TradingName, path + ".TradingName", seller ? "BT-28" : "BT-45", first: true);
+        FirstValue(element, "PartyName", "Name", party.TradingName, new(path + ".TradingName", seller ? "BT-28" : "BT-45"));
         var legal = element?.Elements(s_cac + "PartyLegalEntity") ?? [];
         foreach (var entity in legal)
         {
@@ -142,15 +201,15 @@ internal sealed partial class ImportInspector
         var quantity = Value(element, s_cbc + quantityName, line.Quantity, path + ".Quantity", "BT-129");
         Attribute(quantity, "unitCode", line.UnitCode, new(path + ".UnitCode", "BT-130"));
         Value(element, s_cbc + "LineExtensionAmount", line.NetAmount, path + ".NetAmount", "BT-131");
-        PeriodFields(One(element, s_cac + "InvoicePeriod"), line.Period, path);
-        Value(One(element, s_cac + "OrderLineReference"), s_cbc + "LineID", line.PurchaseOrderLineReference, path + ".PurchaseOrderLineReference", "BT-132", first: true);
+        PeriodFields(FirstGroup(element, "InvoicePeriod", new(path + ".Period", "BG-26"), _ => true), line.Period, path);
+        FirstValue(element, "OrderLineReference", "LineID", line.PurchaseOrderLineReference, new(path + ".PurchaseOrderLineReference", "BT-132"));
         Value(element, s_cbc + "AccountingCost", line.BuyerAccountingReference, path + ".BuyerAccountingReference", "BT-133");
         Adjustments(element, line, path);
         var item = One(element, s_cac + "Item", new(path + ".Item", "BG-31"));
         ItemFields(item, line.Item, path + ".Item");
         Value(item, s_cbc + "Name", line.Item.Name, path + ".Item.Name", "BT-153");
         Value(item, s_cbc + "Description", line.Item.Description, path + ".Item.Description", "BT-154", first: true);
-        Tax(One(item, s_cac + "ClassifiedTaxCategory"), line.VatCategoryCode, line.VatRate, path, line: true);
+        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, "BG-30"), "BT-151", "BT-152");
         var price = One(element, s_cac + "Price", new(path + ".Price", "BG-29"));
         Value(price, s_cbc + "PriceAmount", line.Price.NetPrice, path + ".Price.NetPrice", "BT-146");
         var basis = Value(price, s_cbc + "BaseQuantity", line.Price.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
@@ -158,6 +217,6 @@ internal sealed partial class ImportInspector
         var adjustment = One(price, s_cac + "AllowanceCharge");
         Value(adjustment, s_cbc + "Amount", line.Price.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
         Value(adjustment, s_cbc + "BaseAmount", line.Price.GrossPrice, path + ".Price.GrossPrice", "BT-148");
-        Value(adjustment, s_cbc + "ChargeIndicator", "false", path + ".Price.PriceDiscount", "BT-147");
+        Value(adjustment, s_cbc + "ChargeIndicator", false, path + ".Price.PriceDiscount", "BT-147");
     }
 }

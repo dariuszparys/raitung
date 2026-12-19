@@ -116,8 +116,18 @@ internal sealed partial class ImportInspector
             Group(method, new("PaymentInstructions", "BG-16"));
         }
 
-        Values(means.Elements(s_ram + "TypeCode"), payment?.TypeCode, new("PaymentInstructions.TypeCode", "BT-81"), first: true);
-        Values(means.Elements(s_ram + "Information"), payment?.TypeText, new("PaymentInstructions.TypeText", "BT-82"), first: true);
+        // A payment method keeps its last Information. Only the first method supplies BT-81/82.
+        void FirstMethodValue(string name, string? value, InvoiceField field)
+        {
+            Value(means.FirstOrDefault(), s_ram + name, value, field.Path, field.Term);
+            foreach (var other in means.Skip(1).Elements(s_ram + name))
+            {
+                _assessed[other] = new(field, value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            }
+        }
+
+        FirstMethodValue("TypeCode", payment?.TypeCode, new("PaymentInstructions.TypeCode", "BT-81"));
+        FirstMethodValue("Information", payment?.TypeText, new("PaymentInstructions.TypeText", "BT-82"));
         Repeated(means.Elements(s_ram + "PayeePartyCreditorFinancialAccount"), payment?.CreditTransfers ?? [],
             "PaymentInstructions.CreditTransfers", "BG-17", (element, account, path) =>
             {
@@ -192,7 +202,7 @@ internal sealed partial class ImportInspector
             {
                 var discount = One(gross, s_ram + "AppliedTradeAllowanceCharge");
                 Value(discount, s_ram + "ActualAmount", line.Price.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
-                Value(One(discount, s_ram + "ChargeIndicator"), s_udt + "Indicator", "false", path + ".Price.PriceDiscount", "BT-147");
+                Value(One(discount, s_ram + "ChargeIndicator"), s_udt + "Indicator", false, path + ".Price.PriceDiscount", "BT-147");
             }
         }
 

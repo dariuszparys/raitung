@@ -133,9 +133,9 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
     private void Group(XElement element, InvoiceField? field = null) => _assessed[element] = new(field, Group: true);
 
-    private XElement? One(XElement? parent, XName name, InvoiceField? field = null, bool first = false)
+    private XElement? One(XElement? parent, XName name, InvoiceField? field = null)
     {
-        var element = Select(parent?.Elements(name) ?? [], field, first);
+        var element = Select(parent?.Elements(name) ?? [], field, first: false);
         if (element is not null)
         {
             Group(element, field);
@@ -193,6 +193,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         var equal = value switch
         {
             decimal number => ExactDecimal(text, number),
+            bool flag => flag ? text.Trim() is "true" or "1" : text.Trim() is "false" or "0",
             DateOnly date => text.Trim() == date.ToString(syntax == InvoiceXmlSyntax.Cii ? "yyyyMMdd" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
             string token => text == token,
             _ => string.IsNullOrWhiteSpace(text),

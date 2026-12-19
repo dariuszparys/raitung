@@ -85,7 +85,7 @@ internal sealed partial class ImportInspector
         Value(element, cii ? s_ram + "CalculatedAmount" : s_cbc + "TaxAmount", vat.TaxAmount, path + ".TaxAmount", "BT-117");
         var category = cii ? element : One(element, s_cac + "TaxCategory");
         Tax(category, vat.CategoryCode, vat.Rate, path, line: false);
-        Value(category, cii ? s_ram + "ExemptionReason" : s_cbc + "TaxExemptionReason", vat.ExemptionReason, path + ".ExemptionReason", "BT-120");
+        Value(category, cii ? s_ram + "ExemptionReason" : s_cbc + "TaxExemptionReason", vat.ExemptionReason, path + ".ExemptionReason", "BT-120", first: !cii);
         Value(category, cii ? s_ram + "ExemptionReasonCode" : s_cbc + "TaxExemptionReasonCode", vat.ExemptionReasonCode, path + ".ExemptionReasonCode", "BT-121");
         if (cii)
         {
@@ -166,7 +166,8 @@ internal sealed partial class ImportInspector
         var allowances = 0;
         foreach (var entry in entries)
         {
-            var indicator = cii ? entry.Element(s_ram + "ChargeIndicator")?.Element(s_udt + "Indicator") : entry.Element(s_cbc + "ChargeIndicator");
+            var indicator = cii ? entry.Elements(s_ram + "ChargeIndicator").Elements(s_udt + "Indicator").LastOrDefault()
+                : entry.Elements(s_cbc + "ChargeIndicator").LastOrDefault();
             if (indicator?.Value.Trim() is not ("true" or "1" or "false" or "0"))
             {
                 return;
@@ -211,10 +212,19 @@ internal sealed partial class ImportInspector
 
             if (documentItem is not null)
             {
-                var tax = One(entry, cii ? s_ram + "CategoryTradeTax" : s_cac + "TaxCategory");
-                Value(tax, cii ? s_ram + "CategoryCode" : s_cbc + "ID", documentItem.VatCategoryCode, path + ".VatCategoryCode", charge ? "BT-102" : "BT-95");
-                Value(tax, cii ? s_ram + "RateApplicablePercent" : s_cbc + "Percent", documentItem.VatRate, path + ".VatRate", charge ? "BT-103" : "BT-96");
-                Value(cii ? tax : One(tax, s_cac + "TaxScheme"), cii ? s_ram + "TypeCode" : s_cbc + "ID", "VAT", path, field.Term);
+                var codeTerm = charge ? "BT-102" : "BT-95";
+                var rateTerm = charge ? "BT-103" : "BT-96";
+                if (cii)
+                {
+                    var tax = One(entry, s_ram + "CategoryTradeTax");
+                    Value(tax, s_ram + "CategoryCode", documentItem.VatCategoryCode, path + ".VatCategoryCode", codeTerm);
+                    Value(tax, s_ram + "RateApplicablePercent", documentItem.VatRate, path + ".VatRate", rateTerm);
+                    Value(tax, s_ram + "TypeCode", "VAT", path, field.Term);
+                }
+                else
+                {
+                    UblCategories(entry.Elements(s_cac + "TaxCategory"), documentItem.VatCategoryCode, documentItem.VatRate, field, codeTerm, rateTerm);
+                }
             }
         }
     }
