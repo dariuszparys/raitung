@@ -8,9 +8,10 @@ public static partial class CiiWriter
     {
         // These are populated fields excluded by the profile schemas. The writer deliberately
         // does not enforce the schemas, so a restriction need not prevent output or change a value.
-        private void Unsupported(object? value, string path, string? term)
+        private void Unsupported(object? value, string path, string? term, bool writesTypeCode = false)
         {
-            if (Populated(value))
+            // A typed document reference still emits TypeCode when the identifier is blank.
+            if (value is not null && (writesTypeCode || Populated(value)))
             {
                 _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term), "The selected CII profile does not include this field or group."));
             }
@@ -70,7 +71,7 @@ public static partial class CiiWriter
                     var line = invoice.Lines[i];
                     Unsupported(line.PurchaseOrderLineReference, prefix + ".PurchaseOrderLineReference", "BT-132");
                     Unsupported(line.BuyerAccountingReference, prefix + ".BuyerAccountingReference", "BT-133");
-                    Unsupported(line.ObjectIdentifier, prefix + ".ObjectIdentifier", "BT-128");
+                    Unsupported(line.ObjectIdentifier, prefix + ".ObjectIdentifier", "BT-128", writesTypeCode: true);
                     Unsupported(line.Item.Description, prefix + ".Item.Description", "BT-154");
                     Unsupported(line.Item.SellerIdentifier, prefix + ".Item.SellerIdentifier", "BT-155");
                     Unsupported(line.Item.BuyerIdentifier, prefix + ".Item.BuyerIdentifier", "BT-156");
@@ -89,8 +90,8 @@ public static partial class CiiWriter
             Unsupported(invoice.Project, "Project", "BT-11");
             Unsupported(invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
             Unsupported(invoice.ReceivingAdviceReference, "ReceivingAdviceReference", "BT-15");
-            Unsupported(invoice.TenderOrLotReference, "TenderOrLotReference", "BT-17");
-            Unsupported(invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
+            Unsupported(invoice.TenderOrLotReference, "TenderOrLotReference", "BT-17", writesTypeCode: true);
+            Unsupported(invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18", writesTypeCode: true);
             UnsupportedList(invoice.SupportingDocuments, "SupportingDocuments", "BG-24");
             Unsupported(invoice.VatPointDate, "VatPointDate", "BT-7");
             Unsupported(invoice.Totals.RoundingAmount, "Totals.RoundingAmount", "BT-114");

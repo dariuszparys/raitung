@@ -323,6 +323,35 @@ public sealed class CiiPreviewTests
         Assert.Equal(new Identifier("A", "0088"), CiiReader.Read(CiiWriter.ToBytes(model)).Buyer.Identifiers[1]);
     }
 
+    [Fact]
+    public void Referenced_document_type_codes_are_written_even_when_their_identifiers_are_blank()
+    {
+        var header = TestInvoices.Minimum() with { TenderOrLotReference = " ", InvoicedObjectIdentifier = new Identifier("", "AB") };
+        var xml = CiiWriter.ToBytes(header);
+        Assert.False(CiiSchemaValidator.Validate(xml).IsValid);
+        var returned = CiiReader.Read(xml);
+        Assert.Null(returned.TenderOrLotReference);
+        Assert.Null(returned.InvoicedObjectIdentifier);
+        var preview = CiiWriter.Preview(header);
+        var sample = TestInvoices.Simple();
+        var basic = sample with
+        {
+            SpecificationIdentifier = InvoiceProfiles.Basic.SpecificationIdentifier,
+            Seller = sample.Seller with { Contact = null },
+            Lines = [sample.Lines[0] with { ObjectIdentifier = new Identifier(" ", "AB") }],
+        };
+        var lineXml = CiiWriter.ToBytes(basic);
+        Assert.False(CiiSchemaValidator.Validate(lineXml).IsValid);
+        Assert.Null(CiiReader.Read(lineXml).Lines[0].ObjectIdentifier);
+        var linePreview = CiiWriter.Preview(basic);
+        foreach (var effect in new[] { ExportEffect.Omitted, ExportEffect.UnsupportedByProfile })
+        {
+            Expect(preview, effect, "TenderOrLotReference", "BT-17");
+            Expect(preview, effect, "InvoicedObjectIdentifier", "BT-18");
+            Expect(linePreview, effect, "Lines[0].ObjectIdentifier", "BT-128");
+        }
+    }
+
     private static void Lossless(Invoice model, FacturXRelease release)
     {
         var xml = CiiWriter.ToBytes(model, release);

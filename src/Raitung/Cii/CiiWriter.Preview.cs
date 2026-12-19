@@ -53,6 +53,8 @@ public static partial class CiiWriter
             Party(invoice.Buyer, "Buyer", seller: false);
             Blank(invoice.BusinessProcessType, "BusinessProcessType", "BT-23");
             Blank(invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
+            Blank(invoice.TenderOrLotReference, "TenderOrLotReference", "BT-17");
+            Blank(invoice.InvoicedObjectIdentifier?.Value, "InvoicedObjectIdentifier", "BT-18");
             Blank(invoice.Delivery?.Name, "Delivery.Name", "BT-70");
             if (invoice.Delivery?.LocationIdentifier is { } location && string.IsNullOrWhiteSpace(location.Value))
             {

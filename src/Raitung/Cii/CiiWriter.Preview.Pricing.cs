@@ -29,6 +29,7 @@ public static partial class CiiWriter
                 Reject(At(path + ".SubLines", i), "BG-DEX-01", "XRechnung sub invoice lines require UBL Invoice.");
             }
 
+            Blank(line.ObjectIdentifier?.Value, path + ".ObjectIdentifier", "BT-128");
             Blank(line.Item.Description, path + ".Item.Description", "BT-154");
             Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
             Blank(line.Item.BuyerIdentifier, path + ".Item.BuyerIdentifier", "BT-156");
