@@ -43,4 +43,11 @@ public sealed class InvoiceDocument
         using var stream = XmlInput.FromMemory(Xml);
         return Syntax == InvoiceXmlSyntax.Cii ? CiiReader.Read(stream) : UblReader.Read(stream);
     }
+
+    /// <summary>Reads the invoice and checks the original XML for information missing or changed in the model.</summary>
+    /// <returns>The same model as <see cref="ReadInvoice"/> and source findings within the checked scope.</returns>
+    /// <remarks>Inspect <see cref="InvoiceImportReport.IsComplete"/> before interpreting an empty report.
+    /// This operation neither rewrites nor validates the document.</remarks>
+    /// <exception cref="InvoiceReadException">The model cannot be built. <see cref="Xml"/> remains available.</exception>
+    public InvoiceImportReport ReadWithReport() => ImportInspector.Inspect(this, ReadInvoice());
 }
