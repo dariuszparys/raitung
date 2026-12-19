@@ -350,7 +350,10 @@ target identifiers as unassessed, including those specific to Factur-X.
 
 **Reading a group.** The model path and term identify an occurrence. When a department
 becomes the only UBL contact name, one prediction can explain both a removed department
-and an added name. The group retains both observations. Only an explicit, unique target
+and an added name. The group retains both observations. A prediction for a composite term
+such as an attachment covers its filename, MIME code and content at that index. A prediction
+for an individual property takes precedence. When a whole group moves, its terms stay
+together, such as a preceding invoice's number and date. Only an explicit, unique target
 mapping links an addition to its source. Ambiguous source and target lines stay separate,
 even with the same index. `TargetOnly` marks observations with no associated source.
 An unmapped input without a field gets its own group with the original XML path.

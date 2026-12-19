@@ -360,6 +360,87 @@ public sealed class ConversionTests
         Assert.Contains(unknown.Export!.Findings, f => f.Effect == ExportEffect.Unassessed && f.Field.Term == "BT-24");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Each_empty_attachment_prediction_explains_its_three_removed_properties(bool fromCii)
+    {
+        var file = new Attachment { FileName = "detail.txt", MimeCode = "text/plain", Content = "blank"u8.ToArray() };
+        var model = Simple() with
+        {
+            SupportingDocuments =
+            [
+                new SupportingDocument { Reference = "A", Attachment = file },
+                new SupportingDocument { Reference = "B", Attachment = file },
+            ],
+        };
+        var root = Parse(fromCii ? CiiWriter.ToBytes(model) : UblWriter.ToBytes(model));
+        foreach (var attachment in root.Descendants().Where(e => e.Name.LocalName is "EmbeddedDocumentBinaryObject" or "AttachmentBinaryObject"))
+        {
+            attachment.Value = "";
+        }
+
+        var report = Both(Bytes(root));
+        Assert.Equal(ConversionStatus.Incomplete, report.Status);
+        Assert.True(report.HasChanges);
+        var groups = report.Groups.Where(g => g.Field?.Term == "BT-125").ToArray();
+        Assert.Equal(2, groups.Length);
+        for (var i = 0; i < groups.Length; i++)
+        {
+            var group = groups[i];
+            var path = FormattableString.Invariant($"SupportingDocuments[{i}].Attachment");
+            Assert.Equal(new InvoiceField(path, "BT-125"), group.Field);
+            Assert.Equal(ExportEffect.Omitted, Assert.Single(group.Predictions).Effect);
+            Assert.Equal([path + ".FileName", path + ".MimeCode", path + ".Content"], group.Observations.Select(d => d.Before!.Path));
+            Assert.All(group.Observations, d => Assert.Equal(InvoiceDifferenceKind.Removed, d.Kind));
+        }
+    }
+
+    [Fact]
+    public void Moving_a_party_identifier_groups_its_value_and_both_sides_of_the_scheme_change()
+    {
+        var simple = Simple();
+        var model = simple with { Seller = simple.Seller with { Identifiers = [new Identifier("G", "0088"), new Identifier("L")] } };
+        var report = Both(UblWriter.ToBytes(model));
+        Assert.Equal(ConversionStatus.ChangesDetected, report.Status);
+        Assert.Equal(2, report.Groups.Count);
+        Assert.DoesNotContain(report.Groups, g => g.TargetOnly);
+        var global = Assert.Single(report.Groups, g => g.Field == new InvoiceField("Seller.Identifiers[0]", "BT-29"));
+        Assert.Equal("Seller.Identifiers[1]", Assert.Single(global.Predictions).TargetField!.Path);
+        Assert.Equal(3, global.Observations.Count);
+        Assert.Contains(global.Observations, d => d.Kind == InvoiceDifferenceKind.Removed && d.Before!.Path == "Seller.Identifiers[0].SchemeId");
+        Assert.Contains(global.Observations, d => d.Kind == InvoiceDifferenceKind.Added && d.After!.Path == "Seller.Identifiers[1].SchemeId");
+        Assert.Contains(global.Observations, d => d.Kind == InvoiceDifferenceKind.Changed && d.Before!.Path == "Seller.Identifiers[0].Value");
+        var local = Assert.Single(report.Groups, g => g.Field == new InvoiceField("Seller.Identifiers[1]", "BT-29"));
+        Assert.Equal("Seller.Identifiers[1].Value", Assert.Single(local.Observations).Before!.Path);
+    }
+
+    [Fact]
+    public void Moving_a_preceding_invoice_keeps_its_number_and_date_under_the_predicted_occurrence()
+    {
+        var simple = Simple();
+        var model = simple with
+        {
+            PrecedingInvoices =
+            [
+                new PrecedingInvoiceReference { Number = "A" },
+                new PrecedingInvoiceReference { Number = "B", IssueDate = simple.IssueDate },
+            ],
+        };
+        var xml = Parse(UblWriter.ToBytes(model));
+        xml.Descendants(XName.Get("InvoiceDocumentReference", UblNamespaces.Cac)).First().RemoveNodes();
+        var report = Both(Bytes(xml));
+        var group = Assert.Single(report.Groups);
+        Assert.Equal(new InvoiceField("PrecedingInvoices[1]", "BG-3"), group.Field);
+        Assert.Equal("PrecedingInvoices[0]", Assert.Single(group.Predictions).TargetField!.Path);
+        Assert.Equal(4, group.Observations.Count);
+        foreach (var term in new[] { "BT-25", "BT-26" })
+        {
+            Assert.Contains(group.Observations, o => o.Kind == InvoiceDifferenceKind.Removed && o.Before!.Term == term);
+            Assert.Contains(group.Observations, o => o.Kind == InvoiceDifferenceKind.Added && o.After!.Term == term);
+        }
+    }
+
     private static Invoice Simple(string type = "380") => CiiReader.Read(Fixtures.Read("cii/simple.xml")) with { TypeCode = type };
 
     private static XElement Parse(byte[] xml) => XElement.Load(new MemoryStream(xml));
