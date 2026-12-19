@@ -34,6 +34,7 @@ public static partial class InvoiceComparer
     /// <param name="before">The original invoice.</param>
     /// <param name="after">The revised invoice.</param>
     /// <returns>Differences in traversal order. An ambiguous occurrence needs separate review.</returns>
+    /// <exception cref="InvalidOperationException">The line hierarchy exceeds 256 levels or the available stack.</exception>
     /// <remarks>
     /// Lines match by ID within their parent, VAT breakdowns by category and rate (and exemption for splits),
     /// multiple transfers by account. Other collections represent ordered slots. Strings compare ordinally,

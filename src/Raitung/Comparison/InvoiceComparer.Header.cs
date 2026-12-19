@@ -91,7 +91,7 @@ public static partial class InvoiceComparer
                 s.Value("Attachment.Content", "BT-125", a?.Attachment?.Content, b?.Attachment?.Content);
             }
         });
-        s.Match("Lines", "BG-25", a.Lines, b.Lines, LineKey, Line);
+        s.Match("Lines", "BG-25", a.Lines, b.Lines, LineKey, static (s, x, y) => Line(s, x, y, 1));
     }
 
     private static void PartyFields(Scope s, Party a, Party b, bool seller)
@@ -143,8 +143,24 @@ public static partial class InvoiceComparer
         }
         else
         {
-            s.Match("CreditTransfers", "BG-17", left, right, static x =>
-                string.IsNullOrWhiteSpace(x.Iban ?? x.ProprietaryId) ? null : x.Iban ?? x.ProprietaryId, Account);
+            // CII can carry both forms. Neither is a safe key, including for a candidate on the other side.
+            HashSet<string> contested = new(StringComparer.Ordinal);
+            foreach (var account in left.Concat(right))
+            {
+                if (!string.IsNullOrWhiteSpace(account.Iban) && !string.IsNullOrWhiteSpace(account.ProprietaryId))
+                {
+                    contested.Add(account.Iban);
+                    contested.Add(account.ProprietaryId);
+                }
+            }
+
+            s.Match("CreditTransfers", "BG-17", left, right, Key, Account);
+
+            string? Key(CreditTransfer account)
+            {
+                var id = string.IsNullOrWhiteSpace(account.Iban) ? account.ProprietaryId : account.Iban;
+                return string.IsNullOrWhiteSpace(id) || contested.Contains(id) ? null : id;
+            }
         }
 
         s.Value("Card.PrimaryAccountNumber", "BT-87", a?.Card?.PrimaryAccountNumber, b?.Card?.PrimaryAccountNumber);

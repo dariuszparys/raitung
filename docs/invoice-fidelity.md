@@ -25,12 +25,14 @@ The report leaves values in the models so diagnostics don't disclose account num
 Paths use the model's property names and zero-based indexes. The original and revised paths can differ.
 
 - Lines match by nonblank ID within their parent. Moving a line alone produces no change.
+  Hierarchies beyond 256 levels or available stack space throw `InvalidOperationException`.
   Replacing an ID removes the original line's terms and adds the new line's terms.
 - VAT groups match by category and numeric rate. As in calculation, category O groups zero with
   an absent rate. If either invoice splits a group, normalized exemption text and code also identify
   the group. The terms themselves still compare exactly.
 - A single transfer on each side compares in place. With multiple transfers, the account
-  identifier is the key. A change of key appears as removals and additions.
+  identifier is the key. If a transfer carries both forms of BT-84, both identifiers and their
+  candidates are ambiguous. A change of key appears as removals and additions.
 - For these keyed groups, `Ambiguous` marks each occurrence with a missing or duplicate key
   on either side. Review those groups in the originals. No fields inside them were paired.
 - Other lists are ordered. For instance, the second allowance compares with the second allowance.

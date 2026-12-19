@@ -4,7 +4,7 @@ public static partial class InvoiceComparer
 {
     private static string? LineKey(InvoiceLineBase line) => string.IsNullOrWhiteSpace(line.Id) ? null : line.Id;
 
-    private static void Line(Scope s, InvoiceLineBase? a, InvoiceLineBase? b)
+    private static void Line(Scope s, InvoiceLineBase? a, InvoiceLineBase? b, int depth)
     {
         s.Value("Id", "BT-126", a?.Id, b?.Id);
         s.Value("Note", "BT-127", a?.Note, b?.Note);
@@ -32,7 +32,16 @@ public static partial class InvoiceComparer
         s.Value("VatCategoryCode", "BT-151", a?.VatCategoryCode, b?.VatCategoryCode);
         s.Value("VatRate", "BT-152", a?.VatRate, b?.VatRate);
         ItemFields(s.Child("Item"), a?.Item, b?.Item);
-        s.Match("SubLines", "BG-DEX-01", a?.SubLines ?? [], b?.SubLines ?? [], LineKey, Line);
+        if (a?.SubLines.Count > 0 || b?.SubLines.Count > 0)
+        {
+            if (depth >= 256 || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            {
+                throw new InvalidOperationException("The invoice line hierarchy (BG-DEX-01) is too deeply nested to compare.");
+            }
+
+            s.Match("SubLines", "BG-DEX-01", a?.SubLines ?? [], b?.SubLines ?? [], LineKey,
+                (child, x, y) => Line(child, x, y, depth + 1));
+        }
     }
 
     private static void LineAdjustment(Scope s, LineAllowanceCharge? a, LineAllowanceCharge? b, bool charge)

@@ -164,6 +164,33 @@ public sealed class InvoiceComparisonTests
         Changed(Assert.Single(InvoiceComparer.Compare(WithFile(2), WithFile(3))), "BT-125", "SupportingDocuments[0].Attachment.Content");
     }
 
+    [Fact]
+    public void Multiple_candidates_for_a_dual_identifier_account_are_not_paired()
+    {
+        var invoice = TestInvoices.Simple();
+        var a = new CreditTransfer { Iban = "A" };
+        var b = new CreditTransfer { ProprietaryId = "B" };
+        var before = invoice with { PaymentInstructions = TestInvoices.SepaTransfer with { CreditTransfers = [a with { ProprietaryId = "B" }] } };
+        var after = invoice with { PaymentInstructions = TestInvoices.SepaTransfer with { CreditTransfers = [a, b] } };
+        var changes = InvoiceComparer.Compare(before, after);
+        Assert.Equal(3, changes.Count);
+        Assert.All(changes, d => Assert.Equal(InvoiceDifferenceKind.Ambiguous, d.Kind));
+    }
+
+    [Fact]
+    public void Excessive_line_nesting_is_refused_before_stack_exhaustion()
+    {
+        var invoice = TestInvoices.Simple();
+        var sub = new SubInvoiceLine { Id = "1", Item = new() { Name = "Item" }, VatCategoryCode = "S" };
+        for (var i = 0; i < 300; i++)
+        {
+            sub = sub with { SubLines = [sub] };
+        }
+
+        var nested = invoice with { Lines = [invoice.Lines[0] with { SubLines = [sub] }] };
+        Assert.Throws<InvalidOperationException>(() => InvoiceComparer.Compare(invoice, nested));
+    }
+
     private static void Changed(InvoiceDifference difference, string term, string before, string? after = null)
     {
         Assert.Equal(InvoiceDifferenceKind.Changed, difference.Kind);
