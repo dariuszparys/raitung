@@ -28,6 +28,7 @@
     <Compile Include="../Raitung.Pdf.Tests/Carriers/CarrierPatch.cs" Link="Shared/CarrierPatch.cs" />
     <Compile Include="../Raitung.Pdf.Tests/Carriers/InvoiceAttachments.cs" Link="Shared/InvoiceAttachments.cs" />
     <Compile Include="../Raitung.Tests/XmlCanonical.cs" Link="Shared/XmlCanonical.cs" />
+    <Compile Include="../Raitung.Validation.Tests/TestInputs.cs" Link="Shared/TestInputs.cs" />
     <None Update="Fixtures/factur-x-1.10/*.xml" Link="factur-x-1.10/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../samples/Raitung.Samples.Aot/carrier.pdf" Link="carrier.pdf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../oracle/corpora/cii-generated/simple.xml;../oracle/corpora/cii-generated/full.xml" Link="cii/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

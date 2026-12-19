@@ -282,3 +282,88 @@ original `decimal`, including its scale. Its `ToString()` omits the value.
   both be valid. Check [export restrictions](#preview-a-cii-export) separately. If a
   writer would refuse the invoice, the precision results describe fields in isolation.
   The UBL check uses the same sub-line depth limit as model comparison.
+
+## Assess a conversion against the original
+
+A recipient can get valid CII from a UBL invoice and still lose the time zone on its
+issue date. A CII project name can change in valid UBL. Use `Raitung.Documents` to
+decide whether the result needs review. The operation reads the original, predicts
+export effects, writes to memory and compares the read-back model with the imported one.
+It never recalculates totals or validates either document.
+
+```csharp
+using Raitung.CodeLists;
+using Raitung.Documents;
+
+// For a hybrid PDF this uses the original XML selected by the document reader.
+var document = InvoiceReader.Open(input);
+var assessment = document.AssessConversion(InvoiceProfiles.En16931.SpecificationIdentifier);
+Console.WriteLine($"{document.Syntax} -> {assessment.TargetSyntax} {assessment.Status}");
+
+foreach (var group in assessment.Groups)
+{
+    foreach (var item in group.Imports)
+    {
+        Console.WriteLine($"Import {item.Effect} {item.SourcePath} {item.Field?.Path}");
+    }
+
+    foreach (var item in group.Predictions)
+    {
+        Console.WriteLine($"Export {item.Effect} {item.Field.Path} {item.TargetField?.Path}");
+    }
+
+    foreach (var item in group.Observations)
+    {
+        Console.WriteLine($"Observed {item.Kind} {item.Before?.Path} -> {item.After?.Path}");
+    }
+}
+
+if (assessment.Status != ConversionStatus.NoChangesWithinScope || assessment.PrecisionFindings.Count != 0)
+{
+    // Keep document.Xml for review. Check assessment.Failure if a stage failed.
+    return;
+}
+
+var converted = assessment.TargetXml.ToArray();
+// Independently validate document.Xml and converted against the intended rules.
+```
+
+CII converts to UBL Invoice or CreditNote using the writer's type-code selection.
+Both UBL roots convert to CII. Calling `AssessConversion()` preserves the imported
+specification identifier (BT-24). The example selects EN 16931 explicitly. This changes
+only BT-24 on a copy. The comparison includes a change of profile even when intentional.
+Inspect `Source.SpecificationIdentifier` and `TargetSpecificationIdentifier` before
+accepting the result. A new identifier alone cannot make data comply with another profile.
+
+For a CII target, use `document.AssessConversion(targetRelease: FacturXRelease.V110)`
+with `using Raitung.Cii;` to select Factur-X 1.10. The default is 1.09.2. XRechnung
+keeps D16B. A source BT-24 cannot establish which Factur-X release the supplier used.
+For UBL the assessment recognizes EN 16931 and XRechnung identifiers. It flags other
+target identifiers as unassessed, including those specific to Factur-X.
+
+| Status | What to do |
+| --- | --- |
+| `Blocked` | There is no output. Check `Failure` for `SourceRead` or `Write`. A discount without a gross price can block CII. Inspect the original and the available predictions. |
+| `Incomplete` | Review unassessed source content, target restrictions, unmatched occurrences or unconfirmed predictions. If `Failure` is `TargetRead`, the target XML is available but the reader could not build a model. |
+| `ChangesDetected` | Review the known import and observed changes. Some changes, such as a selected profile, may be intentional. |
+| `NoChangesWithinScope` | No difference was found by these checks. Check precision and validation separately. This status can accompany invalid XML. |
+
+**Reading a group.** The model path and term identify an occurrence. When a department
+becomes the only UBL contact name, one prediction can explain both a removed department
+and an added name. The group retains both observations. Only an explicit, unique target
+mapping links an addition to its source. Ambiguous source and target lines stay separate,
+even with the same index. `TargetOnly` marks observations with no associated source.
+An unmapped input without a field gets its own group with the original XML path.
+
+**Coverage.** A blocked or incomplete result can still have `HasChanges` set. That flag
+counts known import effects and observed changes. A prediction alone cannot set it.
+Use `Import`, `Export` and `Differences` for the individual stage results. For example,
+two line deliveries can be missing on import even when the compared models agree.
+`PrecisionFindings` concern the target amounts and never affect this comparison.
+
+The limits of the [import inspection](#review-a-read-against-the-suppliers-xml),
+[UBL preview](#preview-a-ubl-export), [CII preview](#preview-a-cii-export) and
+[model comparison](#compare-an-invoice-with-a-correction) still apply. The report holds
+invoice data, including `Source.Xml`, `Import.Invoice`, the available `TargetXml` and
+`ReadBack`. Protect it like the original invoice. Use the existing readers and writers
+directly if you need detailed exceptions, which can include supplier data.
