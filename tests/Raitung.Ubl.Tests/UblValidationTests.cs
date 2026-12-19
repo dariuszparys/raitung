@@ -1,3 +1,4 @@
+using Raitung.Calculation;
 using Raitung.Cii;
 using Raitung.Tests;
 using Raitung.Validation;
@@ -13,6 +14,33 @@ namespace Raitung.Ubl.Tests;
 public sealed class UblValidationTests
 {
     private static readonly InvoiceValidator s_formatOnly = new(new InvoiceValidatorOptions { Scenarios = ValidationScenarios.KoSit });
+
+    [Theory]
+    [InlineData("01.04a-INVOICE_uncefact.xml", false)]
+    [InlineData("01.04a-INVOICE_ubl.xml", true)]
+    [InlineData("01.05_minimal_test_uncefact.xml", false)]
+    [InlineData("01.05_minimal_test_ubl.xml", true)]
+    public void Recalculated_XRechnung_category_O_keeps_the_breakdown_and_omits_line_rates(string file, bool ubl)
+    {
+        var directory = TestInputs.CorpusDirectory(ubl ? "ubl-xr-testsuite" : "cii-xr-testsuite");
+        Assert.SkipWhen(directory is null, "Run just fetch-test-inputs to get the XRechnung test suite.");
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        var xml = File.ReadAllBytes(Path.Combine(directory!, file));
+        var invoice = ubl ? UblReader.Read(xml) : CiiReader.Read(xml);
+
+        var calculated = InvoiceCalculator.Calculate(invoice);
+        var output = ubl ? UblWriter.ToBytes(calculated) : CiiWriter.ToBytes(calculated);
+        var report = Validator().Validate(output);
+
+        Assert.True(report.IsValid, string.Join(", ", report.Errors));
+        var read = ubl ? UblReader.Read(output) : CiiReader.Read(output);
+        Assert.Equal(invoice.Totals.AmountDue, read.Totals.AmountDue);
+        Assert.Equal(invoice.VatBreakdown, read.VatBreakdown);
+        Assert.Equal(0m, Assert.Single(read.VatBreakdown).Rate);
+        Assert.Equal(invoice.Lines.Count, read.Lines.Count);
+        Assert.All(read.Lines, line => Assert.Null(line.VatRate));
+        Assert.Equal(calculated, InvoiceCalculator.Calculate(calculated));
+    }
 
     [Theory]
     [MemberData(nameof(UblSamples.AllNames), MemberType = typeof(UblSamples))]

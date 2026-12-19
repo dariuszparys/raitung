@@ -79,6 +79,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   half away from zero, and allows a tolerance of one unit anyway.
 - **Negative zero is normalised to zero.** `decimal` can carry a sign on zero; Saxon-based validators treat an
   untyped `-0.00` as not equal to `0` (BR-Z-09, BR-CO-14, see the M0 Schematron results).
+- **Supply zero for a missing XRechnung category O rate when building BG-23.** BR-DE-14 requires the
+  header rate (BT-119) while BR-O-05 forbids the line rate (BT-152). VAT grouping stays unchanged.
 - **`TotalsVerifier` reports deviations with the rule IDs BR-CO-10 to BR-CO-17**, so M3 can compare its verdicts with
   the official Schematron rules. It mirrors their semantics, not the calculator: XPath `round` (halves towards
   positive infinity), the ±1 tolerance of BR-CO-17 and the alternative form of BR-CO-15. It computes in `decimal`,
