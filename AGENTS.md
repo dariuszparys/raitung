@@ -108,9 +108,13 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
   when priorities change, a major goal is reached or a standards transition changes the project's direction.
 - Don't update the roadmap just because you open, close or reschedule an issue, merge a pull request
   or ship a release.
-- Track individual tasks in GitHub issues, release scope in milestones and shipped changes in release notes.
-  Link to the milestones and releases pages. Omit individual issue links, version-by-version plans and
-  summaries of past releases.
+- Track individual tasks in GitHub issues, significant capabilities and standards transitions in milestones,
+  and shipped changes in release notes. Leave standalone work in the backlog until it serves an active milestone.
+- Name milestones for the outcome and describe how to tell when it is complete. Set a due date only for a
+  confirmed deadline. A milestone can span releases, and a release can include work from several milestones.
+  Assign package versions when preparing a release.
+- In the roadmap, link to the milestones and releases pages. Omit individual issue links, version-by-version
+  plans and summaries of past releases.
 
 ## Issues
 
