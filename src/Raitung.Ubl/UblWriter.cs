@@ -30,7 +30,7 @@ namespace Raitung.Ubl;
 /// <see cref="InvalidOperationException"/> naming the business term.
 /// </para>
 /// </remarks>
-public static class UblWriter
+public static partial class UblWriter
 {
     /// <summary>
     /// The value written into <c>cbc:NetworkID</c> of a payment card (BG-18). The UBL schema requires the element;

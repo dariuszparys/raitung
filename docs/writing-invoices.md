@@ -76,6 +76,8 @@ amounts, and check supplied totals without recalculating the invoice.
 
 ## UBL and XRechnung
 
+[Preview UBL export changes](invoice-fidelity.md#preview-a-ubl-export) before sending an existing model.
+
 This example continues with `invoice` from the [CII example](#calculate-totals-and-write-cii).
 Add both `using` directives at the top of the file.
 
