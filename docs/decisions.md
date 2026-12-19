@@ -953,3 +953,6 @@ questions of its implementation plan (issue #13).
   A sender can inspect all known incompatibilities before writing, even when the first one would stop the writer.
 - **Report CII profile restrictions separately from writer outcomes.** A detailed line can survive a
   write and read even when the selected profile excludes that line.
+- **Check amount precision separately from totals and export effects.** Decimal equality hides
+  trailing zeros that the writers preserve and lexical rules count. Check CII VAT totals numerically
+  per currency so a second tax amount cannot mask excess significant digits.
