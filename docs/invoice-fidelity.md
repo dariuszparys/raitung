@@ -226,3 +226,59 @@ This is a check of populated fields and known writer requirements. It doesn't es
 that all mandatory fields are present or check every character, code list, cardinality,
 business rule or amount. For example, an invalid unit code can round-trip unchanged and
 fail the 1.10 schema. Validate the actual XML against the same target and release.
+
+## Check decimal places before sending
+
+Use `AmountPrecision` from the core package with the exact model you will give the writer.
+The check reads stored amounts and leaves every decision about rounding to you.
+
+```csharp
+using Raitung;
+using Raitung.Ubl;
+
+var findings = AmountPrecision.CheckUbl(invoice); // Or AmountPrecision.CheckCii(invoice).
+if (findings.Count > 0)
+{
+    foreach (var finding in findings)
+    {
+        Console.WriteLine($"{finding.Field.Path} {finding.Field.Term} " +
+            $"{finding.EmittedDecimalPlaces} places, limit {finding.AllowedDecimalPlaces} {finding.RuleIds}");
+        // Show finding.Value only to an authorized reviewer.
+    }
+
+    return;
+}
+
+var xml = UblWriter.ToBytes(invoice);
+// Validate the actual XML before sending.
+```
+
+A prepayment of `10.000m` (BT-113) can balance and compare equal to `10.00m`. Both writers
+preserve the third zero. The first amount fails BR-DEC-16 in CII and UBL, plus UBL-DT-01 in
+UBL. There is no conversion loss. Each finding identifies the occurrence and retains the
+original `decimal`, including its scale. Its `ToString()` omits the value.
+
+| Checked amounts | Business terms | Decimal rules |
+| --- | --- | --- |
+| Document allowances and charges, including bases | BT-92, 93, 99, 100 | BR-DEC-01, 02, 05, 06 |
+| Document totals | BT-106 through BT-115 | BR-DEC-09 through BR-DEC-18, with the VAT exception below |
+| VAT breakdown | BT-116, 117 | BR-DEC-19, 20 |
+| Line net amount | BT-131 | BR-DEC-23 |
+| Line allowances and charges, including bases | BT-136, 137, 141, 142 | BR-DEC-24, 25, 27, 28 |
+
+- **CII** uses the same precision checks for Factur-X 1.09.2 and 1.10. MINIMUM checks only
+  BT-109, 110, 112 and 115. BASIC WL excludes line terms. BASIC, EN 16931, EXTENDED and
+  XRechnung use the full table. Other identifiers receive the same EN 16931 checks without
+  any assessment of their additional rules.
+- **UBL Invoice and CreditNote** use EN 16931 and UBL-DT-01. The latter also covers
+  XRechnung extension sub-line amounts and third party payments (BT-DEX-002).
+- **VAT totals** are special. CII BR-DEC-13 and BR-DEC-15 compare BT-110 and BT-111
+  numerically, so `190.000m` is allowed and `190.001m` is flagged. The check examines
+  each currency independently. With a second currency the published BR-DEC-13 predicate
+  can pass even when BT-110 has excess digits. UBL counts the written digits for both
+  totals and reports UBL-DT-01 with CEN 1.3.16.
+- Quantities, percentages, unit prices, price discounts and additional Factur-X terms
+  are outside this check. A quantity of `0.00001m` and a unit price of `0.00005m` can
+  both be valid. Check [export restrictions](#preview-a-cii-export) separately. If a
+  writer would refuse the invoice, the precision results describe fields in isolation.
+  The UBL check uses the same sub-line depth limit as model comparison.

@@ -58,6 +58,8 @@ writer omits all three. Setting BT-24 alone does not convert a detailed invoice 
 
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
 totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
+[Check decimal places](invoice-fidelity.md#check-decimal-places-before-sending) separately before
+writing CII or UBL. A balanced amount can still have too many digits after the decimal point.
 
 `CiiWriter.Write(invoice, output)` keeps the serialized UTF-8 XML in memory until the invoice is
 complete. If serialization fails, the stream receives no writes or flushes and keeps its position
