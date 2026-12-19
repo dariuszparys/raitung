@@ -110,12 +110,12 @@ def prepare_probes(folder):
     shutil.copyfile(ROOT / "samples/Raitung.Samples.Aot/carrier.pdf", folder / "missing.pdf")
 
 
-def verify_restore(project, packages, versions, pin):
+def verify_restore(project, packages, versions, pin, *, renderer=False):
     """Verify every target against the local archives even when the version already exists on NuGet."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
     if not assets.get("targets"):
-        sys.exit("The reader restore contains no targets.")
-    required = {name: version for name, version in versions.items() if name != "Raitung.Pdf.Rendering"}
+        sys.exit("The consumer restore contains no targets.")
+    required = {name: version for name, version in versions.items() if renderer or name != "Raitung.Pdf.Rendering"}
     required["Blattkern"] = pin[1:-1]
     expected = {f"{name}/{version}" for name, version in required.items()}
     for target, libraries in assets["targets"].items():
@@ -131,7 +131,7 @@ def verify_restore(project, packages, versions, pin):
             dependencies = libraries[key].get("dependencies", {})
             if set(dependencies) != EXPECTED_DEPENDENCIES[name]:
                 sys.exit(f"{target}: unexpected dependencies for {key}: {dependencies}")
-            if name == "Raitung.Pdf" and dependencies["Blattkern"] != pin:
+            if "Blattkern" in dependencies and dependencies["Blattkern"] != pin:
                 sys.exit(f"{target}: wrong PDF engine pin in {key}")
             archive = packages / (key.replace("/", ".") + ".nupkg")
             digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()

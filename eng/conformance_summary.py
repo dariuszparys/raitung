@@ -56,15 +56,24 @@ class MustangResult(NamedTuple):
     warnings: list[str]
 
 
-def mustang_result(path: pathlib.Path) -> MustangResult:
-    if not path.exists():
-        return MustangResult("missing", "-", "-", [], [])
+def mustang_report(path: pathlib.Path):
     text = path.read_text(encoding="utf-8", errors="replace")
     start = text.find("<validation")
     if start < 0:
+        return None
+    return ET.fromstring(text[start:text.rfind("</validation>") + len("</validation>")])
+
+
+def mustang_result(path: pathlib.Path) -> MustangResult:
+    if not path.exists():
+        return MustangResult("missing", "-", "-", [], [])
+    return summarize_mustang(mustang_report(path), path.with_suffix(".pdf").name)
+
+
+def summarize_mustang(root, filename: str) -> MustangResult:
+    if root is None:
         return MustangResult("no report", "-", "-", [], [])
-    root = ET.fromstring(text[start:text.rfind("</validation>") + len("</validation>")])
-    if root.get("filename") != path.with_suffix(".pdf").name:
+    if root.get("filename") != filename:
         return MustangResult("wrong file", "-", "-", [], [])
 
     def status(parent: str = "") -> str:
@@ -75,7 +84,8 @@ def mustang_result(path: pathlib.Path) -> MustangResult:
     def messages(kind: str) -> list[str]:
         return [" ".join((e.text or "").split())[:140] for e in root.iter() if local(e.tag) == kind]
 
-    return MustangResult(status(), status("{*}pdf/"), status("{*}xml/"), messages("error"), messages("warning"))
+    return MustangResult(status(), status("{*}pdf/"), status("{*}xml/"),
+                         messages("error") + messages("exception"), messages("warning"))
 
 
 def main() -> int:

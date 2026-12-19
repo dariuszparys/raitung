@@ -6,6 +6,77 @@ from one invoice. With an existing PDF, use `Raitung.Pdf` to
 Both packages support Native AOT. If you also reference Blattkern, use the exact
 [version required by the PDF packages](blattkern-0.8.1.md#changes-for-existing-callers).
 
+## Choose the Factur-X release
+
+The same five profiles use `factur-x.xml` for Factur-X 1.09.2 (ZUGFeRD 2.5) and
+1.10 (ZUGFeRD 2.6). BT-24 identifies the profile. Neither BT-24 nor XMP identifies
+the rule release. Use the release agreed with the recipient.
+
+| XMP conformance level | Default `/AFRelationship` | Embed supplied CII and validate its XML | Generate the visible pages |
+| --- | --- | --- | --- |
+| MINIMUM | `Data` | Both releases | Supply your own PDF |
+| BASIC WL | `Data` | Both releases | Supply your own PDF |
+| BASIC | `Alternative` | Both releases | Supply your own PDF |
+| EN 16931 | `Alternative` | Both releases | Invoice (380) and credit note (381) within the template's field limits |
+| EXTENDED | `Alternative` | Both releases, including [1.10 pricing](extended-pricing.md) with 1.10 | Supply your own PDF |
+
+`HybridPdf.Create(carrier, invoice)` and `InvoicePdfRenderer.Render(invoice)` use the
+default 1.09.2 writer. The rendered examples validate with both releases. To use
+1.10-only fields, write the XML explicitly and embed those bytes. The model overload
+rejects 1.10-only pricing. When forwarding XML, you can pass the sender's original
+bytes directly to preserve even fields outside the [model's coverage](standards-compatibility.md).
+
+Use `Raitung.Pdf` and `Raitung.Validation.Pdf` with a carrier and its matching invoice.
+
+```csharp
+using Raitung.Cii;
+using Raitung.Pdf;
+using Raitung.Validation;
+
+byte[] xml = CiiWriter.ToBytes(invoice, FacturXRelease.V110);
+byte[] pdf = HybridPdf.Create(carrier, xml);
+var validator = new InvoiceValidator(new InvoiceValidatorOptions
+{
+    FacturXRelease = FacturXRelease.V110,
+});
+var check = validator.ValidatePdfWithXmp(pdf);
+var report = check.Report;
+```
+
+`check.AttachmentName` records the selection. For a unique invoice the report is
+the direct `validator.Validate(xml)` report with the attachment name added. Check
+`report.RuleSets` for the version and whether the rules ran. The default validator
+uses 1.09.2 and can reject a 1.10 document at the schema before running any rule.
+Embedding well-formed CII alone does not establish invoice validity.
+
+### What the hybrid declares
+
+Raitung targets PDF/A-3b. It places the file in the catalog's `/AF` array and the
+embedded-files name tree with matching `/F` and `/UF` and the media type `text/xml`.
+For both releases the extension namespace is
+`urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`. Its four external text properties
+declare the file name, document type `INVOICE` (also for credit notes), version `1.0`
+and the level in the table. Keep `fx:Version` at `1.0` when selecting `V110`.
+
+The defaults follow the German table in the [Factur-X 1.10 specification][ferd]
+(sections 6.2.2, 6.3.1 and 6.6.1, BR-HYBRID-03 through -15). In France BASIC, EN 16931
+and EXTENDED can also use `Source` for XML from which the pages were created or
+`Data` for a subset of the visible information. Choose an override only when it
+describes the actual representations. BR-HYBRID-DE-01 and -02 exclude MINIMUM
+and BASIC WL as German E-Rechnungen. Technical support for embedding these profiles
+does not determine their suitability for a transaction. XRechnung has separate conventions.
+
+The text pages must convey the XML's business information without contradictions,
+including quantities, price changes, adjustments and VAT (BR-HYBRID-17, -18 and -21).
+They may show more detail. XML validation, PDF/A validation and the
+[visible field checks](#consistency-of-a-hybrid-pdf) each cover only part of this.
+For example, a valid XML report is possible even if an override sets the wrong XMP level.
+Preserving an existing supporting file in the PDF does not add a BG-24 reference to
+the XML. Check the German requirements for supporting evidence in BR-FX-DE-01 and -02.
+[Packed hybrid checks](../CONTRIBUTING.md#verify-packed-hybrids)
+
+[ferd]: https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english
+
 ## Render an invoice
 
 Use the [calculated invoice](writing-invoices.md#calculate-totals-and-write-cii) for both the

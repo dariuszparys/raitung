@@ -82,9 +82,28 @@ class PackageTests(unittest.TestCase):
             refs = {dep: "[1.2.3]" if dep == "Blattkern" else "2.0.0" for dep in dependencies}
             self.target[f"{name}/2.0.0"] = {"type": "package", "dependencies": refs}
 
-    def verify(self):
+    def verify(self, *, renderer=False):
         (self.root / "obj/project.assets.json").write_text(json.dumps(self.assets), encoding="utf-8")
-        verify_restore(self.root, self.root, self.versions, "[1.2.3]")
+        verify_restore(self.root, self.root, self.versions, "[1.2.3]", renderer=renderer)
+
+    def test_packed_hybrid_consumer_requires_the_renderer_with_the_same_engine_and_hash(self):
+        key = "Raitung.Pdf.Rendering/2.0.0"
+        with self.assertRaisesRegex(SystemExit, "missing or unexpected"):
+            self.verify(renderer=True)
+        archive = self.root / "Raitung.Pdf.Rendering.2.0.0.nupkg"
+        archive.write_bytes(b"renderer")
+        digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+        self.assets["libraries"][key] = {"sha512": digest}
+        refs = {"Blattkern": "[1.2.3]", "Raitung.Pdf": "2.0.0"}
+        self.target[key] = {"type": "package", "dependencies": refs}
+        self.verify(renderer=True)
+        archive.write_bytes(b"other")
+        with self.assertRaisesRegex(SystemExit, "differs"):
+            self.verify(renderer=True)
+        archive.write_bytes(b"renderer")
+        refs["Blattkern"] = "[1.2.4]"
+        with self.assertRaisesRegex(SystemExit, "wrong PDF engine pin"):
+            self.verify(renderer=True)
 
     def test_same_version_from_another_source_is_detected(self):
         self.verify()
