@@ -13,6 +13,8 @@ namespace Raitung.Calculation;
 /// of rounded amounts. <see cref="TotalsVerifier"/> checks the ordinary EN 16931 rules BR-CO-10 to BR-CO-17.
 /// See <see cref="FacturXPricing"/> for EXTENDED checks. Only top-level detail lines contribute to document and VAT totals.
 /// XRechnung extension sub-lines and EXTENDED subtotal and informational lines retain their stored amounts.
+/// For XRechnung category O, the VAT breakdown carries a zero rate (BT-119) even though
+/// the invoice lines omit the rate (BT-152).
 /// This calculation always starts from BT-146. It does not derive prices from variations, reapply price
 /// adjustments, or use supplied VAT-inclusive amounts to replace net amounts.
 /// </para>
@@ -50,7 +52,8 @@ public static class InvoiceCalculator
         var allowances = invoice.Allowances.Select(CalculateAllowanceCharge).ToValueList();
         var charges = invoice.Charges.Select(CalculateAllowanceCharge).ToValueList();
         var fees = invoice.LogisticsServiceCharges;
-        var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended);
+        var isXRechnung = XRechnungInvoice.IsXRechnung(invoice.SpecificationIdentifier);
+        var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended, isXRechnung);
 
         var lineTotal = Sum(lines.Where(Contributes).Select(line => line.NetAmount));
         decimal? allowanceTotal = allowances.Count > 0 ? Sum(allowances.Select(a => a.Amount)) : null;
@@ -142,7 +145,8 @@ public static class InvoiceCalculator
         ValueList<DocumentAllowanceCharge> charges,
         ValueList<LogisticsServiceCharge> fees,
         ValueList<VatBreakdown> previous,
-        bool extended)
+        bool extended,
+        bool isXRechnung)
     {
         // Keep first appearance order independently of the lookup. EXTENDED can split a single rate
         // into many different exemptions, so scanning all prior groups for each line is costly.
@@ -192,13 +196,20 @@ public static class InvoiceCalculator
             }
 
             var reason = earlier is null ? group.Key : VatKey.Of(earlier);
+            var breakdownRate = group.Supplied?.Rate ?? group.Rate;
+            if (breakdownRate is null && isXRechnung && group.Category == VatCategoryCodes.OutsideScope)
+            {
+                // BR-DE-14 requires BT-119 even when BR-O-05 forbids BT-152 on the lines.
+                breakdownRate = 0m;
+            }
+
             return new VatBreakdown
             {
                 TaxableAmount = taxable,
                 TaxableAmountIncludingVat = group.Supplied?.TaxableAmountIncludingVat,
                 TaxAmount = tax,
                 CategoryCode = group.Category,
-                Rate = group.Supplied?.Rate ?? group.Rate,
+                Rate = breakdownRate,
                 ExemptionReason = reason.Reason,
                 ExemptionReasonCode = reason.Code,
             };

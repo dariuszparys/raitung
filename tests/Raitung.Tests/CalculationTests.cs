@@ -230,6 +230,49 @@ public sealed class CalculationTests
     }
 
     [Fact]
+    public void A_new_XRechnung_outside_scope_breakdown_has_zero_rate_only_at_the_header()
+    {
+        var invoice = XRechnungInvoices.Simple();
+        var line = invoice.Lines[0] with { VatCategoryCode = VatCategoryCodes.OutsideScope, VatRate = null };
+        foreach (var profile in new[]
+        {
+            XRechnungInvoice.Profile.SpecificationIdentifier,
+            XRechnungInvoice.ExtensionSpecificationIdentifier,
+            XRechnungInvoice.CvdSpecificationIdentifier,
+        })
+        {
+            var calculated = InvoiceCalculator.Calculate(invoice with
+            {
+                SpecificationIdentifier = profile,
+                Lines = [line, line with { Id = "2" }],
+                VatBreakdown = [],
+            });
+
+            var entry = Assert.Single(calculated.VatBreakdown);
+            Assert.Equal(VatCategoryCodes.OutsideScope, entry.CategoryCode);
+            Assert.Equal(0m, entry.Rate);
+            Assert.Equal(2000m, entry.TaxableAmount);
+            Assert.Equal(0m, entry.TaxAmount);
+            Assert.Equal(2000m, calculated.Totals.AmountDue);
+            Assert.All(calculated.Lines, item => Assert.Null(item.VatRate));
+            Assert.Equal(calculated, InvoiceCalculator.Calculate(calculated));
+        }
+    }
+
+    [Fact]
+    public void XRechnung_does_not_infer_zero_for_a_missing_standard_rate()
+    {
+        var invoice = XRechnungInvoices.Simple();
+        Assert.Equal(invoice, InvoiceCalculator.Calculate(invoice));
+
+        var missing = invoice with { Lines = [invoice.Lines[0] with { VatRate = null }] };
+        var calculated = InvoiceCalculator.Calculate(missing);
+
+        Assert.Null(Assert.Single(calculated.VatBreakdown).Rate);
+        Assert.Contains(XRechnungInvoice.Check(calculated), issue => issue.RuleId == "BR-DE-14");
+    }
+
+    [Fact]
     public void A_document_allowance_without_category_is_rejected()
     {
         var invoice = TestInvoices.Simple() with { Allowances = [new DocumentAllowanceCharge { Amount = 1m }] };

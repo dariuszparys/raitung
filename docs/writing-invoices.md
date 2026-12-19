@@ -127,6 +127,10 @@ It warns when a buyer reference resembles a Leitweg-ID but has incorrect check d
 `LeitwegId.IsValid` and `LeitwegId.Check` test a Leitweg-ID on its own.
 Use [the validator with CEN rules](validation.md#cen-rules) for the XRechnung verdict.
 
+For services outside the scope of VAT (category O), select the XRechnung profile before
+calling `InvoiceCalculator.Calculate`. Leave `InvoiceLine.VatRate` (BT-152) unset. The calculator
+supplies zero for the VAT breakdown rate (BT-119) required by BR-DE-14.
+
 To [embed an XRechnung in a PDF](hybrid-pdf.md#embed-an-existing-invoice-xml-file), pass the CII
 to `HybridPdf.Create`. It takes the profile from BT-24 and names the attachment `xrechnung.xml`.
 
