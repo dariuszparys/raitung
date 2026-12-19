@@ -172,10 +172,8 @@ internal sealed partial class ImportInspector
         }
 
         var payment = invoice.PaymentInstructions;
-        var code = Values(methods.Elements(s_cbc + "PaymentMeansCode"), payment?.TypeCode, new("PaymentInstructions.TypeCode", "BT-81"), first: true);
-        Attribute(code, "name", payment?.TypeText, new("PaymentInstructions.TypeText", "BT-82"));
+        UblPaymentFields(root, methods);
         Values(methods.Elements(s_cbc + "PaymentID"), payment?.RemittanceInformation, new("PaymentInstructions.RemittanceInformation", "BT-83"), first: true);
-        Values(root.Elements(s_cbc + "DueDate").Concat(methods.Elements(s_cbc + "PaymentDueDate")), invoice.PaymentDueDate, new("PaymentDueDate", "BT-9"), first: true);
         Repeated(methods.Elements(s_cac + "PayeeFinancialAccount"), payment?.CreditTransfers ?? [], "PaymentInstructions.CreditTransfers", "BG-17",
             (element, account, path) =>
             {
@@ -191,6 +189,34 @@ internal sealed partial class ImportInspector
         }
 
         Values(terms.Elements(s_cbc + "Note"), invoice.PaymentTerms, new("PaymentTerms", "BT-20"), first: true);
+    }
+
+    // Each method supplies its last code and due date. Across methods the first code, first
+    // populated name and first available date are independent. A root due date takes priority.
+    private void UblPaymentFields(XElement root, IEnumerable<XElement> methods)
+    {
+        IEnumerable<XElement> LastPerMethod(XName name, InvoiceField field) =>
+            methods.Select(method => Select(method.Elements(name), field, first: false)).OfType<XElement>();
+
+        var payment = invoice.PaymentInstructions;
+        var codeField = new InvoiceField("PaymentInstructions.TypeCode", "BT-81");
+        var nameField = new InvoiceField("PaymentInstructions.TypeText", "BT-82");
+        var codeName = s_cbc + "PaymentMeansCode";
+        var codes = LastPerMethod(codeName, codeField).ToArray();
+        Values(codes, payment?.TypeCode, codeField, first: true);
+        var named = codes.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.Attribute("name")?.Value));
+        Attribute(named, "name", payment?.TypeText, nameField);
+        foreach (var code in methods.Elements(codeName))
+        {
+            if (code != named && code.Attribute("name") is { } name)
+            {
+                _assessed[name] = new(nameField, string.IsNullOrWhiteSpace(name.Value) ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            }
+        }
+
+        var due = new InvoiceField("PaymentDueDate", "BT-9");
+        var dates = root.Elements(s_cbc + "DueDate").Reverse().Concat(LastPerMethod(s_cbc + "PaymentDueDate", due));
+        Values(dates, invoice.PaymentDueDate, due, first: true);
     }
 
     private void UblLine(XElement element, InvoiceLine line, string path)

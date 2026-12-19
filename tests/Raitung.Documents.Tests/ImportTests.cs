@@ -250,6 +250,64 @@ public sealed class ImportTests
         Assert.EndsWith("Information[1]", discarded.SourcePath, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("380")]
+    [InlineData("381")]
+    public void Repeated_ubl_payment_fields_identify_the_discarded_occurrence(string type)
+    {
+        var model = UblReader.Read(Fixtures.Read("ubl/simple.xml"));
+        var xml = Parse(UblWriter.ToBytes(model with { TypeCode = type }));
+        var method = xml.Element(s_cac + "PaymentMeans")!;
+        var code = method.Element(s_cbc + "PaymentMeansCode")!;
+        code.SetAttributeValue("name", "Later");
+        code.AddBeforeSelf(new XElement(code.Name, new XAttribute("name", "Earlier"), "30"));
+        var date = xml.Element(s_cbc + "DueDate") ?? method.Element(s_cbc + "PaymentDueDate")!;
+        date.AddBeforeSelf(new XElement(date.Name, "2026-12-01"));
+        var report = ReadBoth(Bytes(xml));
+
+        Assert.Equal(model.PaymentDueDate, report.Invoice.PaymentDueDate);
+        Assert.Equal(model.PaymentInstructions!.TypeCode, report.Invoice.PaymentInstructions!.TypeCode);
+        Assert.Equal("Later", report.Invoice.PaymentInstructions.TypeText);
+        Assert.True(report.IsComplete);
+        Assert.Equal(3, report.Findings.Count);
+        Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Collapsed, f.Effect));
+        Assert.Contains(report.Findings, f => f.Field?.Term == "BT-9" && f.SourcePath.EndsWith($"/{date.Name.LocalName}[1]", StringComparison.Ordinal));
+        Assert.Contains(report.Findings, f => f.Field?.Term == "BT-81" && f.SourcePath.EndsWith("/PaymentMeansCode[1]", StringComparison.Ordinal));
+        Assert.Contains(report.Findings, f => f.Field?.Term == "BT-82" && f.SourcePath.EndsWith("/PaymentMeansCode[1]/@name", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("380")]
+    [InlineData("381")]
+    public void Ubl_payment_code_and_name_can_come_from_different_methods(string type)
+    {
+        var model = UblReader.Read(Fixtures.Read("ubl/simple.xml"));
+        var payment = model.PaymentInstructions!;
+        var transfer = payment.CreditTransfers[0];
+        var xml = Parse(UblWriter.ToBytes(model with
+        {
+            TypeCode = type,
+            PaymentInstructions = payment with { CreditTransfers = [transfer, transfer, transfer] },
+        }));
+        var codes = xml.Descendants(s_cbc + "PaymentMeansCode").ToArray();
+        codes[1].SetAttributeValue("name", "First name");
+        var control = ReadBoth(Bytes(xml));
+        Assert.Equal("First name", control.Invoice.PaymentInstructions!.TypeText);
+        Assert.Equal(2, control.Findings.Count);
+        Assert.All(control.Findings, f => Assert.Equal("BT-81", f.Field?.Term));
+
+        codes[2].SetAttributeValue("name", "Later name");
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal(control.Invoice, report.Invoice);
+        var discarded = Assert.Single(report.Findings, f => f.Field?.Term == "BT-82");
+        Assert.Equal(ImportEffect.Collapsed, discarded.Effect);
+        Assert.EndsWith("/PaymentMeans[3]/PaymentMeansCode[1]/@name", discarded.SourcePath, StringComparison.Ordinal);
+
+        var conversion = InvoiceReader.Open(Bytes(xml)).AssessConversion();
+        var group = Assert.Single(conversion.Groups, g => g.Field?.Term == "BT-82");
+        Assert.Equal(discarded, Assert.Single(group.Imports));
+    }
+
     [Fact]
     public void Repeated_ubl_periods_and_classifications_retain_the_correct_source_locations()
     {

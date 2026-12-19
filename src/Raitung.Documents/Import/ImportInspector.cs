@@ -74,7 +74,9 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         if (assessment.Effect is { } effect)
         {
             Add(element, path, effect, field);
-            if (effect is ImportEffect.Collapsed or ImportEffect.Unassessed or ImportEffect.Omitted || element.HasElements)
+            // A collapsed scalar can still supply an independently bound attribute, such as BT-82.
+            if (effect is ImportEffect.Unassessed or ImportEffect.Omitted || element.HasElements
+                || (effect == ImportEffect.Collapsed && !element.Attributes().Any(_assessed.ContainsKey)))
             {
                 return;
             }
