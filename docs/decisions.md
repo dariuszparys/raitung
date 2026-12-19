@@ -951,3 +951,5 @@ questions of its implementation plan (issue #13).
   the XML cursor stationary and prevents an import report from ever being returned.
 - **Predict export effects directly from the model, with the input and normalized target fields.**
   A sender can inspect all known incompatibilities before writing, even when the first one would stop the writer.
+- **Report CII profile restrictions separately from writer outcomes.** A detailed line can survive a
+  write and read even when the selected profile excludes that line.

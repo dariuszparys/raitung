@@ -5,6 +5,8 @@ write a UBL invoice or credit note from the same model. Both packages support Na
 
 ## Calculate totals and write CII
 
+[Preview CII export changes](invoice-fidelity.md#preview-a-cii-export) when choosing a profile and Factur-X release.
+
 ```csharp
 using Raitung;
 using Raitung.Calculation;
