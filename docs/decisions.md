@@ -937,3 +937,10 @@ questions of its implementation plan (issue #13).
   second rounding when intermediate products or divisions exceed the precision of `decimal`.
 - **Distinguish exemption groups when needed.** Under BR-FXEXT-X-08b two breakdowns can share a category
   and rate. Matching the reason text and code prevents carrying BT-X-629 into the wrong group.
+
+## Invoice fidelity and conversion
+
+- **Refer to model fields by term and zero-based property path on each side.** Reordered lines can move a
+  value without changing it, and diagnostics can identify an account without printing it.
+- **Match lines, VAT breakdowns and multiple payment accounts only by unique keys.** An ambiguous
+  occurrence needs review because pairing by position can attribute a correction to the wrong item.
