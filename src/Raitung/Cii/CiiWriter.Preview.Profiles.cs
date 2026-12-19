@@ -10,11 +10,35 @@ public static partial class CiiWriter
         // does not enforce the schemas, so a restriction need not prevent output or change a value.
         private void Unsupported(object? value, string path, string? term)
         {
-            if (value is not null && (value is not string text || !string.IsNullOrWhiteSpace(text)))
+            if (Populated(value))
             {
                 _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term), "The selected CII profile does not include this field or group."));
             }
         }
+
+        // The writer delays optional start tags until a child has content. Empty containers
+        // therefore cannot introduce unsupported elements. Zero amounts still count.
+        private static bool Populated(object? value) => value switch
+        {
+            null => false,
+            string text => !string.IsNullOrWhiteSpace(text),
+            Identifier id => Populated(id.Value),
+            Contact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.Telephone) || Populated(c.Email),
+            PostalAddress a => Populated(a.Line1) || Populated(a.Line2) || Populated(a.Line3) || Populated(a.City)
+                || Populated(a.PostCode) || Populated(a.CountrySubdivision) || Populated(a.CountryCode),
+            Delivery d => d.ActualDeliveryDate.HasValue || Populated(d.Name) || Populated(d.LocationIdentifier) || Populated(d.Address),
+            Period p => p.Start.HasValue || p.End.HasValue,
+            Payee p => Populated(p.Name) || Populated(p.Identifier) || Populated(p.LegalRegistrationIdentifier),
+            TaxRepresentative t => Populated(t.Name) || Populated(t.VatIdentifier) || Populated(t.Address),
+            DirectDebit d => Populated(d.MandateReference) || Populated(d.CreditorIdentifier) || Populated(d.DebitedAccountIdentifier),
+            PaymentCard c => Populated(c.PrimaryAccountNumber) || Populated(c.HolderName),
+            CreditTransfer t => Populated(t.Iban) || Populated(t.ProprietaryId) || Populated(t.AccountName) || Populated(t.ServiceProviderIdentifier),
+            ProjectReference p => Populated(p.Id) || Populated(p.Name),
+            Note n => Populated(n.Text) || Populated(n.SubjectCode),
+            ItemClassification c => Populated(c.Code),
+            ItemProperty p => Populated(p.Name) || Populated(p.Value),
+            _ => true,
+        };
 
         private void UnsupportedList<T>(ValueList<T> items, string prefix, string term)
         {
@@ -92,11 +116,7 @@ public static partial class CiiWriter
         private void LimitedParty(Party party, string path, bool seller, bool minimum)
         {
             Unsupported(party.AdditionalLegalInformation, path + ".AdditionalLegalInformation", seller ? "BT-33" : null);
-            if (party.Contact is { } contact && (!string.IsNullOrWhiteSpace(contact.Name) || !string.IsNullOrWhiteSpace(contact.DepartmentName)
-                || !string.IsNullOrWhiteSpace(contact.Telephone) || !string.IsNullOrWhiteSpace(contact.Email)))
-            {
-                Unsupported(contact, path + ".Contact", seller ? "BG-6" : "BG-9");
-            }
+            Unsupported(party.Contact, path + ".Contact", seller ? "BG-6" : "BG-9");
 
             if (!minimum)
             {
@@ -127,16 +147,8 @@ public static partial class CiiWriter
             Unsupported(invoice.PaymentDueDate, "PaymentDueDate", "BT-9");
             Unsupported(invoice.Payee, "Payee", "BG-10");
             Unsupported(invoice.TaxRepresentative, "TaxRepresentative", "BG-11");
-            if (invoice.Delivery is { } delivery && (delivery.ActualDeliveryDate.HasValue || delivery.LocationIdentifier is not null
-                || delivery.Address is not null || !string.IsNullOrWhiteSpace(delivery.Name)))
-            {
-                Unsupported(delivery, "Delivery", "BG-13");
-            }
-
-            if (invoice.InvoicingPeriod is { } period && (period.Start.HasValue || period.End.HasValue))
-            {
-                Unsupported(period, "InvoicingPeriod", "BG-14");
-            }
+            Unsupported(invoice.Delivery, "Delivery", "BG-13");
+            Unsupported(invoice.InvoicingPeriod, "InvoicingPeriod", "BG-14");
 
             if (invoice.PaymentInstructions is { } payment)
             {

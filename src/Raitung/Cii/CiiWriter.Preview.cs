@@ -122,9 +122,27 @@ public static partial class CiiWriter
                 }
 
                 var target = id.SchemeId is null ? local++ : global++;
+                var result = At(path + ".Identifiers", target);
                 if (i != target)
                 {
-                    Normalize(field, term, At(path + ".Identifiers", target), "CII writes local identifiers before global identifiers.");
+                    Normalize(field, term, result, "CII writes local identifiers before global identifiers.");
+                }
+
+                if (id.Value != id.Value.Trim())
+                {
+                    Normalize(field + ".Value", term, result + ".Value", "Reading trims the party identifier.");
+                }
+
+                if (id.SchemeId is { } scheme)
+                {
+                    if (string.IsNullOrWhiteSpace(scheme))
+                    {
+                        Omit(field + ".SchemeId", term, "CII omits an empty identifier scheme.");
+                    }
+                    else if (scheme.Trim() != scheme)
+                    {
+                        Normalize(field + ".SchemeId", term, result + ".SchemeId", "Reading trims the identifier scheme.");
+                    }
                 }
             }
 
@@ -235,6 +253,33 @@ public static partial class CiiWriter
             if (totals.VatTotalInAccountingCurrency is not null && invoice.VatAccountingCurrencyCode is null)
             {
                 Invalid("VatAccountingCurrencyCode", "BT-6", "An accounting VAT total requires its currency code.");
+            }
+
+            if (invoice.VatAccountingCurrencyCode is { } currency)
+            {
+                var value = currency.Trim();
+                if (value.Length == 0)
+                {
+                    Omit("VatAccountingCurrencyCode", "BT-6", "CII omits an empty accounting currency.");
+                }
+                else if (value != currency)
+                {
+                    Normalize("VatAccountingCurrencyCode", "BT-6", "VatAccountingCurrencyCode", "Reading trims the accounting currency.");
+                }
+
+                if (totals.VatTotalInAccountingCurrency is not null && (value.Length == 0 || value == invoice.CurrencyCode.Trim()))
+                {
+                    var accounting = new InvoiceField("Totals.VatTotalInAccountingCurrency", "BT-111");
+                    if (totals.VatTotal.HasValue)
+                    {
+                        Omit(accounting.Path, accounting.Term, "Reading keeps only the first VAT total in the invoice currency.");
+                    }
+                    else
+                    {
+                        _findings.Add(new(ExportEffect.Normalized, accounting, "Without a distinct currency the amount returns as invoice VAT.",
+                            new("Totals.VatTotal", "BT-110")));
+                    }
+                }
             }
 
             if (invoice.VatBreakdown.Count == 0)

@@ -263,6 +263,66 @@ public sealed class CiiPreviewTests
         Assert.All(findings.Findings, f => Assert.Equal(ExportEffect.InvalidInput, f.Effect));
     }
 
+    [Theory]
+    [InlineData("EUR", true)]
+    [InlineData(" EUR ", false)]
+    [InlineData(" ", true)]
+    [InlineData(" ", false)]
+    public void A_second_total_without_a_distinct_currency_cannot_return_as_BT111(string currency, bool hasInvoiceVat)
+    {
+        var sample = TestInvoices.Simple();
+        var model = sample with
+        {
+            VatAccountingCurrencyCode = currency,
+            Totals = sample.Totals with { VatTotal = hasInvoiceVat ? 19m : null, VatTotalInAccountingCurrency = 1m },
+        };
+        var xml = CiiWriter.ToBytes(model);
+        var report = CiiWriter.Preview(model);
+        var after = CiiReader.Read(xml);
+        Assert.False(report.HasWriteBlocker);
+        Assert.Null(after.Totals.VatTotalInAccountingCurrency);
+        Assert.Equal(hasInvoiceVat ? 19m : 1m, after.Totals.VatTotal);
+        var finding = Assert.Single(report.Findings, f => f.Field.Term == "BT-111");
+        Assert.Equal(new InvoiceField("Totals.VatTotalInAccountingCurrency", "BT-111"), finding.Field);
+        Assert.Equal(hasInvoiceVat ? ExportEffect.Omitted : ExportEffect.Normalized, finding.Effect);
+        Assert.Equal(hasInvoiceVat ? null : new InvoiceField("Totals.VatTotal", "BT-110"), finding.TargetField);
+        Assert.Contains(InvoiceComparer.Compare(model, after), d => d.Before == finding.Field);
+    }
+
+    [Fact]
+    public void An_empty_group_is_not_a_MINIMUM_profile_restriction()
+    {
+        var sample = TestInvoices.Minimum();
+        var model = sample with
+        {
+            Payee = new Payee(), TaxRepresentative = new TaxRepresentative(),
+            PaymentInstructions = new PaymentInstructions { DirectDebit = new DirectDebit() },
+            Delivery = new Delivery(), InvoicingPeriod = new Period(),
+            Seller = sample.Seller with { Contact = new Contact() },
+        };
+        Lossless(model, FacturXRelease.V1092);
+        var blank = model with
+        {
+            Seller = model.Seller with { ElectronicAddress = new Identifier(" "), Identifiers = [new Identifier("")] },
+            Delivery = new Delivery { LocationIdentifier = new Identifier(" ") },
+        };
+        Assert.True(CiiSchemaValidator.Validate(CiiWriter.ToBytes(blank)).IsValid);
+        var report = CiiWriter.Preview(blank);
+        Assert.Equal(3, report.Findings.Count);
+        Assert.All(report.Findings, f => Assert.Equal(ExportEffect.Omitted, f.Effect));
+    }
+
+    [Fact]
+    public void Party_identifier_trimming_still_points_to_the_correct_destination_after_reordering()
+    {
+        var sample = TestInvoices.Simple();
+        var model = sample with { Buyer = sample.Buyer with { Identifiers = [new Identifier(" A ", " 0088 "), new Identifier("B")] } };
+        var report = CiiWriter.Preview(model);
+        Expect(report, ExportEffect.Normalized, "Buyer.Identifiers[0].Value", "BT-46", "Buyer.Identifiers[1].Value");
+        Expect(report, ExportEffect.Normalized, "Buyer.Identifiers[0].SchemeId", "BT-46", "Buyer.Identifiers[1].SchemeId");
+        Assert.Equal(new Identifier("A", "0088"), CiiReader.Read(CiiWriter.ToBytes(model)).Buyer.Identifiers[1]);
+    }
+
     private static void Lossless(Invoice model, FacturXRelease release)
     {
         var xml = CiiWriter.ToBytes(model, release);

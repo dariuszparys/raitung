@@ -215,9 +215,11 @@ also stops the writer. `Unassessed` marks an unknown profile. A negative
   zero, requires an applied gross price. The preview checks missing quantity bases, VAT
   and payment combinations, the writer's EXTENDED requirements, the number and type
   of price variations and the [1.10 pricing terms](extended-pricing.md).
-- Local party identifiers precede global identifiers in CII. A single simple EXTENDED
-  adjustment can return as `PriceDiscount`. The preview also checks VAT point data
-  without a breakdown, payment text without a type, empty files, and selected blank
+- Local party identifiers precede global identifiers in CII. Check both the destination
+  index and any trimmed identifier or scheme. A single simple EXTENDED adjustment can
+  return as `PriceDiscount`. With no distinct accounting currency, BT-111 can disappear
+  or return as BT-110 if there was no invoice VAT total. The preview also checks VAT point
+  data without a breakdown, payment text without a type, empty files and selected blank
   identifiers, addresses, contact and item fields.
 
 This is a check of populated fields and known writer requirements. It doesn't establish
