@@ -28,12 +28,14 @@ public static class InvoiceCalculator
     /// <summary>Returns a copy of the invoice with all derived amounts computed.</summary>
     /// <param name="invoice">The invoice.</param>
     /// <returns>
-    /// The completed invoice. A Factur-X MINIMUM invoice is returned unchanged: it has no lines to derive its totals from.
+    /// The completed invoice. Factur-X MINIMUM and BASIC WL invoices are returned unchanged because
+    /// these profiles omit the lines needed to derive totals.
     /// </returns>
     public static Invoice Calculate(Invoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        if (InvoiceProfiles.Minimum.Matches(invoice.SpecificationIdentifier))
+        if (InvoiceProfiles.Minimum.Matches(invoice.SpecificationIdentifier)
+            || InvoiceProfiles.BasicWl.Matches(invoice.SpecificationIdentifier))
         {
             return invoice;
         }
