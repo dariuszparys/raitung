@@ -947,6 +947,8 @@ questions of its implementation plan (issue #13).
   occurrence needs review because pairing by position can attribute a correction to the wrong item.
 - **Inspect source XML against the returned model in the documents package.** A write/read comparison
   would attribute writer changes to import and miss data absent from the model. Unmapped content stays explicit.
+- **Trace the UBL payment code and name independently.** The reader can keep an attribute from a later
+  payment method even when it discards that method's code.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
   the XML cursor stationary and prevents an import report from ever being returned.
 - **Predict export effects directly from the model, with the input and normalized target fields.**

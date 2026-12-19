@@ -95,7 +95,10 @@ VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. 
 specific omitted EXTENDED groups, including line deliveries, order details, advance payments
 and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
 children. A repeated XML value can be intentional, for example a payment code repeated for each
-account. A collapsed occurrence describes the source cardinality.
+account. A collapsed occurrence describes the source cardinality. In UBL the code (BT-81)
+comes from the first payment method. Its description (BT-82) can come from a later method
+with a populated `name` attribute. Check the two source locations separately. A root due date
+(BT-9) takes precedence over a date in a payment method.
 
 Coverage is partial. For example, supporting documents, sub-lines, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
