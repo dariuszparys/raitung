@@ -164,3 +164,65 @@ A clean preview covers these checks only. It doesn't check every empty string, X
 character, line ending, identifier, code or note convention. It cannot guarantee the
 result will read back, satisfy a recipient's rules or balance. No check changes the
 model, calls the calculator or replaces [validation](validation.md).
+
+## Preview a CII export
+
+Choose the target profile through its specification identifier (BT-24) on a copy of the
+model. Choose the Factur-X release separately. The overload without a release uses
+1.09.2. XRechnung keeps its D16B schema with either release argument.
+
+```csharp
+using Raitung.Cii;
+using Raitung.CodeLists;
+
+var candidate = invoice with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier };
+var release = FacturXRelease.V110;
+var preview = CiiWriter.Preview(candidate, release);
+if (preview.Findings.Count > 0)
+{
+    foreach (var issue in preview.Findings)
+    {
+        Console.WriteLine($"{issue.Field.Path} {issue.Effect} {issue.Reason}");
+    }
+
+    return; // Hold the invoice for review, including any unsupported or unassessed fields.
+}
+
+var bytes = CiiWriter.ToBytes(candidate, release);
+var schema = CiiSchemaValidator.Validate(bytes, release);
+// Check the schema result and the applicable business rules before sending.
+```
+
+A detailed invoice targeting MINIMUM illustrates two separate questions. The writer
+omits the stored totals BT-106 through BT-108. It still emits invoice lines, which the
+MINIMUM schema excludes. The reader can recover the lines even when the XML fails the
+schema. A sender should choose a compatible profile or resolve the mismatch explicitly.
+
+The report uses the UBL preview's four effects and two further classifications.
+`UnsupportedByProfile` means a populated field or occurrence lies outside a checked
+binding. It can coexist with `RejectedByWriter` when a release-specific pricing feature
+also stops the writer. `Unassessed` marks an unknown profile. A negative
+`HasWriteBlocker` alone does not mean the target is appropriate.
+
+**Scope.** The preview checks the following cases.
+
+- MINIMUM and BASIC WL exclude invoice lines. MINIMUM also restricts parties, addresses,
+  notes, delivery, payment, accounting, VAT, references, allowances, charges and totals.
+  BASIC and BASIC WL restrict contacts, additional references, payment details, rounding
+  and VAT point dates. BASIC limits item details and line references. XRechnung D16B
+  permits only one preceding invoice, so check the later occurrences of BG-3.
+- CII cannot write XRechnung sub-lines or third party payments. A discount, including
+  zero, requires an applied gross price. The preview checks missing quantity bases, VAT
+  and payment combinations, the writer's EXTENDED requirements, the number and type
+  of price variations and the [1.10 pricing terms](extended-pricing.md).
+- Local party identifiers precede global identifiers in CII. Check both the destination
+  index and any trimmed identifier or scheme. A single simple EXTENDED adjustment can
+  return as `PriceDiscount`. With no distinct accounting currency, BT-111 can disappear
+  or return as BT-110 if there was no invoice VAT total. The preview also checks VAT point
+  data without a breakdown, payment text without a type, empty files and selected blank
+  identifiers, addresses, contact and item fields.
+
+This is a check of populated fields and known writer requirements. It doesn't establish
+that all mandatory fields are present or check every character, code list, cardinality,
+business rule or amount. For example, an invalid unit code can round-trip unchanged and
+fail the 1.10 schema. Validate the actual XML against the same target and release.
