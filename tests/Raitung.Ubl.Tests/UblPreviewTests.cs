@@ -210,6 +210,51 @@ public sealed class UblPreviewTests
         Assert.Equal(-15m, returned.Totals.AmountDue);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Account_line_endings_change_even_when_the_classification_stays_the_same(bool credit)
+    {
+        var model = (credit ? TestInvoices.CreditNote() : TestInvoices.Simple()) with
+        {
+            PaymentInstructions = TestInvoices.SepaTransfer with
+            {
+                CreditTransfers = [new CreditTransfer { ProprietaryId = "abc\rdef" }, new CreditTransfer { ProprietaryId = "xyz\r\nghi" }],
+            },
+        };
+        var prediction = UblWriter.Preview(model);
+        Assert.Equal(2, prediction.Findings.Count);
+        Assert.All(prediction.Findings, f =>
+        {
+            Assert.Equal(ExportEffect.Normalized, f.Effect);
+            Assert.Equal("BT-84", f.Field.Term);
+            Assert.Equal(f.Field, f.TargetField);
+        });
+        var after = UblReader.Read(UblWriter.ToBytes(model));
+        Assert.Equal("abc\ndef", after.PaymentInstructions!.CreditTransfers[0].ProprietaryId);
+        AssertMatches(prediction, model, after);
+    }
+
+    [Fact]
+    public void Third_party_currencies_are_trimmed_before_making_the_invoice_currency_implicit()
+    {
+        var model = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple()) with
+        {
+            ThirdPartyPayments =
+            [
+                new ThirdPartyPayment { Amount = 2m, CurrencyCode = " EUR " },
+                new ThirdPartyPayment { Amount = 3m, CurrencyCode = " USD " },
+                new ThirdPartyPayment { Amount = 4m, CurrencyCode = " " },
+                new ThirdPartyPayment { Amount = 5m, CurrencyCode = "USD" },
+            ],
+        };
+        var preview = UblWriter.Preview(model);
+        Expect(preview, ExportEffect.Omitted, "ThirdPartyPayments[0].CurrencyCode", "BT-DEX-002");
+        Expect(preview, ExportEffect.Normalized, "ThirdPartyPayments[1].CurrencyCode", "BT-DEX-002", "ThirdPartyPayments[1].CurrencyCode");
+        Expect(preview, ExportEffect.Omitted, "ThirdPartyPayments[2].CurrencyCode", "BT-DEX-002");
+        AssertMatches(preview, model, UblReader.Read(UblWriter.ToBytes(model)));
+    }
+
     private static void AssertMatches(InvoiceExportReport report, Invoice before, Invoice after)
     {
         var predicted = report.Findings.SelectMany(f => new[] { f.Field, f.TargetField }).OfType<InvoiceField>().ToHashSet();

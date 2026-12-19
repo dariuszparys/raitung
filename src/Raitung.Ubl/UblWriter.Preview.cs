@@ -122,9 +122,17 @@ public static partial class UblWriter
                 {
                     Invalid(path + ".CurrencyCode", "BT-DEX-002", "A third party payment currency requires an amount.");
                 }
-                else if (item.CurrencyCode == invoice.CurrencyCode)
+                else if (item.CurrencyCode is { } currency)
                 {
-                    Omit(path + ".CurrencyCode", "BT-DEX-002", "Reading makes the invoice currency implicit.");
+                    var value = currency.Trim();
+                    if (value.Length == 0 || value == invoice.CurrencyCode.Trim())
+                    {
+                        Omit(path + ".CurrencyCode", "BT-DEX-002", "Blank currency is omitted and reading makes the invoice currency implicit.");
+                    }
+                    else if (value != currency)
+                    {
+                        Normalize(path + ".CurrencyCode", "BT-DEX-002", path + ".CurrencyCode", "The reader trims the currency code.");
+                    }
                 }
             }
 
@@ -173,7 +181,7 @@ public static partial class UblWriter
             }
         }
 
-private void Payments(bool credit)
+        private void Payments(bool credit)
         {
             var payment = invoice.PaymentInstructions;
             var needsCode = payment is not null && (payment.CreditTransfers.Count > 0 || payment.Card is not null ||
@@ -216,10 +224,10 @@ private void Payments(bool credit)
                 {
                     var value = identifier.Trim();
                     var iban = UblFormat.LooksLikeIban(value);
-                    if (iban != (transfer.Iban is not null) || value != identifier)
+                    if (iban != (transfer.Iban is not null) || value != identifier || value.Contains('\r'))
                     {
                         var target = At("PaymentInstructions.CreditTransfers", returned) + (iban ? ".Iban" : ".ProprietaryId");
-                        Normalize(source, "BT-84", target, "The reader trims the identifier and classifies the single account element by its form.");
+                        Normalize(source, "BT-84", target, "XML normalizes line endings. The reader trims and classifies the account identifier by its form.");
                     }
                 }
 
