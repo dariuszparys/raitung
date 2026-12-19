@@ -21,7 +21,7 @@ In the 1.4.0 source, pass `PeppolBillingRelease.V310` to select 3.1.0 or `Peppol
 to select 3.0.22 explicitly. [Usage example][peppol-usage]
 
 Factur-X 1.10 validation is opt-in too, because both Factur-X releases use the same specification identifiers.
-A validator without a release applies 1.09.2, as every version before 1.7.0 does. In the 1.7.0 source, set
+A validator without a release applies 1.09.2, as every version before 1.7.0 does. From 1.7.0, set
 `InvoiceValidatorOptions.FacturXRelease` to `FacturXRelease.V110` to apply the 1.10 schemas, rules and code lists,
 or to `FacturXRelease.V1092` to select 1.09.2 explicitly. The report's `RuleSets` names the applied release as
 version `1.09.2` or `1.10.0`. [Usage example](validation.md#select-the-factur-x-release) ·

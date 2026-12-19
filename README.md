@@ -1,4 +1,4 @@
-# ![Raitung](https://raw.githubusercontent.com/dariuszparys/raitung/v1.6.0/assets/raitung.svg)
+# ![Raitung](https://raw.githubusercontent.com/dariuszparys/raitung/v1.7.0/assets/raitung.svg)
 
 Read, write and validate German and European e-invoices in C# on .NET 10.
 Raitung supports CII and UBL XML, XRechnung, and ZUGFeRD / Factur-X PDFs.
@@ -8,24 +8,24 @@ It runs offline, supports Native AOT and needs no Java runtime.
 
 | I want to… | Install |
 | --- | --- |
-| Open an incoming XML invoice or hybrid PDF and inspect its attachments | [Raitung.Documents](https://www.nuget.org/packages/Raitung.Documents/1.6.0) |
-| Create an invoice, calculate totals or read and write CII | [Raitung](https://www.nuget.org/packages/Raitung/1.6.0) |
-| Read or write UBL invoices and credit notes | [Raitung.Ubl](https://www.nuget.org/packages/Raitung.Ubl/1.6.0) |
-| Embed invoice XML in an existing PDF, extract it or compare it with the visible text | [Raitung.Pdf](https://www.nuget.org/packages/Raitung.Pdf/1.6.0) |
-| Render an invoice or credit note as a German or English A4 PDF | [Raitung.Pdf.Rendering](https://www.nuget.org/packages/Raitung.Pdf.Rendering/1.6.0) |
-| Validate CII or UBL XML | [Raitung.Validation](https://www.nuget.org/packages/Raitung.Validation/1.6.0) |
-| Validate the XML inside a hybrid PDF | [Raitung.Validation.Pdf](https://www.nuget.org/packages/Raitung.Validation.Pdf/1.6.0) |
-| Run Schematron rules independently | [Raitung.Schematron](https://www.nuget.org/packages/Raitung.Schematron/1.6.0) |
+| Open an incoming XML invoice or hybrid PDF and inspect its attachments | [Raitung.Documents](https://www.nuget.org/packages/Raitung.Documents/1.7.0) |
+| Create an invoice, calculate totals or read and write CII | [Raitung](https://www.nuget.org/packages/Raitung/1.7.0) |
+| Read or write UBL invoices and credit notes | [Raitung.Ubl](https://www.nuget.org/packages/Raitung.Ubl/1.7.0) |
+| Embed invoice XML in an existing PDF, extract it or compare it with the visible text | [Raitung.Pdf](https://www.nuget.org/packages/Raitung.Pdf/1.7.0) |
+| Render an invoice or credit note as a German or English A4 PDF | [Raitung.Pdf.Rendering](https://www.nuget.org/packages/Raitung.Pdf.Rendering/1.7.0) |
+| Validate CII or UBL XML | [Raitung.Validation](https://www.nuget.org/packages/Raitung.Validation/1.7.0) |
+| Validate the XML inside a hybrid PDF | [Raitung.Validation.Pdf](https://www.nuget.org/packages/Raitung.Validation.Pdf/1.7.0) |
+| Run Schematron rules independently | [Raitung.Schematron](https://www.nuget.org/packages/Raitung.Schematron/1.7.0) |
 
 ## Open your first invoice
 
 In a .NET 10 console project, install the reader.
 
 ```sh
-dotnet add package Raitung.Documents --version 1.6.0
+dotnet add package Raitung.Documents --version 1.7.0
 ```
 
-Save [this sample invoice](https://raw.githubusercontent.com/dariuszparys/raitung/v1.6.0/tests/oracle/corpora/cii-generated/full.xml)
+Save [this sample invoice](https://raw.githubusercontent.com/dariuszparys/raitung/v1.7.0/tests/oracle/corpora/cii-generated/full.xml)
 as `full.xml` in the project directory. Replace `Program.cs` with the following code.
 
 ```csharp
@@ -51,26 +51,31 @@ You can inspect `document.SupportingDocuments` even if `ReadInvoice()` fails.
 
 ## Guides
 
-- **Receive invoices** · [Open XML and PDFs](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/reading-invoices.md#open-an-incoming-invoice) · [Limit uploads and cancel reads](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/reading-invoices.md#limit-an-incoming-upload) · [Read supporting files](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/reading-invoices.md#inspect-supporting-documents)
-- **Write invoices** · [Calculate totals and write CII](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/writing-invoices.md#calculate-totals-and-write-cii) · [Write UBL and XRechnung](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/writing-invoices.md#ubl-and-xrechnung)
-- **Work with PDFs** · [Render a PDF](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/hybrid-pdf.md#render-an-invoice) · [Embed existing XML](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/hybrid-pdf.md#embed-an-existing-invoice-xml-file) · [Repair a carrier](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/hybrid-pdf.md#repair-a-carrier-before-embedding-the-invoice)
-- **Validate invoices** · [Interpret findings](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/validation.md#validate-invoice-xml) · [Select Peppol BIS Billing rules](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/validation.md#validate-a-peppol-bis-billing-document) · [Compare PDF text with XML](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/hybrid-pdf.md#consistency-of-a-hybrid-pdf)
-- **Run a service** · [Share validators across requests](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/benchmarks/README.md#thread-safety-and-throughput) · [Check throughput](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/benchmarks/README.md#results)
+- **Receive invoices** · [Open XML and PDFs](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/reading-invoices.md#open-an-incoming-invoice) · [Limit uploads and cancel reads](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/reading-invoices.md#limit-an-incoming-upload) · [Read supporting files](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/reading-invoices.md#inspect-supporting-documents)
+- **Write invoices** · [Calculate totals and write CII](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/writing-invoices.md#calculate-totals-and-write-cii) · [Write UBL and XRechnung](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/writing-invoices.md#ubl-and-xrechnung)
+- **Work with PDFs** · [Render a PDF](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/hybrid-pdf.md#render-an-invoice) · [Embed existing XML](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/hybrid-pdf.md#embed-an-existing-invoice-xml-file) · [Repair a carrier](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/hybrid-pdf.md#repair-a-carrier-before-embedding-the-invoice)
+- **Validate invoices** · [Interpret findings](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/validation.md#validate-invoice-xml) · [Select Peppol BIS Billing rules](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/validation.md#validate-a-peppol-bis-billing-document) · [Compare PDF text with XML](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/hybrid-pdf.md#consistency-of-a-hybrid-pdf)
+- **Run a service** · [Share validators across requests](https://github.com/dariuszparys/raitung/blob/v1.7.0/benchmarks/README.md#thread-safety-and-throughput) · [Check throughput](https://github.com/dariuszparys/raitung/blob/v1.7.0/benchmarks/README.md#results)
 
 ## Validation and compatibility
 
+For ZUGFeRD 2.6 / Factur-X 1.10, [select the release](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/validation.md#select-the-factur-x-release)
+explicitly with `FacturXRelease.V110`. The default remains 1.09.2. Both releases use the same
+profile identifiers. See [EXTENDED pricing](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/extended-pricing.md)
+for price changes, effective prices and VAT-inclusive amounts.
+
 Opening a document and validating it are separate operations. The XRechnung and
-CEN EN 16931 scenarios require the [CEN rules](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/docs/validation.md#cen-rules)
+CEN EN 16931 scenarios require the [CEN rules](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/validation.md#cen-rules)
 as a separate download. A missing rule set can produce `NotCheckable`. The
-[standards table](https://github.com/dariuszparys/raitung/blob/v1.6.0/docs/standards-compatibility.md)
+[standards table](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/standards-compatibility.md)
 lists the supported rule versions.
 
 `ValidatePdf` checks the embedded XML. Use `HybridPdf.CheckConsistency` to compare
 invoice values with the visible text. PDF/A conformance requires a separate check.
 
-If you reference Blattkern directly alongside the 1.6.0 PDF packages, use exactly
-`0.8.1`. See the [release notes](https://github.com/dariuszparys/raitung/releases/tag/v1.6.0)
-and [support policy](https://github.com/dariuszparys/raitung/blob/v1.6.0/docs/versioning.md) before upgrading.
+If you reference Blattkern directly alongside the 1.7.0 PDF packages, use exactly
+`0.8.1`. See the [release notes](https://github.com/dariuszparys/raitung/releases/tag/v1.7.0)
+and [support policy](https://github.com/dariuszparys/raitung/blob/v1.7.0/docs/versioning.md) before upgrading.
 
 ## The name
 
@@ -91,7 +96,7 @@ an account of what is owed.
 
 ## Project
 
-[Roadmap](https://github.com/dariuszparys/raitung/blob/main/ROADMAP.md) · [Build and contribute](https://github.com/dariuszparys/raitung/blob/60de536d085df8370bb9ee55fd889dd31d01662f/CONTRIBUTING.md) · [Report a vulnerability](https://github.com/dariuszparys/raitung/blob/main/SECURITY.md)
+[Roadmap](https://github.com/dariuszparys/raitung/blob/main/ROADMAP.md) · [Build and contribute](https://github.com/dariuszparys/raitung/blob/v1.7.0/CONTRIBUTING.md) · [Report a vulnerability](https://github.com/dariuszparys/raitung/blob/main/SECURITY.md)
 
-Raitung is licensed under [Apache 2.0](https://github.com/dariuszparys/raitung/blob/v1.6.0/LICENSE).
-For bundled schemas, rules, the sRGB profile and fonts, see [NOTICE](https://github.com/dariuszparys/raitung/blob/v1.6.0/NOTICE) and [third-party notices](https://github.com/dariuszparys/raitung/blob/v1.6.0/THIRD-PARTY-NOTICES).
+Raitung is licensed under [Apache 2.0](https://github.com/dariuszparys/raitung/blob/v1.7.0/LICENSE).
+For bundled schemas, rules, the sRGB profile and fonts, see [NOTICE](https://github.com/dariuszparys/raitung/blob/v1.7.0/NOTICE) and [third-party notices](https://github.com/dariuszparys/raitung/blob/v1.7.0/THIRD-PARTY-NOTICES).
