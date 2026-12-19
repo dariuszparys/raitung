@@ -36,6 +36,9 @@ Open once. There is no need to run `Detect` first. The reader keeps the standalo
 the decoded attachment byte for byte, including a byte order mark. The caller can reuse
 the input array or dispose the stream. `ReadInvoice()` calls the CII or UBL reader on demand.
 
+Use `ReadWithReport()` to [inspect what was lost on import](invoice-fidelity.md#review-a-read-against-the-suppliers-xml)
+or `AssessConversion()` to [compare a conversion with the original](invoice-fidelity.md#assess-a-conversion-against-the-original).
+
 For PDFs, `Open` uses `HybridPdf.ExtractWithXmp` and reports the chosen name in
 `AttachmentName`. The XML root determines the syntax even inside a PDF. Standalone XML
 has no attachment name. Opening a PDF checks neither its visible text nor PDF/A conformance.

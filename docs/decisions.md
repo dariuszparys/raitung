@@ -956,3 +956,6 @@ questions of its implementation plan (issue #13).
 - **Check amount precision separately from totals and export effects.** Decimal equality hides
   trailing zeros that the writers preserve and lexical rules count. Check CII VAT totals numerically
   per currency so a second tax amount cannot mask excess significant digits.
+- **Assess conversions from the retained XML through an actual write and read.** A model comparison
+  misses import losses and a prediction cannot tell whether the result can be read. Keep unmatched
+  occurrences separate because an identical index on each side does not establish identity.

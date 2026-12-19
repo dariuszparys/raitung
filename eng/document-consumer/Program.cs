@@ -20,6 +20,7 @@ var peppol31 = Peppol("3.1.0", PeppolBillingRelease.V310);
 var facturX110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
 await VerifyAsync(root, Path.GetDirectoryName(args[1])!, defaultValidator);
+ConversionCases.VerifyExamples(root, defaultValidator);
 var failed = false;
 foreach (string relative in manifest)
 {
@@ -93,6 +94,7 @@ foreach (string relative in manifest)
             Check(validator.Validate(document.Xml.ToArray()) == report, "Validation verdict or findings");
         }
 
+        ConversionCases.Verify(opened, streamed, xml, expected.Invoice);
         if (selected is not null)
         {
             var validation = validator.ValidatePdfWithXmp(input);

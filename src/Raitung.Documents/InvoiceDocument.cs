@@ -50,4 +50,16 @@ public sealed class InvoiceDocument
     /// This operation neither rewrites nor validates the document.</remarks>
     /// <exception cref="InvoiceReadException">The model cannot be built. <see cref="Xml"/> remains available.</exception>
     public InvoiceImportReport ReadWithReport() => ImportInspector.Inspect(this, ReadInvoice());
+
+    /// <summary>Assesses conversion from the saved XML to the other binding, including an in-memory write and read.</summary>
+    /// <param name="targetSpecificationIdentifier">Target BT-24. Omit to keep the identifier read into the model.</param>
+    /// <param name="targetRelease">Factur-X release for a CII target. Defaults to 1.09.2. Omit for a UBL target.</param>
+    /// <returns>Import, export, precision and comparison results with any output XML. No validation is performed.</returns>
+    /// <remarks>CII converts to UBL Invoice or CreditNote according to the writer's type code selection.
+    /// Both UBL roots convert to CII. A profile selection changes only BT-24 on a copy of the input model.
+    /// Check the status before using the output. The original XML stays available even on failure.</remarks>
+    /// <exception cref="ArgumentException">An explicit identifier is blank or a release is supplied for UBL.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The selected CII release is unknown.</exception>
+    public InvoiceConversionReport AssessConversion(string? targetSpecificationIdentifier = null, FacturXRelease? targetRelease = null) =>
+        InvoiceConversionReport.Assess(this, targetSpecificationIdentifier, targetRelease);
 }
