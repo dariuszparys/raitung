@@ -190,16 +190,16 @@ public static class UblReader
                         BillingReferenceElement();
                         break;
                     case "cac:DespatchDocumentReference":
-                        _despatchAdvice ??= DocumentReferenceId();
+                        KeepFirst(ref _despatchAdvice, DocumentReferenceId());
                         break;
                     case "cac:ReceiptDocumentReference":
-                        _receivingAdvice ??= DocumentReferenceId();
+                        KeepFirst(ref _receivingAdvice, DocumentReferenceId());
                         break;
                     case "cac:OriginatorDocumentReference":
-                        _tenderOrLot ??= DocumentReferenceId();
+                        KeepFirst(ref _tenderOrLot, DocumentReferenceId());
                         break;
                     case "cac:ContractDocumentReference":
-                        _contract ??= DocumentReferenceId();
+                        KeepFirst(ref _contract, DocumentReferenceId());
                         break;
                     case "cac:AdditionalDocumentReference":
                         AdditionalDocumentReference();
@@ -452,7 +452,7 @@ public static class UblReader
             {
                 if (name == "cbc:ID")
                 {
-                    id ??= TextValue();
+                    KeepFirst(ref id, TextValue());
                 }
                 else
                 {
@@ -481,7 +481,7 @@ public static class UblReader
                         typeCode = Token();
                         break;
                     case "cbc:DocumentDescription":
-                        description ??= TextValue();
+                        KeepFirst(ref description, TextValue());
                         break;
                     case "cac:Attachment":
                         Children(child =>
@@ -605,7 +605,7 @@ public static class UblReader
 
                         break;
                     case "cac:PartyName":
-                        tradingName ??= PartyNameValue();
+                        KeepFirst(ref tradingName, PartyNameValue());
                         break;
                     case "cac:PostalAddress":
                         address = AddressValue();
@@ -631,13 +631,13 @@ public static class UblReader
                             switch (child)
                             {
                                 case "cbc:RegistrationName":
-                                    name ??= TextValue();
+                                    KeepFirst(ref name, TextValue());
                                     break;
                                 case "cbc:CompanyID":
-                                    legal ??= IdValue();
+                                    KeepFirst(ref legal, IdValue());
                                     break;
                                 case "cbc:CompanyLegalForm":
-                                    legalForm ??= TextValue();
+                                    KeepFirst(ref legalForm, TextValue());
                                     break;
                                 default:
                                     r.Skip();
@@ -696,14 +696,14 @@ public static class UblReader
 
                         break;
                     case "cac:PartyName":
-                        name ??= PartyNameValue();
+                        KeepFirst(ref name, PartyNameValue());
                         break;
                     case "cac:PartyLegalEntity":
                         Children(child =>
                         {
                             if (child == "cbc:CompanyID")
                             {
-                                legal ??= IdValue();
+                                KeepFirst(ref legal, IdValue());
                             }
                             else
                             {
@@ -729,13 +729,13 @@ public static class UblReader
                 switch (element)
                 {
                     case "cac:PartyName":
-                        name ??= PartyNameValue();
+                        KeepFirst(ref name, PartyNameValue());
                         break;
                     case "cac:PostalAddress":
                         address = AddressValue();
                         break;
                     case "cac:PartyTaxScheme":
-                        vat ??= PartyTaxSchemeValue().CompanyId;
+                        KeepFirst(ref vat, PartyTaxSchemeValue().CompanyId);
                         break;
                     default:
                         r.Skip();
@@ -770,7 +770,7 @@ public static class UblReader
             {
                 if (element == "cbc:Name")
                 {
-                    name ??= TextValue();
+                    KeepFirst(ref name, TextValue());
                 }
                 else
                 {
@@ -879,7 +879,7 @@ public static class UblReader
                         {
                             if (child == "cbc:Line")
                             {
-                                line3 ??= TextValue();
+                                KeepFirst(ref line3, TextValue());
                             }
                             else
                             {
@@ -953,7 +953,7 @@ public static class UblReader
                         {
                             if (child == "cac:PartyName")
                             {
-                                name ??= PartyNameValue();
+                                KeepFirst(ref name, PartyNameValue());
                             }
                             else
                             {
@@ -995,7 +995,7 @@ public static class UblReader
                         dueDate = DateValue();
                         break;
                     case "cbc:PaymentID":
-                        paymentId ??= TextValue();
+                        KeepFirst(ref paymentId, TextValue());
                         break;
                     case "cac:CardAccount":
                         card = CardValue();
@@ -1134,7 +1134,7 @@ public static class UblReader
         {
             if (element == "cbc:Note")
             {
-                _paymentTerms ??= TextValue();
+                KeepFirst(ref _paymentTerms, TextValue());
             }
             else
             {
@@ -1754,6 +1754,10 @@ public static class UblReader
 
         private static bool IsSepa(Identifier identifier) =>
             string.Equals(identifier.SchemeId, UblWriter.SepaScheme, StringComparison.OrdinalIgnoreCase);
+
+        // Read every occurrence before selecting the first. Short-circuiting the read leaves
+        // Children positioned on the same start element for the next iteration.
+        private static void KeepFirst<T>(ref T? target, T? value) where T : class => target ??= value;
 
         /// <summary>
         /// Calls <paramref name="handle"/> for each child element in the <c>cac</c> or <c>cbc</c> namespace with the key

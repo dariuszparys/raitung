@@ -46,3 +46,64 @@ A change from an EXTENDED price discount to a charge removes and adds distinct b
 An empty list covers only the compared model values. It cannot reveal unmapped XML, a reader's
 earlier normalization, XML spelling, visible PDF text or validation errors. Retain the original
 documents for those checks.
+
+## Review a read against the supplier's XML
+
+Use `Raitung.Documents` when you need to keep the original. Open a byte array or a stream
+as for [incoming invoices](reading-invoices.md). A PDF uses the selected attachment's XML.
+
+```csharp
+using Raitung.Documents;
+
+var document = InvoiceReader.Open(input);
+var read = document.ReadWithReport();
+foreach (var finding in read.Findings)
+{
+    Console.WriteLine($"{finding.Effect} {finding.SourcePath} {finding.Field?.Path}");
+}
+
+if (!read.IsComplete || read.Findings.Count > 0)
+{
+    // Review document.Xml at the reported line and position before relying on read.Invoice.
+    return;
+}
+```
+
+`ReadWithReport` calls the ordinary reader first. If that fails, the same
+`InvoiceReadException` reaches the caller and `document.Xml` remains available.
+Validate those bytes independently. Rewriting the invoice can hide a loss.
+
+A source path uses local XML names and **one-based** sibling indexes, counting siblings
+with that local name. The inspector binds by namespace URI. It ignores prefix spelling,
+comments, indentation and differences in decimal spelling that preserve the number.
+A model path instead uses **zero-based** indexes. For a line-level CII `ShipToTradeParty`,
+the field identifies its containing line because there is no corresponding delivery
+property. Review the entire source group at that location. Two different shipping sites
+can both disappear while the original and the rewritten XML both validate.
+
+| Effect | What to review |
+| --- | --- |
+| Omitted | A value or group the model does not hold, such as a package quantity or delivery note. |
+| Changed | A different value, such as a UBL date missing the supplied zone, a trimmed ID or a decimal rounded on read. |
+| Collapsed | A single slot represents multiple occurrences. Check the discarded one even if its value was repeated. CII retains the last contact, UBL the first populated line note. |
+| UnsupportedExtension | A foreign element or UBL extension whose meaning the inspector cannot establish. |
+| Unassessed | An element, attribute or section outside the checked bindings or resource limits. |
+
+**Scope.** The inspector checks common identifiers, dates, party and contact fields, delivery,
+payment and preceding invoice references, line items and applied prices, allowances and charges,
+VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
+specific omitted EXTENDED groups, including line deliveries, order details, advance payments
+and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
+children. A repeated XML value can be intentional, for example a payment code repeated for each
+account. A collapsed occurrence describes the source cardinality.
+
+Coverage is partial. For example, supporting documents, sub-lines, price variations, some party
+roles and payment details can be unassessed. An unassessed group can contain significant data.
+The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
+or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
+After 4,096 findings a final `/` marks an unassessed remainder. An empty complete report means
+only that no differences were found in the checked source information.
+
+Previously, some repeated UBL elements such as a second payment terms note could leave the
+reader on the same element indefinitely. These occurrences are now consumed while the first
+populated value remains selected.

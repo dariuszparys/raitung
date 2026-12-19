@@ -944,3 +944,7 @@ questions of its implementation plan (issue #13).
   value without changing it, and diagnostics can identify an account without printing it.
 - **Match lines, VAT breakdowns and multiple payment accounts only by unique keys.** An ambiguous
   occurrence needs review because pairing by position can attribute a correction to the wrong item.
+- **Inspect source XML against the returned model in the documents package.** A write/read comparison
+  would attribute writer changes to import and miss data absent from the model. Unmapped content stays explicit.
+- **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
+  the XML cursor stationary and prevents an import report from ever being returned.
