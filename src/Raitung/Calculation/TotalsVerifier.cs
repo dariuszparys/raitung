@@ -5,6 +5,7 @@ namespace Raitung.Calculation;
 
 /// <summary>
 /// Checks the document totals and the VAT breakdown of an invoice against the EN 16931 rules BR-CO-10 to BR-CO-17.
+/// For Factur-X BASIC WL it skips BR-CO-10 and uses the declared line total (BT-106) in BR-CO-13.
 /// For the XRechnung extension it checks the amount due against BR-DEX-09.
 /// </summary>
 /// <remarks>
@@ -32,7 +33,7 @@ public static class TotalsVerifier
         var minimum = CodeLists.InvoiceProfiles.Minimum.Matches(invoice.SpecificationIdentifier);
 
         // BR-CO-10: Sum of Invoice line net amount (BT-106) = Σ Invoice line net amount (BT-131).
-        if (!minimum)
+        if (!minimum && !CodeLists.InvoiceProfiles.BasicWl.Matches(invoice.SpecificationIdentifier))
         {
             var lineSum = Amounts.RoundAsSchematron(invoice.Lines.Sum(line => line.NetAmount));
             Check(issues, "BR-CO-10", totals.LineNetTotal == lineSum, "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);

@@ -69,6 +69,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
 - **`InvoiceCalculator.Calculate` returns a new invoice with BT-131, percentage-based allowance and charge amounts,
   BG-23 and BG-22 filled in.** Inputs that cannot be derived (prepaid amount BT-113, rounding amount BT-114, VAT in
   accounting currency BT-111, exemption reasons BT-120/BT-121) are taken from the invoice passed in.
+- **Preserve the header of MINIMUM and BASIC WL invoices.** Both profiles omit the lines needed for
+  recalculation. BASIC WL still supplies BT-106, so only BR-CO-10 is unavailable to the totals verifier.
 - **Every amount is rounded to two decimals at the point where EN 16931 defines it** (line net amount, allowance or
   charge from a percentage, VAT per category) and sums are exact sums of rounded values. That matches how the
   official rules recompute BR-CO-10 to BR-CO-16 on two-decimal values.

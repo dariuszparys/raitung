@@ -56,8 +56,12 @@ returns such an invoice unchanged. The profile excludes lines, their net total (
 allowance and charge totals (BT-107, BT-108). The reader returns `null` for the net total and the
 writer omits all three. Setting BT-24 alone does not convert a detailed invoice to the MINIMUM profile.
 
+For Factur-X BASIC WL, supply the line net total (BT-106), VAT breakdown and document totals.
+`Calculate` preserves them because the profile omits individual lines. `TotalsVerifier.Verify`
+skips the line sum (BR-CO-10) and checks BR-CO-11 through BR-CO-17 using the header.
+
 `CiiWriter` writes the model as it is and does not recalculate. `TotalsVerifier.Verify` reports
-totals that do not match the lines, with the rule ID (BR-CO-10 to BR-CO-17).
+inconsistent totals with the applicable rule ID (BR-CO-10 to BR-CO-17).
 [Check decimal places](invoice-fidelity.md#check-decimal-places-before-sending) separately before
 writing CII or UBL. A balanced amount can still have too many digits after the decimal point.
 
