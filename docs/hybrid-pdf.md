@@ -71,6 +71,8 @@ including quantities, price changes, adjustments and VAT (BR-HYBRID-17, -18 and 
 They may show more detail. XML validation, PDF/A validation and the
 [visible field checks](#consistency-of-a-hybrid-pdf) each cover only part of this.
 For example, a valid XML report is possible even if an override sets the wrong XMP level.
+Preserving an existing supporting file in the PDF does not add a BG-24 reference to
+the XML. Check the German requirements for supporting evidence in BR-FX-DE-01 and -02.
 [Packed hybrid checks](../CONTRIBUTING.md#verify-packed-hybrids)
 
 [ferd]: https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english

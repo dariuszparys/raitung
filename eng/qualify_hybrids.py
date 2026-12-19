@@ -119,14 +119,16 @@ def check_mustang(path, source, version, profile):
     failed, = info.findall("{*}rules/{*}failed")
     if int(fired.text) < 1 or failed.text != ("1" if duplicate else "0"):
         raise ValueError(f"{path}: unexpected rule counts {fired.text}, {failed.text}")
-    warnings = [(w.get("type"), w.text) for w in root.findall(".//{*}warning")]
+    warnings = [(w.get("type"), w.text) for w in root.findall("{*}xml/{*}messages/{*}warning")]
     expected = [("10", ROUNDING)] if source.stem == "price-rounding" and version == "2.27.0" else []
     if duplicate:
+        errors = root.findall("{*}xml/{*}messages/{*}error")
         ok = (result.overall == result.xml == "invalid" and len(result.errors) == 1
-              and result.errors[0].startswith("[BR-FXEXT-14]"))
+              and len(errors) == 1 and errors[0].get("type") == "4" and result.errors[0].startswith("[BR-FXEXT-14]"))
     else:
         ok = result.overall == result.xml == "valid" and not result.errors
-    if not ok or result.pdf != ("valid" if source.suffix == ".pdf" else "-") or warnings != expected:
+    if (not ok or result.pdf != ("valid" if source.suffix == ".pdf" else "-")
+            or warnings != expected or len(result.warnings) != len(expected)):
         raise ValueError(f"{path}: unexpected Mustang {version} result: {result}")
     for kind, warning in warnings:
         print(f"{source.name}: Mustang warning {kind}: {warning}")
@@ -171,6 +173,21 @@ def check_references(files, reports):
             print(f"Mustang {version} {source.name}: {verdict}", flush=True)
 
 
+def detach_invoice(pdf, target):
+    # Poppler 24.02 can list a Unicode filename yet rejects -savefile for that name.
+    # Match the complete inventory, then use Poppler's one-based attachment number.
+    listing = subprocess.check_output(["pdfdetach", "-list", "-enc", "UTF-8", pdf], encoding="utf-8").splitlines()
+    expected = ["factur-x.xml"]
+    if pdf.stem in ("en16931", "en16931-1092"):
+        expected.append("activity.xml")
+    names = [entry.partition(": ")[2] for entry in listing[1:]]
+    if (sorted(names) != sorted(expected)
+            or listing[1:] != [f"{i}: {name}" for i, name in enumerate(names, 1)]):
+        raise ValueError(f"{pdf}: unexpected attachments {listing}")
+    number = names.index("factur-x.xml") + 1
+    subprocess.run(["pdfdetach", "-save", str(number), "-o", target, pdf], check=True)
+
+
 def qualify(packages):
     reports = ROOT / "eng/out/hybrids"
     reports.mkdir(parents=True, exist_ok=True)
@@ -184,12 +201,12 @@ def qualify(packages):
             pdf = jit / (name + ".pdf")
             xml = jit / (name + ".xml")
             detached = work / (name + ".xml")
-            subprocess.run(["pdfdetach", "-savefile", "factur-x.xml", "-o", detached, pdf], check=True)
+            detach_invoice(pdf, detached)
             if detached.read_bytes() != xml.read_bytes():
                 raise ValueError(f"{name}: Poppler recovered different XML")
             if name in SUPPLIED and xml.read_bytes() != (inputs / xml.name).read_bytes():
                 raise ValueError(f"{name}: different input XML")
-            check_page(pdf, inputs, reports)
+            check_page(pdf, detached, reports)
         print(f"{len(DOCUMENTS)} hybrids: identical JIT and Native AOT, verified XML, text and pixels", flush=True)
         check_references(jit, reports)
 

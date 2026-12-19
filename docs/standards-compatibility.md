@@ -139,6 +139,10 @@ delivery fixtures for all five profiles. It also checks a negative price change,
 and rounding from a VAT-inclusive price on supplied EXTENDED pages. Two applied net prices fail
 `BR-FXEXT-14` under 1.10 even though the PDF passes PDF/A-3b. The EN 16931 renderer's German invoice and
 English credit note are checked with both Mustang versions. These are synthetic cases.
+The cases without a delivery group isolate a schema difference. The German usage rule
+`BR-FX-DE-04` warns about missing delivery dates, periods or country information even
+when the automated checks report no finding.
+
 Mustang 2.27.0 accepts the €9.99 rounding case as standalone XML and PDF with zero failed rules.
 Its additional arithmetic check (warning 10) computes €9.98 by rounding VAT on €8.39 net.
 The [supplied €1.60 residual VAT](extended-pricing.md) follows section 7.6.3.3. The check requires
@@ -194,11 +198,14 @@ The packages aren't in this repository, and FeRD asks for a registration before 
    dotnet run --project tests/Raitung.Documents.Tests -- -class Raitung.Documents.Tests.FacturX110ExampleCorpusTests
    ```
 
-Not tested:
+In a separate December 2026 check, all 163 official Factur-X PDFs passed veraPDF (PDF/A-3b)
+and Mustang 2.27.0. One French example had two `BR-FXEXT-E-08ini` warnings in both XML and
+PDF form. The four XRechnung examples were outside that comparison. Neither package has
+invalid examples, so the negative cases are synthetic.
 
-- An invalid invoice from a publisher. Neither package has negative examples, so every invalid 1.10 invoice in the
-  tests is synthetic.
-- The PDF/A and XMP requirements of ZUGFeRD 2.6. The release selects the checks of the embedded XML only.
+Selecting a validation release applies to the embedded XML. The [packed hybrid checks](hybrid-pdf.md#what-the-hybrid-declares)
+inspect PDF/A, XMP and page text separately on generated documents. They cannot establish
+full semantic equivalence for arbitrary incoming pages.
 
 ## What changes with Factur-X 1.10?
 

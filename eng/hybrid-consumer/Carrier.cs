@@ -110,6 +110,8 @@ internal sealed record Profile(string Id, string Level, Raitung.Pdf.AttachmentRe
             ["ConformanceLevel"] = Level,
         };
         Require(declarations.Count == values.Count, "extension property count");
+        // These authored packets use elements. Reject a second value supplied as an RDF attribute.
+        Require(!packet.Descendants().Attributes().Any(a => a.Name.Namespace == fx), "duplicate XMP attribute");
         foreach (var (key, value) in values)
         {
             var declaration = declarations[key];

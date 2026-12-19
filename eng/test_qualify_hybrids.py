@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from hybrid_pages import RENDERED, check_page, supplied_text
-from qualify_hybrids import CURRENT, DOCUMENTS, PREVIOUS, ROOT, ROUNDING, check_mustang, compare_outputs
+from hybrid_pages import RENDERED, check_page, supplied_text, words
+from qualify_hybrids import CURRENT, DOCUMENTS, PREVIOUS, ROOT, ROUNDING, check_mustang, compare_outputs, detach_invoice
 
 
 class HybridTests(unittest.TestCase):
@@ -34,15 +34,67 @@ class HybridTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "price-decrease.pdf"):
             compare_outputs(jit, native)
 
+    def test_poppler_uses_the_unique_exact_filename_and_its_number(self):
+        pdf, xml = self.root / "en16931.pdf", self.root / "invoice.xml"
+        for index, files in ((2, ["activity.xml", "factur-x.xml"]), (1, ["factur-x.xml", "activity.xml"])):
+            listing = f"2 embedded files\n1: {files[0]}\n2: {files[1]}\n"
+            with patch("subprocess.check_output", return_value=listing), patch("subprocess.run") as save:
+                detach_invoice(pdf, xml)
+                save.assert_called_once_with(["pdfdetach", "-save", str(index), "-o", xml, pdf], check=True)
+        for mutation in ("", listing.replace("factur-x", "Factur-X"), listing.replace("2:", "1:"),
+                         listing.replace("activity", "factur-x"), listing + "3: unexpected.xml\n"):
+            with self.subTest(listing=mutation), patch("subprocess.check_output", return_value=mutation), \
+                    self.assertRaisesRegex(ValueError, "unexpected attachments"):
+                detach_invoice(pdf, xml)
+
     def test_page_checks_more_than_totals(self):
         xml = ROOT / "tests/oracle/corpora/cii-facturx-1.10-pricing/price-decrease.xml"
-        (self.root / xml.name).write_bytes(xml.read_bytes())
         text = supplied_text(xml.stem, xml)
         for price in ("120.56780", "20.56780", "-100.00", "AAL", "AAK"):
             self.assertIn(price, text)
             with self.subTest(price=price), patch("subprocess.check_output", return_value=text.replace(price, "0")), \
                     self.assertRaisesRegex(ValueError, "expected"):
-                check_page(xml.with_suffix(".pdf"), self.root, self.root)
+                check_page(xml.with_suffix(".pdf"), xml, self.root)
+
+    def test_detached_prices_must_still_match_when_the_applied_delta_and_totals_are_unchanged(self):
+        source = ROOT / "tests/oracle/corpora/cii-facturx-1.10-pricing/price-decrease.xml"
+        visible = supplied_text(source.stem, source)
+        for kind in ("Gross", "Net"):
+            for label in ("Applied -100.00", "Old (AAL) 120.56780", "New (AAK) 20.56780"):
+                self.assertIn(f"{kind} price per 2 hours {label}", words(visible))
+        self.assertIn("Effective net price per 2 hours -100.00", words(visible))
+        detached = self.root / source.name
+        detached.write_bytes(source.read_bytes().replace(b"20.56780", b"20.56781"))
+        with patch("subprocess.check_output", return_value=visible), self.assertRaisesRegex(ValueError, "expected"):
+            check_page(detached.with_suffix(".pdf"), detached, self.root)
+
+    def test_adjustment_scope_sign_codes_and_inclusive_amounts(self):
+        source = ROOT / "tests/oracle/corpora/cii-facturx-1.10-pricing/price-adjustments.xml"
+        visible = supplied_text(source.stem, source)
+        for phrase in ("Price Discount (95) 10% of 100.00 -10.00 / -11.90", "Price Packing (PC) +1.00 / +1.19",
+                       "Price Energy fee (AAE) +1.00 / +1.19", "Line Duty - Energy fee (AAE) +2.00 / +2.38",
+                       "Line total 492.00 / 585.48", "Invoice Discount (95) -2.00 / -2.38", "Dispatch +3.00 / +3.57"):
+            self.assertIn(phrase, words(visible))
+        detached = self.root / source.name
+        for field, new in ((b"false", b"true"), (b"98.40", b"98.41"), (b"585.48", b"585.49"),
+                           (b"119.00", b"119.01"), (b"2</ram:BasisQuantity>", b"3</ram:BasisQuantity>")):
+            detached.write_bytes(source.read_bytes().replace(field, new, 1))
+            with self.subTest(field=field), patch("subprocess.check_output", return_value=visible), \
+                    self.assertRaisesRegex(ValueError, "expected"):
+                check_page(detached.with_suffix(".pdf"), detached, self.root)
+
+    def test_renderer_rejects_missing_or_extra_pages_even_with_a_previous_raster(self):
+        name = "rendered-invoice-de"
+        (self.root / (name + "-1.pbm")).touch()
+
+        def extra_page(command, **kwargs):
+            for i in (1, 2):
+                Path(f"{command[-1]}-{i}.pbm").touch()
+
+        for action in (None, extra_page):
+            with patch("subprocess.check_output", return_value=" ".join(RENDERED[name])), \
+                    patch("subprocess.run", side_effect=action), self.assertRaisesRegex(ValueError, "exactly one"):
+                check_page(self.root / (name + ".pdf"), self.root / "invoice.xml", self.root)
 
     def verify(self, name="basic.pdf", *, change=None, warning="", error="", failed=0):
         valid = '<summary status="valid"/>'
@@ -68,6 +120,7 @@ class HybridTests(unittest.TestCase):
         error = '<error type="4">[BR-FXEXT-14] more than one net price</error>'
         self.verify("duplicate.pdf", failed=1, error=error)
         for change in (("14]", "140]"), (error, ""), (error, error + error),
+                       (error, error.replace("error", "exception")), ('type="4"', 'type="1"'),
                        ('<pdf><summary status="valid"/>', '<pdf><summary status="invalid"/>')):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.verify("duplicate.pdf", failed=1, error=error, change=change)
@@ -81,3 +134,5 @@ class HybridTests(unittest.TestCase):
                     self.verify(name, warning=changed)
         with self.assertRaises(ValueError):
             self.verify("basic.pdf", warning=warning)
+        with self.assertRaises(ValueError):
+            self.verify("price-rounding.pdf", change=("<pdf>", "<pdf>" + warning))

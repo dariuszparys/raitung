@@ -174,7 +174,9 @@ void Validate(InvoiceValidator validator, byte[] pdf, byte[] xml, Profile profil
         selected.CompetingFileNames.Count == 0 && selected.Report == (direct with { AttachmentName = Profile.FileName }) &&
         validator.ValidatePdf(pdf) == selected.Report, "direct and hybrid reports");
     var rules = direct.RuleSets.Single();
+    var rulesProfile = profile.Level switch { "BASIC WL" => "BASIC-WL", "EN 16931" => "EN16931", _ => profile.Level };
     Check(direct.SpecificationIdentifier == profile.Id && direct.Scenario?.Name == "Factur-X " + profile.Level &&
+        rules.Name == "Factur-X " + rulesProfile &&
         rules.Version == (validator == current ? "1.10.0" : "1.09.2") &&
         rules.State == (schemaError ? RuleSetState.Skipped : RuleSetState.Completed), rules.ToString());
     bool expected = (schemaError, duplicatePrice) switch
