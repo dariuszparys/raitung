@@ -481,9 +481,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The project name is not written; reading gives the default name**: EN 16931 has no such term, only CII needs one.
 - **BT-84 is one element in UBL; the reader puts a value of IBAN form (two letters, two digits, 11 to 30 letters or
   digits, spaces ignored) into `Iban`, anything else into `ProprietaryId`**: CII has separate elements, UBL does not.
-- **A price discount of zero reads back as no discount** (see the placeholder above).
-- **These exceptions are one test function (`UblSamples.Normalize`)**: every round trip test compares against it, so
-  a new loss fails a test instead of passing unnoticed.
+- **A price discount of zero reads back as no discount only alongside a gross price** because UBL requires
+  a placeholder amount there. Without a gross price, an explicit zero survives.
+- **Check the generated round trips against `UblSamples.Normalize` and the export preview against
+  the actual read.** This catches new losses and distinguishes the two zero-discount cases.
 
 ### Reader
 
@@ -948,3 +949,5 @@ questions of its implementation plan (issue #13).
   would attribute writer changes to import and miss data absent from the model. Unmapped content stays explicit.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
   the XML cursor stationary and prevents an import report from ever being returned.
+- **Predict export effects directly from the model, with the input and normalized target fields.**
+  A sender can inspect all known incompatibilities before writing, even when the first one would stop the writer.

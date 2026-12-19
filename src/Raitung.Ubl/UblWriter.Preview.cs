@@ -1,0 +1,363 @@
+using System.Runtime.CompilerServices;
+using Raitung.Ubl.Internal;
+using Raitung.XRechnung;
+
+namespace Raitung.Ubl;
+
+public static partial class UblWriter
+{
+    /// <summary>Previews known changes and structural write failures for UBL Invoice or CreditNote.</summary>
+    /// <param name="invoice">The model that would be passed to <see cref="ToBytes"/>.</param>
+    /// <returns>Predictions for the selected binding, without writing XML or recalculating amounts.</returns>
+    /// <remarks>Checks contact and project names, account classification, discounts, selected empty fields,
+    /// extensions and the writer's structural requirements. Does not check validity, arbitrary text or XML
+    /// characters. If writing is blocked, other predictions describe the individual fields in isolation.</remarks>
+    /// <exception cref="InvalidOperationException">The line hierarchy exceeds 256 levels or the available stack.</exception>
+    public static InvoiceExportReport Preview(Invoice invoice)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        return new Previewer(invoice).Inspect();
+    }
+
+    private sealed class Previewer(Invoice invoice)
+    {
+        private readonly List<ExportFinding> _findings = [];
+        private readonly bool _extension = invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier;
+
+        private static string At(string path, int i) => FormattableString.Invariant($"{path}[{i}]");
+        private void Omit(string path, string? term, string reason) => _findings.Add(new(ExportEffect.Omitted, new(path, term), reason));
+        private void Normalize(string path, string? term, string target, string reason) =>
+            _findings.Add(new(ExportEffect.Normalized, new(path, term), reason, new(target, term)));
+        private void Invalid(string path, string term, string reason) => _findings.Add(new(ExportEffect.InvalidInput, new(path, term), reason));
+        private void Reject(string path, string term, string reason) => _findings.Add(new(ExportEffect.RejectedByWriter, new(path, term), reason));
+
+        private void Extended(object? value, string path, string term)
+        {
+            if (value is not null)
+            {
+                Reject(path, term, "The UBL writer cannot represent this Factur-X EXTENDED term.");
+            }
+        }
+
+        private void Blank(string? value, string path, string term)
+        {
+            if (value is not null && string.IsNullOrWhiteSpace(value))
+            {
+                Omit(path, term, "The writer treats blank text as absent.");
+            }
+        }
+
+        public InvoiceExportReport Inspect()
+        {
+            var credit = UblDocumentTypes.IsCreditNote(invoice.TypeCode) && !(_extension && invoice.TypeCode.Trim() == "81");
+            var allowExtension = _extension && !credit;
+            if (invoice.Project is { } project)
+            {
+                if (string.IsNullOrWhiteSpace(project.Id))
+                {
+                    Omit("Project.Id", "BT-11", "The writer omits a blank project identifier. A credit note then cannot be read back.");
+                    Omit("Project.Name", null, "UBL cannot carry the project name without an identifier.");
+                }
+                else
+                {
+                    if (project.Id.Contains('\r') || (credit && project.Id != project.Id.Trim()))
+                    {
+                        Normalize("Project.Id", "BT-11", "Project.Id", "XML normalizes line endings. A credit note also trims the document identifier.");
+                    }
+
+                    if (project.Name != ProjectReference.DefaultName)
+                    {
+                        Normalize("Project.Name", null, "Project.Name", "UBL carries only the project identifier. Reading restores the default name.");
+                    }
+                }
+            }
+
+            if (invoice.PurchaseOrderReference is { } order)
+            {
+                if (!string.IsNullOrWhiteSpace(invoice.SalesOrderReference) && (order.Trim() == NoPurchaseOrder || string.IsNullOrWhiteSpace(order)))
+                {
+                    Omit("PurchaseOrderReference", "BT-13", "The sales order makes the placeholder stand for an absent purchase order.");
+                }
+                else if (string.IsNullOrWhiteSpace(order))
+                {
+                    Normalize("PurchaseOrderReference", "BT-13", "PurchaseOrderReference", "The writer substitutes the purchase order placeholder.");
+                }
+            }
+
+            for (var i = 0; i < invoice.PrecedingInvoices.Count; i++)
+            {
+                if (invoice.PrecedingInvoices[i].Number is null)
+                {
+                    Invalid(At("PrecedingInvoices", i) + ".Number", "BT-25", "UBL requires the preceding invoice number.");
+                }
+            }
+
+            for (var i = 0; i < invoice.SupportingDocuments.Count; i++)
+            {
+                var document = invoice.SupportingDocuments[i];
+                var path = At("SupportingDocuments", i);
+                if (document.Reference is null)
+                {
+                    Invalid(path + ".Reference", "BT-122", "UBL requires a supporting document reference.");
+                }
+
+                if (document.Attachment?.Content.IsEmpty == true)
+                {
+                    Omit(path + ".Attachment", "BT-125", "An attachment without content is omitted with its metadata.");
+                }
+            }
+
+            Party(invoice.Seller, "Seller", "BT-41", "BT-36");
+            Party(invoice.Buyer, "Buyer", "BT-56", "BT-51");
+            Payments(credit);
+            for (var i = 0; i < invoice.ThirdPartyPayments.Count; i++)
+            {
+                var item = invoice.ThirdPartyPayments[i];
+                var path = At("ThirdPartyPayments", i);
+                if (!allowExtension)
+                {
+                    Reject(path, "BG-DEX-09", "Third party payments require an XRechnung extension UBL Invoice.");
+                }
+                else if (item.CurrencyCode is not null && item.Amount is null)
+                {
+                    Invalid(path + ".CurrencyCode", "BT-DEX-002", "A third party payment currency requires an amount.");
+                }
+                else if (item.CurrencyCode == invoice.CurrencyCode)
+                {
+                    Omit(path + ".CurrencyCode", "BT-DEX-002", "Reading makes the invoice currency implicit.");
+                }
+            }
+
+            for (var i = 0; i < invoice.LogisticsServiceCharges.Count; i++)
+            {
+                Reject(At("LogisticsServiceCharges", i), "BG-X-42", "UBL cannot carry EXTENDED logistics charges.");
+            }
+
+            Adjustments(invoice.Allowances, charge: false);
+            Adjustments(invoice.Charges, charge: true);
+            VatAndTotals();
+            for (var i = 0; i < invoice.Lines.Count; i++)
+            {
+                Line(invoice.Lines[i], At("Lines", i), allowExtension, 1);
+            }
+
+            return new(invoice.SpecificationIdentifier, _findings.ToValueList());
+        }
+
+        private void Party(Party party, string path, string term, string secondLineTerm)
+        {
+            Blank(party.Address?.Line2, path + ".Address.Line2", secondLineTerm);
+            if (party.Contact is not { } contact)
+            {
+                return;
+            }
+
+            var name = path + ".Contact.Name";
+            var department = path + ".Contact.DepartmentName";
+            if (!string.IsNullOrWhiteSpace(contact.DepartmentName) && string.IsNullOrWhiteSpace(contact.Name))
+            {
+                Normalize(department, term, name, "The contact department becomes the contact name.");
+            }
+            else
+            {
+                Blank(contact.Name, name, term);
+                if (!string.IsNullOrWhiteSpace(contact.Name) && contact.Name.Contains('\r'))
+                {
+                    Normalize(name, term, name, "XML normalizes line endings in the contact name.");
+                }
+
+                if (contact.DepartmentName is not null)
+                {
+                    Omit(department, term, "UBL has only one contact name and no separate department.");
+                }
+            }
+        }
+
+private void Payments(bool credit)
+        {
+            var payment = invoice.PaymentInstructions;
+            var needsCode = payment is not null && (payment.CreditTransfers.Count > 0 || payment.Card is not null ||
+                payment.DirectDebit?.MandateReference is not null || payment.DirectDebit?.DebitedAccountIdentifier is not null ||
+                payment.RemittanceInformation is not null || payment.TypeText is not null);
+            if (payment?.TypeCode is null && (needsCode || (credit && invoice.PaymentDueDate is not null)))
+            {
+                Invalid("PaymentInstructions.TypeCode", "BT-81", "UBL requires a payment means code for payment details or a credit note due date.");
+            }
+
+            if (payment is null)
+            {
+                return;
+            }
+
+            var returned = 0;
+            for (var i = 0; i < payment.CreditTransfers.Count; i++)
+            {
+                var transfer = payment.CreditTransfers[i];
+                var path = At("PaymentInstructions.CreditTransfers", i);
+                if (transfer.Iban is not null && transfer.ProprietaryId is not null)
+                {
+                    Invalid(path + ".ProprietaryId", "BT-84", "Specify either an IBAN or a proprietary account identifier. UBL has one slot.");
+                    continue;
+                }
+
+                var identifier = transfer.Iban ?? transfer.ProprietaryId;
+                var source = path + (transfer.Iban is null ? ".ProprietaryId" : ".Iban");
+                Blank(transfer.ServiceProviderIdentifier, path + ".ServiceProviderIdentifier", "BT-86");
+                Blank(transfer.AccountName, path + ".AccountName", "BT-85");
+                if (string.IsNullOrWhiteSpace(identifier))
+                {
+                    Blank(identifier, source, "BT-84");
+                    if (string.IsNullOrWhiteSpace(transfer.ServiceProviderIdentifier) && string.IsNullOrWhiteSpace(transfer.AccountName))
+                    {
+                        continue;
+                    }
+                }
+                else
+                {
+                    var value = identifier.Trim();
+                    var iban = UblFormat.LooksLikeIban(value);
+                    if (iban != (transfer.Iban is not null) || value != identifier)
+                    {
+                        var target = At("PaymentInstructions.CreditTransfers", returned) + (iban ? ".Iban" : ".ProprietaryId");
+                        Normalize(source, "BT-84", target, "The reader trims the identifier and classifies the single account element by its form.");
+                    }
+                }
+
+                returned++;
+            }
+        }
+
+        private void Adjustments(ValueList<DocumentAllowanceCharge> items, bool charge)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                var path = At(charge ? "Charges" : "Allowances", i);
+                Extended(item.AmountIncludingVat, path + ".AmountIncludingVat", charge ? "BT-X-628" : "BT-X-627");
+                Extended(item.NonVatTaxCode, path + ".NonVatTaxCode", "BT-177");
+                Extended(item.VatExemptionReason, path + ".VatExemptionReason", charge ? "BT-175" : "BT-173");
+                Extended(item.VatExemptionReasonCode, path + ".VatExemptionReasonCode", charge ? "BT-176" : "BT-174");
+            }
+        }
+
+        private void VatAndTotals()
+        {
+            var totals = invoice.Totals;
+            if (totals.LineNetTotal is null)
+            {
+                Invalid("Totals.LineNetTotal", "BT-106", "UBL requires a line net total.");
+            }
+
+            if (totals.VatTotal is null && invoice.VatBreakdown.Count != 0)
+            {
+                Invalid("Totals.VatTotal", "BT-110", "A VAT breakdown requires an invoice VAT amount.");
+            }
+
+            if (totals.VatTotalInAccountingCurrency is not null && invoice.VatAccountingCurrencyCode is null)
+            {
+                Invalid("VatAccountingCurrencyCode", "BT-6", "An accounting VAT total requires its currency code.");
+            }
+
+            for (var i = 0; i < invoice.VatBreakdown.Count; i++)
+            {
+                var item = invoice.VatBreakdown[i];
+                var path = At("VatBreakdown", i);
+                if (item.TaxAmount is null)
+                {
+                    Invalid(path + ".TaxAmount", "BT-117", "UBL requires a tax amount in each VAT group.");
+                }
+
+                Extended(item.TaxableAmountIncludingVat, path + ".TaxableAmountIncludingVat", "BT-X-629");
+            }
+        }
+
+        private void Line(InvoiceLineBase line, string path, bool allowExtension, int depth)
+        {
+            Blank(line.Item.Description, path + ".Item.Description", "BT-154");
+            Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
+            Blank(line.Item.BuyerIdentifier, path + ".Item.BuyerIdentifier", "BT-156");
+            if (line is InvoiceLine detail)
+            {
+                Extended(detail.ParentLineId, path + ".ParentLineId", "BT-X-304");
+                Extended(detail.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
+                Extended(detail.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
+                Extended(detail.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
+                Extended(detail.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
+                Price(detail.Price, path + ".Price");
+            }
+            else if (line is SubInvoiceLine sub)
+            {
+                if (sub.Quantity is null && sub.UnitCode is not null)
+                {
+                    Invalid(path + ".UnitCode", "BT-130", "A quantity unit requires a quantity.");
+                }
+
+                if (sub.Price is { } price)
+                {
+                    Price(price, path + ".Price");
+                }
+            }
+
+            LineAdjustments(line.Allowances, path + ".Allowances", "BT-X-625");
+            LineAdjustments(line.Charges, path + ".Charges", "BT-X-626");
+            for (var i = 0; i < line.SubLines.Count; i++)
+            {
+                var child = At(path + ".SubLines", i);
+                if (!allowExtension)
+                {
+                    Reject(child, "BG-DEX-01", "Sub invoice lines require an XRechnung extension UBL Invoice.");
+                    continue;
+                }
+
+                if (depth >= 256 || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                {
+                    throw new InvalidOperationException("The invoice line hierarchy (BG-DEX-01) is too deeply nested to preview.");
+                }
+
+                Line(line.SubLines[i], child, allowExtension, depth + 1);
+            }
+        }
+
+        private void LineAdjustments(ValueList<LineAllowanceCharge> items, string prefix, string term)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var path = At(prefix, i);
+                Extended(items[i].AmountIncludingVat, path + ".AmountIncludingVat", term);
+                Extended(items[i].NonVatTaxCode, path + ".NonVatTaxCode", "BT-193");
+            }
+        }
+
+        private void Price(PriceDetails price, string path)
+        {
+            if (price.BaseQuantity is null && price.BaseQuantityUnitCode is not null)
+            {
+                Invalid(path + ".BaseQuantityUnitCode", "BT-150", "A price unit requires a base quantity.");
+            }
+
+            if (price.PriceDiscount == 0m && price.GrossPrice is not null)
+            {
+                Omit(path + ".PriceDiscount", "BT-147", "The reader treats zero next to a gross price as the required UBL placeholder.");
+            }
+
+            Extended(price.NetPriceVat, path + ".NetPriceVat", "BG-X-4");
+            Extended(price.GrossPriceIncludingVat, path + ".GrossPriceIncludingVat", "BT-X-621");
+            Extended(price.EffectiveNetPrice?.Amount, path + ".EffectiveNetPrice.Amount", "BT-X-623");
+            for (var i = 0; i < price.Adjustments.Count; i++)
+            {
+                var adjustment = price.Adjustments[i];
+                Extended(adjustment.Amount, At(path + ".Adjustments", i) + ".Amount", adjustment.IsCharge ? "BT-X-302" : "BT-147");
+            }
+
+            for (var i = 0; i < price.GrossPriceVariations.Count; i++)
+            {
+                Extended(price.GrossPriceVariations[i], At(path + ".GrossPriceVariations", i) + ".TypeCode", "BT-X-617");
+            }
+
+            for (var i = 0; i < price.NetPriceVariations.Count; i++)
+            {
+                Extended(price.NetPriceVariations[i], At(path + ".NetPriceVariations", i) + ".TypeCode", "BT-X-618");
+            }
+        }
+    }
+}
