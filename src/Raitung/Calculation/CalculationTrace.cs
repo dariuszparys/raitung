@@ -88,4 +88,11 @@ public sealed class CalculationTrace
 
     /// <summary>Fields that prevent a supported recalculation, such as missing detail lines or a taxable rate.</summary>
     public ValueList<InvoiceField> MissingInputs { get; }
+
+    /// <summary>Compares the supplied amounts with this calculation and an optional checkout amount.</summary>
+    /// <param name="expectedPayable">Expected payment in the invoice currency, with its sign.</param>
+    /// <param name="quote">Original pricing evidence for a single-item checkout, if available.</param>
+    /// <returns>Read-only comparisons. No amount is adjusted and no validation verdict is inferred.</returns>
+    public InvoiceReconciliation Reconcile(decimal? expectedPayable = null, VatInclusiveLineResult? quote = null) =>
+        new(this, expectedPayable, quote);
 }

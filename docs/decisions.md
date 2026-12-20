@@ -957,6 +957,8 @@ questions of its implementation plan (issue #13).
   eligible groups and a stable category and rate tie-break prevent order-dependent penny differences.
 - **Record steps at the calculator's own rounding and VAT assignment points.** Reconstructing the
   calculation from the final invoice would lose intermediate prices and allocation history.
+- **Compare stored amounts directly with the trace and keep checkout evidence optional.** A rounding
+  explanation needs the original price because a discount error can produce the same one-cent gap.
 
 ## Invoice fidelity and conversion
 

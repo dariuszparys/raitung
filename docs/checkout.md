@@ -161,3 +161,59 @@ When a required input is unavailable, including for MINIMUM and BASIC WL, the tr
 the missing fields and leaves `Calculated` null. Invalid calculator inputs such as a zero
 price basis still throw. Validation and the ordinary `Calculate` API keep their own behavior.
 Treat a trace as invoice data.
+
+## Compare an invoice with checkout
+
+Run the trace on the invoice **as stored**. Calling `Calculate` on a received invoice first
+would replace the amounts you want to compare. For the notebook above, `calculated` is the
+original invoice that the shop would send.
+
+```csharp
+var check = InvoiceCalculator.Trace(calculated).Reconcile(9.99m, priced);
+// check.Outcome == ReconciliationOutcome.QuoteRounding
+// check.Payable.ExpectedMinusStored == 0.01m
+
+// Only if the sender has decided to apply a rounding amount, create a separate invoice.
+var revised = InvoiceCalculator.Calculate(calculated with
+{
+    Totals = calculated.Totals with { RoundingAmount = 0.01m },
+});
+var paid = InvoiceCalculator.Trace(revised).Reconcile(9.99m, priced);
+// paid.Outcome == ReconciliationOutcome.Match
+
+var split = InvoiceCalculator.Trace(adjusted, [discount, shipping]).Reconcile(19.56m);
+// split.Outcome == ReconciliationOutcome.Match
+```
+
+| Notebook | Original | Revised |
+| --- | ---: | ---: |
+| Quoted amount | €9.99 | €9.99 |
+| Gross, stored and calculated (BT-112) | €9.98 | €9.98 |
+| Supplied rounding amount (BT-114) | absent | +€0.01 |
+| Payable, stored and calculated (BT-115) | €9.98 | €9.99 |
+| Expected payment less stored payable | +€0.01 | €0.00 |
+
+`Reconcile` never writes a correction. Pass the signed expected payment in the invoice
+currency, or omit it to compare only the invoice with its calculation. `Gross` and
+`Payable` expose the stored and calculated amounts. Only `Payable` has a checkout
+expectation. The difference names specify the order of subtraction, including for credits.
+A missing operand or an unrepresentable exact difference gives `null`.
+
+Inspect `Differences` in trace order, even when the final payment matches. For example,
+a €0.99 discount stated as 1% of €100 first differs at BT-92 by −€0.01. Later totals can
+reflect the same discrepancy. A fixed €0.99 discount alone provides no evidence of an
+intended €1 discount. Missing or ambiguous detail can give `InsufficientEvidence`.
+Check `Trace.MissingInputs` and the supplied and calculated VAT groups.
+
+A one-cent gap alone gives `UnexplainedCheckoutDifference`. To establish `QuoteRounding`,
+pass the original quote result for the exact single line. Its quoted amount must match the
+expected payment and its rounding difference must account for the entire gap. Document
+adjustments, other payments and nonzero BT-114 prevent that inference. XML validation is
+independent. The original notebook can pass with a checkout difference. The revised invoice
+still matches checkout if a seller VAT identifier fails BR-CO-09.
+
+Run `just qualify-documents` from the repository root on macOS or Linux with Docker.
+The preparation step fetches pinned inputs and packs the local libraries. The
+[checkout example](../eng/document-consumer/CheckoutCases.cs) runs against those packages
+under JIT and again under Native AOT with networking and file writes disabled for the native run.
+It checks both XML syntaxes and the mixed basket.
