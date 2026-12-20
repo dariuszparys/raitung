@@ -21,6 +21,7 @@ var facturX110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelea
 
 await VerifyAsync(root, Path.GetDirectoryName(args[1])!, defaultValidator);
 ConversionCases.VerifyExamples(root, defaultValidator);
+CheckoutCases.Verify(root, defaultValidator);
 var failed = false;
 foreach (string relative in manifest)
 {

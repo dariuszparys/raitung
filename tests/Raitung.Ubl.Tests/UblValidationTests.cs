@@ -74,6 +74,48 @@ public sealed class UblValidationTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reconciliation_and_validation_are_independent_after_a_round_trip(bool ubl)
+    {
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        var priced = new VatInclusiveLine
+        {
+            Id = "1", Quantity = 1m, UnitCode = "H87", Item = new Item { Name = "Notebook" },
+            PriceIncludingVat = 9.99m, VatCategoryCode = "S", VatRate = 19m,
+        }.Calculate();
+        var calculated = InvoiceCalculator.Calculate(TestInvoices.Simple() with { Lines = [priced.Line] });
+        var adjusted = InvoiceCalculator.Calculate(calculated with { Totals = calculated.Totals with { RoundingAmount = 0.01m } });
+        var invalid = adjusted with { Seller = adjusted.Seller with { VatIdentifier = "123456789" } };
+        var validator = Validator();
+
+        Verify(calculated, true, ReconciliationOutcome.QuoteRounding, 9.98m);
+        Verify(adjusted, true, ReconciliationOutcome.Match, 9.99m);
+        Verify(invalid, false, ReconciliationOutcome.Match, 9.99m);
+
+        void Verify(Invoice model, bool valid, ReconciliationOutcome outcome, decimal payable)
+        {
+            var bytes = ubl ? UblWriter.ToBytes(model) : CiiWriter.ToBytes(model);
+            var report = validator.Validate(bytes);
+            Assert.Equal(valid, report.IsValid);
+            if (!valid)
+            {
+                Assert.Contains(report.Errors, finding => finding.RuleId == "BR-CO-09");
+            }
+
+            var read = ubl ? UblReader.Read(bytes) : CiiReader.Read(bytes);
+            var comparison = InvoiceCalculator.Trace(read).Reconcile(9.99m, priced);
+            Assert.Same(read, comparison.Trace.Supplied);
+            Assert.Equal(outcome, comparison.Outcome);
+            Assert.Equal(9.98m, comparison.Gross.Stored);
+            Assert.Equal(payable, comparison.Payable.Calculated);
+            Assert.Equal(9.99m - payable, comparison.Payable.ExpectedMinusStored);
+            Assert.Equal(bytes, ubl ? UblWriter.ToBytes(read) : CiiWriter.ToBytes(read));
+            Assert.Equal(report.Findings, validator.Validate(bytes).Findings);
+        }
+    }
+
+    [Theory]
     [InlineData("01.04a-INVOICE_uncefact.xml", false)]
     [InlineData("01.04a-INVOICE_ubl.xml", true)]
     [InlineData("01.05_minimal_test_uncefact.xml", false)]
