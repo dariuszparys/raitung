@@ -39,6 +39,9 @@ foreach (string relative in manifest)
         var selected = pdf ? HybridPdf.ExtractWithXmp(input).Invoice ?? throw new InvalidDataException("No invoice in PDF") : null;
         var xml = selected?.Xml.ToArray() ?? input.ToArray();
         var report = validator.Validate(xml);
+        var explained = validator.ValidateWithExplanations(xml);
+        Check(explained.Report == report && explained.Findings.Select(item => item.Finding).SequenceEqual(report.Findings),
+            "Amount explanations changed a finding or the verdict");
         Check(report.Syntax.HasValue, "Unrecognized direct syntax");
         if (report.Scenario?.Name.StartsWith("Factur-X ", StringComparison.Ordinal) == true)
         {

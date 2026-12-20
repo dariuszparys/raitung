@@ -44,6 +44,48 @@ By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X 
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
 and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
 
+## Explain a failed amount rule
+
+Call `ValidateWithExplanations` with the original XML bytes. The validator runs once.
+The returned `Report` is the full validation result. Each entry in `Findings` pairs
+the original finding with its optional explanation. Keep the report for the verdict,
+severity, rule text, XPath and location.
+
+```csharp
+var result = validator.ValidateWithExplanations(xml);
+foreach (var entry in result.Findings)
+{
+    // Show amounts only to someone entitled to see the invoice.
+    string message = entry.Explanation?.German ?? entry.Finding.Message;
+    Console.WriteLine(message);
+}
+```
+
+For example, the line net amounts €56.97, €52.50, €24.69 and €80.00 add up to €214.16.
+If the sender recorded €214.17, BR-CO-10 identifies BT-106 at `Totals.LineNetTotal`.
+The explanation gives `Actual = 214.17m`, `Expected = 214.16m` and both `English` and
+`German` text. Check the original lines with the sender. If they are correct, correct
+BT-106 in the source system, review the dependent totals and validate the new XML.
+The explanation leaves the received document and all findings intact.
+
+The supported assertions are BR-CO-10 through BR-CO-17 in the tested CEN rules
+and the embedded Factur-X rules where those identifiers apply. The selected rules
+compare supplied amounts, which can differ from a fresh calculation. For example,
+CII BR-CO-15 can also accept BT-109 as BT-112. `Alternative` identifies this case.
+BR-CO-17 can compare the absolute VAT amount in a specific group, such as
+`VatBreakdown[1].TaxAmount` for the second group. Check `PermittedRange` for the
+endpoints, their inclusivity and whether the comparison uses the magnitude. For
+a nonzero rounded VAT rate CII includes the tolerance endpoints and UBL excludes
+them. A missing VAT rate or one that rounds to zero uses the signed amount and
+XPath rounding, which accepts −0.50 and excludes +0.50.
+
+`IsMissing` distinguishes an absent target from a stored zero. Uncertain figures
+remain null, including amounts outside the exact decimal range. In Saxon-compatible
+mode CII can distinguish negative zero from positive zero. When `SignOfZeroDiffers`
+is true, compare the signs with `decimal.IsNegative` or read the localized text.
+Unknown rules, untested sources, dynamic errors and format errors retain their original
+findings without a guessed explanation. A readable invoice model is unnecessary.
+
 ## Select the Factur-X release
 
 Factur-X 1.10 (ZUGFeRD 2.6) applies from 4 January 2027. It uses the same specification identifiers as

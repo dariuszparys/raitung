@@ -37,10 +37,21 @@ public sealed class InvoiceValidator
     /// <summary>Validates an invoice document.</summary>
     /// <param name="xml">The XML document.</param>
     /// <returns>The report.</returns>
-    public InvoiceValidationReport Validate(byte[] xml)
+    public InvoiceValidationReport Validate(byte[] xml) => ValidateCore(xml, out _);
+
+    /// <summary>Validates once and explains supported amount findings from the same XML, in report order.</summary>
+    /// <param name="xml">The original XML document.</param>
+    /// <returns>The unmodified report alongside any available German and English explanations.</returns>
+    public ExplainedValidationReport ValidateWithExplanations(byte[] xml)
+    {
+        var report = ValidateCore(xml, out var document);
+        return AmountExplainer.Explain(report, document);
+    }
+
+    private InvoiceValidationReport ValidateCore(byte[] xml, out XdmDocument? document)
     {
         ArgumentNullException.ThrowIfNull(xml);
-        XdmDocument document;
+        document = null;
         try
         {
             document = XdmDocument.Load(xml);
@@ -59,7 +70,8 @@ public sealed class InvoiceValidator
         }
 
         var identifier = Query.SpecificationIdentifier(document, syntax);
-        var scenario = _options.Scenarios.FirstOrDefault(s => s.Syntax == syntax && s.Matches(document));
+        var parsed = document;
+        var scenario = _options.Scenarios.FirstOrDefault(s => s.Syntax == syntax && s.Matches(parsed));
         var findings = (scenario?.FormatCheck ?? FormatCheck.ForSyntax(syntax)).Check(xml, _options);
         var notices = new List<string>();
         var ruleSets = new List<RuleSetResult>();
