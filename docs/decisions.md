@@ -951,6 +951,8 @@ questions of its implementation plan (issue #13).
   includes VAT after item discounts. A line comparison cannot settle VAT rounding for a whole group.
 - **Default derived BT-146 to eight decimal places, with an explicit precision option.** It matches
   our EXTENDED example and avoids long repeating decimals that some XML processors reject.
+- **Allocate fixed net adjustments by the largest remainder on exact cents.** An explicit set of
+  eligible groups and a stable category and rate tie-break prevent order-dependent penny differences.
 
 ## Invoice fidelity and conversion
 

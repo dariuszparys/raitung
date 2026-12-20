@@ -44,6 +44,35 @@ public sealed class UblValidationTests
         Assert.Equal(quote.ExtendedLine, CiiReader.Read(xml).Lines[0]);
     }
 
+    [Fact]
+    public void Vat_inclusive_lines_with_split_document_adjustments_validate_in_both_syntaxes()
+    {
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        var quote = new VatInclusiveLine
+        {
+            Id = "1", Quantity = 1m, UnitCode = "H87", Item = new Item { Name = "Notebook" },
+            PriceIncludingVat = 9.99m, VatCategoryCode = "S", VatRate = 19m,
+        };
+        var book = quote with { Id = "2", Item = new Item { Name = "Book" }, PriceIncludingVat = 10.70m, VatRate = 7m };
+        var basket = TestInvoices.Simple() with { Lines = [quote.Calculate().Line, book.Calculate().Line] };
+        ValueList<VatAllocationGroup> groups = [new("S", 19m), new("S", 7m)];
+        var discount = AdjustmentAllocation.ForAllowance(basket, new() { Amount = 1.01m, ReasonCode = "95" }, groups);
+        var shipping = AdjustmentAllocation.ForCharge(discount.Invoice, new() { Amount = 0.01m, ReasonCode = "FC" }, groups);
+        var calculated = InvoiceCalculator.Calculate(shipping.Invoice);
+
+        Assert.Equal([0.55m, 0.46m], calculated.Allowances.Select(a => a.Amount));
+        Assert.Equal(7m, Assert.Single(calculated.Charges).VatRate);
+        Assert.Equal(17.39m, calculated.Totals.TaxExclusiveTotal);
+        Assert.Equal(2.17m, calculated.Totals.VatTotal);
+        Assert.Equal(19.56m, calculated.Totals.AmountDue);
+        var validator = Validator();
+        foreach (var xml in new[] { CiiWriter.ToBytes(calculated), UblWriter.ToBytes(calculated) })
+        {
+            var report = validator.Validate(xml);
+            Assert.True(report.IsValid, string.Join(", ", report.Errors));
+        }
+    }
+
     [Theory]
     [InlineData("01.04a-INVOICE_uncefact.xml", false)]
     [InlineData("01.04a-INVOICE_ubl.xml", true)]
