@@ -30,7 +30,11 @@ public sealed class KositVerdictTests
         foreach (var row in rows)
         {
             Assert.Contains(row.File, files);
-            var report = validator.Validate(File.ReadAllBytes(Path.Combine(directory!, row.File)));
+            var xml = File.ReadAllBytes(Path.Combine(directory!, row.File));
+            var report = validator.Validate(xml);
+            var explained = validator.ValidateWithExplanations(xml);
+            Assert.Equal(report, explained.Report);
+            Assert.Equal(report.Findings, explained.Findings.Select(item => item.Finding));
             counts[row.Verdict] = counts.GetValueOrDefault(row.Verdict) + 1;
 
             var expected = Expected(row.Verdict);

@@ -322,6 +322,11 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Own engine in C#, no third-party package (SaxonCS-HE rejected); where Saxon departs from the specification the
   engine follows Saxon and reports a notice.** (user)
 
+### Explaining validation results
+
+- **Pair amount explanations with unchanged findings from the same parsed XML.** A model read
+  can fail or lose the occurrence, missing amount or rule-specific tolerance that explains a failure.
+
 ### Oracle and test inputs
 
 - **`.tools/` at the repository root holds everything downloaded** (oracle tools, CEN rules, fetched corpora) and is
