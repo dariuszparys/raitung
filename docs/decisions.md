@@ -916,6 +916,8 @@ questions of its implementation plan (issue #13).
   This keeps the remaining corpora refreshable without writing incomplete expectations.
 - **Check the Factur-X 1.10 fixtures and examples through `InvoiceValidator` with the release selected.** The
   earlier check counted only rules that failed to evaluate, so it missed an invalid line status code in a fixture.
+- **Report VAT sign and inclusion contradictions separately from XML rules.** A passing rule
+  can compare absolute amounts or accept a gross total equal to net while VAT is present.
 
 ## Writing CII
 
