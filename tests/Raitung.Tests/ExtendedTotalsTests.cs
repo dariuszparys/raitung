@@ -1,0 +1,125 @@
+using Raitung.Calculation;
+using Raitung.Cii;
+using Raitung.CodeLists;
+using Raitung.XRechnung;
+
+namespace Raitung.Tests;
+
+public sealed class ExtendedTotalsTests
+{
+    [Theory]
+    [InlineData(FacturXRelease.V1092)]
+    [InlineData(FacturXRelease.V110)]
+    public void Check_stored_detail_and_fees_without_requiring_inclusive_prices(FacturXRelease release)
+    {
+        var invoice = Example();
+        var bytes = CiiWriter.ToBytes(invoice, release);
+        var read = CiiReader.Read(bytes);
+
+        Assert.Equal(1405m, read.Totals.LineNetTotal);
+        Assert.Equal(18m, read.Totals.ChargeTotal);
+        Assert.Empty(FacturXPricing.VerifyLineAndChargeTotals(read));
+        Assert.Equal(bytes, CiiWriter.ToBytes(read, release));
+        Assert.NotEmpty(FacturXPricing.VerifyVatInclusive(read));
+    }
+
+    [Fact]
+    public void Double_counting_a_group_and_omitting_a_fee_are_independent_errors()
+    {
+        var invoice = Example();
+        var wrong = invoice with { Totals = invoice.Totals with { LineNetTotal = 2810m, ChargeTotal = 3m } };
+
+        var findings = FacturXPricing.VerifyLineAndChargeTotals(wrong);
+
+        Assert.Equal(["BR-FXEXT-CO-10", "BR-FXEXT-CO-12"], findings.Select(item => item.RuleId));
+        Assert.All(findings, item => Assert.Equal(IssueSeverity.Error, item.Severity));
+        Assert.Equal(2810m, wrong.Totals.LineNetTotal);
+        Assert.Equal(3m, wrong.Totals.ChargeTotal);
+        var duplicate = invoice with { Charges = [invoice.Charges[0], invoice.Charges[0]] };
+        Assert.Equal("BR-FXEXT-CO-12", Assert.Single(FacturXPricing.VerifyLineAndChargeTotals(duplicate)).RuleId);
+    }
+
+    [Fact]
+    public void The_tolerance_counts_all_lines_and_both_charge_types()
+    {
+        var invoice = Example();
+        var boundary = invoice with { Totals = invoice.Totals with { LineNetTotal = 1405.04m, ChargeTotal = 17.98m } };
+        Assert.Empty(FacturXPricing.VerifyLineAndChargeTotals(boundary));
+        var beyond = invoice with { Totals = invoice.Totals with { LineNetTotal = 1404.95m, ChargeTotal = 18.03m } };
+        Assert.Equal(2, FacturXPricing.VerifyLineAndChargeTotals(beyond).Count);
+    }
+
+    [Fact]
+    public void A_fee_contributes_even_without_ordinary_charges()
+    {
+        var invoice = Example() with { Charges = [] };
+        var fees = invoice with { Totals = invoice.Totals with { ChargeTotal = 15m } };
+        Assert.Empty(FacturXPricing.VerifyLineAndChargeTotals(fees));
+        Assert.Equal("BR-FXEXT-CO-12", Assert.Single(FacturXPricing.VerifyLineAndChargeTotals(invoice)).RuleId);
+        var missing = invoice with { Totals = invoice.Totals with { ChargeTotal = null } };
+        Assert.Equal("BR-FXEXT-CO-12", Assert.Single(FacturXPricing.VerifyLineAndChargeTotals(missing)).RuleId);
+        Assert.Empty(FacturXPricing.VerifyLineAndChargeTotals(TestInvoices.Extended()));
+    }
+
+    [Fact]
+    public void Round_the_two_charge_sums_separately_before_applying_the_tolerance()
+    {
+        var invoice = Example();
+        var fractional = invoice with
+        {
+            Charges = [invoice.Charges[0] with { Amount = 2.995m }],
+            LogisticsServiceCharges = [invoice.LogisticsServiceCharges[0] with { Amount = 14.995m }],
+            Totals = invoice.Totals with { ChargeTotal = 18.02m },
+        };
+
+        Assert.Empty(FacturXPricing.VerifyLineAndChargeTotals(fractional));
+    }
+
+    [Fact]
+    public void Contributions_use_the_stored_line_amount_and_do_not_recalculate_from_a_price()
+    {
+        var invoice = Example();
+        var detail = invoice.Lines[1] with { Id = "1", ParentLineId = null, NetAmount = 1405m };
+        var stored = invoice with { Lines = [detail] };
+
+        Assert.Empty(FacturXPricing.VerifyLineAndChargeTotals(stored));
+        Assert.NotEqual(1405m, InvoiceCalculator.Calculate(stored).Totals.LineNetTotal);
+    }
+
+    [Fact]
+    public void Other_profiles_keep_their_own_totals_checks()
+    {
+        var ordinary = TestInvoices.Simple();
+        var extension = XRechnungInvoice.PrepareExtension(ordinary);
+        foreach (var invoice in new[] { ordinary, extension })
+        {
+            Assert.Throws<ArgumentException>(() => FacturXPricing.VerifyLineAndChargeTotals(invoice));
+            Assert.Empty(TotalsVerifier.Verify(invoice));
+        }
+    }
+
+    private static Invoice Example()
+    {
+        var invoice = TestInvoices.Extended();
+        var line = invoice.Lines[0];
+        return InvoiceCalculator.Calculate(invoice with
+        {
+            Lines =
+            [
+                line with { SubtypeCode = LineSubtypeCodes.Group, NetAmount = 1405m },
+                line with { Id = "2", ParentLineId = "1", SubtypeCode = LineSubtypeCodes.Detail },
+                line with { Id = "3", Quantity = 1m, Price = new PriceDetails { NetPrice = 405m } },
+                line with { Id = "4", SubtypeCode = LineSubtypeCodes.Information, NetAmount = 17m },
+            ],
+            Charges = [new DocumentAllowanceCharge { Amount = 3m, Reason = "Packing", VatCategoryCode = "S", VatRate = 19m }],
+            LogisticsServiceCharges =
+            [
+                new LogisticsServiceCharge
+                {
+                    Amount = 15m, Description = "Delivery",
+                    Taxes = [new LogisticsChargeVat { CategoryCode = "S", Rate = 19m }],
+                },
+            ],
+        });
+    }
+}

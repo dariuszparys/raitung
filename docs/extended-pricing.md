@@ -120,6 +120,13 @@ BASIC and EN 16931. A successful write alone gives no conformance verdict.
 - `FacturXPricing.CalculateLineAmountIncludingVat(line)` uses BT-X-619 times quantity divided by
   the basis, less line allowances and plus line charges including VAT. It rounds **once at the end**,
   half away from zero. It needs all the applicable line adjustment amounts.
+- `FacturXPricing.VerifyLineAndChargeTotals(invoice)` checks the stored line total (BT-106) and
+  charge total (BT-108) under BR-FXEXT-CO-10 and BR-FXEXT-CO-12 in both releases. It needs no
+  VAT-inclusive prices. A €1,405 group subtotal above €1,405 of detail still contributes only
+  €1,405. All lines count towards the one-cent-per-line tolerance, including GROUP and INFORMATION.
+  Add the separately rounded sums of ordinary charges and logistics fees. Each charge or fee adds
+  one cent to the tolerance. The model check also flags a missing BT-108 when only fees are present,
+  even where the XML rule's absence test permits it.
 - `FacturXPricing.VerifyVatInclusive(invoice)` checks a complete VAT-inclusive calculation.
   Choose it explicitly when the issuer used that method. An isolated BT-X-330 or BT-X-619 is insufficient.
   The verifier checks contributing lines, document adjustments and fees at their respective rates,
@@ -159,8 +166,8 @@ describes the limitation for Germany.
   7.6.3.2 defines price pairs and the line totals. It gives no separate rounding rule for BT-X-37 or
   conversion formula for each individual line adjustment. Amounts and calculation results must fit
   in `decimal`. Percentage-based adjustments follow the ordinary calculator when you explicitly call it.
-- `TotalsVerifier` implements ordinary EN 16931 checks. Its BR-CO-12 omits logistics fees and can flag a
-  valid EXTENDED charge total. Use `FacturXPricing` for the price and VAT-inclusive checks alongside
+- `TotalsVerifier` implements ordinary EN 16931 checks. It counts every top-level line and omits logistics fees.
+  For EXTENDED use `FacturXPricing.VerifyLineAndChargeTotals` for BT-106 and BT-108 alongside
   the selected XML validator. The FeRD XML rules do not test all relationships in BR-FXEXT-15 to
   BR-FXEXT-26. Neither a valid XML report nor empty calculation findings establish national tax compliance.
 - See the [official English package](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english),
