@@ -42,11 +42,14 @@ public sealed record VatInclusiveLine
     public ValueList<VatInclusiveAdjustment> Charges { get; init; } = [];
 
     /// <summary>Derives a net price and calculates the line without inserting a balancing adjustment.</summary>
+    /// <param name="netPriceDecimals">Decimal places for BT-146, from 2 through 28. Defaults to eight.</param>
     /// <returns>The quoted and calculated amounts. Use <see cref="InvoiceCalculator.Calculate"/> for VAT by group.</returns>
     /// <exception cref="ArgumentException">A required input is missing, the basis is not positive or the VAT treatment is unsupported.</exception>
     /// <exception cref="OverflowException">The price calculation exceeds decimal precision or range.</exception>
-    public VatInclusiveLineResult Calculate()
+    public VatInclusiveLineResult Calculate(int netPriceDecimals = 8)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(netPriceDecimals, 2);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(netPriceDecimals, 28);
         ArgumentException.ThrowIfNullOrWhiteSpace(Id);
         ArgumentNullException.ThrowIfNull(Item);
         ArgumentException.ThrowIfNullOrWhiteSpace(UnitCode);
@@ -75,10 +78,10 @@ public sealed record VatInclusiveLine
             throw new OverflowException($"Line '{Id}' cannot represent 100 plus the VAT rate exactly.");
         }
 
-        var netPrice = PriceMath.Product(PriceIncludingVat, 100m, divisor, digits: null);
+        var netPrice = PriceMath.Product(PriceIncludingVat, 100m, divisor, digits: netPriceDecimals);
         if (netPrice == 0m && PriceIncludingVat != 0m)
         {
-            throw new OverflowException($"Line '{Id}' has a net price smaller than decimal precision permits.");
+            throw new OverflowException($"Line '{Id}' has a net price smaller than the selected precision permits.");
         }
 
         var price = new PriceDetails

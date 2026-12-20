@@ -947,6 +947,8 @@ questions of its implementation plan (issue #13).
 
 - **Keep the selling quote separate from BT-148 and the net-price calculator.** The checkout price
   includes VAT after item discounts. A line comparison cannot settle VAT rounding for a whole group.
+- **Default derived BT-146 to eight decimal places, with an explicit precision option.** It matches
+  our EXTENDED example and avoids long repeating decimals that some XML processors reject.
 
 ## Invoice fidelity and conversion
 

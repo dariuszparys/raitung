@@ -16,7 +16,7 @@ public sealed class VatInclusiveLineTests
         var calculated = InvoiceCalculator.Calculate(original with { Lines = [result.Line] });
 
         Assert.Equal(9.99m, result.QuotedAmount);
-        Assert.Equal(8.394957983193277310924369748m, result.Line.Price.NetPrice);
+        Assert.Equal(8.39495798m, result.Line.Price.NetPrice);
         Assert.Equal(8.39m, result.Line.NetAmount);
         Assert.Equal(1.59m, result.IndicativeVat);
         Assert.Equal(0.01m, result.Difference);
@@ -123,6 +123,23 @@ public sealed class VatInclusiveLineTests
         var quote = Example() with { PriceIncludingVat = 0.0000000000000000000000000001m };
         Assert.Throws<OverflowException>(() => (quote with { VatRate = 200m }).Calculate());
         Assert.Throws<OverflowException>(() => (quote with { VatRate = 0.0000000000000000000000000001m }).Calculate());
+    }
+
+    [Fact]
+    public void The_selected_net_price_precision_drives_recalculation_without_changing_the_quote()
+    {
+        var quote = Example() with { Quantity = 10m };
+        var cents = quote.Calculate(2);
+        var precise = quote.Calculate(27);
+
+        Assert.Equal(8.39m, cents.Line.Price.NetPrice);
+        Assert.Equal(83.90m, cents.Line.NetAmount);
+        Assert.Equal(8.394957983193277310924369748m, precise.Line.Price.NetPrice);
+        Assert.Equal(83.95m, precise.Line.NetAmount);
+        Assert.Equal(99.90m, precise.QuotedAmount);
+        Assert.Equal(precise.QuotedAmount, cents.QuotedAmount);
+        Assert.Throws<ArgumentOutOfRangeException>(() => quote.Calculate(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => quote.Calculate(29));
     }
 
     private static VatInclusiveLine Example() => new()
