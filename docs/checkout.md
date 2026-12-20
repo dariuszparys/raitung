@@ -102,3 +102,62 @@ of the same sign. Missing, duplicate or unsuitable groups and fractional-cent ad
 raise `ArgumentException`. Amounts and shares must be representable as exact decimal cents.
 Assign percentages, inclusive adjustments, separate EXTENDED exemptions and adjustments
 already tied to a single VAT group directly on the invoice.
+
+## Trace the calculation to the amount due
+
+Call `InvoiceCalculator.Trace` to calculate once and record the operands. Keep the original
+selling quote with your checkout data. The ordinary invoice line contains the net price and
+cannot reconstruct the shop's original quote.
+
+```csharp
+var trace = InvoiceCalculator.Trace(basket);
+if (trace.Calculated is { } result)
+{
+    decimal remaining = priced.QuotedAmount - result.Totals.AmountDue; // €0.01
+    foreach (var step in trace.Steps)
+    {
+        Console.WriteLine(FormattableString.Invariant(
+            $"{step.Field.Path} = {step.Result:0.00} (rounded = {step.Rounded})"));
+    }
+}
+else
+{
+    foreach (InvoiceField input in trace.MissingInputs)
+        Console.WriteLine(input.Path);
+}
+```
+
+For the notebook, `Lines[0].PriceProduct` combines BT-146 (€8.39495798), BT-129 (1)
+and the default BT-149 (1). The rounded product is €8.39. With no line adjustments
+`Lines[0].NetAmount` stays €8.39. The first VAT group uses this line as its basis.
+`VatBreakdown[0].TaxAmount` rounds €8.39 × 19% to €1.59. `Totals.TaxInclusiveTotal`
+and `Totals.AmountDue` are both €9.98. Adding a supplied BT-114 of €0.01 to a copy
+only changes the amount due. That input is distinct from a step with `Rounded = true`.
+
+For the mixed basket, pass both splits to retain the groups that received zero
+and see which share received a residual cent.
+
+```csharp
+var mixedTrace = InvoiceCalculator.Trace(shipping.Invoice, [discount, shipping]);
+var group = mixedTrace.Steps.Single(s => s.Field.Path == "VatBreakdown[1].TaxableAmount");
+// €10.00 from Lines[1], minus €0.55 from Allowances[0], plus €0.01 from Charges[0].
+bool receivedCent = group.Inputs[2].Share!.ReceivedResidualCent; // true
+```
+
+Indexes are zero-based, in model order, and paths use invariant formatting. A calculated
+operand references a preceding step. Supplied inputs retain their sign. In a sum,
+`Subtract` marks an allowance or prepayment. A percentage uses the base and rate divided
+by 100. The price product uses the price, quantity and basis in that order. The calculator
+rounds to cents half away from zero. The exempt operation yields zero. Noncontributing
+lines stay on the invoice and have no steps.
+
+`trace.Supplied` preserves the input. `step.Stored` gives the corresponding supplied model
+value, including a non-nullable property's default zero. VAT groups are matched by grouping
+key, so a reordered group can have a different stored path. An ambiguous match has no
+stored operand. A fixed adjustment carries allocation evidence only when the caller
+provides it. Pass the same lines and assigned adjustments that produced the split.
+
+When a required input is unavailable, including for MINIMUM and BASIC WL, the trace lists
+the missing fields and leaves `Calculated` null. Invalid calculator inputs such as a zero
+price basis still throw. Validation and the ordinary `Calculate` API keep their own behavior.
+Treat a trace as invoice data.

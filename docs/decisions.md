@@ -955,6 +955,8 @@ questions of its implementation plan (issue #13).
   our EXTENDED example and avoids long repeating decimals that some XML processors reject.
 - **Allocate fixed net adjustments by the largest remainder on exact cents.** An explicit set of
   eligible groups and a stable category and rate tie-break prevent order-dependent penny differences.
+- **Record steps at the calculator's own rounding and VAT assignment points.** Reconstructing the
+  calculation from the final invoice would lose intermediate prices and allocation history.
 
 ## Invoice fidelity and conversion
 
