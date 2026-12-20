@@ -3,6 +3,8 @@
 Use `Raitung` for the EN 16931 invoice model, totals and CII. Add `Raitung.Ubl` to
 write a UBL invoice or credit note from the same model. Both packages support Native AOT.
 
+Starting with a checkout price? See [Calculate from VAT-inclusive prices](checkout.md).
+
 ## Calculate totals and write CII
 
 [Preview CII export changes](invoice-fidelity.md#preview-a-cii-export) when choosing a profile and Factur-X release.
