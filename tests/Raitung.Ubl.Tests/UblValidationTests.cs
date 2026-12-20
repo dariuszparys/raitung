@@ -15,6 +15,35 @@ public sealed class UblValidationTests
 {
     private static readonly InvoiceValidator s_formatOnly = new(new InvoiceValidatorOptions { Scenarios = ValidationScenarios.KoSit });
 
+    [Fact]
+    public void The_quoted_price_stays_out_of_ordinary_CII_and_UBL_and_survives_EXTENDED()
+    {
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        var quote = new VatInclusiveLine
+        {
+            Id = "1", Quantity = 1m, UnitCode = "H87", Item = new Item { Name = "Notebook" },
+            PriceIncludingVat = 9.99m, VatCategoryCode = "S", VatRate = 19m,
+        }.Calculate();
+        var calculated = InvoiceCalculator.Calculate(TestInvoices.Simple() with { Lines = [quote.Line] });
+        var cii = CiiWriter.ToBytes(calculated);
+        var ubl = UblWriter.ToBytes(calculated);
+        var validator = Validator();
+
+        foreach (var output in new[] { cii, ubl })
+        {
+            var report = validator.Validate(output);
+            Assert.True(report.IsValid, string.Join(", ", report.Errors));
+        }
+
+        Assert.Equal(quote.Line, CiiReader.Read(cii).Lines[0]);
+        Assert.Equal(quote.Line, UblReader.Read(ubl).Lines[0]);
+        var extended = InvoiceCalculator.Calculate(TestInvoices.Extended() with { Lines = [quote.ExtendedLine] });
+        var xml = CiiWriter.ToBytes(extended, FacturXRelease.V110);
+        var result = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 }).Validate(xml);
+        Assert.True(result.IsValid, string.Join(", ", result.Errors));
+        Assert.Equal(quote.ExtendedLine, CiiReader.Read(xml).Lines[0]);
+    }
+
     [Theory]
     [InlineData("01.04a-INVOICE_uncefact.xml", false)]
     [InlineData("01.04a-INVOICE_ubl.xml", true)]

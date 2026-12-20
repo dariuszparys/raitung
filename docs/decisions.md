@@ -943,6 +943,11 @@ questions of its implementation plan (issue #13).
 - **Distinguish exemption groups when needed.** Under BR-FXEXT-X-08b two breakdowns can share a category
   and rate. Matching the reason text and code prevents carrying BT-X-629 into the wrong group.
 
+## Invoice calculation and reconciliation
+
+- **Keep the selling quote separate from BT-148 and the net-price calculator.** The checkout price
+  includes VAT after item discounts. A line comparison cannot settle VAT rounding for a whole group.
+
 ## Invoice fidelity and conversion
 
 - **Refer to model fields by term and zero-based property path on each side.** Reordered lines can move a
