@@ -18,6 +18,14 @@ public static class VatCategories
             VatCategoryCodes.IntraCommunitySupply, VatCategoryCodes.Export, VatCategoryCodes.OutsideScope,
         }.ToFrozenSet(StringComparer.Ordinal);
 
+    internal static bool IsLineRate(string category, decimal? rate) => category switch
+    {
+        VatCategoryCodes.OutsideScope => rate is null,
+        VatCategoryCodes.StandardRate => rate > 0m,
+        _ when IsExemptFromTax(category) => rate == 0m,
+        _ => IsSplitByRate(category) && rate >= 0m,
+    };
+
     /// <summary>Tells whether the VAT breakdown has one entry per rate for this category (S, L, M).</summary>
     /// <param name="categoryCode">The VAT category code.</param>
     /// <returns><see langword="true"/> for categories split by rate.</returns>

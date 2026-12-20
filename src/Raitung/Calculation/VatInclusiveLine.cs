@@ -59,14 +59,7 @@ public sealed record VatInclusiveLine
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(VatCategoryCode);
-        var validRate = VatCategoryCode switch
-        {
-            VatCategoryCodes.OutsideScope => VatRate is null,
-            VatCategoryCodes.StandardRate => VatRate > 0m,
-            _ when VatCategories.IsExemptFromTax(VatCategoryCode) => VatRate == 0m,
-            _ => VatCategories.IsSplitByRate(VatCategoryCode) && VatRate >= 0m,
-        };
-        if (!validRate)
+        if (!VatCategories.IsLineRate(VatCategoryCode, VatRate))
         {
             throw new ArgumentException($"Line '{Id}' needs a supported VAT category and matching rate (BT-151 / BT-152).");
         }
