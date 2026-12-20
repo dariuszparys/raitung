@@ -966,6 +966,8 @@ questions of its implementation plan (issue #13).
   occurrence needs review because pairing by position can attribute a correction to the wrong item.
 - **Inspect source XML against the returned model in the documents package.** A write/read comparison
   would attribute writer changes to import and miss data absent from the model. Unmapped content stays explicit.
+- **Check the original gross and net price bases before comparing line amounts.** A shared
+  model basis can hide conflicting quantities, and a document total can hide offsetting line errors.
 - **Trace the UBL payment code and name independently.** The reader can keep an attribute from a later
   payment method even when it discards that method's code.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
