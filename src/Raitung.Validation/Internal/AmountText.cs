@@ -48,11 +48,22 @@ internal static class AmountText
                 comparison = de ? "Der Sollbetrag ist unklar." : "The expected amount is uncertain.";
             }
 
+            if (actual is 0m && expected is 0m && decimal.IsNegative(actual.Value) != decimal.IsNegative(expected.Value))
+            {
+                comparison += de ? " Saxon unterscheidet hier zwischen positiver und negativer Null."
+                    : " Saxon distinguishes positive and negative zero here.";
+            }
+
             return $"{field.Term} ({field.Path}). {instruction} {stored} {comparison}";
 
             string Format(decimal amount)
             {
                 var text = amount.ToString("0.00##########################", CultureInfo.InvariantCulture);
+                if (amount == 0m && decimal.IsNegative(amount))
+                {
+                    text = "-" + text;
+                }
+
                 return de ? text.Replace('.', ',') : text;
             }
         }

@@ -31,6 +31,9 @@ public sealed record AmountExplanation(
     InvoiceField Field, bool IsMissing, decimal? Actual, decimal? Expected, decimal? Alternative,
     AmountRange? PermittedRange, string English, string German)
 {
+    /// <summary>Whether the rule distinguishes two zero amounts of opposite sign in Saxon-compatible mode.</summary>
+    public bool SignOfZeroDiffers => Actual is 0m && Expected is 0m && decimal.IsNegative(Actual.Value) != decimal.IsNegative(Expected.Value);
+
     /// <summary>Identifies the field without printing the invoice data.</summary>
     public override string ToString() => $"{Field.Term} ({Field.Path})";
 }

@@ -162,6 +162,46 @@ public sealed class AmountExplanationTests
         Assert.Equal(-210.14m, For(report, "BR-CO-10").Expected);
     }
 
+    [Theory]
+    [InlineData("-0.00", "0.00")]
+    [InlineData("-0.001", "0.00")]
+    [InlineData("-0.005", "0.00")]
+    [InlineData("0.00", "-0.00")]
+    public void Saxon_signed_zero_comparisons_keep_the_sign_on_each_side(string tax, string total)
+    {
+        var xml = Example(true, "reverse-charge");
+        Elements(xml, "CalculatedAmount").Single().Value = tax;
+        Elements(xml, "TaxTotalAmount").Single().Value = total;
+        var report = Explain(Validator(FacturXRelease.V1092), xml);
+
+        var amount = For(report, "BR-CO-14");
+        Assert.True(amount.SignOfZeroDiffers);
+        Assert.Equal(total.StartsWith('-'), decimal.IsNegative(amount.Actual!.Value));
+        Assert.Equal(tax.StartsWith('-'), decimal.IsNegative(amount.Expected!.Value));
+        Assert.Contains("-0.00", amount.English, StringComparison.Ordinal);
+        Assert.Contains("-0,00", amount.German, StringComparison.Ordinal);
+        Assert.Contains("negative zero", amount.English, StringComparison.Ordinal);
+        Assert.Contains("negativer Null", amount.German, StringComparison.Ordinal);
+
+        var specification = new InvoiceValidator(new InvoiceValidatorOptions { SaxonCompatible = false });
+        Assert.DoesNotContain(Explain(specification, xml).Findings, f => f.Finding.RuleId == "BR-CO-14");
+    }
+
+    [Fact]
+    public void UBL_compares_gross_directly_without_payments_but_rounds_the_difference_with_BT_114()
+    {
+        var credit = Example(false, "credit-note");
+        Elements(credit, "TaxInclusiveAmount").Single().Value = "-248.155";
+        var exact = For(Explain(Validator(), credit), "BR-CO-16");
+        Assert.Equal(-248.155m, exact.Expected);
+
+        var xml = Example(false);
+        Elements(xml, "PayableRoundingAmount").Single().Value = "0.005";
+        var payable = For(Explain(Validator(), xml), "BR-CO-16");
+        Assert.Null(payable.Expected);
+        Assert.Equal(new AmountRange(185.62m, 185.63m, true, false, false), payable.PermittedRange);
+    }
+
     [Fact]
     public void An_unknown_rule_release_cannot_borrow_the_tested_semantics()
     {

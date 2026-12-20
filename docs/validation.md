@@ -80,7 +80,10 @@ them. A missing VAT rate or one that rounds to zero uses the signed amount and
 XPath rounding, which accepts −0.50 and excludes +0.50.
 
 `IsMissing` distinguishes an absent target from a stored zero. Uncertain figures
-remain null, including amounts outside the exact decimal range. Unknown rules,
+remain null, including amounts outside the exact decimal range. In Saxon-compatible
+mode CII can distinguish negative zero from positive zero. When `SignOfZeroDiffers`
+is true, compare the signs with `decimal.IsNegative` or read the localized text.
+Unknown rules,
 untested sources, dynamic errors and format errors retain their original findings
 without a guessed explanation. A readable invoice model is unnecessary.
 

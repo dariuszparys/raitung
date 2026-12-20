@@ -78,9 +78,11 @@ internal sealed class AmountExplainer
             case "BR-CO-10":
                 return Total("BT-106", "LineNetTotal", line, Lines(binarySum));
             case "BR-CO-11":
-                return Total("BT-107", "AllowanceTotal", "AllowanceTotalAmount", Adjustments(false, version, binarySum));
+                var allowances = Adjustments(false, version, binarySum, out var allowanceNegativeZero);
+                return Total("BT-107", "AllowanceTotal", "AllowanceTotalAmount", allowances, negativeZero: allowanceNegativeZero);
             case "BR-CO-12":
-                return Total("BT-108", "ChargeTotal", "ChargeTotalAmount", Adjustments(true, version, binarySum));
+                var charges = Adjustments(true, version, binarySum, out var chargeNegativeZero);
+                return Total("BT-108", "ChargeTotal", "ChargeTotalAmount", charges, negativeZero: chargeNegativeZero);
             case "BR-CO-13":
                 var allowance = Optional("AllowanceTotalAmount");
                 var charge = Optional("ChargeTotalAmount");
@@ -101,8 +103,25 @@ internal sealed class AmountExplainer
                     outstanding = Cents(outstanding);
                 }
 
-                // UBL compares rounded payable less rounding. A sub-cent adjustment has no unique cent correction.
-                var due = !_cii && (rounding?.Scale > 2 || outstanding?.Scale > 2) ? null : outstanding + rounding;
+                var due = outstanding + rounding;
+                if (!_cii && Present("PayableRoundingAmount"))
+                {
+                    // UBL rounds the difference between payable and BT-114. A sub-cent target on
+                    // the other side cannot equal that rounded result. XPath half ties go upwards.
+                    if (outstanding?.Scale > 2)
+                    {
+                        due = null;
+                    }
+                    else if (due is { Scale: > 2 } center)
+                    {
+                        var halfCent = BigDecimal.Create(5, 3);
+                        var interval = Exact(center - halfCent) is { } lower && Exact(center + halfCent) is { } upper
+                            ? new AmountRange(lower, upper, true, false, false) : null;
+                        return AmountText.Create(new("Totals.AmountDue", "BT-115"), !Present("PayableAmount"),
+                            Actual(Only(_summary, Query.Cbc, "PayableAmount")), null, null, interval);
+                    }
+                }
+
                 return Total("BT-115", "AmountDue", _cii ? "DuePayableAmount" : "PayableAmount", due);
             case "BR-CO-17":
                 return VatGroup(finding);
@@ -114,11 +133,12 @@ internal sealed class AmountExplainer
         bool Present(string name) => Children(_summary, _amountNamespace, name).Any();
         BigDecimal? Optional(string name) => Present(name) ? Required(name) : BigDecimal.Zero;
 
-        AmountExplanation Total(string term, string property, string element, BigDecimal? expected, BigDecimal? alternative = null)
+        AmountExplanation Total(string term, string property, string element, BigDecimal? expected,
+            BigDecimal? alternative = null, bool negativeZero = false)
         {
-            var actual = Required(element);
-            return AmountText.Create(new("Totals." + property, term), !Present(element), Exact(actual),
-                Exact(expected), Exact(alternative), null);
+            var actual = Only(_summary, _amountNamespace, element);
+            return AmountText.Create(new("Totals." + property, term), !Present(element), Actual(actual),
+                Exact(expected, negativeZero), Exact(alternative), null);
         }
     }
 
@@ -127,7 +147,7 @@ internal sealed class AmountExplainer
         if (!_cii)
         {
             var lines = _root.Document.Nodes.Where(n => n.IsElement && n.NamespaceUri == Cac && n.LocalName is "InvoiceLine" or "CreditNoteLine");
-            return Sum(lines.Select(line => Only(line, Query.Cbc, "LineExtensionAmount")), false);
+            return Sum(lines.Select(line => Only(line, Query.Cbc, "LineExtensionAmount")), false, out _);
         }
 
         var items = Children(_transaction, Query.Ram, "IncludedSupplyChainTradeLineItem");
@@ -136,11 +156,12 @@ internal sealed class AmountExplainer
             var settlement = Only(item, Query.Ram, "SpecifiedLineTradeSettlement");
             var total = Only(settlement, Query.Ram, "SpecifiedTradeSettlementLineMonetarySummation");
             return Only(total, Query.Ram, "LineTotalAmount");
-        }), binarySum, castBeforeRounding: true);
+        }), binarySum, out _, castBeforeRounding: true);
     }
 
-    private BigDecimal? Adjustments(bool charge, string version, bool binarySum)
+    private BigDecimal? Adjustments(bool charge, string version, bool binarySum, out bool negativeZero)
     {
+        negativeZero = false;
         var entries = _cii ? Children(_settlement, Query.Ram, "SpecifiedTradeAllowanceCharge") : Children(_root, Cac, "AllowanceCharge");
         var amounts = new List<XdmNode?>();
         foreach (var entry in entries)
@@ -163,11 +184,12 @@ internal sealed class AmountExplainer
             }
         }
 
-        var total = Sum(amounts, binarySum);
+        var total = Sum(amounts, binarySum, out negativeZero);
         if (charge && version == "1.09.2")
         {
             var fees = Children(_settlement, Query.Ram, "SpecifiedLogisticsServiceCharge");
-            total += Sum(fees.Select(f => Only(f, Query.Ram, "AppliedAmount")), true);
+            total += Sum(fees.Select(f => Only(f, Query.Ram, "AppliedAmount")), true, out var feeNegativeZero);
+            negativeZero &= feeNegativeZero;
         }
 
         return total;
@@ -202,8 +224,9 @@ internal sealed class AmountExplainer
 
         var amounts = _cii ? Children(_settlement, Query.Ram, "ApplicableTradeTax").Select(t => Only(t, Query.Ram, "CalculatedAmount"))
             : Children(context, Cac, "TaxSubtotal").Select(t => Only(t, Query.Cbc, "TaxAmount"));
-        return AmountText.Create(new("Totals.VatTotal", "BT-110"), amount is null, Exact(Number(amount)),
-            Exact(Sum(amounts, binarySum)), null, null);
+        var total = Sum(amounts, binarySum, out var negativeZero);
+        return AmountText.Create(new("Totals.VatTotal", "BT-110"), amount is null, Actual(amount),
+            Exact(total, negativeZero), null, null);
     }
 
     private AmountExplanation? VatGroup(ValidationFinding finding)
@@ -240,7 +263,7 @@ internal sealed class AmountExplainer
         }
 
         return AmountText.Create(field, !Children(group.Node, _amountNamespace, name).Any(),
-            Exact(Number(amount)), null, null, interval);
+            Actual(amount), null, null, interval);
     }
 
     private static IEnumerable<XdmNode> Children(XdmNode? parent, string ns, string name) =>
@@ -253,7 +276,10 @@ internal sealed class AmountExplainer
     private static BigDecimal? Number(XdmNode? node) =>
         node is { StringValue.Length: <= 64 } && BigDecimal.TryParse(node.StringValue, out var value) ? value : null;
 
-    private static decimal? Exact(BigDecimal? value)
+    private static decimal? Actual(XdmNode? node) =>
+        Exact(Number(node), node is not null && node.StringValue.AsSpan().Trim().StartsWith("-".AsSpan(), StringComparison.Ordinal));
+
+    private static decimal? Exact(BigDecimal? value, bool negativeZero = false)
     {
         if (value is not { Scale: <= 28 } number || !decimal.TryParse(number.ToString(), NumberStyles.Number,
                 CultureInfo.InvariantCulture, out var result) || result.Scale < number.Scale)
@@ -261,7 +287,7 @@ internal sealed class AmountExplainer
             return null;
         }
 
-        return result;
+        return negativeZero && result == 0m ? decimal.Negate(0m) : result;
     }
 
     private static BigDecimal Round(BigDecimal value) => ((DecimalValue)Functions.Round(new DecimalValue(value))).Value;
@@ -270,10 +296,11 @@ internal sealed class AmountExplainer
         ? Round(amount * BigDecimal.FromInteger(100)) * BigDecimal.Create(1, 2) : null;
 
     // Some CII releases sum untyped XML amounts as doubles. BR-CO-10 casts that sum before scaling.
-    private static BigDecimal? Sum(IEnumerable<XdmNode?> nodes, bool binarySum, bool castBeforeRounding = false)
+    private static BigDecimal? Sum(IEnumerable<XdmNode?> nodes, bool binarySum, out bool negativeZero, bool castBeforeRounding = false)
     {
+        negativeZero = false;
         var total = BigDecimal.Zero;
-        var binary = 0d;
+        double? accumulated = null;
         foreach (var node in nodes)
         {
             if (Number(node) is not { } number)
@@ -283,7 +310,9 @@ internal sealed class AmountExplainer
 
             if (binarySum)
             {
-                binary += number.ToDouble();
+                // The engine starts with the first value. Adding an artificial +0 loses a leading -0.
+                var next = Values.ToDouble(StringValue.Untyped(node!.StringValue));
+                accumulated = accumulated.HasValue ? accumulated.Value + next : next;
             }
             else
             {
@@ -291,12 +320,14 @@ internal sealed class AmountExplainer
             }
         }
 
+        var binary = accumulated ?? 0d;
         if (!binarySum || castBeforeRounding)
         {
             return Cents(binarySum ? BigDecimal.FromDouble(binary) : total);
         }
 
         var rounded = ((DoubleValue)Functions.Round(new DoubleValue(binary * 10d * 10d))).Value;
+        negativeZero = rounded == 0d && double.IsNegative(rounded);
         return BigDecimal.FromDouble(rounded) * BigDecimal.Create(1, 2);
     }
 }
