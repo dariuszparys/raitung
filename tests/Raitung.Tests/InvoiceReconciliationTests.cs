@@ -160,6 +160,30 @@ public sealed class InvoiceReconciliationTests
     }
 
     [Fact]
+    public void An_absent_VAT_total_is_distinct_from_zero_even_when_the_balance_matches()
+    {
+        var source = XRechnungInvoices.Simple();
+        var calculated = InvoiceCalculator.Calculate(source with
+        {
+            Lines = [source.Lines[0] with { VatCategoryCode = "O", VatRate = null }],
+            VatBreakdown = [],
+        });
+        var invoice = calculated with { Totals = calculated.Totals with { VatTotal = null } };
+        var comparison = InvoiceCalculator.Trace(invoice).Reconcile(1000m);
+
+        Assert.Equal(ReconciliationOutcome.InsufficientEvidence, comparison.Outcome);
+        var unavailable = Assert.Single(comparison.Differences);
+        Assert.Equal("BT-110", unavailable.Field.Term);
+        Assert.Null(unavailable.Stored);
+        Assert.Equal(0m, unavailable.Calculated);
+        Assert.Null(unavailable.StoredMinusCalculated);
+        Assert.Equal(0m, comparison.Payable.ExpectedMinusCalculated);
+        Assert.Equal(0m, comparison.Payable.ExpectedMinusStored);
+        Assert.Null(comparison.Trace.Supplied.Totals.VatTotal);
+        Assert.Equal(ReconciliationOutcome.Match, InvoiceCalculator.Trace(calculated).Reconcile(1000m).Outcome);
+    }
+
+    [Fact]
     public void An_unrepresentable_difference_is_never_reported_as_a_rounded_decimal()
     {
         var amount = new ReconciledAmount(new("Totals.AmountDue", "BT-115"), decimal.MaxValue, -1m, 0.01m);

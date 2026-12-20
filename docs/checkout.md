@@ -203,7 +203,9 @@ Inspect `Differences` in trace order, even when the final payment matches. For e
 a €0.99 discount stated as 1% of €100 first differs at BT-92 by −€0.01. Later totals can
 reflect the same discrepancy. A fixed €0.99 discount alone provides no evidence of an
 intended €1 discount. Missing or ambiguous detail can give `InsufficientEvidence`.
-Check `Trace.MissingInputs` and the supplied and calculated VAT groups.
+Check `Trace.MissingInputs` and the supplied and calculated VAT groups. For instance,
+a category O invoice can omit BT-110 while the calculated VAT total is zero. The payment
+can still agree. The comparison for that absent total remains unavailable.
 
 A one-cent gap alone gives `UnexplainedCheckoutDifference`. To establish `QuoteRounding`,
 pass the original quote result for the exact single line. Its quoted amount must match the
