@@ -111,6 +111,47 @@ Previously, some repeated UBL elements such as a second payment terms note could
 reader on the same element indefinitely. These occurrences are now consumed while the first
 populated value remains selected.
 
+## Check the supplier's original line pricing
+
+Inspect `InvoiceDocument` before rewriting or recalculating it. A CII line can specify a gross
+price per two units and a net price per one. An ordinary import can retain the net basis for
+both. EXTENDED can refuse to read that same pair. In either case `CheckLinePricing` can
+identify the conflict directly from the saved XML.
+
+```csharp
+var document = InvoiceReader.Open(bytes);
+foreach (var finding in document.CheckLinePricing())
+{
+    Console.WriteLine($"{finding.Field.Path} at XML line {finding.LineNumber}. {finding.Reason}");
+    // Treat StoredAmount and CalculatedAmount as invoice data.
+}
+```
+
+The check compares each top-level detail line with its own inputs in CII, UBL Invoice
+or UBL CreditNote. It uses the applied net price, quantity and positive price basis.
+A missing basis means one. The calculator rounds the price product to cents, then adds
+the supplied line charges and subtracts the supplied line allowances. It does not reapply
+item discounts. At €9.90 per unit, €198.00 represents 20 units. Changing the quantity
+to 21 gives €207.90. A second line that cancels the €9.90 difference leaves both findings visible.
+
+Findings use a zero-based line index and one-based XML coordinates. A `OneSidedBasis`
+identifies an explicit basis on only one of two applied prices, even when it is one unit.
+A rewrite can copy it to the other price. Ordinary CII uses the net basis or, if absent,
+the gross basis for the comparison, so the same line can also have a separate amount
+difference. EXTENDED can refuse this input. Two conflicting bases, a nonpositive divisor
+or incompatible units prevent a reliable amount comparison. Repeated inputs, unsupported
+precision, a model read failure or an unresolved VAT-inclusive calculation can yield
+`InsufficientEvidence`. The same
+inspection limits as the import report apply. The original XML, stored amounts and
+validation findings stay unchanged.
+
+These are supplementary arithmetic observations. The amount comparison uses the exact
+cent result of Raitung's calculator. A difference may still lie within a published
+tolerance, for instance under XRechnung R120. Continue to run the selected XML rules
+for their own tolerances and severities. Use [Factur-X pricing](extended-pricing.md) for
+variations, effective prices and the complete VAT-inclusive method. Use `ReadWithReport`
+to see other source data lost or changed during import.
+
 ## Preview a UBL export
 
 Call `UblWriter.Preview` with the exact model you intend to write. It uses the same

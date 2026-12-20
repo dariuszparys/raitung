@@ -19,6 +19,28 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
     internal static InvoiceImportReport Inspect(InvoiceDocument document, Invoice invoice)
     {
+        if (LoadSource(document) is not { } root)
+        {
+            return new(invoice, [new(ImportEffect.Unassessed, "/", 1, 1, null)]);
+        }
+
+        var check = new ImportInspector(invoice, document.Syntax);
+        check.Group(root);
+        if (document.Syntax == InvoiceXmlSyntax.Cii)
+        {
+            check.Cii(root);
+        }
+        else
+        {
+            check.Ubl(root);
+        }
+
+        check.Visit(root, "/" + root.Name.LocalName + "[1]", null);
+        return new(invoice, check._findings.ToValueList());
+    }
+
+    private static XElement? LoadSource(InvoiceDocument document)
+    {
         var settings = new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit,
@@ -36,27 +58,14 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
                 count += 1 + scan.AttributeCount;
                 if (count > MaximumNodes || scan.LocalName.Length > 256)
                 {
-                    return new(invoice, [new(ImportEffect.Unassessed, "/", 1, 1, null)]);
+                    return null;
                 }
             }
         }
 
         using var stream = XmlInput.FromMemory(document.Xml);
         using var reader = XmlReader.Create(stream, settings);
-        var root = XElement.Load(reader, LoadOptions.SetLineInfo | LoadOptions.PreserveWhitespace);
-        var check = new ImportInspector(invoice, document.Syntax);
-        check.Group(root);
-        if (document.Syntax == InvoiceXmlSyntax.Cii)
-        {
-            check.Cii(root);
-        }
-        else
-        {
-            check.Ubl(root);
-        }
-
-        check.Visit(root, "/" + root.Name.LocalName + "[1]", null);
-        return new(invoice, check._findings.ToValueList());
+        return XElement.Load(reader, LoadOptions.SetLineInfo | LoadOptions.PreserveWhitespace);
     }
 
     private void Visit(XElement element, string path, InvoiceField? parent)
@@ -216,12 +225,14 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
     }
 
     // Decimal.TryParse alone can round an input with more significant digits than the model can store.
-    private static bool ExactDecimal(string text, decimal value)
+    private static bool ExactDecimal(string text, decimal value) => TryExactDecimal(text, out var parsed) && value == parsed;
+
+    private static bool TryExactDecimal(string text, out decimal parsed)
     {
         var input = text.AsSpan().Trim();
         var point = input.IndexOf('.');
-        return decimal.TryParse(input, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
-            && value == parsed && (point < 0 || input[(point + 1)..].TrimEnd('0').Length <= parsed.Scale);
+        return decimal.TryParse(input, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out parsed)
+            && (point < 0 || input[(point + 1)..].TrimEnd('0').Length <= parsed.Scale);
     }
 
     private void Attribute(XElement? element, string name, string? value, InvoiceField field)

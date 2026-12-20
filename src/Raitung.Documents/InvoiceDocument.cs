@@ -51,6 +51,14 @@ public sealed class InvoiceDocument
     /// <exception cref="InvoiceReadException">The model cannot be built. <see cref="Xml"/> remains available.</exception>
     public InvoiceImportReport ReadWithReport() => ImportInspector.Inspect(this, ReadInvoice());
 
+    /// <summary>Checks original applied price bases, units and stored line amounts before any rewrite.</summary>
+    /// <returns>Supplementary findings in source order. A reader refusal leaves the original XML available.</returns>
+    /// <remarks>
+    /// Checks top-level detail lines only. Uses stated line adjustments and the applied net price.
+    /// This does not change validation results or replace the separate Factur-X price checks.
+    /// </remarks>
+    public ValueList<LinePricingFinding> CheckLinePricing() => ImportInspector.CheckLinePricing(this);
+
     /// <summary>Assesses conversion from the saved XML to the other binding, including an in-memory write and read.</summary>
     /// <param name="targetSpecificationIdentifier">Target BT-24. Omit to keep the identifier read into the model.</param>
     /// <param name="targetRelease">Factur-X release for a CII target. Defaults to 1.09.2. Omit for a UBL target.</param>
