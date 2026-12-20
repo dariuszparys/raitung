@@ -202,6 +202,24 @@ public sealed class AmountExplanationTests
         Assert.Equal(new AmountRange(185.62m, 185.63m, true, false, false), payable.PermittedRange);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_amount_outside_exact_decimal_precision_is_present_but_unknown(bool cii)
+    {
+        var xml = Example(cii);
+        Elements(Summary(xml, cii), cii ? "GrandTotalAmount" : "TaxInclusiveAmount").Single().Value =
+            "7922816251426433759354395033.55";
+        var report = Explain(Validator(), xml);
+        var gross = For(report, "BR-CO-15");
+
+        Assert.False(gross.IsMissing);
+        Assert.Null(gross.Actual);
+        Assert.Contains("unklar", gross.German, StringComparison.Ordinal);
+        Assert.Equal(235.62m, gross.Expected);
+        Assert.Null(For(report, "BR-CO-16").Expected);
+    }
+
     [Fact]
     public void An_unknown_rule_release_cannot_borrow_the_tested_semantics()
     {
