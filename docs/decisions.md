@@ -942,6 +942,8 @@ questions of its implementation plan (issue #13).
   second rounding when intermediate products or divisions exceed the precision of `decimal`.
 - **Distinguish exemption groups when needed.** Under BR-FXEXT-X-08b two breakdowns can share a category
   and rate. Matching the reason text and code prevents carrying BT-X-629 into the wrong group.
+- **Offer EXTENDED line and charge checks independently of VAT-inclusive pricing.** Both releases
+  exclude subtotals and include logistics fees even when a sender supplies only net amounts.
 
 ## Invoice calculation and reconciliation
 

@@ -2,7 +2,7 @@ using Raitung.CodeLists;
 
 namespace Raitung.Calculation;
 
-/// <summary>Calculations and independent consistency checks for Factur-X 1.10 EXTENDED pricing.</summary>
+/// <summary>Calculations and independent consistency checks for Factur-X EXTENDED pricing.</summary>
 /// <remarks>
 /// These operations use the supplied monetary values without changing the invoice. They do not select a
 /// release, run XML validation or determine whether the VAT-inclusive method is suitable for a jurisdiction.
@@ -66,6 +66,24 @@ public static class FacturXPricing
         ArgumentNullException.ThrowIfNull(line);
         var verifier = new Verifier();
         verifier.Prices(line);
+        return verifier.Issues.ToValueList();
+    }
+
+    /// <summary>Checks EXTENDED detail lines against BT-106 and document charges and logistics fees against BT-108.</summary>
+    /// <param name="invoice">The supplied Factur-X 1.09.2 or 1.10 EXTENDED invoice. Inclusive prices are optional.</param>
+    /// <returns>BR-FXEXT-CO-10 and BR-FXEXT-CO-12 discrepancies at the profile's per-component tolerances.</returns>
+    /// <exception cref="ArgumentException">The profile is not EXTENDED or a line has an unknown subtype.</exception>
+    public static ValueList<ValidationIssue> VerifyLineAndChargeTotals(Invoice invoice)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        if (!InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier))
+        {
+            throw new ArgumentException("The line and charge checks require Factur-X EXTENDED.", nameof(invoice));
+        }
+
+        var verifier = new Verifier();
+        verifier.LineTotal(invoice);
+        verifier.ChargeTotal(invoice);
         return verifier.Issues.ToValueList();
     }
 
@@ -346,17 +364,37 @@ public static class FacturXPricing
             }
         }
 
+        public decimal LineTotal(Invoice invoice)
+        {
+            // CO-10 counts every line for its tolerance, even when only detail contributes to the sum.
+            var lines = Amounts.RoundAsSchematron(invoice.Lines.Where(InvoiceCalculator.Contributes).Sum(line => line.NetAmount));
+            Check("BR-FXEXT-CO-10", "BT-106", invoice.Totals.LineNetTotal, lines, invoice.Lines.Count);
+            return lines;
+        }
+
+        public decimal ChargeTotal(Invoice invoice)
+        {
+            var charges = Amounts.RoundAsSchematron(invoice.Charges.Sum(item => item.Amount))
+                + Amounts.RoundAsSchematron(invoice.LogisticsServiceCharges.Sum(item => item.Amount));
+            Check("BR-FXEXT-CO-12", "BT-108", invoice.Totals.ChargeTotal, charges, invoice.Charges.Count + invoice.LogisticsServiceCharges.Count);
+            return charges;
+        }
+
+        private void Check(string rule, string term, decimal? supplied, decimal expected, int components)
+        {
+            if (supplied is { } value ? Math.Abs(value - expected) > 0.01m * components : components > 0)
+            {
+                Report(rule, $"The supplied {term} does not agree with its components.");
+            }
+        }
+
         private void NetTotals(Invoice invoice, int count)
         {
             var totals = invoice.Totals;
-            var lines = Amounts.RoundAsSchematron(invoice.Lines.Where(InvoiceCalculator.Contributes).Sum(line => line.NetAmount));
+            var lines = LineTotal(invoice);
             var allowances = Amounts.RoundAsSchematron(invoice.Allowances.Sum(item => item.Amount));
-            var charges = Amounts.RoundAsSchematron(invoice.Charges.Sum(item => item.Amount) + invoice.LogisticsServiceCharges.Sum(item => item.Amount));
-            var chargeCount = invoice.Charges.Count + invoice.LogisticsServiceCharges.Count;
-            // CO-10 uses the number of all lines for its tolerance, CO-13 and CO-15 only count contributors.
-            Check("BR-FXEXT-CO-10", "BT-106", totals.LineNetTotal, lines, invoice.Lines.Count);
             Check("BR-FXEXT-CO-11", "BT-107", totals.AllowanceTotal, allowances, invoice.Allowances.Count);
-            Check("BR-FXEXT-CO-12", "BT-108", totals.ChargeTotal, charges, chargeCount);
+            var charges = ChargeTotal(invoice);
             Check("BR-FXEXT-CO-13", "BT-109", totals.TaxExclusiveTotal, lines - allowances + charges, count);
             Check("BR-FXEXT-CO-15", "BT-109", totals.TaxExclusiveTotal, totals.TaxInclusiveTotal - (totals.VatTotal ?? 0m), count);
             if (invoice.VatBreakdown.Any(entry => entry.TaxAmount is null) || totals.VatTotal != invoice.VatBreakdown.Sum(entry => entry.TaxAmount))
@@ -368,14 +406,6 @@ public static class FacturXPricing
                 || Math.Abs(totals.TaxExclusiveTotal - invoice.VatBreakdown.Sum(entry => entry.TaxableAmount ?? 0m)) > 0.01m * count)
             {
                 Report("BR-FXEXT-24", "BT-109 must agree with the sum of taxable amounts (BT-116).");
-            }
-
-            void Check(string rule, string term, decimal? supplied, decimal expected, int components)
-            {
-                if (supplied is { } value ? Math.Abs(value - expected) > 0.01m * components : components > 0)
-                {
-                    Report(rule, $"The supplied {term} does not agree with its components.");
-                }
             }
         }
 
