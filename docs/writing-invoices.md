@@ -74,6 +74,35 @@ and contents. This works with non-seekable streams too. An invalid XML character
 Once serialization succeeds, the writer writes at the current position and flushes the stream.
 An I/O error at this point can leave partial output. The caller owns the stream throughout.
 
+## Check the VAT on a received invoice
+
+Call `VatConsistency.Check(invoice)` **before** recalculating. It checks relationships between
+the supplier's stored amounts, independently of `TotalsVerifier` and XML validation.
+
+```csharp
+foreach (var finding in VatConsistency.Check(invoice))
+{
+    Console.WriteLine($"{finding.Kind} at {finding.Field.Path} ({finding.Field.Term})");
+    if (finding.BreakdownIndex is int index)
+    {
+        VatBreakdown group = invoice.VatBreakdown[index];
+        // Inspect group.TaxableAmount, group.TaxAmount and group.Rate together.
+    }
+}
+```
+
+- **OppositeTaxSign** identifies a nonzero tax and taxable amount with opposite signs in the
+  same positive-rate group. For example, €314.86 at 7% and −€22.04 VAT can produce a
+  balanced €292.82 invoice. Both XRechnung syntaxes can pass validation with those figures.
+  A negative base and negative VAT on a credit are consistent.
+- **VatOmittedFromGross** identifies a gross total equal to the net total despite a nonzero
+  VAT total. For example, the same base with €22.04 VAT and €314.86 gross leaves the VAT out.
+  That case can pass XRechnung CII while UBL fails BR-CO-15.
+
+The findings identify model occurrences and their related terms. They do not assign rule
+severities or change the verdict. Missing fields are insufficient evidence. Use the XML
+validator for required fields and the calculator for a full comparison.
+
 ## Choose the Factur-X release
 
 The default writer uses Factur-X 1.09.2 (D22B). For Factur-X 1.10 (D25A-1), pass
