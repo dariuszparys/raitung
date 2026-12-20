@@ -134,14 +134,20 @@ the supplied line charges and subtracts the supplied line allowances. It does no
 item discounts. At €9.90 per unit, €198.00 represents 20 units. Changing the quantity
 to 21 gives €207.90. A second line that cancels the €9.90 difference leaves both findings visible.
 
-Each line gets its first supported finding, with a zero-based line index and one-based XML
-coordinates. Conflicting bases, a nonpositive divisor and incompatible units prevent a
-reliable amount comparison. Repeated inputs, unsupported precision, a model read failure
-or an unresolved VAT-inclusive calculation can yield `InsufficientEvidence`. The same
+Findings use a zero-based line index and one-based XML coordinates. A `OneSidedBasis`
+identifies an explicit basis on only one of two applied prices, even when it is one unit.
+A rewrite can copy it to the other price. Ordinary CII uses the net basis or, if absent,
+the gross basis for the comparison, so the same line can also have a separate amount
+difference. EXTENDED can refuse this input. Two conflicting bases, a nonpositive divisor
+or incompatible units prevent a reliable amount comparison. Repeated inputs, unsupported
+precision, a model read failure or an unresolved VAT-inclusive calculation can yield
+`InsufficientEvidence`. The same
 inspection limits as the import report apply. The original XML, stored amounts and
 validation findings stay unchanged.
 
-These are supplementary arithmetic observations. Continue to run the selected XML rules
+These are supplementary arithmetic observations. The amount comparison uses the exact
+cent result of Raitung's calculator. A difference may still lie within a published
+tolerance, for instance under XRechnung R120. Continue to run the selected XML rules
 for their own tolerances and severities. Use [Factur-X pricing](extended-pricing.md) for
 variations, effective prices and the complete VAT-inclusive method. Use `ReadWithReport`
 to see other source data lost or changed during import.

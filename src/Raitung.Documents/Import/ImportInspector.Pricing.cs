@@ -40,27 +40,40 @@ internal sealed partial class ImportInspector
         for (var index = 0; index < lines.Length; index++)
         {
             var line = model?.Lines.Count == lines.Length ? model.Lines[index] : null;
-            var finding = CheckPrice(lines[index], index, line, cii, credit, extended);
-            if (finding is not null)
+            var finding = CheckPrice(lines[index], index, line, cii, credit, extended, out var oneSided);
+            if (!Append(oneSided) || !Append(finding))
             {
-                if (findings.Count == MaximumFindings)
-                {
-                    findings.Add(Limit());
-                    break;
-                }
-
-                findings.Add(finding);
+                break;
             }
         }
 
         return findings.ToValueList();
 
+        bool Append(LinePricingFinding? finding)
+        {
+            if (finding is null)
+            {
+                return true;
+            }
+
+            if (findings.Count == MaximumFindings)
+            {
+                findings.Add(Limit());
+                return false;
+            }
+
+            findings.Add(finding);
+            return true;
+        }
+
         static LinePricingFinding Limit() => new(LinePricingKind.InsufficientEvidence, null, new("Lines", "BG-25"), 1, 1,
             "The original XML exceeds the inspection limits.");
     }
 
-    private static LinePricingFinding? CheckPrice(XElement source, int index, InvoiceLine? line, bool cii, bool credit, bool extended)
+    private static LinePricingFinding? CheckPrice(XElement source, int index, InvoiceLine? line, bool cii, bool credit,
+        bool extended, out LinePricingFinding? oneSided)
     {
+        oneSided = null;
         var path = At("Lines", index);
         var ambiguous = false;
         var agreement = cii ? One(source, s_ram + "SpecifiedLineTradeAgreement") : source;
@@ -108,8 +121,18 @@ internal sealed partial class ImportInspector
 
         if (gross is not null && net is not null && grossQuantity != netQuantity)
         {
-            return Finding(LinePricingKind.ConflictingBasis, grossBasis ?? netBasis!, ".Price.BaseQuantity", "BT-149",
-                "The applied gross and net prices do not supply the same basis. A shared model basis cannot preserve both.");
+            if (grossBasis is not null && netBasis is not null)
+            {
+                return Finding(LinePricingKind.ConflictingBasis, grossBasis, ".Price.BaseQuantity", "BT-149",
+                    "The applied gross and net prices specify different price bases.");
+            }
+
+            oneSided = Finding(LinePricingKind.OneSidedBasis, grossBasis ?? netBasis!, ".Price.BaseQuantity", "BT-149",
+                "Only one price supplies a basis. A shared basis would repeat it on both prices.");
+            if (extended || line is null)
+            {
+                return null;
+            }
         }
 
         if (line is null)
@@ -118,7 +141,7 @@ internal sealed partial class ImportInspector
         }
 
         if (!Matches(quantity, line.Quantity) || !Matches(price, line.Price.NetPrice) || !Matches(amount, line.NetAmount)
-            || netQuantity != line.Price.BaseQuantity
+            || (netQuantity ?? grossQuantity) != line.Price.BaseQuantity
             || !AdjustmentsMatch())
         {
             return Unknown("A quantity, price, line amount or adjustment is missing, ambiguous or changed on import.");

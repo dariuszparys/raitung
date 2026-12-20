@@ -63,7 +63,25 @@ public sealed class LinePricingTests
         source.Descendants(s_ram + "BasisQuantity").Last().Remove();
         var document = InvoiceReader.Open(Bytes(source));
 
-        Assert.Equal(LinePricingKind.ConflictingBasis, Assert.Single(document.CheckLinePricing()).Kind);
+        Assert.Equal(LinePricingKind.OneSidedBasis, Assert.Single(document.CheckLinePricing()).Kind);
+        Assert.Empty(InvoiceReader.Open(CiiWriter.ToBytes(document.ReadInvoice())).CheckLinePricing());
+    }
+
+    [Fact]
+    public void A_one_sided_basis_does_not_hide_an_independent_amount_discrepancy()
+    {
+        foreach (var grossOnly in new[] { false, true })
+        {
+            var source = Parse(CiiWriter.ToBytes(Example()));
+            var bases = source.Descendants(s_ram + "BasisQuantity").ToArray();
+            bases[grossOnly ? 1 : 0].Remove();
+            bases[grossOnly ? 0 : 1].Value = "2";
+            var findings = InvoiceReader.Open(Bytes(source)).CheckLinePricing();
+
+            Assert.Equal([LinePricingKind.OneSidedBasis, LinePricingKind.InconsistentLineAmount], findings.Select(f => f.Kind));
+            Assert.Equal(99m, findings[1].CalculatedAmount);
+            Assert.Equal(198m, findings[1].StoredAmount);
+        }
     }
 
     [Theory]

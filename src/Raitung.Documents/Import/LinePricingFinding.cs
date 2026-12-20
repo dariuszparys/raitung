@@ -3,8 +3,11 @@ namespace Raitung.Documents;
 /// <summary>A discrepancy or limitation found when inspecting a supplier's original line pricing.</summary>
 public enum LinePricingKind
 {
-    /// <summary>Applied gross and net price bases disagree or one basis would be copied to the other price.</summary>
+    /// <summary>Applied gross and net prices specify two different bases.</summary>
     ConflictingBasis,
+
+    /// <summary>Only one of the applied prices specifies a basis. A shared basis cannot preserve that distinction.</summary>
+    OneSidedBasis,
 
     /// <summary>A supplied price basis is zero or negative.</summary>
     NonPositiveBasis,
