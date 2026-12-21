@@ -50,8 +50,9 @@ and leaves the one-cent difference visible. It adds no line or rounding amount.
 
 Supply the explicit category and rate. Use zero for category Z and `null` for category O.
 Missing units, invalid bases and unsupported VAT combinations raise `ArgumentException`.
-Amounts and the conversion factor must fit in `decimal`. A nonzero price that would round to zero
-at the selected precision raises `OverflowException`. Validate the result against the
+Amounts, the conversion factor and the requested `Difference` must fit exactly in `decimal`.
+An unrepresentable result or a nonzero price that would round to zero at the selected precision
+raises `OverflowException`. Validate the result against the
 chosen profile, including its restrictions on negative prices and exemption information.
 
 Use `priced.Line` for ordinary CII and UBL. For [Factur-X 1.10 EXTENDED](extended-pricing.md),

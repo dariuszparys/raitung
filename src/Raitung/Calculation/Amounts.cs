@@ -5,7 +5,7 @@ public static class Amounts
 {
     /// <summary>
     /// Rounds to two decimals, half away from zero (commercial rounding), and never returns a negative zero.
-    /// The result always has a scale of two, so <c>100</c> becomes <c>100.00</c>.
+    /// The result has a scale of two when representable, so <c>100</c> becomes <c>100.00</c>.
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns>The rounded amount.</returns>
@@ -25,10 +25,14 @@ public static class Amounts
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns>The rounded value.</returns>
-    public static decimal RoundAsSchematron(decimal value) => (XPathRound(value * 100m) / 100m) + 0.00m;
+    public static decimal RoundAsSchematron(decimal value) => new AmountSum(value).RoundAsSchematron().ToDecimal();
 
     /// <summary>XPath <c>round</c>: the nearest integer, halves towards positive infinity.</summary>
     /// <param name="value">The value.</param>
     /// <returns>The rounded value.</returns>
-    public static decimal XPathRound(decimal value) => Math.Floor(value + 0.5m);
+    public static decimal XPathRound(decimal value)
+    {
+        var floor = Math.Floor(value);
+        return value - floor >= 0.5m ? floor + 1m : floor;
+    }
 }

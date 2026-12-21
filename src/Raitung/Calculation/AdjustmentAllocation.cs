@@ -186,25 +186,13 @@ public sealed class AdjustmentAllocation
         {
             var assigned = item with
             {
-                Amount = FromCents(item.Amount < 0m ? -Share : Share),
+                Amount = AmountSum.FromCents(item.Amount < 0m ? -Share : Share).ToDecimal(),
                 VatCategoryCode = Group.CategoryCode,
                 VatRate = Group.Rate,
                 VatExemptionReason = Entry?.ExemptionReason,
                 VatExemptionReasonCode = Entry?.ExemptionReasonCode,
             };
-            return new(assigned, FromCents(Cents), Lines.ToValueList(), ExtraCent);
-        }
-
-        private static decimal FromCents(BigInteger cents)
-        {
-            var units = BigInteger.DivRem(cents, 100, out var remainder);
-            var amount = (decimal)units + ((decimal)remainder / 100m);
-            if (PriceMath.Scaled(amount) != cents * s_cent)
-            {
-                throw new OverflowException("An allocation amount cannot be represented exactly as a decimal.");
-            }
-
-            return Amounts.Round(amount);
+            return new(assigned, AmountSum.FromCents(Cents).ToDecimal(), Lines.ToValueList(), ExtraCent);
         }
     }
 }

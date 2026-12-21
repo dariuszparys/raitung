@@ -48,15 +48,10 @@ public sealed record ReconciledAmount(
             return null;
         }
 
-        try
-        {
-            var result = a - b;
-            return PriceMath.Scaled(result) == PriceMath.Scaled(a) - PriceMath.Scaled(b) ? result : null;
-        }
-        catch (OverflowException)
-        {
-            return null;
-        }
+        // Differences retain the scale of the supplied operands, including whole units.
+        var scale = Math.Max(a.Scale, b.Scale);
+        var units = PriceMath.Scaled(a, scale) - PriceMath.Scaled(b, scale);
+        return PriceMath.TryToDecimal(units, scale, out var result) ? result : null;
     }
 }
 
@@ -161,6 +156,6 @@ public sealed class InvoiceReconciliation
             && invoice.ThirdPartyPayments.Count == 0 && invoice.Totals.PrepaidAmount is null or 0m
             && invoice.Totals.RoundingAmount is null or 0m
             && quote.QuotedAmount == Payable.Expected && quote.IndicativeVat == invoice.Totals.VatTotal
-            && quote.Difference == Payable.ExpectedMinusCalculated && quote.Difference != 0m;
+            && Payable.ExpectedMinusCalculated is { } difference && difference != 0m && quote.Difference == difference;
     }
 }

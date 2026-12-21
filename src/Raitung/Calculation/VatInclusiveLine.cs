@@ -137,5 +137,6 @@ public sealed class VatInclusiveLineResult
     public decimal IndicativeVat { get; }
 
     /// <summary>Quoted amount minus BT-131 and indicative VAT. Do not sum these differences to infer a checkout discrepancy.</summary>
-    public decimal Difference => QuotedAmount - Line.NetAmount - IndicativeVat;
+    /// <exception cref="OverflowException">The exact difference does not fit in a decimal.</exception>
+    public decimal Difference => (new AmountSum(QuotedAmount) - Line.NetAmount - IndicativeVat).ToDecimal();
 }
