@@ -13,11 +13,11 @@ namespace Raitung.Calculation;
 /// Each check reproduces the condition of the official Schematron rule (Factur-X 1.09.2, EN 16931 profile) on the
 /// model, including its tolerances: XPath <c>round</c> (halves towards positive infinity), the tolerance of one unit
 /// in BR-CO-17, and the alternative in BR-CO-15 that accepts a grand total equal to the total without VAT.
+/// Neither exception masks an expected amount that cannot be represented exactly in the model.
 /// </para>
 /// <para>
-/// The verifier computes in <see cref="decimal"/>. The official rules sum some values as <c>xs:double</c>
-/// (BR-CO-10, BR-CO-11, BR-CO-12, BR-CO-14), so for amounts with more than two decimals, which violate the BR-DEC
-/// rules anyway, the verdicts may differ. Milestone M3 compares this class with the Schematron engine.
+/// The verifier sums decimal inputs exactly. Official rules that sum values as <c>xs:double</c>
+/// (BR-CO-10, BR-CO-11, BR-CO-12, BR-CO-14) can give different verdicts for very large or sub-cent amounts.
 /// </para>
 /// </remarks>
 public static class TotalsVerifier
@@ -35,8 +35,8 @@ public static class TotalsVerifier
         // BR-CO-10: Sum of Invoice line net amount (BT-106) = Σ Invoice line net amount (BT-131).
         if (!minimum && !CodeLists.InvoiceProfiles.BasicWl.Matches(invoice.SpecificationIdentifier))
         {
-            var lineSum = Amounts.RoundAsSchematron(invoice.Lines.Sum(line => line.NetAmount));
-            Check(issues, "BR-CO-10", totals.LineNetTotal == lineSum, "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);
+            var lineSum = AmountSum.Sum(invoice.Lines, line => line.NetAmount).RoundAsSchematron();
+            Check(issues, "BR-CO-10", lineSum.Matches(totals.LineNetTotal), "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);
         }
 
         // BR-CO-11: Sum of allowances on document level (BT-107) = Σ Document level allowance amount (BT-92).
@@ -48,37 +48,38 @@ public static class TotalsVerifier
         // BR-CO-13: Invoice total amount without VAT (BT-109) = BT-106 - BT-107 + BT-108.
         if (totals.LineNetTotal is { } lineNetTotal && !minimum)
         {
-            var taxExclusive = Amounts.RoundAsSchematron(lineNetTotal - (totals.AllowanceTotal ?? 0m) + (totals.ChargeTotal ?? 0m));
-            Check(issues, "BR-CO-13", totals.TaxExclusiveTotal == taxExclusive, "Invoice total amount without VAT (BT-109)", taxExclusive, totals.TaxExclusiveTotal);
+            var taxExclusive = (new AmountSum(lineNetTotal) - (totals.AllowanceTotal ?? 0m) + (totals.ChargeTotal ?? 0m)).RoundAsSchematron();
+            Check(issues, "BR-CO-13", taxExclusive.Matches(totals.TaxExclusiveTotal), "Invoice total amount without VAT (BT-109)", taxExclusive, totals.TaxExclusiveTotal);
         }
 
         // BR-CO-14: Invoice total VAT amount (BT-110) = Σ VAT category tax amount (BT-117).
         if (!minimum && totals.VatTotal is { } vatTotal)
         {
-            var vatSum = Amounts.RoundAsSchematron(invoice.VatBreakdown.Sum(entry => entry.TaxAmount ?? 0m));
-            Check(issues, "BR-CO-14", vatTotal == vatSum, "Invoice total VAT amount (BT-110)", vatSum, vatTotal);
+            var vatSum = AmountSum.Sum(invoice.VatBreakdown, entry => entry.TaxAmount ?? 0m).RoundAsSchematron();
+            Check(issues, "BR-CO-14", vatSum.Matches(vatTotal), "Invoice total VAT amount (BT-110)", vatSum, vatTotal);
         }
 
         // BR-CO-15: Invoice total amount with VAT (BT-112) = BT-109 + BT-110.
-        var taxInclusive = Amounts.RoundAsSchematron(totals.TaxExclusiveTotal + (totals.VatTotal ?? 0m));
-        var br15 = (totals.VatTotal is not null && totals.TaxInclusiveTotal == taxInclusive)
-            || totals.TaxInclusiveTotal == totals.TaxExclusiveTotal;
+        var taxInclusive = (new AmountSum(totals.TaxExclusiveTotal) + (totals.VatTotal ?? 0m)).RoundAsSchematron();
+        var br15 = (totals.VatTotal is not null && taxInclusive.Matches(totals.TaxInclusiveTotal))
+            || (totals.TaxInclusiveTotal == totals.TaxExclusiveTotal && taxInclusive.FitsDecimal);
         Check(issues, "BR-CO-15", br15, "Invoice total amount with VAT (BT-112)", taxInclusive, totals.TaxInclusiveTotal);
 
-        var outstanding = totals.TaxInclusiveTotal - (totals.PrepaidAmount ?? 0m);
+        var outstanding = new AmountSum(totals.TaxInclusiveTotal) - (totals.PrepaidAmount ?? 0m);
         var rounding = totals.RoundingAmount ?? 0m;
         const string AmountDueTerm = "Amount due for payment (BT-115)";
         if (invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier)
         {
             // BR-DEX-09 compares both sides before BT-114, rounded to cents.
-            var expected = Amounts.RoundAsSchematron(outstanding + invoice.ThirdPartyPayments.Sum(payment => payment.Amount ?? 0m));
-            var actual = Amounts.RoundAsSchematron(totals.AmountDue - rounding);
-            Check(issues, "BR-DEX-09", actual == expected, AmountDueTerm, expected + rounding, totals.AmountDue);
+            outstanding += AmountSum.Sum(invoice.ThirdPartyPayments, payment => payment.Amount ?? 0m);
+            var expected = outstanding.RoundAsSchematron();
+            var actual = (new AmountSum(totals.AmountDue) - rounding).RoundAsSchematron();
+            Check(issues, "BR-DEX-09", actual.Matches(expected), AmountDueTerm, expected + rounding, totals.AmountDue);
         }
         else
         {
             var amountDue = outstanding + rounding;
-            Check(issues, "BR-CO-16", totals.AmountDue == amountDue, AmountDueTerm, amountDue, totals.AmountDue);
+            Check(issues, "BR-CO-16", amountDue.Matches(totals.AmountDue), AmountDueTerm, amountDue, totals.AmountDue);
         }
 
         // BR-CO-17: VAT category tax amount (BT-117) = BT-116 × (BT-119 / 100), rounded to two decimals.
@@ -90,15 +91,15 @@ public static class TotalsVerifier
             }
 
             bool holds;
-            decimal expected;
+            AmountSum expected;
             if (entry.Rate is { } rate && Amounts.XPathRound(rate) != 0m)
             {
-                expected = Amounts.RoundAsSchematron(Math.Abs(entry.TaxableAmount ?? 0m) * (rate / 100m));
-                holds = Math.Abs(tax) - 1m <= expected && Math.Abs(tax) + 1m >= expected;
+                expected = PriceMath.CentProduct(Math.Abs(entry.TaxableAmount ?? 0m), rate, new AmountSum(100m), tiesToPositive: true);
+                holds = expected.Matches(Math.Abs(tax), toleranceCents: 100);
             }
             else
             {
-                expected = 0m;
+                expected = new AmountSum();
                 holds = Amounts.XPathRound(tax) == 0m;
             }
 
@@ -120,11 +121,11 @@ public static class TotalsVerifier
             return;
         }
 
-        var sum = Amounts.RoundAsSchematron(items.Sum(item => item.Amount));
-        Check(issues, ruleId, total == sum, term, sum, total);
+        var sum = AmountSum.Sum(items, item => item.Amount).RoundAsSchematron();
+        Check(issues, ruleId, sum.Matches(total), term, sum, total);
     }
 
-    private static void Check(List<ValidationIssue> issues, string ruleId, bool holds, string term, decimal expected, decimal? actual)
+    private static void Check(List<ValidationIssue> issues, string ruleId, bool holds, string term, AmountSum expected, decimal? actual)
     {
         if (holds)
         {
@@ -136,7 +137,7 @@ public static class TotalsVerifier
             Kind = IssueKind.BusinessRule,
             Severity = IssueSeverity.Error,
             RuleId = ruleId,
-            Message = $"{term} is {Format(actual)}, expected {Format(expected)}.",
+            Message = $"{term} is {Format(actual)}, expected {expected}.",
         });
     }
 

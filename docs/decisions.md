@@ -71,9 +71,9 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   accounting currency BT-111, exemption reasons BT-120/BT-121) are taken from the invoice passed in.
 - **Preserve the header of MINIMUM and BASIC WL invoices.** Both profiles omit the lines needed for
   recalculation. BASIC WL still supplies BT-106, so only BR-CO-10 is unavailable to the totals verifier.
-- **Every amount is rounded to two decimals at the point where EN 16931 defines it** (line net amount, allowance or
-  charge from a percentage, VAT per category) and sums are exact sums of rounded values. That matches how the
-  official rules recompute BR-CO-10 to BR-CO-16 on two-decimal values.
+- **Accumulate signed amounts as scaled `BigInteger` values.** A running `decimal` sum can lose cents before
+  opposing lines cancel. Retain sub-cent inputs until the applicable rounding step and reject any required
+  result that cannot fit exactly in the public `decimal` field.
 - **Rounding mode: half away from zero (commercial rounding).** A credit note then mirrors the invoice exactly. The
   only official rule that recomputes a rounded product, BR-CO-17, rounds `abs(basis) × rate`, which is the same as
   half away from zero, and allows a tolerance of one unit anyway.
@@ -83,8 +83,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   header rate (BT-119) while BR-O-05 forbids the line rate (BT-152). VAT grouping stays unchanged.
 - **`TotalsVerifier` reports deviations with the rule IDs BR-CO-10 to BR-CO-17**, so M3 can compare its verdicts with
   the official Schematron rules. It mirrors their semantics, not the calculator: XPath `round` (halves towards
-  positive infinity), the ±1 tolerance of BR-CO-17 and the alternative form of BR-CO-15. It computes in `decimal`,
-  where the official rules sum `xs:double`; differences can only show at the last cent of very long invoices.
+  positive infinity), the ±1 tolerance of BR-CO-17 and the alternative form of BR-CO-15. Neither exception hides
+  an unrepresentable result. Exact decimal sums may differ from rules using `xs:double` on large or fractional inputs.
 
 ### CII
 

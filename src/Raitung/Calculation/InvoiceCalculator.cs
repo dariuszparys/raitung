@@ -33,6 +33,7 @@ public static class InvoiceCalculator
     /// The completed invoice. Factur-X MINIMUM and BASIC WL invoices are returned unchanged because
     /// these profiles omit the lines needed to derive totals.
     /// </returns>
+    /// <exception cref="OverflowException">A calculated amount cannot be represented exactly as a decimal.</exception>
     public static Invoice Calculate(Invoice invoice) => CalculateCore(invoice, null);
 
     /// <summary>Runs the same calculation with a structured record of the contributing amounts.</summary>
@@ -40,6 +41,7 @@ public static class InvoiceCalculator
     /// <param name="allocations">Optional allocations used to build this invoice, including earlier splits.</param>
     /// <returns>Supplied and calculated figures with steps, or the fields missing for recalculation.</returns>
     /// <exception cref="ArgumentException">A supplied allocation no longer matches or the calculator rejects the invoice.</exception>
+    /// <exception cref="OverflowException">A calculated amount or recorded price product cannot fit exactly in a decimal.</exception>
     public static CalculationTrace Trace(Invoice invoice, ValueList<AdjustmentAllocation>? allocations = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
@@ -78,17 +80,19 @@ public static class InvoiceCalculator
         trace?.Adjustments(allowances, charges);
         var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended, isXRechnung, trace);
 
-        var lineTotal = Total(106, lines.Where(Contributes).Select(line => line.NetAmount).Sum());
-        decimal? allowanceTotal = allowances.Count > 0 ? Total(107, allowances.Select(a => a.Amount).Sum()) : null;
-        decimal? chargeTotal = charges.Count + fees.Count > 0 ? Total(108, charges.Sum(c => c.Amount) + fees.Sum(f => f.Amount)) : null;
-        var taxExclusive = Total(109, lineTotal - (allowanceTotal ?? 0m) + (chargeTotal ?? 0m));
-        var vatTotal = Total(110, breakdown.Select(entry => entry.TaxAmount ?? 0m).Sum());
-        var taxInclusive = Total(112, taxExclusive + vatTotal);
+        var lineTotal = Total(106, AmountSum.Sum(lines, line => Contributes(line) ? line.NetAmount : 0m));
+        decimal? allowanceTotal = allowances.Count > 0 ? Total(107, AmountSum.Sum(allowances, a => a.Amount)) : null;
+        decimal? chargeTotal = charges.Count + fees.Count > 0
+            ? Total(108, AmountSum.Sum(charges, c => c.Amount) + AmountSum.Sum(fees, f => f.Amount)) : null;
+        var taxExclusive = Total(109, new AmountSum(lineTotal) - (allowanceTotal ?? 0m) + (chargeTotal ?? 0m));
+        var vatTotal = Total(110, AmountSum.Sum(breakdown, entry => entry.TaxAmount ?? 0m));
+        var taxInclusive = Total(112, new AmountSum(taxExclusive) + vatTotal);
         var previous = invoice.Totals;
-        var thirdPartyTotal = invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier
-            ? invoice.ThirdPartyPayments.Sum(payment => payment.Amount ?? 0m)
-            : 0m;
-        var amountDue = Total(115, taxInclusive - (previous.PrepaidAmount ?? 0m) + (previous.RoundingAmount ?? 0m) + thirdPartyTotal);
+        var due = new AmountSum(taxInclusive) - (previous.PrepaidAmount ?? 0m) + (previous.RoundingAmount ?? 0m);
+        if (invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier)
+        {
+            due += AmountSum.Sum(invoice.ThirdPartyPayments, payment => payment.Amount ?? 0m);
+        }
 
         var totals = new DocumentTotals
         {
@@ -101,7 +105,7 @@ public static class InvoiceCalculator
             TaxInclusiveTotal = taxInclusive,
             PrepaidAmount = previous.PrepaidAmount,
             RoundingAmount = previous.RoundingAmount,
-            AmountDue = amountDue,
+            AmountDue = Total(115, due),
         };
 
         return invoice with
@@ -113,10 +117,10 @@ public static class InvoiceCalculator
             Totals = totals,
         };
 
-        decimal Total(int term, decimal amount)
+        decimal Total(int term, AmountSum amount)
         {
-            var result = Amounts.Round(amount);
-            trace?.Total(term, result, amount != result);
+            var result = amount.Round().ToDecimal();
+            trace?.Total(term, result, !amount.Matches(result));
             return result;
         }
     }
@@ -127,9 +131,10 @@ public static class InvoiceCalculator
     /// </summary>
     /// <param name="line">The line. Percentage-based allowances and charges must already be computed.</param>
     /// <returns>The line net amount, rounded to two decimals.</returns>
-    public static decimal CalculateLineNetAmount(InvoiceLine line) => LineNetAmount(line, out _, out _);
+    /// <exception cref="OverflowException">The line amount cannot be represented exactly as a decimal.</exception>
+    public static decimal CalculateLineNetAmount(InvoiceLine line) => LineNetAmount(line, 0, null);
 
-    private static decimal LineNetAmount(InvoiceLine line, out decimal priceAmount, out decimal unrounded)
+    private static decimal LineNetAmount(InvoiceLine line, int index, CalculationRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(line);
         var baseQuantity = line.Price.BaseQuantity ?? 1m;
@@ -138,11 +143,19 @@ public static class InvoiceCalculator
             throw new ArgumentException($"Line '{line.Id}' needs a positive price base quantity (BT-149).", nameof(line));
         }
 
-        priceAmount = PriceMath.Product(line.Price.NetPrice, line.Quantity, baseQuantity);
-        var charges = line.Charges.Sum(charge => charge.Amount);
-        var allowances = line.Allowances.Sum(allowance => allowance.Amount);
-        unrounded = priceAmount + charges - allowances;
-        return Amounts.Round(unrounded);
+        if (line.Charges.Count == 0 && line.Allowances.Count == 0)
+        {
+            var amount = PriceMath.Product(line.Price.NetPrice, line.Quantity, baseQuantity);
+            trace?.Line(index, line, amount, amount, rounded: false);
+            return amount;
+        }
+
+        var product = PriceMath.CentProduct(line.Price.NetPrice, line.Quantity, new AmountSum(baseQuantity));
+        var sum = product + AmountSum.Sum(line.Charges, charge => charge.Amount)
+            - AmountSum.Sum(line.Allowances, allowance => allowance.Amount);
+        var result = sum.Round().ToDecimal();
+        trace?.Line(index, line, product.ToDecimal(), result, !sum.Matches(result));
+        return result;
     }
 
     private static InvoiceLine CalculateLine(InvoiceLine line, int index, CalculationRecorder? trace)
@@ -152,9 +165,7 @@ public static class InvoiceCalculator
             Allowances = line.Allowances.Select(CalculateAllowanceCharge).ToValueList(),
             Charges = line.Charges.Select(CalculateAllowanceCharge).ToValueList(),
         };
-        var result = LineNetAmount(completed, out var product, out var unrounded);
-        trace?.Line(index, completed, product, result, unrounded != result);
-        return completed with { NetAmount = result };
+        return completed with { NetAmount = LineNetAmount(completed, index, trace) };
     }
 
     internal static bool Contributes(InvoiceLine line) => line.SubtypeCode switch
@@ -230,7 +241,7 @@ public static class InvoiceCalculator
 
         return groups.Select(group =>
         {
-            var taxable = Amounts.Round(group.Taxable);
+            var taxable = group.Taxable.Round().ToDecimal();
             var tax = group.Rate is { } rate && !VatCategories.IsExemptFromTax(group.Category)
                 ? PriceMath.Product(taxable, rate, 100m)
                 : 0.00m;
@@ -259,7 +270,7 @@ public static class InvoiceCalculator
                 ExemptionReason = reason.Reason,
                 ExemptionReasonCode = reason.Code,
             };
-            trace?.Vat(group.Index, entry, group.Rate, group.Taxable != taxable);
+            trace?.Vat(group.Index, entry, group.Rate, !group.Taxable.Matches(taxable));
             return entry;
         }).ToValueList();
 
@@ -308,6 +319,6 @@ public static class InvoiceCalculator
 
         public decimal? Rate => Key.Rate;
 
-        public decimal Taxable { get; set; }
+        public AmountSum Taxable { get; set; }
     }
 }

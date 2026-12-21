@@ -53,6 +53,18 @@ Invoice read = CiiReader.Read(xml);                         // read == invoice
 ```
 
 `InvoiceCalculator.Calculate` fills in line net amounts, the VAT breakdown and the document totals.
+Reordering lines cannot change a sum. The calculator accumulates signed amounts exactly, including
+fractions of a cent, until each rounding step. For example, a €0.01 line survives two large charges
+and their reversals even if the running total exceeds the range or precision of `decimal`.
+VAT groups still appear in the order of their first contribution.
+
+Calculated fields must fit exactly in `decimal` after rounding. The calculator drops trailing zeros
+if needed to fit a large amount and throws `OverflowException` if it would have to discard a nonzero
+digit. A [trace](checkout.md#trace-the-calculation-to-the-amount-due) also needs to store each rounded
+price product before line adjustments. `TotalsVerifier.Verify` compares the supplied amounts with
+exact expectations and can report an expected total even when the model cannot store it.
+XML rules that sum in floating point can give a different verdict on extreme inputs.
+
 For a Factur-X MINIMUM invoice, supply its header data and stored totals directly. `Calculate`
 returns such an invoice unchanged. The profile excludes lines, their net total (BT-106) and the
 allowance and charge totals (BT-107, BT-108). The reader returns `null` for the net total and the

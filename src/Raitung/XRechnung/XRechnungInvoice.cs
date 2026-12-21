@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Raitung.Calculation;
 using Raitung.CodeLists;
 
 namespace Raitung.XRechnung;
@@ -262,7 +263,7 @@ public static partial class XRechnungInvoice
         var parents = new Stack<InvoiceLineBase>(invoice.Lines.Where(line => line.SubLines.Count > 0));
         while (parents.TryPop(out var parent))
         {
-            if (parent.NetAmount != parent.SubLines.Sum(child => child.NetAmount))
+            if (!AmountSum.Sum(parent.SubLines, child => child.NetAmount).Matches(parent.NetAmount))
             {
                 return false;
             }
