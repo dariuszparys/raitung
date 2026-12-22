@@ -20,3 +20,5 @@ eng/out/
 
 # Downloaded rule files (the CEN rules are EUPL-1.2), oracle tools and downloaded test corpora; never committed
 .tools/
+# Local secrets written by `elevenlabs onboard`
+/.env
