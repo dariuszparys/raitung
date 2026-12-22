@@ -4,6 +4,10 @@ Read, write and validate German and European e-invoices in C# on .NET 10.
 Raitung supports CII and UBL XML, XRechnung, and ZUGFeRD / Factur-X PDFs.
 It runs offline, supports Native AOT and needs no Java runtime.
 
+[![Watch the Raitung film: a mole reads an invoice by headlamp](https://raw.githubusercontent.com/dariuszparys/raitung/main/assets/raitung-film.jpg)](https://www.youtube.com/watch?v=iXd2rqN41JE)
+
+[Watch how Raitung reads, writes and validates e-invoices](https://www.youtube.com/watch?v=iXd2rqN41JE) (2:27, with English subtitles).
+
 ## Choose a package
 
 | I want to… | Install |
