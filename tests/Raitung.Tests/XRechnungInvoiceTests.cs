@@ -189,6 +189,52 @@ public sealed class XRechnungInvoiceTests
         Assert.Equal(["BR-DE-30", "BR-DE-31"], RuleIds(Payment(new PaymentInstructions { TypeCode = "59", DirectDebit = new DirectDebit { MandateReference = "M-1" } })).Where(id => id!.StartsWith("BR-DE-3", StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public void Every_credit_transfer_needs_an_account_that_reaches_the_document()
+    {
+        var full = new CreditTransfer { Iban = "DE02120300000000202051" };
+        CreditTransfer[] withoutAccount =
+        [
+            new CreditTransfer(),
+            new CreditTransfer { Iban = " ", AccountName = "", ProprietaryId = "\n" },
+            new CreditTransfer { ServiceProviderIdentifier = "BYLADEM1001" },
+        ];
+
+        foreach (var empty in withoutAccount)
+        {
+            Assert.Equal(["BR-DE-23-a"], RuleIds(Payment(new PaymentInstructions { TypeCode = "30", CreditTransfers = [empty] })));
+            Assert.Equal(["BR-DE-23-a"], RuleIds(Payment(new PaymentInstructions { TypeCode = "30", CreditTransfers = [full, empty] })));
+            Assert.Equal(["BR-DE-19", "BR-DE-23-a"], RuleIds(Payment(new PaymentInstructions { TypeCode = "58", CreditTransfers = [empty] })));
+        }
+
+        Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "30", CreditTransfers = [full, full] })));
+        Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "30", CreditTransfers = [new CreditTransfer { ProprietaryId = "4711" }] })));
+        Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "30", CreditTransfers = [new CreditTransfer { AccountName = "Muster GmbH" }] })));
+    }
+
+    [Fact]
+    public void An_empty_payment_card_counts_as_missing()
+    {
+        foreach (var typeCode in new[] { "48", "54", "55" })
+        {
+            Assert.Equal(["BR-DE-24-a"], RuleIds(Payment(new PaymentInstructions { TypeCode = typeCode, Card = new PaymentCard { PrimaryAccountNumber = " ", HolderName = "" } })));
+            Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = typeCode, Card = new PaymentCard { PrimaryAccountNumber = "1234" } })));
+            Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = typeCode, Card = new PaymentCard { PrimaryAccountNumber = "", HolderName = "Muster" } })));
+        }
+    }
+
+    [Fact]
+    public void An_empty_preceding_invoice_reference_does_not_make_a_correction_complete()
+    {
+        static Invoice Correction(params PrecedingInvoiceReference[] references) =>
+            XRechnungInvoices.Simple() with { TypeCode = "384", PrecedingInvoices = [.. references] };
+
+        Assert.Equal(["BR-DE-26"], RuleIds(Correction(new PrecedingInvoiceReference())));
+        Assert.Equal(["BR-DE-26"], RuleIds(Correction(new PrecedingInvoiceReference { Number = " " })));
+        Assert.Empty(RuleIds(Correction(new PrecedingInvoiceReference { IssueDate = new DateOnly(2026, 1, 2) })));
+        Assert.Empty(RuleIds(Correction(new PrecedingInvoiceReference { Number = " " }, new PrecedingInvoiceReference { Number = "RE-1" })));
+    }
+
     [Theory]
     [InlineData("DE02120300000000202051", true)]
     [InlineData("DE02 1203 0000 0000 2020 51", true)]

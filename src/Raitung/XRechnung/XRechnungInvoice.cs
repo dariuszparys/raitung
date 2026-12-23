@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Raitung.Calculation;
+using Raitung.Cii;
 using Raitung.CodeLists;
 
 namespace Raitung.XRechnung;
@@ -176,12 +177,12 @@ public static partial class XRechnungInvoice
         var hasMandate = HasMandate(directDebit);
         if (typeCode is "30" or "58")
         {
-            Add(creditTransfers.Count > 0, "BR-DE-23-a", Error, $"With payment means {typeCode} a credit transfer (BG-17) must be given.");
+            Add(creditTransfers.Count > 0 && creditTransfers.All(HasAccount), "BR-DE-23-a", Error, $"With payment means {typeCode} a credit transfer (BG-17) must be given, and each needs a payment account.");
             Add(!hasCard && !hasMandate, "BR-DE-23-b", Error, $"With payment means {typeCode} neither payment card information (BG-18) nor a direct debit (BG-19) may be given.");
         }
         else if (typeCode is "48" or "54" or "55")
         {
-            Add(hasCard, "BR-DE-24-a", Error, $"With payment means {typeCode} payment card information (BG-18) must be given.");
+            Add(HasText(payment?.Card?.PrimaryAccountNumber) || HasText(payment?.Card?.HolderName), "BR-DE-24-a", Error, $"With payment means {typeCode} payment card information (BG-18) must be given.");
             Add(creditTransfers.Count == 0 && !hasMandate, "BR-DE-24-b", Error, $"With payment means {typeCode} neither a credit transfer (BG-17) nor a direct debit (BG-19) may be given.");
         }
         else if (typeCode == "59")
@@ -190,7 +191,7 @@ public static partial class XRechnungInvoice
             Add(creditTransfers.Count == 0 && !hasCard, "BR-DE-25-b", Error, "With payment means 59 neither a credit transfer (BG-17) nor payment card information (BG-18) may be given.");
         }
 
-        Add(invoice.TypeCode.Trim() != "384" || invoice.PrecedingInvoices.Count > 0, "BR-DE-26", Warning, "A corrected invoice (384) should reference the preceding invoice (BG-3).");
+        Add(invoice.TypeCode.Trim() != "384" || invoice.PrecedingInvoices.Any(CiiWriter.IsWritten), "BR-DE-26", Warning, "A corrected invoice (384) should reference the preceding invoice (BG-3).");
         if (contact is not null)
         {
             Add(TelephonePattern().IsMatch(Normalize(contact.Telephone)), "BR-DE-27", Warning, $"The seller contact telephone number (BT-42) should contain at least three digits: '{contact.Telephone}'.");
@@ -315,6 +316,10 @@ public static partial class XRechnungInvoice
 
     private static string Normalize(string? value) =>
         value is null ? string.Empty : WhiteSpace().Replace(value.Trim(), " ");
+
+    /// <summary>Tells whether CII gets the account group of a credit transfer; the BIC goes into a group of its own.</summary>
+    private static bool HasAccount(CreditTransfer transfer) =>
+        HasText(transfer.Iban) || HasText(transfer.AccountName) || HasText(transfer.ProprietaryId);
 
     private static bool HasMandate(DirectDebit? directDebit) =>
         directDebit is not null && (HasText(directDebit.MandateReference) || HasText(directDebit.DebitedAccountIdentifier));

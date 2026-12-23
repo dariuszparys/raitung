@@ -110,7 +110,7 @@ public static partial class CiiWriter
     // KoSIT checks every XRechnung in CII against D16B, whose InvoiceReferencedDocument is not repeatable.
     private static bool HoldsOnePrecedingInvoice(Invoice invoice) => XRechnungInvoice.IsXRechnung(invoice.SpecificationIdentifier);
 
-    private static bool IsWritten(PrecedingInvoiceReference reference) => reference.IssueDate.HasValue || !string.IsNullOrWhiteSpace(reference.Number);
+    internal static bool IsWritten(PrecedingInvoiceReference reference) => reference.IssueDate.HasValue || !string.IsNullOrWhiteSpace(reference.Number);
 
     // XmlWriter already emits blocks of UTF-8. Keep each block once, without growing a contiguous buffer or
     // requesting a second copy for stream output. Only ToBytes needs to join the blocks of a large invoice.
