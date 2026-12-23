@@ -975,6 +975,13 @@ questions of its implementation plan (issue #13).
   would attribute writer changes to import and miss data absent from the model. Unmapped content stays explicit.
 - **Check the original gross and net price bases before comparing line amounts.** A shared
   model basis can hide conflicting quantities, and a document total can hide offsetting line errors.
+- **Select the CII net due date (BT-9) by the structure of the payment terms, never by position, wording or the later
+  date.** EXTENDED allows a discount or installment deadline next to the net one, and paying by the wrong date costs
+  the discount or a late fee. A missing date asks for review, a wrong one does not.
+- **Take BT-20 from the same term as BT-9 and leave out a text that is not unique.** The text of one term next to the
+  date of another describes an agreement that nobody made. Joining the texts would lose the dates they refer to.
+- **Outside EXTENDED, a single payment term is BT-9 and BT-20 even with a discount group.** Those profiles bind the
+  terms to that element and do not define the discount.
 - **Trace the UBL payment code and name independently.** The reader can keep an attribute from a later
   payment method even when it discards that method's code.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves

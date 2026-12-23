@@ -251,6 +251,51 @@ public sealed class ImportTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Extended_net_deadline_is_kept_and_the_discount_term_is_reported_in_either_order(int discountPosition)
+    {
+        var net = PaymentTerm("Net 30", "20270102");
+        var discount = PaymentTerm("2% discount within 10 days", "20261213", new XElement(s_ram + "ApplicableTradePaymentDiscountTerms",
+            new XElement(s_ram + "BasisAmount", "1190.00"), new XElement(s_ram + "CalculationPercent", "2.00"),
+            new XElement(s_ram + "ActualDiscountAmount", "23.80")));
+        var bytes = ExtendedWith(discountPosition == 1 ? [discount, net] : [net, discount]);
+
+        var report = ReadBoth(bytes);
+        Assert.Equal(new DateOnly(2027, 1, 2), report.Invoice.PaymentDueDate);
+        Assert.Equal("Net 30", report.Invoice.PaymentTerms);
+        Assert.Equal(
+            [
+                (ImportEffect.Collapsed, "BT-20", $"SpecifiedTradePaymentTerms[{discountPosition}]/Description[1]"),
+                (ImportEffect.Collapsed, "BT-9", $"SpecifiedTradePaymentTerms[{discountPosition}]/DueDateDateTime[1]/DateTimeString[1]"),
+                (ImportEffect.Omitted, "BT-20", $"SpecifiedTradePaymentTerms[{discountPosition}]/ApplicableTradePaymentDiscountTerms[1]"),
+            ],
+            PaymentTermFindings(report));
+        AssertValid(bytes);
+        Assert.Equal(CiiWriter.ToBytes(ReadBoth(ExtendedWith(net)).Invoice), CiiWriter.ToBytes(report.Invoice));
+    }
+
+    [Fact]
+    public void Competing_extended_deadlines_are_reported_as_omitted()
+    {
+        // The wording of the FeRD foreign currency example: no structured discount tells the two dates apart.
+        var bytes = ExtendedWith(PaymentTerm("Zahlbar ohne Abschlag bis", "20270102"), PaymentTerm("Zahlbar mit 2% Skonto bis", "20261213"));
+
+        var report = ReadBoth(bytes);
+        Assert.Null(report.Invoice.PaymentDueDate);
+        Assert.Null(report.Invoice.PaymentTerms);
+        Assert.Equal(
+            [
+                (ImportEffect.Omitted, "BT-20", "SpecifiedTradePaymentTerms[1]/Description[1]"),
+                (ImportEffect.Omitted, "BT-9", "SpecifiedTradePaymentTerms[1]/DueDateDateTime[1]/DateTimeString[1]"),
+                (ImportEffect.Omitted, "BT-20", "SpecifiedTradePaymentTerms[2]/Description[1]"),
+                (ImportEffect.Omitted, "BT-9", "SpecifiedTradePaymentTerms[2]/DueDateDateTime[1]/DateTimeString[1]"),
+            ],
+            PaymentTermFindings(report));
+        AssertValid(bytes);
+    }
+
+    [Theory]
     [InlineData("380")]
     [InlineData("381")]
     public void Repeated_ubl_payment_fields_identify_the_discarded_occurrence(string type)
@@ -353,6 +398,34 @@ public sealed class ImportTests
         Assert.False(report.IsComplete);
         Assert.Equal(ImportEffect.Unassessed, Assert.Single(report.Findings).Effect);
         Assert.Equal("/", report.Findings[0].SourcePath);
+    }
+
+    private static XElement PaymentTerm(string description, string dueDate, XElement? discount = null) => new(
+        s_ram + "SpecifiedTradePaymentTerms",
+        new XElement(s_ram + "Description", description),
+        new XElement(s_ram + "DueDateDateTime",
+            new XElement((XNamespace)CiiNamespaces.Udt + "DateTimeString", new XAttribute("format", "102"), dueDate)),
+        discount);
+
+    private static byte[] ExtendedWith(params XElement[] terms)
+    {
+        var xml = Parse(Fixtures.Read("cii/simple.xml"));
+        xml.Descendants(s_ram + "GuidelineSpecifiedDocumentContextParameter").Single().Element(s_ram + "ID")!.Value =
+            InvoiceProfiles.Extended.SpecificationIdentifier;
+        xml.Descendants(s_ram + "SpecifiedTradePaymentTerms").Single().ReplaceWith(terms.Select(t => new XElement(t)));
+        return Bytes(xml);
+    }
+
+    private static IEnumerable<(ImportEffect Effect, string? Term, string Path)> PaymentTermFindings(InvoiceImportReport report) =>
+        report.Findings.Select(f => (f.Effect, f.Field?.Term, f.SourcePath[f.SourcePath.IndexOf("SpecifiedTradePaymentTerms", StringComparison.Ordinal)..]));
+
+    private static void AssertValid(byte[] bytes)
+    {
+        foreach (var release in new[] { FacturXRelease.V1092, FacturXRelease.V110 })
+        {
+            var validator = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = release });
+            Assert.Equal(ValidationStatus.Valid, validator.Validate(bytes).Status);
+        }
     }
 
     private static XElement Parse(byte[] bytes) => XElement.Load(new MemoryStream(bytes));
