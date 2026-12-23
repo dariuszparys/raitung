@@ -503,10 +503,11 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 ### Reader
 
-- **The reader is tolerant: unknown elements, `ext:UBLExtensions` and any foreign namespace are skipped, single-valued
-  terms take their first occurrence, dates with a time zone lose the zone**; it throws `InvoiceReadException` only for
-  terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the parties, the totals, the line essentials) and for
-  malformed values. DTDs are prohibited.
+- **The reader is tolerant: unknown elements, `ext:UBLExtensions` and any foreign namespace are skipped, a
+  single-valued term whose element the XSD lets repeat takes its first occurrence, dates with a time zone lose the
+  zone**; it throws `InvoiceReadException` only for terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the
+  parties, the totals, the line essentials) and for malformed values. If a file repeats an element against the XSD,
+  the last occurrence usually counts; schema validation reports such a file. DTDs are prohibited.
 - **A number that does not fit a `decimal` exactly is refused in UBL as in CII**, because a rounded price or quantity
   changes the recalculated invoice while the document still validates. `InvoiceDocument.Xml` keeps the original.
 - **An element without content (empty or only white space) is read as absent**: the writer never writes one, so a
