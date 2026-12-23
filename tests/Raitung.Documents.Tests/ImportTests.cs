@@ -267,6 +267,78 @@ public sealed class ImportTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cii_reports_a_dropped_mandate_reference(bool secondTerm)
+    {
+        var xml = XRechnungWithDocuments();
+        var mandate = xml.Descendants(s_ram + "DirectDebitMandateID").Single();
+        var second = new XElement(mandate.Name, "MANDATE-2");
+        if (secondTerm)
+        {
+            mandate.Parent!.AddAfterSelf(new XElement(mandate.Parent.Name, second));
+        }
+        else
+        {
+            mandate.AddAfterSelf(second);
+        }
+
+        var bytes = Bytes(xml);
+        Assert.True(CiiSchemaValidator.Validate(bytes).IsValid);
+        var report = ReadBoth(bytes);
+        Assert.Equal("MANDATE-2", report.Invoice.PaymentInstructions!.DirectDebit!.MandateReference);
+        var discarded = Assert.Single(report.Findings, f => f.SourcePath.Contains("DirectDebitMandateID", StringComparison.Ordinal));
+        Assert.Equal(ImportEffect.Collapsed, discarded.Effect);
+        Assert.Equal(new InvoiceField("PaymentInstructions.DirectDebit.MandateReference", "BT-89"), discarded.Field);
+        Assert.EndsWith("SpecifiedTradePaymentTerms[1]/DirectDebitMandateID[1]", discarded.SourcePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cii_checks_a_single_mandate_reference()
+    {
+        var xml = XRechnungWithDocuments();
+        Assert.DoesNotContain(ReadBoth(Bytes(xml)).Findings, f => f.SourcePath.Contains("DirectDebitMandateID", StringComparison.Ordinal));
+
+        xml.Descendants(s_ram + "DirectDebitMandateID").Single().Value = " MANDATE-2026-1 ";
+        var trimmed = Assert.Single(ReadBoth(Bytes(xml)).Findings, f => f.SourcePath.Contains("DirectDebitMandateID", StringComparison.Ordinal));
+        Assert.Equal(ImportEffect.Changed, trimmed.Effect);
+        Assert.Equal("BT-89", trimmed.Field?.Term);
+    }
+
+    [Fact]
+    public void Cii_reports_a_dropped_document_description_beside_the_unassessed_document()
+    {
+        // The fixture has a supporting document, a tender (50) and an invoiced object (130), in this order.
+        var xml = XRechnungWithDocuments();
+        var documents = xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + "AdditionalReferencedDocument").ToArray();
+        var added = new XElement(documents[0]);
+        added.Element(s_ram + "IssuerAssignedID")!.Value = "TIMESHEET-12";
+        documents[^1].AddAfterSelf(added);
+        var before = ReadBoth(Bytes(xml)).Findings;
+
+        added.Element(s_ram + "Name")!.AddAfterSelf(new XElement(s_ram + "Name", "Second"), new XElement(s_ram + "Name", "Third"));
+        documents[1].Element(s_ram + "TypeCode")!.AddAfterSelf(new XElement(s_ram + "Name", "Tender"), new XElement(s_ram + "Name", "Tender"));
+        var bytes = Bytes(xml);
+        Assert.True(CiiSchemaValidator.Validate(bytes).IsValid);
+
+        var report = ReadBoth(bytes);
+        Assert.Equal(["Timesheet November", "Third"], report.Invoice.SupportingDocuments.Select(d => d.Description));
+        var discarded = report.Findings.Where(f => f.Field?.Term == "BT-123").ToArray();
+        Assert.Equal(["AdditionalReferencedDocument[4]/Name[1]", "AdditionalReferencedDocument[4]/Name[2]"],
+            discarded.Select(f => f.SourcePath[f.SourcePath.IndexOf("AdditionalReferencedDocument", StringComparison.Ordinal)..]));
+        Assert.All(discarded, f =>
+        {
+            Assert.Equal(ImportEffect.Collapsed, f.Effect);
+            Assert.Equal(new InvoiceField("SupportingDocuments[1].Description", "BT-123"), f.Field);
+        });
+
+        // Everything reported without the repetition is still reported.
+        static IEnumerable<(ImportEffect, string, InvoiceField?)> Places(IEnumerable<ImportFinding> findings) => findings.Select(f => (f.Effect, f.SourcePath, f.Field));
+        Assert.Equal(Places(before), Places(report.Findings.Except(discarded)));
+        Assert.False(report.IsComplete);
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     public void Extended_net_deadline_is_kept_and_the_discount_term_is_reported_in_either_order(int discountPosition)
@@ -422,6 +494,15 @@ public sealed class ImportTests
         new XElement(s_ram + "DueDateDateTime",
             new XElement((XNamespace)CiiNamespaces.Udt + "DateTimeString", new XAttribute("format", "102"), dueDate)),
         discount);
+
+    // D16B, the schema of XRechnung, lets elements repeat that the semantic model allows only once.
+    private static XElement XRechnungWithDocuments()
+    {
+        var xml = Parse(Fixtures.Read("cii/full.xml"));
+        xml.Descendants(s_ram + "GuidelineSpecifiedDocumentContextParameter").Single().Element(s_ram + "ID")!.Value =
+            InvoiceProfiles.XRechnung.SpecificationIdentifier;
+        return xml;
+    }
 
     private static byte[] ExtendedWith(params XElement[] terms)
     {

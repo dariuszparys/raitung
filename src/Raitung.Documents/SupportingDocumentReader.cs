@@ -52,9 +52,7 @@ internal static class SupportingDocumentReader
                 }
             }
 
-            // As in the model readers, 50 identifies a CII tender or a UBL credit note project.
-            if (type == ReferencedDocumentTypeCodes.TenderOrLot ||
-                (type == ReferencedDocumentTypeCodes.InvoicedObject && (!cii || id is not null)))
+            if (!IsSupporting(type, id, cii))
             {
                 continue;
             }
@@ -71,6 +69,11 @@ internal static class SupportingDocumentReader
 
         return result.ToValueList();
     }
+
+    // As in the model readers, 50 identifies a CII tender or a UBL credit note project.
+    internal static bool IsSupporting(string? type, string? id, bool cii) =>
+        type != ReferencedDocumentTypeCodes.TenderOrLot
+        && (type != ReferencedDocumentTypeCodes.InvoicedObject || (cii && id is null));
 
     // Replay the same paths by position. Names need not be unique, and unselected files need not be decodable.
     internal static ReadOnlyMemory<byte> ReadContent(InvoiceDocument document, int ordinal, int maximumBytes)

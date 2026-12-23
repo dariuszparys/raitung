@@ -38,6 +38,7 @@ internal sealed partial class ImportInspector
         var project = One(agreement, s_ram + "SpecifiedProcuringProject");
         Value(project, s_ram + "ID", invoice.Project?.Id, "Project.Id", "BT-11");
         Value(project, s_ram + "Name", invoice.Project?.Name, "Project.Name", null);
+        DocumentDescriptions(agreement?.Elements(s_ram + "AdditionalReferencedDocument") ?? []);
         Order("ContractReferencedDocument", invoice.ContractReference, "ContractReference", "BT-12");
         Order("SellerOrderReferencedDocument", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
         Order("BuyerOrderReferencedDocument", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
@@ -63,6 +64,29 @@ internal sealed partial class ImportInspector
             var order = One(agreement, s_ram + name, new(path, term));
             Value(order, s_ram + "IssuerAssignedID", value, path, term);
             Omitted(order, s_ram + "FormattedIssueDateTime");
+        }
+    }
+
+    // A supporting document is not assessed, but the reader is known to keep only its last description.
+    private void DocumentDescriptions(IEnumerable<XElement> documents)
+    {
+        string? Last(XElement document, string name) => document.Elements(s_ram + name).LastOrDefault()?.Value.Trim();
+        var supporting = documents
+            .Where(d => SupportingDocumentReader.IsSupporting(Last(d, "TypeCode"), Last(d, "IssuerAssignedID"), cii: true))
+            .ToArray();
+        if (supporting.Length != invoice.SupportingDocuments.Count)
+        {
+            return;
+        }
+
+        for (var i = 0; i < supporting.Length; i++)
+        {
+            var names = supporting[i].Elements(s_ram + "Name").ToArray();
+            if (names.Length > 1)
+            {
+                UnassessedGroup(supporting[i]);
+                Discarded(names[..^1], invoice.SupportingDocuments[i].Description, new(At("SupportingDocuments", i) + ".Description", "BT-123"));
+            }
         }
     }
 
@@ -188,6 +212,10 @@ internal sealed partial class ImportInspector
                 Discarded(Dates(term), invoice.PaymentDueDate, due);
             }
         }
+
+        // The reader keeps the last mandate reference of all terms.
+        Values(terms.Elements(s_ram + "DirectDebitMandateID"), invoice.PaymentInstructions?.DirectDebit?.MandateReference,
+            new("PaymentInstructions.DirectDebit.MandateReference", "BT-89"));
     }
 
     private void Discarded(XElement[] elements, object? value, InvoiceField field)

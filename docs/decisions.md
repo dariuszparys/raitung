@@ -988,6 +988,9 @@ questions of its implementation plan (issue #13).
   payment method even when it discards that method's code.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
   the XML cursor stationary and prevents an import report from ever being returned.
+- **Report a repeated CII value that EN 16931 allows only once, and keep reading the last one.** D16B permits the
+  repetition and no rule says which occurrence counts, so taking another one would change results without making them
+  more correct. A supporting document stays unassessed as a group; only its dropped description (BT-123) is named.
 - **Predict export effects directly from the model, with the input and normalized target fields.**
   A sender can inspect all known incompatibilities before writing, even when the first one would stop the writer.
 - **Report CII profile restrictions separately from writer outcomes.** A detailed line can survive a
