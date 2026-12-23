@@ -83,6 +83,12 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         if (assessment.Effect is { } effect)
         {
             Add(element, path, effect, field);
+            if (effect == ImportEffect.Unassessed && assessment.Group)
+            {
+                VisitChildren(element, path, field, assessedOnly: true);
+                return;
+            }
+
             // A collapsed scalar can still supply an independently bound attribute, such as BT-82.
             if (effect is ImportEffect.Unassessed or ImportEffect.Omitted || element.HasElements
                 || (effect == ImportEffect.Collapsed && !element.Attributes().Any(_assessed.ContainsKey)))
@@ -115,16 +121,24 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
         if (element.HasElements)
         {
-            Dictionary<string, int> counts = new(StringComparer.Ordinal);
-            foreach (var child in element.Elements())
-            {
-                if (_findings.Count > MaximumFindings)
-                {
-                    return;
-                }
+            VisitChildren(element, path, field, assessedOnly: false);
+        }
+    }
 
-                var name = child.Name.LocalName;
-                var index = counts[name] = counts.GetValueOrDefault(name) + 1;
+    private void VisitChildren(XElement element, string path, InvoiceField? field, bool assessedOnly)
+    {
+        Dictionary<string, int> counts = new(StringComparer.Ordinal);
+        foreach (var child in element.Elements())
+        {
+            if (_findings.Count > MaximumFindings)
+            {
+                return;
+            }
+
+            var name = child.Name.LocalName;
+            var index = counts[name] = counts.GetValueOrDefault(name) + 1;
+            if (!assessedOnly || _assessed.ContainsKey(child))
+            {
                 Visit(child, FormattableString.Invariant($"{path}/{name}[{index}]"), field);
             }
         }
@@ -143,6 +157,9 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
     }
 
     private void Group(XElement element, InvoiceField? field = null) => _assessed[element] = new(field, Group: true);
+
+    // The group stays one unassessed finding, followed by those of its children that have an assessment.
+    private void UnassessedGroup(XElement element) => _assessed[element] = new(null, ImportEffect.Unassessed, Group: true);
 
     private XElement? One(XElement? parent, XName name, InvoiceField? field = null)
     {

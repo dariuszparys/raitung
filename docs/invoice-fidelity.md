@@ -89,7 +89,7 @@ can both disappear while the original and the rewritten XML both validate.
 | --- | --- |
 | Omitted | A value or group the model does not hold, such as a package quantity or delivery note. |
 | Changed | A different value, such as a UBL date missing the supplied zone or a trimmed ID. |
-| Collapsed | A single slot represents multiple occurrences. Check the discarded one even if its value was repeated. CII retains the last contact, UBL the first populated line note. |
+| Collapsed | A single slot represents multiple occurrences. Check the discarded one even if its value was repeated. CII retains the last contact, note text, mandate reference (BT-89) and document description (BT-123), UBL the first populated line note. |
 | UnsupportedExtension | A foreign element or UBL extension whose meaning the inspector cannot establish. |
 | Unassessed | An element, attribute or section outside the checked bindings or resource limits. |
 
@@ -103,6 +103,10 @@ account. A collapsed occurrence describes the source cardinality. In UBL the cod
 comes from the first payment method. Its description (BT-82) can come from a later method
 with a populated `name` attribute. Check the two source locations separately. A root due date
 (BT-9) takes precedence over a date in a payment method.
+
+The D16B schema of XRechnung lets a CII file repeat values that EN 16931 allows only once, and the
+official rules warn at most. `CiiReader` keeps the last one. The report names each dropped note text,
+seller legal text (BT-33), mandate reference and document description. Ask the sender which one applies.
 
 Coverage is partial. For example, supporting documents, sub-lines, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
