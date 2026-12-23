@@ -97,6 +97,10 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   `qdt`, `udt`, invariant culture; amounts are written with at least two decimals, other numbers exactly as given.
 - **The reader throws `InvoiceReadException` with format issues (line and position)** on malformed XML and on
   missing mandatory elements; schema validation is a separate call that reports all XSD errors.
+- **The CII reader reads a note without content, a payment card without number and an attachment without file name or
+  MIME code as empty text**: D16B, against which KoSIT checks XRechnung in CII, makes them optional and no rule
+  rejects their absence, so refusing the file would lose a valid invoice. UBL requires the card number and the MIME
+  code by XSD and the file name by rule (UBL-DT-07), so the UBL reader still refuses a file without them.
 - **XSD schemas are embedded resources resolved by a resolver that only knows those resources**; DTDs are prohibited
   and no URI is ever fetched.
 

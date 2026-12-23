@@ -224,6 +224,26 @@ public sealed class UblValidationTests
         }
     }
 
+    [Fact]
+    public void A_cii_document_without_file_names_note_text_and_card_number_is_valid_and_can_be_read()
+    {
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        var file = new Attachment { MimeCode = "", FileName = "", Content = new byte[] { 1 } };
+        var invoice = XRechnungInvoices.Simple() with
+        {
+            Notes = [new Note { Text = "", SubjectCode = "AAI" }],
+            PaymentInstructions = new PaymentInstructions { TypeCode = "48", Card = new PaymentCard { PrimaryAccountNumber = "", HolderName = "Muster" } },
+            SupportingDocuments = [new SupportingDocument { Reference = "1", Attachment = file }, new SupportingDocument { Reference = "2", Attachment = file }],
+        };
+
+        var xml = CiiWriter.ToBytes(invoice);
+
+        var report = Validator().Validate(xml);
+        Assert.True(report.IsValid, report.ToString());
+        Assert.Empty(XRechnungInvoice.Check(invoice));
+        Assert.Equal(invoice, CiiReader.Read(xml));
+    }
+
     [Theory]
     [MemberData(nameof(UblSamples.AllNames), MemberType = typeof(UblSamples))]
     public void Cii_and_ubl_of_the_same_model_get_the_same_verdict(string name)

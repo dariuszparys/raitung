@@ -344,7 +344,7 @@ public static partial class XRechnungInvoice
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var document in invoice.SupportingDocuments)
         {
-            if (document.Attachment is { } attachment && !names.Add(attachment.FileName))
+            if (document.Attachment is { } attachment && HasText(attachment.FileName) && !names.Add(attachment.FileName))
             {
                 return false;
             }

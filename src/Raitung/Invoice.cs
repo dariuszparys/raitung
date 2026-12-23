@@ -140,7 +140,7 @@ public sealed record Identifier(string Value, string? SchemeId = null);
 /// <summary>BG-1 Invoice note.</summary>
 public sealed record Note
 {
-    /// <summary>BT-22 Invoice note.</summary>
+    /// <summary>BT-22 Invoice note. Empty for a note without content in a CII document that was read.</summary>
     public required string Text { get; init; }
 
     /// <summary>BT-21 Invoice note subject code (UNTDID 4451).</summary>
@@ -199,10 +199,12 @@ public sealed record SupportingDocument
 /// <summary>BT-125 Attached document, with its MIME code and file name.</summary>
 public sealed record Attachment
 {
-    /// <summary>The MIME code, for example <c>application/pdf</c>.</summary>
+    /// <summary>
+    /// The MIME code, for example <c>application/pdf</c>. Empty when a CII document that was read gives none.
+    /// </summary>
     public required string MimeCode { get; init; }
 
-    /// <summary>The file name.</summary>
+    /// <summary>The file name. Empty when a CII document that was read gives none.</summary>
     public required string FileName { get; init; }
 
     /// <summary>The binary content.</summary>

@@ -336,6 +336,10 @@ public sealed class XRechnungInvoiceTests
         };
 
         Assert.Equal(["BR-DE-22"], RuleIds(invoice));
+
+        // The rule compares file names that are given; the writers leave a blank one out.
+        var nameless = invoice.SupportingDocuments.Select(document => document with { Attachment = attachment with { FileName = " " } });
+        Assert.Empty(RuleIds(invoice with { SupportingDocuments = [.. nameless] }));
     }
 
     [Theory]
