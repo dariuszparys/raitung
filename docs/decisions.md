@@ -301,6 +301,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   the completed `questpdf-simple.pdf` from 1.5.2 with `CarrierFactory.Encrypt` and an empty user password.
   The unit test also creates fresh ciphertext and checks both files for exact XML and refusal of archival writes.
 - **The gate downloads the Mustang jar itself** into the git-ignored `eng/.tools`, so it works from a fresh clone.
+- **The conformance job in CI publishes the AOT sample before the gate**, so veraPDF and Mustang also check a hybrid
+  written by a Native AOT build. A local run without the published sample skips it, as Native AOT needs a C toolchain.
 
 ### R008
 

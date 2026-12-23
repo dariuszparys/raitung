@@ -65,7 +65,8 @@ The conformance gate checks single- and multipage German invoices, English credi
 and hybrid invoices from the generated carriers. These include opt-in repairs, Factur-X,
 XRechnung in CII and the AOT sample's PDF if published. Each positive case must pass
 veraPDF (PDF/A-3b) and Mustang. Every negative probe must fail. Both validators run in
-Docker, and the first run downloads the Mustang jar.
+Docker, and the first run downloads the Mustang jar. To include the AOT sample locally, run
+`just publish-sample` first; CI always publishes it.
 
 CI checks conformance before each release and on pull requests unless they change only
 unpackaged documentation or issue and pull request templates. The project README ships
