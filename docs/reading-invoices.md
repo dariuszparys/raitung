@@ -138,7 +138,8 @@ Listing reads metadata once. `HasAttachment` indicates a BT-125 element. Each
 `ReadAttachment` call scans the saved XML up to that entry and decodes only its file.
 An absent element returns `null`, an empty one yields zero bytes. A missing filename or
 MIME code, or invalid Base64, gives `InvoiceDocumentError.MalformedAttachment` for that
-file. Other entries remain available.
+file. Other entries remain available. `CiiReader` reads a CII attachment without filename or
+MIME code and leaves the missing value empty.
 
 The input and XML limits apply when opening. The optional positive `maximumBytes`
 limits this file's decoded bytes inclusively (default 64 MiB). An overrun gives

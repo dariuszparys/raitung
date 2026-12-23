@@ -291,6 +291,35 @@ public sealed class CiiReaderTests
         Assert.Contains("format '610'", exception.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>D16B, the schema of XRechnung in CII, doesn't require these values, and no rule reports them missing.</summary>
+    [Fact]
+    public void Values_that_only_the_model_requires_read_as_empty_text_when_they_are_missing()
+    {
+        XNamespace ram = CiiNamespaces.Ram;
+        var expected = CiiReader.Read(Fixture);
+        var document = XElement.Load(new MemoryStream(Fixture));
+        document.Descendants(ram + "ApplicableTradeSettlementFinancialCard").Single().Element(ram + "ID")!.Remove();
+        document.Descendants(ram + "IncludedNote").First().Element(ram + "Content")!.Remove();
+        var file = document.Descendants(ram + "AttachmentBinaryObject").First();
+        file.Attribute("filename")!.Remove();
+        file.Attribute("mimeCode")!.Remove();
+
+        var invoice = CiiReader.Read(Encoding.UTF8.GetBytes(document.ToString()));
+
+        var payment = expected.PaymentInstructions!;
+        var attached = expected.SupportingDocuments.First(supporting => supporting.Attachment is not null);
+        Assert.Equal(
+            expected with
+            {
+                Notes = [expected.Notes[0] with { Text = "" }, .. expected.Notes.Skip(1)],
+                PaymentInstructions = payment with { Card = payment.Card! with { PrimaryAccountNumber = "" } },
+                SupportingDocuments = [.. expected.SupportingDocuments.Select(supporting => ReferenceEquals(supporting, attached)
+                    ? supporting with { Attachment = supporting.Attachment! with { FileName = "", MimeCode = "" } }
+                    : supporting)],
+            },
+            invoice);
+    }
+
     [Fact]
     public void A_handler_that_leaves_its_element_unread_is_an_error_and_not_an_endless_loop()
     {

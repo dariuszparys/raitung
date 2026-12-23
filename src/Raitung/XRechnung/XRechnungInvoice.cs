@@ -118,7 +118,7 @@ public static partial class XRechnungInvoice
 
         if (contact is not null)
         {
-            Add(HasText(contact.Name), "BR-DE-5", Error, "The seller contact point (BT-41) must be given.");
+            Add(HasText(contact.Name) || HasText(contact.DepartmentName), "BR-DE-5", Error, "The seller contact point (BT-41) must be given.");
             Add(HasText(contact.Telephone), "BR-DE-6", Error, "The seller contact telephone number (BT-42) must be given.");
             Add(HasText(contact.Email), "BR-DE-7", Error, "The seller contact email address (BT-43) must be given.");
         }
@@ -344,7 +344,7 @@ public static partial class XRechnungInvoice
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var document in invoice.SupportingDocuments)
         {
-            if (document.Attachment is { } attachment && !names.Add(attachment.FileName))
+            if (document.Attachment is { } attachment && HasText(attachment.FileName) && !names.Add(attachment.FileName))
             {
                 return false;
             }

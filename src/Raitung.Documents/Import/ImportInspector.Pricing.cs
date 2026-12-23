@@ -176,7 +176,7 @@ internal sealed partial class ImportInspector
                 return null;
             }
 
-            if (basis.HasElements || !TryExactDecimal(basis.Value, out var value))
+            if (basis.HasElements || !ExactDecimal.TryParse(basis.Value, out var value))
             {
                 return Unknown("The original price basis is not an exact decimal.");
             }
@@ -227,7 +227,7 @@ internal sealed partial class ImportInspector
         }
 
         static bool Matches(XElement? element, decimal? number) =>
-            element is { HasElements: false } && number.HasValue && ExactDecimal(element.Value, number.Value);
+            element is { HasElements: false } && ExactDecimal.TryParse(element.Value, out var parsed) && parsed == number;
 
         XElement? One(XElement? parent, XName name, bool applied = false)
         {

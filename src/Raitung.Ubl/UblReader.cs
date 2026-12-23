@@ -1735,7 +1735,7 @@ public static class UblReader
         {
             var position = Position();
             var text = r.ReadElementContentAsString();
-            return UblFormat.TryParseDecimal(text, out var value)
+            return ExactDecimal.TryParse(text, out var value)
                 ? value
                 : throw Error($"'{text}' is not a decimal number the model can store exactly.", position);
         }

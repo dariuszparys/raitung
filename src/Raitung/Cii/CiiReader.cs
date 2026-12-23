@@ -550,7 +550,7 @@ public static partial class CiiReader
             var ordinary = _paymentTerms.Where(t => !t.Discount).ToList();
             var dates = ordinary.Where(t => t.DueDate is not null).Select(t => t.DueDate).Distinct().ToList();
             var installments = _paymentTerms.Any(t => t.PartialAmount is { } text
-                && !(CiiFormat.TryParseDecimal(text, out var amount) && amount == amountDue));
+                && !(ExactDecimal.TryParse(text, out var amount) && amount == amountDue));
             var dueDate = dates.Count == 1 && !installments ? dates[0] : null;
 
             var described = dueDate is not null ? ordinary.Where(t => t.DueDate == dueDate) : ordinary.Count > 0 ? ordinary : _paymentTerms;
@@ -581,7 +581,6 @@ public static partial class CiiReader
                         information = TextValue();
                         break;
                     case "ApplicableTradeSettlementFinancialCard":
-                        var cardPosition = Position();
                         string? cardId = null;
                         string? holder = null;
                         Children(Ram, child =>
@@ -601,7 +600,7 @@ public static partial class CiiReader
                         });
                         card = new PaymentCard
                         {
-                            PrimaryAccountNumber = cardId ?? throw Error("ApplicableTradeSettlementFinancialCard/ID (BT-87) is missing.", cardPosition),
+                            PrimaryAccountNumber = cardId ?? string.Empty, // optional in D16B
                             HolderName = holder,
                         };
                         break;
@@ -1448,8 +1447,8 @@ public static partial class CiiReader
         private Attachment AttachmentValue()
         {
             var position = Position();
-            var mimeCode = r.GetAttribute("mimeCode")?.Trim() ?? throw Error("AttachmentBinaryObject has no mimeCode.", position);
-            var fileName = r.GetAttribute("filename") ?? throw Error("AttachmentBinaryObject has no filename.", position);
+            var mimeCode = r.GetAttribute("mimeCode")?.Trim() ?? string.Empty; // both are optional in D16B
+            var fileName = r.GetAttribute("filename") ?? string.Empty;
             var text = r.ReadElementContentAsString();
             try
             {
@@ -1502,7 +1501,6 @@ public static partial class CiiReader
 
         private Note NoteValue()
         {
-            var position = Position();
             string? content = null;
             string? subject = null;
             Children(Ram, name =>
@@ -1520,7 +1518,7 @@ public static partial class CiiReader
                         break;
                 }
             });
-            return new Note { Text = content ?? throw Error("IncludedNote/Content is missing.", position), SubjectCode = subject };
+            return new Note { Text = content ?? string.Empty, SubjectCode = subject }; // Content is optional in D16B
         }
 
         private string ContextParameter()
@@ -1609,7 +1607,7 @@ public static partial class CiiReader
         {
             var position = Position();
             var text = r.ReadElementContentAsString();
-            return CiiFormat.TryParseDecimal(text, out var value)
+            return ExactDecimal.TryParse(text, out var value)
                 ? value
                 : throw Error($"'{text}' is not a decimal number.", position);
         }

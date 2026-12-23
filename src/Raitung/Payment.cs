@@ -45,7 +45,10 @@ public sealed record CreditTransfer
 /// <summary>BG-18 Payment card information.</summary>
 public sealed record PaymentCard
 {
-    /// <summary>BT-87 Payment card primary account number (usually only the last digits).</summary>
+    /// <summary>
+    /// BT-87 Payment card primary account number (usually only the last digits). Empty when a CII document that was read
+    /// gives none.
+    /// </summary>
     public required string PrimaryAccountNumber { get; init; }
 
     /// <summary>BT-88 Payment card holder name.</summary>

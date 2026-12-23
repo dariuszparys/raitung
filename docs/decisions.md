@@ -59,6 +59,7 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   document keeps which of the two it used.
 - **`Contact.DepartmentName` exists next to `Contact.Name`.** CII has both elements and both map to BT-41; the
   FeRD rule CII-SR-465 forbids using both at once, which callers must respect (the writer does not merge them).
+  Either one satisfies BR-DE-5 in `XRechnungInvoice.Check`, as in the XRechnung rules; UBL gets the department as name.
 - **BT-11 project reference: CII requires a project name that EN 16931 does not have**; `ProjectReference.Name`
   defaults to `"Project reference"` and round-trips whatever a read document carries.
 - **The invoicing period (BG-14) is a property of the invoice**, although the semantic model nests it in BG-13;
@@ -96,6 +97,10 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   `qdt`, `udt`, invariant culture; amounts are written with at least two decimals, other numbers exactly as given.
 - **The reader throws `InvoiceReadException` with format issues (line and position)** on malformed XML and on
   missing mandatory elements; schema validation is a separate call that reports all XSD errors.
+- **The CII reader reads a note without content, a payment card without number and an attachment without file name or
+  MIME code as empty text**: D16B, against which KoSIT checks XRechnung in CII, makes them optional and no rule
+  rejects their absence, so refusing the file would lose a valid invoice. UBL requires the card number and the MIME
+  code by XSD and the file name by rule (UBL-DT-07), so the UBL reader still refuses a file without them.
 - **XSD schemas are embedded resources resolved by a resolver that only knows those resources**; DTDs are prohibited
   and no URI is ever fetched.
 
@@ -444,7 +449,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   (namespace `Raitung.XRechnung`), not in `Raitung.Ubl` as the plan's package table has it**: they work
   on the model and apply to CII as much as to UBL, and a CII-only XRechnung needs no UBL package.
 - **The XML reader settings and value formatting are duplicated in the UBL package instead of opening the core's
-  internals**: a few lines, and the core's public surface stays as it was.
+  internals**: a few lines, and the core's public surface stays as it was. The exact number parsing (`ExactDecimal`) is
+  one source file linked into `Raitung.Ubl` and `Raitung.Documents`, so that all three accept the same numbers.
 - **The model is unchanged**: every UBL term has a place in it, and the CII-only distinctions (department name,
   project name, IBAN versus proprietary account) are kept as they are and mapped as described below, so the CII
   round trip of M1 is untouched.
@@ -498,10 +504,11 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 ### Reader
 
-- **The reader is tolerant: unknown elements, `ext:UBLExtensions` and any foreign namespace are skipped, single-valued
-  terms take their first occurrence, dates with a time zone lose the zone**; it throws `InvoiceReadException` only for
-  terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the parties, the totals, the line essentials) and for
-  malformed values. DTDs are prohibited.
+- **The reader is tolerant: unknown elements, `ext:UBLExtensions` and any foreign namespace are skipped, a
+  single-valued term whose element the XSD lets repeat takes its first occurrence, dates with a time zone lose the
+  zone**; it throws `InvoiceReadException` only for terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the
+  parties, the totals, the line essentials) and for malformed values. If a file repeats an element against the XSD,
+  the last occurrence usually counts; schema validation reports such a file. DTDs are prohibited.
 - **A number that does not fit a `decimal` exactly is refused in UBL as in CII**, because a rounded price or quantity
   changes the recalculated invoice while the document still validates. `InvoiceDocument.Xml` keeps the original.
 - **An element without content (empty or only white space) is read as absent**: the writer never writes one, so a
