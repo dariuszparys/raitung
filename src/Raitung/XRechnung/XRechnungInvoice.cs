@@ -173,7 +173,7 @@ public static partial class XRechnungInvoice
             Add(UrlPattern().IsMatch(location), "BR-TMP-2", Error, $"The external document location (BT-124) must be an absolute URL with a scheme: '{location}'.");
         }
 
-        var hasCard = payment?.Card is not null;
+        var hasCard = HasText(payment?.Card?.PrimaryAccountNumber) || HasText(payment?.Card?.HolderName);
         var hasMandate = HasMandate(directDebit);
         if (typeCode is "30" or "58")
         {
@@ -182,7 +182,7 @@ public static partial class XRechnungInvoice
         }
         else if (typeCode is "48" or "54" or "55")
         {
-            Add(HasText(payment?.Card?.PrimaryAccountNumber) || HasText(payment?.Card?.HolderName), "BR-DE-24-a", Error, $"With payment means {typeCode} payment card information (BG-18) must be given.");
+            Add(hasCard, "BR-DE-24-a", Error, $"With payment means {typeCode} payment card information (BG-18) must be given.");
             Add(!HasCreditTransfer(creditTransfers) && !hasMandate, "BR-DE-24-b", Error, $"With payment means {typeCode} neither a credit transfer (BG-17) nor a direct debit (BG-19) may be given.");
         }
         else if (typeCode == "59")

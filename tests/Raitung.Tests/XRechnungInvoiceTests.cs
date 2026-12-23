@@ -237,6 +237,24 @@ public sealed class XRechnungInvoiceTests
     }
 
     [Fact]
+    public void An_empty_payment_card_is_not_reported_as_forbidden()
+    {
+        var transfer = new CreditTransfer { Iban = "DE02120300000000202051" };
+        var debit = new DirectDebit { MandateReference = "M-1", CreditorIdentifier = "DE98ZZZ09999999999", DebitedAccountIdentifier = "DE75512108001245126199" };
+        var empty = new PaymentCard { PrimaryAccountNumber = " ", HolderName = "" };
+        var holder = new PaymentCard { PrimaryAccountNumber = "", HolderName = "Muster" };
+
+        foreach (var typeCode in new[] { "30", "58" })
+        {
+            Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = typeCode, CreditTransfers = [transfer], Card = empty })));
+            Assert.Equal(["BR-DE-23-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = typeCode, CreditTransfers = [transfer], Card = holder })));
+        }
+
+        Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "59", DirectDebit = debit, Card = empty })));
+        Assert.Equal(["BR-DE-25-b"], RuleIds(Payment(new PaymentInstructions { TypeCode = "59", DirectDebit = debit, Card = holder })));
+    }
+
+    [Fact]
     public void An_empty_payment_card_counts_as_missing()
     {
         foreach (var typeCode in new[] { "48", "54", "55" })

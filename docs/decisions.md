@@ -476,7 +476,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Elements the XSD requires but EN 16931 does not get a placeholder: `cac:OrderReference/cbc:ID` is `NA` when only
   the sales order reference (BT-14) is given, `cac:CardAccount/cbc:NetworkID` is `NA`, a price allowance without a
   price discount (BT-147) has amount 0.00**: the Peppol BIS convention for the first two; the reader turns all three
-  back into "not given". Only `NA` is taken as the placeholder order number; other fillers (the XRechnung test suite
+  back into "not given". A card without number and holder gets no placeholder and is not written: the network alone
+  would break the XSD. Only `NA` is taken as the placeholder order number; other fillers (the XRechnung test suite
   uses `Dummywert`) are read as a real purchase order reference.
 - **Data the XSD needs but the model may lack throws `InvalidOperationException` when writing** (preceding invoice
   without number, supporting document without reference, payment data without means code, a VAT breakdown without
@@ -539,9 +540,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **A credit transfer without account, a payment card without data and an empty preceding invoice reference count as
   missing in BR-DE-23-a, BR-DE-24-a and BR-DE-26**: the writers leave empty groups out, and the rules then fail. A
   credit transfer with only a BIC is reported too, because CII gets no account group for it.
-- **A single empty credit transfer doesn't break BR-DE-24-b or BR-DE-25-b in `Check`**, because nothing is written for
-  it. Several are still reported, since each gets a payment means of its own, and so is an empty payment card, which
-  makes a UBL document invalid.
+- **An empty payment card or a single empty credit transfer doesn't break BR-DE-23-b, BR-DE-24-b or BR-DE-25-b in
+  `Check`**, because nothing is written for it. Several empty transfers are still reported, since each gets a payment
+  means of its own.
 
 ### Tests and oracle
 
