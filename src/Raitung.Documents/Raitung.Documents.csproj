@@ -17,4 +17,9 @@
     <None Include="../../THIRD-PARTY-NOTICES" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The exact number parsing of the core; linked because it is internal there. -->
+    <Compile Include="../Raitung/ExactDecimal.cs" Link="ExactDecimal.cs" />
+  </ItemGroup>
+
 </Project>

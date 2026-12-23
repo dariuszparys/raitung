@@ -449,7 +449,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   (namespace `Raitung.XRechnung`), not in `Raitung.Ubl` as the plan's package table has it**: they work
   on the model and apply to CII as much as to UBL, and a CII-only XRechnung needs no UBL package.
 - **The XML reader settings and value formatting are duplicated in the UBL package instead of opening the core's
-  internals**: a few lines, and the core's public surface stays as it was.
+  internals**: a few lines, and the core's public surface stays as it was. The exact number parsing (`ExactDecimal`) is
+  one source file linked into `Raitung.Ubl` and `Raitung.Documents`, so that all three accept the same numbers.
 - **The model is unchanged**: every UBL term has a place in it, and the CII-only distinctions (department name,
   project name, IBAN versus proprietary account) are kept as they are and mapped as described below, so the CII
   round trip of M1 is untouched.

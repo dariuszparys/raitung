@@ -550,7 +550,7 @@ public static partial class CiiReader
             var ordinary = _paymentTerms.Where(t => !t.Discount).ToList();
             var dates = ordinary.Where(t => t.DueDate is not null).Select(t => t.DueDate).Distinct().ToList();
             var installments = _paymentTerms.Any(t => t.PartialAmount is { } text
-                && !(CiiFormat.TryParseDecimal(text, out var amount) && amount == amountDue));
+                && !(ExactDecimal.TryParse(text, out var amount) && amount == amountDue));
             var dueDate = dates.Count == 1 && !installments ? dates[0] : null;
 
             var described = dueDate is not null ? ordinary.Where(t => t.DueDate == dueDate) : ordinary.Count > 0 ? ordinary : _paymentTerms;
@@ -1607,7 +1607,7 @@ public static partial class CiiReader
         {
             var position = Position();
             var text = r.ReadElementContentAsString();
-            return CiiFormat.TryParseDecimal(text, out var value)
+            return ExactDecimal.TryParse(text, out var value)
                 ? value
                 : throw Error($"'{text}' is not a decimal number.", position);
         }
