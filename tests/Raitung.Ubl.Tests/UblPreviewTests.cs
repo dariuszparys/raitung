@@ -155,6 +155,21 @@ public sealed class UblPreviewTests
     }
 
     [Fact]
+    public void A_card_holder_without_card_number_is_a_write_blocker_but_an_empty_card_is_not()
+    {
+        static Invoice With(PaymentCard card) =>
+            TestInvoices.Simple() with { PaymentInstructions = new PaymentInstructions { TypeCode = "48", Card = card } };
+
+        Expect(
+            Blocked(With(new PaymentCard { PrimaryAccountNumber = " ", HolderName = "Muster" }), ExportEffect.InvalidInput),
+            ExportEffect.InvalidInput,
+            "PaymentInstructions.Card.PrimaryAccountNumber",
+            "BT-87");
+        Assert.False(UblWriter.Preview(With(new PaymentCard { PrimaryAccountNumber = " ", HolderName = "" })).HasWriteBlocker);
+        Assert.False(UblWriter.Preview(With(new PaymentCard { PrimaryAccountNumber = "1234" })).HasWriteBlocker);
+    }
+
+    [Fact]
     public void Credit_note_due_date_requires_a_payment_means_code()
     {
         var model = TestInvoices.CreditNote() with { PaymentDueDate = new DateOnly(2027, 1, 1) };

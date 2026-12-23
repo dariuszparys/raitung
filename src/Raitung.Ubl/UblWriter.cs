@@ -456,6 +456,12 @@ public static partial class UblWriter
                 if (i == 0 && payment.Card is { } card
                     && !(string.IsNullOrWhiteSpace(card.PrimaryAccountNumber) && string.IsNullOrWhiteSpace(card.HolderName)))
                 {
+                    if (string.IsNullOrWhiteSpace(card.PrimaryAccountNumber))
+                    {
+                        throw new InvalidOperationException(
+                            "A payment card (BG-18) with a holder name needs the card number (BT-87); UBL requires it.");
+                    }
+
                     Start("CardAccount");
                     Text("PrimaryAccountNumberID", card.PrimaryAccountNumber);
                     Text("NetworkID", UnknownCardNetwork);

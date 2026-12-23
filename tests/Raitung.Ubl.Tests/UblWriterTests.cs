@@ -149,16 +149,17 @@ public sealed class UblWriterTests
         Assert.Null(UblReader.Read(UblWriter.ToBytes(withEmptyCard)).PaymentInstructions!.Card);
     }
 
-    [Fact]
-    public void A_card_with_only_a_holder_is_not_dropped()
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void A_card_with_a_holder_needs_its_number(string number)
     {
         var sample = XRechnungInvoices.Simple();
-        var card = new PaymentCard { PrimaryAccountNumber = "", HolderName = "Muster" };
+        var card = new PaymentCard { PrimaryAccountNumber = number, HolderName = "Muster" };
+        var invoice = sample with { PaymentInstructions = new PaymentInstructions { TypeCode = "48", Card = card } };
 
-        Assert.Contains(
-            "<cbc:HolderName>Muster</cbc:HolderName>",
-            Write(sample with { PaymentInstructions = sample.PaymentInstructions! with { Card = card } }),
-            StringComparison.Ordinal);
+        var exception = Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(invoice));
+        Assert.Contains("BT-87", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

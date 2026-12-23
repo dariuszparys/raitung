@@ -480,9 +480,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   would break the XSD. Only `NA` is taken as the placeholder order number; other fillers (the XRechnung test suite
   uses `Dummywert`) are read as a real purchase order reference.
 - **Data the XSD needs but the model may lack throws `InvalidOperationException` when writing** (preceding invoice
-  without number, supporting document without reference, payment data without means code, a VAT breakdown without
-  BT-110 or BT-117, a credit transfer with both an IBAN and a proprietary identifier): writing a schema-invalid
-  document would only move the error to the receiver.
+  without number, supporting document without reference, payment data without means code, a payment card with a holder
+  but no number, a VAT breakdown without BT-110 or BT-117, a credit transfer with both an IBAN and a proprietary
+  identifier): writing a schema-invalid document would only move the error to the receiver.
 
 ### What UBL cannot carry (the documented exceptions of the round trips)
 
