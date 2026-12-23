@@ -58,6 +58,8 @@ Run before you finish:
 - `just pack` if you changed a `.csproj`, `Directory.Build.props`, `Directory.Packages.props` or a package's files.
 - `just publish-sample` if you changed code that the AOT sample uses; it fails on any trimming or AOT warning.
 - `just conformance` (Docker) if you changed the hybrid PDF code.
+- The verify skill in [.claude/skills/verify/SKILL.md](.claude/skills/verify/SKILL.md) before you commit a change to
+  `src/`. Read that file directly if the skill named `verify` in your session belongs to another repository.
 
 The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.Test.Sdk` or a VSTest adapter.
 
