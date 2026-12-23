@@ -172,14 +172,14 @@ public static partial class CiiWriter
                 var item = invoice.PrecedingInvoices[i];
                 var path = At("PrecedingInvoices", i);
                 Blank(item.Number, path + ".Number", "BT-25");
-                if (!item.IssueDate.HasValue && string.IsNullOrWhiteSpace(item.Number))
+                if (!IsWritten(item))
                 {
                     continue;
                 }
 
-                if (_profile == InvoiceProfiles.XRechnung && written > 0)
+                if (written > 0 && HoldsOnePrecedingInvoice(invoice))
                 {
-                    _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, "BG-3"), "XRechnung CII D16B permits only one preceding invoice."));
+                    Reject(path, "BG-3", "XRechnung CII D16B permits only one preceding invoice.");
                 }
                 else if (_profile == InvoiceProfiles.Minimum)
                 {

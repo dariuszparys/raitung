@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 using Raitung.CodeLists;
+using Raitung.XRechnung;
 
 namespace Raitung.Cii;
 
@@ -17,6 +18,10 @@ namespace Raitung.Cii;
 /// optional group whose children are all absent is left out (EN 16931 rule PEPPOL-EN16931-R008). The one exception is
 /// <c>ram:ApplicableHeaderTradeDelivery</c>, which the schema requires even when the invoice has no delivery
 /// information (BG-13, BT-16, BT-15). Factur-X 1.10 permits omitting this group.
+/// </para>
+/// <para>
+/// XRechnung uses the CII D16B schema, which has room for one preceding invoice (BG-3). The writer refuses an XRechnung
+/// with several. UBL and the Factur-X profiles other than MINIMUM carry all of them.
 /// </para>
 /// </remarks>
 public static partial class CiiWriter
@@ -93,9 +98,19 @@ public static partial class CiiWriter
             throw new InvalidOperationException("XRechnung sub invoice lines (BG-DEX-01) and third party payments (BG-DEX-09) can only be written as UBL Invoice.");
         }
 
+        if (HoldsOnePrecedingInvoice(invoice) && invoice.PrecedingInvoices.Count(IsWritten) > 1)
+        {
+            throw new InvalidOperationException("An XRechnung in CII has room for only one preceding invoice (BG-3). Write the invoice as UBL to keep all of them.");
+        }
+
         using var writer = XmlWriter.Create(buffer, s_settings);
         new Writer(writer, InvoiceProfiles.Find(invoice.SpecificationIdentifier), release).WriteInvoice(invoice);
     }
+
+    // KoSIT checks every XRechnung in CII against D16B, whose InvoiceReferencedDocument is not repeatable.
+    private static bool HoldsOnePrecedingInvoice(Invoice invoice) => XRechnungInvoice.IsXRechnung(invoice.SpecificationIdentifier);
+
+    private static bool IsWritten(PrecedingInvoiceReference reference) => reference.IssueDate.HasValue || !string.IsNullOrWhiteSpace(reference.Number);
 
     // XmlWriter already emits blocks of UTF-8. Keep each block once, without growing a contiguous buffer or
     // requesting a second copy for stream output. Only ToBytes needs to join the blocks of a large invoice.
