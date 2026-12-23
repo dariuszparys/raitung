@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Text;
+using System.Xml;
+using System.Xml.Linq;
 using Raitung.Tests;
 using Raitung.XRechnung;
 
@@ -130,6 +133,79 @@ public sealed class UblReaderTests
         Assert.NotNull(Assert.Single(exception.Issues).LineNumber);
     }
 
+    public static TheoryData<bool, string, string> ValuesBeyondDecimal()
+    {
+        var data = new TheoryData<bool, string, string>();
+        foreach (var credit in new[] { false, true })
+        {
+            data.Add(credit, "PriceAmount", "0.000000000000000000000000028879"); // 2.8879E-26 would become 2.89E-26.
+            data.Add(credit, "PriceAmount", "0.00000000000000000000000000001"); // 1E-29 would become zero.
+            data.Add(credit, "PriceAmount", "-0.00000000000000000000000000009");
+            data.Add(credit, "BaseQuantity", "0.99999999999999999999999999999"); // Would carry over to one.
+            data.Add(credit, "Quantity", "1.00000000000000000000000000001"); // 1 + 1E-29
+            data.Add(credit, "Quantity", "10000000000000000000000000000.5"); // 1E28 leaves no room for a fraction.
+            data.Add(credit, "Quantity", "79228162514264337593543950336"); // One more than decimal.MaxValue.
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ValuesBeyondDecimal))]
+    public void A_number_with_more_digits_than_a_decimal_is_refused_instead_of_rounded(bool credit, string element, string value)
+    {
+        var xml = LineValue(credit, element, value, out var line);
+        using var stream = new MemoryStream(xml);
+
+        var fromBytes = Assert.Throws<InvoiceReadException>(() => UblReader.Read(xml));
+        var fromStream = Assert.Throws<InvoiceReadException>(() => UblReader.Read(stream));
+
+        var issue = Assert.Single(fromBytes.Issues);
+        Assert.Equal(IssueKind.Format, issue.Kind);
+        Assert.Contains($"'{value}'", issue.Message, StringComparison.Ordinal);
+        Assert.Equal(line, issue.LineNumber);
+        Assert.Equal(fromBytes.Issues, fromStream.Issues);
+    }
+
+    [Theory]
+    [InlineData("10000000000000000000000000000", "10000000000000000000000000000")]
+    [InlineData("79228162514264337593543950335", "79228162514264337593543950335")]
+    [InlineData("0.0000000000000000000000000001", "0.0000000000000000000000000001")]
+    [InlineData("1.0000000000000000000000000001", "1.0000000000000000000000000001")]
+    [InlineData("9.90", "9.90")]
+    [InlineData(" -2.5 ", "-2.5")]
+    [InlineData("9.9000000000000000000000000000000000000000", "9.9")]
+    [InlineData("7922816251426433759354395033.50", "7922816251426433759354395033.5")]
+    [InlineData("0.0000000000000000000000000000000000000000", "0")]
+    public void A_number_that_fits_a_decimal_is_read_exactly_even_with_redundant_zeros(string value, string expected)
+    {
+        var number = decimal.Parse(expected, CultureInfo.InvariantCulture);
+        foreach (var credit in new[] { false, true })
+        {
+            using var stream = new MemoryStream(LineValue(credit, "PriceAmount", value, out _));
+            Assert.Equal(number, UblReader.Read(stream).Lines[0].Price.NetPrice);
+            Assert.Equal(number, UblReader.Read(LineValue(credit, "Quantity", value, out _)).Lines[0].Quantity);
+        }
+    }
+
+    [Fact]
+    public void Amounts_and_percentages_are_not_rounded_either()
+    {
+        var xml = XElement.Parse(Encoding.UTF8.GetString(UblWriter.ToBytes(TestInvoices.Full())));
+        var numbers = xml.Descendants().Where(e => e.Name.LocalName is "Percent" or "MultiplierFactorNumeric"
+            || e.Name.LocalName.EndsWith("Amount", StringComparison.Ordinal)).ToList();
+        Assert.Contains(numbers, e => e.Name.LocalName == "MultiplierFactorNumeric");
+        foreach (var number in numbers)
+        {
+            var original = number.Value;
+            number.Value = "1.00000000000000000000000000001";
+            Assert.Throws<InvoiceReadException>(() => Read(xml.ToString()));
+            number.Value = original;
+        }
+
+        Assert.Equal(TestInvoices.Full().Totals, Read(xml.ToString()).Totals);
+    }
+
     [Fact]
     public void A_document_type_declaration_is_refused()
     {
@@ -157,4 +233,21 @@ public sealed class UblReaderTests
     }
 
     private static Invoice Read(string text) => UblReader.Read(Encoding.UTF8.GetBytes(text));
+
+    private static byte[] LineValue(bool credit, string element, string value, out int line)
+    {
+        var sample = credit ? TestInvoices.CreditNote() : TestInvoices.Simple();
+        var first = sample.Lines[0];
+        var model = sample with
+        {
+            Lines = [first with { Price = first.Price with { BaseQuantity = 1m, BaseQuantityUnitCode = first.UnitCode } }, .. sample.Lines.Skip(1)],
+        };
+        var xml = XElement.Parse(Encoding.UTF8.GetString(UblWriter.ToBytes(model)));
+        var name = element == "Quantity" ? credit ? "CreditedQuantity" : "InvoicedQuantity" : element;
+        xml.Descendants(XName.Get(name, UblNamespaces.Cbc)).First().Value = value;
+        var text = xml.ToString();
+        IXmlLineInfo position = XElement.Parse(text, LoadOptions.SetLineInfo).Descendants(XName.Get(name, UblNamespaces.Cbc)).First();
+        line = position.LineNumber;
+        return Encoding.UTF8.GetBytes(text);
+    }
 }

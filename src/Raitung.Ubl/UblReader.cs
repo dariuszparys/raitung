@@ -1737,7 +1737,7 @@ public static class UblReader
             var text = r.ReadElementContentAsString();
             return UblFormat.TryParseDecimal(text, out var value)
                 ? value
-                : throw Error($"'{text}' is not a decimal number.", position);
+                : throw Error($"'{text}' is not a decimal number the model can store exactly.", position);
         }
 
         /// <summary>The element's text, trimmed; an element without content counts as absent, as the writer treats it.</summary>

@@ -501,6 +501,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   terms take their first occurrence, dates with a time zone lose the zone**; it throws `InvoiceReadException` only for
   terms the model requires (BT-1, BT-2, BT-3, BT-5, BT-24, the parties, the totals, the line essentials) and for
   malformed values. DTDs are prohibited.
+- **A number that does not fit a `decimal` exactly is refused in UBL as in CII**, because a rounded price or quantity
+  changes the recalculated invoice while the document still validates. `InvoiceDocument.Xml` keeps the original.
 - **An element without content (empty or only white space) is read as absent**: the writer never writes one, so a
   read document rewrites to the same model (the CEN example `guide-example2.xml` has an empty `cbc:LineID`); a
   required term that is empty is reported as missing.
