@@ -146,17 +146,33 @@ public sealed class ImportTests
         Assert.Equal(bytes, document.Xml.ToArray());
     }
 
-    [Fact]
-    public void The_ubl_reader_can_change_a_decimal_beyond_model_precision()
+    [Theory]
+    [InlineData("cii/simple.xml", "ChargeAmount")]
+    [InlineData("ubl/simple.xml", "PriceAmount")]
+    [InlineData("ubl/credit-note.xml", "PriceAmount")]
+    public void A_price_beyond_model_precision_is_refused_and_the_original_stays_available(string file, string element)
     {
-        var xml = Parse(Fixtures.Read("ubl/simple.xml"));
-        var price = xml.Descendants(s_cbc + "PriceAmount").Single();
+        var xml = Parse(Fixtures.Read(file));
+        var price = xml.Descendants().First(e => e.Name.LocalName == element);
         price.Value = "100.000000000000000000000000000001";
-        var changed = Assert.Single(ReadBoth(Bytes(xml)).Findings);
-        Assert.Equal(ImportEffect.Changed, changed.Effect);
-        Assert.Equal(new InvoiceField("Lines[0].Price.NetPrice", "BT-146"), changed.Field);
+        var bytes = Bytes(xml);
+        var document = InvoiceReader.Open(bytes);
+
+        var direct = Assert.Throws<InvoiceReadException>(() => document.ReadInvoice());
+        Assert.Contains(price.Value, direct.Message, StringComparison.Ordinal);
+        Assert.Equal(direct.Issues, Assert.Throws<InvoiceReadException>(() => document.ReadWithReport()).Issues);
+        Assert.Equal(LinePricingKind.InsufficientEvidence, document.CheckLinePricing()[0].Kind);
+        var conversion = document.AssessConversion();
+        Assert.Equal(ConversionStatus.Blocked, conversion.Status);
+        Assert.Equal(ConversionFailure.SourceRead, conversion.Failure);
+        Assert.True(conversion.TargetXml.IsEmpty);
+        Assert.Equal(bytes, document.Xml.ToArray());
+        Assert.Equal(bytes, conversion.Source.Xml.ToArray());
+
         price.Value = "100.000000000000000000000000000000";
-        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+        var readable = ReadBoth(Bytes(xml));
+        Assert.Equal(100m, readable.Invoice.Lines[0].Price.NetPrice);
+        Assert.DoesNotContain(readable.Findings, f => f.Field?.Term == "BT-146");
     }
 
     [Fact]

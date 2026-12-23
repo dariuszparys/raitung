@@ -73,6 +73,10 @@ if (!read.IsComplete || read.Findings.Count > 0)
 `InvoiceReadException` reaches the caller and `document.Xml` remains available.
 Validate those bytes independently. Rewriting the invoice can hide a loss.
 
+A model number is a .NET `decimal`, with at most 28 decimal places and 28 to 29 significant
+digits. The CII and UBL readers refuse a number that would have to be rounded to fit, even in
+a valid document. Redundant trailing zeros don't count.
+
 A source path uses local XML names and **one-based** sibling indexes, counting siblings
 with that local name. The inspector binds by namespace URI. It ignores prefix spelling,
 comments, indentation and differences in decimal spelling that preserve the number.
@@ -84,7 +88,7 @@ can both disappear while the original and the rewritten XML both validate.
 | Effect | What to review |
 | --- | --- |
 | Omitted | A value or group the model does not hold, such as a package quantity or delivery note. |
-| Changed | A different value, such as a UBL date missing the supplied zone, a trimmed ID or a decimal rounded on read. |
+| Changed | A different value, such as a UBL date missing the supplied zone or a trimmed ID. |
 | Collapsed | A single slot represents multiple occurrences. Check the discarded one even if its value was repeated. CII retains the last contact, UBL the first populated line note. |
 | UnsupportedExtension | A foreign element or UBL extension whose meaning the inspector cannot establish. |
 | Unassessed | An element, attribute or section outside the checked bindings or resource limits. |
