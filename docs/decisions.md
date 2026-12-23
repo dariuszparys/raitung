@@ -536,6 +536,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The IBAN check of BR-DE-19 and BR-DE-20 reproduces the Schematron function `xr:checkIBAN`**, including its
   structural pattern and its verdict on a missing account (payment means 58 without a credit transfer fails
   BR-DE-19 as well as BR-DE-23-a), so `Check` gives the same rule IDs as the rules on these cases.
+- **A credit transfer without account, a payment card without data and an empty preceding invoice reference count as
+  missing in BR-DE-23-a, BR-DE-24-a and BR-DE-26**: the writers leave empty groups out, and the rules then fail. A
+  credit transfer with only a BIC is reported too, because CII gets no account group for it.
 
 ### Tests and oracle
 
@@ -988,6 +991,8 @@ questions of its implementation plan (issue #13).
   payment method even when it discards that method's code.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
   the XML cursor stationary and prevents an import report from ever being returned.
+- **Both XML readers throw when an element handler leaves its element unread.** The loop would offer the same element
+  forever, and an error shows the mistake in the first test. The source position tells equal neighbours apart.
 - **Report a repeated CII value that EN 16931 allows only once, and keep reading the last one.** D16B permits the
   repetition and no rule says which occurrence counts, so taking another one would change results without making them
   more correct. A supporting document stays unassessed as a group; only its dropped description (BT-123) is named.

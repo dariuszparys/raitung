@@ -2,7 +2,7 @@ namespace Raitung.Cii;
 
 public static partial class CiiReader
 {
-    private sealed partial class Reader
+    internal sealed partial class Reader
     {
         private void CheckSingle(bool alreadyPresent)
         {
