@@ -452,7 +452,9 @@ public static partial class UblWriter
                 }
 
                 Text("PaymentID", payment.RemittanceInformation);
-                if (i == 0 && payment.Card is { } card)
+                // The network placeholder is content, so an empty card would not disappear by itself.
+                if (i == 0 && payment.Card is { } card
+                    && !(string.IsNullOrWhiteSpace(card.PrimaryAccountNumber) && string.IsNullOrWhiteSpace(card.HolderName)))
                 {
                     Start("CardAccount");
                     Text("PrimaryAccountNumberID", card.PrimaryAccountNumber);

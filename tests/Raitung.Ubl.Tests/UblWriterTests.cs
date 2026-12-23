@@ -133,6 +133,34 @@ public sealed class UblWriterTests
         Assert.Equal(2, Count(text, "<cbc:PaymentID>RE-2026-0042</cbc:PaymentID>"));
     }
 
+    [Theory]
+    [InlineData("", null)]
+    [InlineData(" ", "\n")]
+    public void An_empty_card_leaves_no_trace_although_its_network_is_a_placeholder(string number, string? holder)
+    {
+        var sample = XRechnungInvoices.Simple();
+        var withoutCard = sample with { PaymentInstructions = sample.PaymentInstructions! with { Card = null } };
+        var withEmptyCard = sample with
+        {
+            PaymentInstructions = sample.PaymentInstructions! with { Card = new PaymentCard { PrimaryAccountNumber = number, HolderName = holder } },
+        };
+
+        Assert.Equal(Write(withoutCard), Write(withEmptyCard));
+        Assert.Null(UblReader.Read(UblWriter.ToBytes(withEmptyCard)).PaymentInstructions!.Card);
+    }
+
+    [Fact]
+    public void A_card_with_only_a_holder_is_not_dropped()
+    {
+        var sample = XRechnungInvoices.Simple();
+        var card = new PaymentCard { PrimaryAccountNumber = "", HolderName = "Muster" };
+
+        Assert.Contains(
+            "<cbc:HolderName>Muster</cbc:HolderName>",
+            Write(sample with { PaymentInstructions = sample.PaymentInstructions! with { Card = card } }),
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_creditor_identifier_goes_to_the_payee_when_there_is_one()
     {
