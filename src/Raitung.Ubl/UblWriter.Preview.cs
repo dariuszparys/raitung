@@ -197,6 +197,11 @@ public static partial class UblWriter
                 return;
             }
 
+            if (payment.Card is { } card && string.IsNullOrWhiteSpace(card.PrimaryAccountNumber) && !string.IsNullOrWhiteSpace(card.HolderName))
+            {
+                Invalid("PaymentInstructions.Card.PrimaryAccountNumber", "BT-87", "UBL requires the number of a payment card with a holder name.");
+            }
+
             var returned = 0;
             for (var i = 0; i < payment.CreditTransfers.Count; i++)
             {
