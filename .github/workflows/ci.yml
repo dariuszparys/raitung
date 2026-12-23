@@ -206,8 +206,12 @@ jobs:
             cmp "$pdf" "artifacts/hosts/renderer-macos-15/${pdf##*/}"
           done
 
-      - name: Install Poppler for independent page rendering
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Install Poppler for independent page rendering and the Native AOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils clang zlib1g-dev
+
+      # The gate runs the published sample and validates its hybrid PDF; without this step it skips the sample.
+      - name: Publish the Native AOT sample
+        run: dotnet publish samples/Raitung.Samples.Aot -c Release -o samples/Raitung.Samples.Aot/bin/publish -p:TreatWarningsAsErrors=true
 
       - name: Conformance gate
         run: ./eng/conformance-gate.sh artifacts/hosts/renderer-ubuntu-24.04
