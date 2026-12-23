@@ -16,6 +16,12 @@ namespace Raitung.Cii;
 /// well-formed, its root is not a CII invoice, an element the schema requires for the model is missing, or a number or
 /// date cannot be represented, or the supplied price groups are ambiguous.
 /// </para>
+/// <para>
+/// When a document has several payment terms, <see cref="Invoice.PaymentDueDate"/> and <see cref="Invoice.PaymentTerms"/>
+/// come from the net term, whatever the order. A term with a structured discount never supplies the due date in
+/// Factur-X EXTENDED. The date is <see langword="null"/> when the other terms disagree on it or when a term covers only
+/// part of the amount due.
+/// </para>
 /// </remarks>
 public static partial class CiiReader
 {
@@ -101,8 +107,7 @@ public static partial class CiiReader
         private readonly List<DocumentAllowanceCharge> _allowances = [];
         private readonly List<DocumentAllowanceCharge> _charges = [];
         private readonly List<LogisticsServiceCharge> _logistics = [];
-        private string? _paymentTerms;
-        private DateOnly? _dueDate;
+        private readonly List<PaymentTermData> _paymentTerms = [];
         private string? _mandate;
         private TotalsData? _totals;
         private readonly List<PrecedingInvoiceReference> _preceding = [];
@@ -178,6 +183,7 @@ public static partial class CiiReader
                 throw Error("LineTotalAmount (BT-106) is missing.", totals.Position);
             }
 
+            var (dueDate, paymentTerms) = NetPaymentTerm(totals.DuePayable);
             return new Invoice
             {
                 Number = _number ?? throw Error("ExchangedDocument/ID (BT-1) is missing.", root),
@@ -187,7 +193,7 @@ public static partial class CiiReader
                 VatAccountingCurrencyCode = _taxCurrency,
                 VatPointDate = _vatPointDate,
                 VatPointDateCode = _vatPointDateCode,
-                PaymentDueDate = _dueDate,
+                PaymentDueDate = dueDate,
                 BuyerReference = _buyerReference,
                 Project = _project,
                 ContractReference = _contract,
@@ -198,7 +204,7 @@ public static partial class CiiReader
                 TenderOrLotReference = _tenderOrLot,
                 InvoicedObjectIdentifier = _invoicedObject,
                 BuyerAccountingReference = _buyerAccounting,
-                PaymentTerms = _paymentTerms,
+                PaymentTerms = paymentTerms,
                 Notes = _notes.ToValueList(),
                 BusinessProcessType = _businessProcess,
                 SpecificationIdentifier = _specificationIdentifier
@@ -495,24 +501,62 @@ public static partial class CiiReader
             }
         });
 
-        private void PaymentTermsElement() => Children(Ram, name =>
+        private void PaymentTermsElement()
         {
-            switch (name)
+            string? description = null;
+            DateOnly? dueDate = null;
+            string? partialAmount = null;
+            var discount = false;
+            Children(Ram, name =>
             {
-                case "Description":
-                    _paymentTerms = TextValue();
-                    break;
-                case "DueDateDateTime":
-                    _dueDate = DateTimeValue();
-                    break;
-                case "DirectDebitMandateID":
-                    _mandate = Token();
-                    break;
-                default:
-                    r.Skip();
-                    break;
+                switch (name)
+                {
+                    case "Description":
+                        description = TextValue();
+                        break;
+                    case "DueDateDateTime":
+                        dueDate = DateTimeValue();
+                        break;
+                    case "DirectDebitMandateID":
+                        _mandate = Token();
+                        break;
+                    case "PartialPaymentAmount":
+                        partialAmount = Token();
+                        break;
+                    case "ApplicableTradePaymentDiscountTerms":
+                        discount = true;
+                        r.Skip();
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            _paymentTerms.Add(new PaymentTermData(description, dueDate, partialAmount, discount));
+        }
+
+        /// <summary>
+        /// BT-9 and BT-20: the date by which the whole balance is due without a discount, and the description of that same
+        /// term. The order of the terms has no influence, and a date or text that is not unique is left out.
+        /// </summary>
+        private (DateOnly? DueDate, string? Description) NetPaymentTerm(decimal? amountDue)
+        {
+            // The other profiles have one term without a discount group: its date is BT-9 whatever else it holds.
+            if (_paymentTerms is [var only] && !_extended)
+            {
+                return (only.DueDate, only.Description);
             }
-        });
+
+            var ordinary = _paymentTerms.Where(t => !t.Discount).ToList();
+            var dates = ordinary.Where(t => t.DueDate is not null).Select(t => t.DueDate).Distinct().ToList();
+            var installments = _paymentTerms.Any(t => t.PartialAmount is { } text
+                && !(CiiFormat.TryParseDecimal(text, out var amount) && amount == amountDue));
+            var dueDate = dates.Count == 1 && !installments ? dates[0] : null;
+
+            var described = dueDate is not null ? ordinary.Where(t => t.DueDate == dueDate) : ordinary.Count > 0 ? ordinary : _paymentTerms;
+            var descriptions = described.Select(t => t.Description).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            return (dueDate, descriptions.Count == 1 ? descriptions[0] : null);
+        }
 
         private PaymentMeansData PaymentMeansValue()
         {
@@ -1642,6 +1686,8 @@ public static partial class CiiReader
         CreditTransfer? Transfer);
 
     private enum TaxUse { Breakdown, Line, DocumentAdjustment, InclusiveAmount, NetPrice, Logistics }
+
+    private sealed record PaymentTermData(string? Description, DateOnly? DueDate, string? PartialAmount, bool Discount);
 
     private sealed record TradeTaxData(
         Position Position,

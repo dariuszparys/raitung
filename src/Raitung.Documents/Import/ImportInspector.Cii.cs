@@ -137,21 +137,7 @@ internal sealed partial class ImportInspector
                 Value(element, s_ram + "AccountName", account.AccountName, path + ".AccountName", "BT-85");
             });
 
-        var terms = settlement?.Elements(s_ram + "SpecifiedTradePaymentTerms") ?? [];
-        foreach (var term in terms)
-        {
-            Group(term);
-            Omitted(term, s_ram + "ApplicableTradePaymentDiscountTerms", new("PaymentTerms", "BT-20"));
-        }
-
-        Values(terms.Elements(s_ram + "Description"), invoice.PaymentTerms, new("PaymentTerms", "BT-20"));
-        var dates = terms.Elements(s_ram + "DueDateDateTime");
-        foreach (var date in dates)
-        {
-            Group(date);
-        }
-
-        Values(dates.Elements(s_udt + "DateTimeString"), invoice.PaymentDueDate, new("PaymentDueDate", "BT-9"));
+        PaymentTerms(settlement?.Elements(s_ram + "SpecifiedTradePaymentTerms").ToArray() ?? []);
         var taxes = settlement?.Elements(s_ram + "ApplicableTradeTax") ?? [];
         Values(taxes.Elements(s_ram + "DueDateTypeCode"), invoice.VatPointDateCode, new("VatPointDateCode", "BT-8"), first: true);
         var points = taxes.Elements(s_ram + "TaxPointDate");
@@ -170,6 +156,46 @@ internal sealed partial class ImportInspector
             Value(element, s_ram + "IssuerAssignedID", preceding.Number, path + ".Number", "BT-25");
             Value(One(element, s_ram + "FormattedIssueDateTime"), s_qdt + "DateTimeString", preceding.IssueDate, path + ".IssueDate", "BT-26");
         });
+    }
+
+    // The reader takes BT-9 and BT-20 from the net term wherever it stands, or leaves them out when no term is unique.
+    private void PaymentTerms(XElement[] terms)
+    {
+        var text = new InvoiceField("PaymentTerms", "BT-20");
+        var due = new InvoiceField("PaymentDueDate", "BT-9");
+        XElement[] Descriptions(XElement term) => [.. term.Elements(s_ram + "Description")];
+        XElement[] Dates(XElement term) => [.. term.Elements(s_ram + "DueDateDateTime").Elements(s_udt + "DateTimeString")];
+        var net = terms.LastOrDefault(t => Same(Descriptions(t).LastOrDefault()?.Value, invoice.PaymentTerms)
+            && Same(Dates(t).LastOrDefault()?.Value, invoice.PaymentDueDate)) ?? terms.LastOrDefault();
+
+        foreach (var term in terms)
+        {
+            Group(term);
+            Omitted(term, s_ram + "ApplicableTradePaymentDiscountTerms", text);
+            foreach (var date in term.Elements(s_ram + "DueDateDateTime"))
+            {
+                Group(date);
+            }
+
+            if (term == net)
+            {
+                Values(Descriptions(term), invoice.PaymentTerms, text);
+                Values(Dates(term), invoice.PaymentDueDate, due);
+            }
+            else
+            {
+                Discarded(Descriptions(term), invoice.PaymentTerms, text);
+                Discarded(Dates(term), invoice.PaymentDueDate, due);
+            }
+        }
+    }
+
+    private void Discarded(XElement[] elements, object? value, InvoiceField field)
+    {
+        foreach (var element in elements)
+        {
+            _assessed[element] = new(field, value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+        }
     }
 
     private void CiiLine(XElement element, InvoiceLine line, string path)

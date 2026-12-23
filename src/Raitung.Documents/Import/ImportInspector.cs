@@ -200,16 +200,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
             return null;
         }
 
-        var text = source.Value;
-        var equal = value switch
-        {
-            decimal number => ExactDecimal(text, number),
-            bool flag => flag ? text.Trim() is "true" or "1" : text.Trim() is "false" or "0",
-            DateOnly date => text.Trim() == date.ToString(syntax == InvoiceXmlSyntax.Cii ? "yyyyMMdd" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
-            string token => text == token,
-            _ => string.IsNullOrWhiteSpace(text),
-        };
-        _assessed[source] = new(field, equal ? null : value is null ? ImportEffect.Omitted : ImportEffect.Changed);
+        _assessed[source] = new(field, Same(source.Value, value) ? null : value is null ? ImportEffect.Omitted : ImportEffect.Changed);
 
         if (value is DateOnly && syntax == InvoiceXmlSyntax.Cii)
         {
@@ -223,6 +214,15 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
         return source;
     }
+
+    private bool Same(string? text, object? value) => value switch
+    {
+        decimal number => text is not null && ExactDecimal(text, number),
+        bool flag => flag ? text?.Trim() is "true" or "1" : text?.Trim() is "false" or "0",
+        DateOnly date => text?.Trim() == date.ToString(syntax == InvoiceXmlSyntax.Cii ? "yyyyMMdd" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
+        string token => text == token,
+        _ => string.IsNullOrWhiteSpace(text),
+    };
 
     // Decimal.TryParse alone can round an input with more significant digits than the model can store.
     private static bool ExactDecimal(string text, decimal value) => TryExactDecimal(text, out var parsed) && value == parsed;

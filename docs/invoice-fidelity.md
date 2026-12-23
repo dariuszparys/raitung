@@ -111,6 +111,28 @@ Previously, some repeated UBL elements such as a second payment terms note could
 reader on the same element indefinitely. These occurrences are now consumed while the first
 populated value remains selected.
 
+## Tell the net due date from a discount deadline
+
+A Factur-X EXTENDED invoice can offer 2% off until 13 December and ask for the full amount by
+2 January. Each deadline is a separate `SpecifiedTradePaymentTerms` group and the supplier can list
+them in any order. `CiiReader` returns the net deadline and the text of that same group.
+
+| Payment terms in the XML | `PaymentDueDate` | `PaymentTerms` |
+| --- | --- | --- |
+| Net 30 until 2 January, then a 2% discount until 13 December | 2027-01-02 | Net 30 |
+| A 2% discount until 13 December, then Net 30 until 2 January | 2027-01-02 | Net 30 |
+| Only a 2% discount until 13 December | `null` | The discount text |
+| Two dates and no structured discount to tell them apart | `null` | `null` |
+| Two installments, each with a `PartialPaymentAmount` | `null` | `null` |
+
+The reader recognizes a discount by its `ApplicableTradePaymentDiscountTerms` group, never by the
+wording. A `null` date on such an invoice means that no single net deadline could be identified.
+Look at the original XML before you schedule the payment. `ReadWithReport` reports each date and
+text it left out with its line and position. If both properties are `null`, supply one of them before
+writing the invoice again, because a positive amount due needs a due date or payment terms (BR-CO-25).
+
+Outside EXTENDED, an invoice has one payment terms group. Its date and text are returned as given.
+
 ## Check the supplier's original line pricing
 
 Inspect `InvoiceDocument` before rewriting or recalculating it. A CII line can specify a gross
