@@ -539,6 +539,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **A credit transfer without account, a payment card without data and an empty preceding invoice reference count as
   missing in BR-DE-23-a, BR-DE-24-a and BR-DE-26**: the writers leave empty groups out, and the rules then fail. A
   credit transfer with only a BIC is reported too, because CII gets no account group for it.
+- **A single empty credit transfer doesn't break BR-DE-24-b or BR-DE-25-b in `Check`**, because nothing is written for
+  it. Several are still reported, since each gets a payment means of its own, and so is an empty payment card, which
+  makes a UBL document invalid.
 
 ### Tests and oracle
 

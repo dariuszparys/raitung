@@ -183,12 +183,12 @@ public static partial class XRechnungInvoice
         else if (typeCode is "48" or "54" or "55")
         {
             Add(HasText(payment?.Card?.PrimaryAccountNumber) || HasText(payment?.Card?.HolderName), "BR-DE-24-a", Error, $"With payment means {typeCode} payment card information (BG-18) must be given.");
-            Add(creditTransfers.Count == 0 && !hasMandate, "BR-DE-24-b", Error, $"With payment means {typeCode} neither a credit transfer (BG-17) nor a direct debit (BG-19) may be given.");
+            Add(!HasCreditTransfer(creditTransfers) && !hasMandate, "BR-DE-24-b", Error, $"With payment means {typeCode} neither a credit transfer (BG-17) nor a direct debit (BG-19) may be given.");
         }
         else if (typeCode == "59")
         {
             Add(hasMandate, "BR-DE-25-a", Error, "With payment means 59 a direct debit (BG-19) must be given.");
-            Add(creditTransfers.Count == 0 && !hasCard, "BR-DE-25-b", Error, "With payment means 59 neither a credit transfer (BG-17) nor payment card information (BG-18) may be given.");
+            Add(!HasCreditTransfer(creditTransfers) && !hasCard, "BR-DE-25-b", Error, "With payment means 59 neither a credit transfer (BG-17) nor payment card information (BG-18) may be given.");
         }
 
         Add(invoice.TypeCode.Trim() != "384" || invoice.PrecedingInvoices.Any(CiiWriter.IsWritten), "BR-DE-26", Warning, "A corrected invoice (384) should reference the preceding invoice (BG-3).");
@@ -320,6 +320,13 @@ public static partial class XRechnungInvoice
     /// <summary>Tells whether CII gets the account group of a credit transfer; the BIC goes into a group of its own.</summary>
     private static bool HasAccount(CreditTransfer transfer) =>
         HasText(transfer.Iban) || HasText(transfer.AccountName) || HasText(transfer.ProprietaryId);
+
+    /// <summary>
+    /// Tells whether the credit transfers leave a trace in a document. Of a single empty one nothing is written; of
+    /// several, each gets a payment means of its own.
+    /// </summary>
+    private static bool HasCreditTransfer(ValueList<CreditTransfer> transfers) =>
+        transfers.Count > 1 || transfers.Any(transfer => HasAccount(transfer) || HasText(transfer.ServiceProviderIdentifier));
 
     private static bool HasMandate(DirectDebit? directDebit) =>
         directDebit is not null && (HasText(directDebit.MandateReference) || HasText(directDebit.DebitedAccountIdentifier));

@@ -212,6 +212,30 @@ public sealed class XRechnungInvoiceTests
         Assert.Empty(RuleIds(Payment(new PaymentInstructions { TypeCode = "30", CreditTransfers = [new CreditTransfer { AccountName = "Muster GmbH" }] })));
     }
 
+    [Theory]
+    [InlineData("48", "BR-DE-24-b")]
+    [InlineData("54", "BR-DE-24-b")]
+    [InlineData("55", "BR-DE-24-b")]
+    [InlineData("59", "BR-DE-25-b")]
+    public void An_empty_credit_transfer_is_not_reported_as_forbidden(string typeCode, string ruleId)
+    {
+        Invoice With(params CreditTransfer[] transfers) => Payment(new PaymentInstructions
+        {
+            TypeCode = typeCode,
+            CreditTransfers = [.. transfers],
+            Card = typeCode == "59" ? null : new PaymentCard { PrimaryAccountNumber = "1234" },
+            DirectDebit = typeCode != "59" ? null : new DirectDebit { MandateReference = "M-1", CreditorIdentifier = "DE98ZZZ09999999999", DebitedAccountIdentifier = "DE75512108001245126199" },
+        });
+
+        Assert.Empty(RuleIds(With(new CreditTransfer())));
+        Assert.Empty(RuleIds(With(new CreditTransfer { Iban = " ", AccountName = "", ProprietaryId = "\n", ServiceProviderIdentifier = " " })));
+        Assert.Equal([ruleId], RuleIds(With(new CreditTransfer { AccountName = "Muster GmbH" })));
+        Assert.Equal([ruleId], RuleIds(With(new CreditTransfer { ServiceProviderIdentifier = "BYLADEM1001" }))); // written in UBL
+
+        // Each transfer gets a payment means of its own, and the second one has no card and no debited account.
+        Assert.Equal([ruleId], RuleIds(With(new CreditTransfer(), new CreditTransfer())));
+    }
+
     [Fact]
     public void An_empty_payment_card_counts_as_missing()
     {
