@@ -988,6 +988,8 @@ questions of its implementation plan (issue #13).
   payment method even when it discards that method's code.
 - **Consume repeated UBL elements before selecting the first value.** A short-circuited read leaves
   the XML cursor stationary and prevents an import report from ever being returned.
+- **Both XML readers throw when an element handler leaves its element unread.** The loop would offer the same element
+  forever, and an error shows the mistake in the first test. The source position tells equal neighbours apart.
 - **Report a repeated CII value that EN 16931 allows only once, and keep reading the last one.** D16B permits the
   repetition and no rule says which occurrence counts, so taking another one would change results without making them
   more correct. A supporting document stays unassessed as a group; only its dropped description (BT-123) is named.

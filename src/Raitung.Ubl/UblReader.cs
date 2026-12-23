@@ -62,7 +62,7 @@ public static class UblReader
         return Read(stream);
     }
 
-    private sealed class Reader(XmlReader r)
+    internal sealed class Reader(XmlReader r)
     {
         private readonly IXmlLineInfo? _lineInfo = r as IXmlLineInfo;
         private bool _creditNote;
@@ -1764,7 +1764,8 @@ public static class UblReader
         /// <c>cac:Name</c> or <c>cbc:Name</c>; the handler must consume the element. Other nodes and elements of other
         /// namespaces (extensions, signatures) are skipped.
         /// </summary>
-        private void Children(Action<string> handle)
+        /// <exception cref="InvalidOperationException">The handler left its element unread, which would repeat it forever.</exception>
+        internal void Children(Action<string> handle)
         {
             if (r.IsEmptyElement)
             {
@@ -1784,17 +1785,23 @@ public static class UblReader
 
                 if (r.NodeType == XmlNodeType.Element && r.Depth == depth + 1)
                 {
-                    switch (r.NamespaceURI)
+                    var name = r.NamespaceURI switch
                     {
-                        case UblNamespaces.Cbc:
-                            handle("cbc:" + r.LocalName);
-                            break;
-                        case UblNamespaces.Cac:
-                            handle("cac:" + r.LocalName);
-                            break;
-                        default:
-                            r.Skip();
-                            break;
+                        UblNamespaces.Cbc => "cbc:" + r.LocalName,
+                        UblNamespaces.Cac => "cac:" + r.LocalName,
+                        _ => null,
+                    };
+                    if (name is null)
+                    {
+                        r.Skip();
+                        continue;
+                    }
+
+                    var start = Position();
+                    handle(name);
+                    if (r.NodeType == XmlNodeType.Element && Position() == start)
+                    {
+                        throw new InvalidOperationException($"The handler for {name} did not read its element.");
                     }
                 }
                 else if (r.NodeType == XmlNodeType.None)

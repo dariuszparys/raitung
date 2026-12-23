@@ -63,7 +63,7 @@ public static partial class CiiReader
         return Read(stream);
     }
 
-    private sealed partial class Reader(XmlReader r)
+    internal sealed partial class Reader(XmlReader r)
     {
         private const string Rsm = CiiNamespaces.Rsm;
         private const string Ram = CiiNamespaces.Ram;
@@ -1622,7 +1622,8 @@ public static partial class CiiReader
         /// Calls <paramref name="handle"/> for each child element in <paramref name="childNamespace"/>; the handler
         /// must consume the element. Other nodes and elements of other namespaces are skipped.
         /// </summary>
-        private void Children(string childNamespace, Action<string> handle)
+        /// <exception cref="InvalidOperationException">The handler left its element unread, which would repeat it forever.</exception>
+        internal void Children(string childNamespace, Action<string> handle)
         {
             if (r.IsEmptyElement)
             {
@@ -1642,13 +1643,18 @@ public static partial class CiiReader
 
                 if (r.NodeType == XmlNodeType.Element && r.Depth == depth + 1)
                 {
-                    if (r.NamespaceURI == childNamespace)
-                    {
-                        handle(r.LocalName);
-                    }
-                    else
+                    if (r.NamespaceURI != childNamespace)
                     {
                         r.Skip();
+                        continue;
+                    }
+
+                    var name = r.LocalName;
+                    var start = Position();
+                    handle(name);
+                    if (r.NodeType == XmlNodeType.Element && Position() == start)
+                    {
+                        throw new InvalidOperationException($"The handler for {name} did not read its element.");
                     }
                 }
                 else if (r.NodeType == XmlNodeType.None)
@@ -1676,7 +1682,7 @@ public static partial class CiiReader
         });
     }
 
-    private readonly record struct Position(int? Line, int? Column);
+    internal readonly record struct Position(int? Line, int? Column);
 
     private sealed record PaymentMeansData(
         string TypeCode,

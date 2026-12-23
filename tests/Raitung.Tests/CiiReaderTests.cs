@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using Raitung.Calculation;
 using Raitung.Cii;
@@ -288,6 +289,34 @@ public sealed class CiiReaderTests
         var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
 
         Assert.Contains("format '610'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_handler_that_leaves_its_element_unread_is_an_error_and_not_an_endless_loop()
+    {
+        using var xml = XmlReader.Create(new StringReader($"<a xmlns:b=\"{CiiNamespaces.Ram}\"><b:ID>1</b:ID><b:ID>2</b:ID></a>"));
+        xml.MoveToContent();
+        var handled = new List<string>();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => new CiiReader.Reader(xml).Children(CiiNamespaces.Ram, name =>
+        {
+            handled.Add(name);
+            Assert.True(handled.Count < 5, "The reader handles the same element again and again.");
+            if (handled.Count == 1)
+            {
+                xml.Skip();
+            }
+        }));
+
+        Assert.Equal(["ID", "ID"], handled);
+        Assert.Contains("ID", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Equal_neighbours_without_white_space_between_them_are_all_read()
+    {
+        var text = XElement.Load(new MemoryStream(Fixture)).ToString(SaveOptions.DisableFormatting);
+        Assert.Equal(CiiReader.Read(Fixture), CiiReader.Read(Encoding.UTF8.GetBytes(text)));
     }
 
     [Fact]

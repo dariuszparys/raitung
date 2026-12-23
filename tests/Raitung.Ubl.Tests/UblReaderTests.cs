@@ -232,6 +232,49 @@ public sealed class UblReaderTests
         Assert.Equal(UblReader.Read(UblWriter.ToBytes(TestInvoices.Full())), UblReader.Read(stream));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_handler_that_leaves_its_element_unread_is_an_error_and_not_an_endless_loop(bool loadedElement)
+    {
+        // Lines before BT-24 are read from a loaded element, everything else from the document itself.
+        const string Xml = $"<a xmlns:b=\"{UblNamespaces.Cbc}\"><b:ID>1</b:ID><b:ID>2</b:ID></a>";
+        using var xml = loadedElement
+            ? XElement.Parse(Xml, LoadOptions.SetLineInfo).CreateReader()
+            : XmlReader.Create(new StringReader(Xml));
+        xml.MoveToContent();
+        var handled = new List<string>();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => new UblReader.Reader(xml).Children(name =>
+        {
+            handled.Add(name);
+            Assert.True(handled.Count < 5, "The reader handles the same element again and again.");
+            if (handled.Count == 1)
+            {
+                xml.Skip();
+            }
+        }));
+
+        Assert.Equal(["cbc:ID", "cbc:ID"], handled);
+        Assert.Contains("cbc:ID", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Equal_neighbours_without_white_space_between_them_are_all_read()
+    {
+        var written = UblWriter.ToBytes(TestInvoices.Full());
+        var expected = UblReader.Read(written);
+        var text = XElement.Load(new MemoryStream(written)).ToString(SaveOptions.DisableFormatting);
+        Assert.DoesNotContain("\n", text, StringComparison.Ordinal);
+        Assert.Equal(expected, Read(text));
+
+        var xml = XElement.Parse(text);
+        var identifier = xml.Element(XName.Get("CustomizationID", UblNamespaces.Cbc))!;
+        identifier.Remove();
+        xml.Add(identifier);
+        Assert.Equal(expected, Read(xml.ToString(SaveOptions.DisableFormatting)));
+    }
+
     private static Invoice Read(string text) => UblReader.Read(Encoding.UTF8.GetBytes(text));
 
     private static byte[] LineValue(bool credit, string element, string value, out int line)
