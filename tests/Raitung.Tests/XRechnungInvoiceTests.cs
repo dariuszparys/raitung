@@ -129,6 +129,24 @@ public sealed class XRechnungInvoiceTests
         Assert.All(XRechnungInvoice.Check(malformed), issue => Assert.Equal(IssueSeverity.Warning, issue.Severity));
     }
 
+    [Theory]
+    [InlineData("Sales", null, true)]
+    [InlineData(null, "Sales department", true)]
+    [InlineData(" ", "Sales department", true)]
+    [InlineData("Sales", "Sales department", true)]
+    [InlineData(null, null, false)]
+    [InlineData(" ", "\n", false)]
+    public void A_department_can_be_the_seller_contact_point(string? name, string? department, bool given)
+    {
+        var seller = XRechnungInvoices.Simple().Seller;
+        var invoice = XRechnungInvoices.Simple() with
+        {
+            Seller = seller with { Contact = seller.Contact! with { Name = name, DepartmentName = department } },
+        };
+
+        Assert.Equal(given ? [] : ["BR-DE-5"], RuleIds(invoice));
+    }
+
     [Fact]
     public void A_vat_breakdown_without_rate_and_a_seller_without_tax_identifiers_are_reported()
     {

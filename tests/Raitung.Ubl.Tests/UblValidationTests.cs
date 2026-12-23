@@ -201,6 +201,30 @@ public sealed class UblValidationTests
     }
 
     [Theory]
+    [InlineData(null, "Sales department")]
+    [InlineData(" ", "Sales department")]
+    [InlineData("Sales", "Sales department")]
+    [InlineData(null, null)]
+    [InlineData(" ", " ")]
+    public void The_check_and_the_rules_agree_on_the_seller_contact_point(string? name, string? department)
+    {
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        var seller = XRechnungInvoices.Simple().Seller;
+        var invoice = XRechnungInvoices.Simple() with
+        {
+            Seller = seller with { Contact = seller.Contact! with { Name = name, DepartmentName = department } },
+        };
+        var check = XRechnungInvoice.Check(invoice).Select(issue => issue.RuleId);
+
+        foreach (var xml in new[] { CiiWriter.ToBytes(invoice), UblWriter.ToBytes(invoice) })
+        {
+            // CEN also warns about a name next to a department in CII (CII-SR-465); Check covers the BR-DE rules.
+            var rules = Validator().Validate(xml).BusinessRuleFindings.Select(finding => finding.RuleId);
+            Assert.Equal(check, rules.Where(id => id!.StartsWith("BR-DE-", StringComparison.Ordinal)));
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(UblSamples.AllNames), MemberType = typeof(UblSamples))]
     public void Cii_and_ubl_of_the_same_model_get_the_same_verdict(string name)
     {

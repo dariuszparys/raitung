@@ -59,6 +59,7 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   document keeps which of the two it used.
 - **`Contact.DepartmentName` exists next to `Contact.Name`.** CII has both elements and both map to BT-41; the
   FeRD rule CII-SR-465 forbids using both at once, which callers must respect (the writer does not merge them).
+  Either one satisfies BR-DE-5 in `XRechnungInvoice.Check`, as in the XRechnung rules; UBL gets the department as name.
 - **BT-11 project reference: CII requires a project name that EN 16931 does not have**; `ProjectReference.Name`
   defaults to `"Project reference"` and round-trips whatever a read document carries.
 - **The invoicing period (BG-14) is a property of the invoice**, although the semantic model nests it in BG-13;
