@@ -275,8 +275,11 @@ also stops the writer. `Unassessed` marks an unknown profile. A negative
 - MINIMUM and BASIC WL exclude invoice lines. MINIMUM also restricts parties, addresses,
   notes, delivery, payment, accounting, VAT, references, allowances, charges and totals.
   BASIC and BASIC WL restrict contacts, additional references, payment details, rounding
-  and VAT point dates. BASIC limits item details and line references. XRechnung D16B
-  permits only one preceding invoice, so check the later occurrences of BG-3.
+  and VAT point dates. BASIC limits item details and line references.
+- XRechnung CII uses D16B, which permits only one preceding invoice. The writer refuses an
+  XRechnung with several, and the preview reports each later occurrence of BG-3 as
+  `RejectedByWriter`. This covers the CIUS, the extension and CVD. Write UBL to keep every
+  reference, or select a Factur-X profile other than MINIMUM if the recipient accepts it.
 - CII cannot write XRechnung sub-lines or third party payments. A discount, including
   zero, requires an applied gross price. The preview checks missing quantity bases, VAT
   and payment combinations, the writer's EXTENDED requirements, the number and type

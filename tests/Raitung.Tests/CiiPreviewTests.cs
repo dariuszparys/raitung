@@ -181,7 +181,7 @@ public sealed class CiiPreviewTests
     [Theory]
     [InlineData(FacturXRelease.V1092)]
     [InlineData(FacturXRelease.V110)]
-    public void XRechnung_D16B_only_carries_one_preceding_invoice_in_its_schema(FacturXRelease release)
+    public void XRechnung_D16B_refuses_a_second_preceding_invoice(FacturXRelease release)
     {
         var sample = TestInvoices.CreditNote();
         var original = sample with
@@ -190,15 +190,43 @@ public sealed class CiiPreviewTests
         };
         Lossless(original, release);
         var target = XRechnungInvoice.Prepare(original);
-        var xml = CiiWriter.ToBytes(target, release);
-        var preview = CiiWriter.Preview(target, release);
-        Assert.False(preview.HasWriteBlocker);
+        var preview = Blocked(target, release);
         Assert.Equal(2, preview.Findings.Count);
-        Expect(preview, ExportEffect.UnsupportedByProfile, "PrecedingInvoices[1]", "BG-3");
-        Expect(preview, ExportEffect.UnsupportedByProfile, "PrecedingInvoices[2]", "BG-3");
-        Assert.False(CiiSchemaValidator.Validate(xml, release).IsValid);
-        Assert.Empty(InvoiceComparer.Compare(target, CiiReader.Read(xml)));
+        Expect(preview, ExportEffect.RejectedByWriter, "PrecedingInvoices[1]", "BG-3");
+        Expect(preview, ExportEffect.RejectedByWriter, "PrecedingInvoices[2]", "BG-3");
+        Assert.Equal(original.PrecedingInvoices, target.PrecedingInvoices);
         Lossless(XRechnungInvoice.Prepare(sample), release);
+        Lossless(XRechnungInvoice.Prepare(sample with { PrecedingInvoices = [] }), release);
+    }
+
+    [Theory]
+    [InlineData(XRechnungInvoice.ExtensionSpecificationIdentifier)]
+    [InlineData(XRechnungInvoice.CvdSpecificationIdentifier)]
+    [InlineData(" " + XRechnungInvoice.ExtensionSpecificationIdentifier + " ")]
+    public void Every_XRechnung_identifier_selects_the_D16B_limit(string identifier)
+    {
+        var one = TestInvoices.CreditNote() with { SpecificationIdentifier = identifier };
+        Assert.False(CiiWriter.Preview(one).HasWriteBlocker);
+        Assert.Equal(one.PrecedingInvoices, CiiReader.Read(CiiWriter.ToBytes(one)).PrecedingInvoices);
+
+        // The same reference twice is still two occurrences. Combining them is the caller's decision.
+        var preview = Blocked(one with { PrecedingInvoices = [one.PrecedingInvoices[0], one.PrecedingInvoices[0]] });
+        Expect(preview, ExportEffect.RejectedByWriter, "PrecedingInvoices[1]", "BG-3");
+        Expect(preview, ExportEffect.Unassessed, "SpecificationIdentifier", "BT-24");
+    }
+
+    [Fact]
+    public void A_reference_with_only_a_date_counts_towards_the_D16B_limit_and_an_empty_one_does_not()
+    {
+        var sample = XRechnungInvoice.Prepare(TestInvoices.CreditNote());
+        var first = sample.PrecedingInvoices[0];
+        var preview = Blocked(sample with { PrecedingInvoices = [new(), first, new() { Number = " " }, new() { IssueDate = first.IssueDate }] });
+        Assert.Equal(new InvoiceField("PrecedingInvoices[3]", "BG-3"),
+            Assert.Single(preview.Findings, f => f.Effect == ExportEffect.RejectedByWriter).Field);
+
+        var written = CiiWriter.ToBytes(sample with { PrecedingInvoices = [new(), first, new() { Number = " " }] });
+        Assert.True(CiiSchemaValidator.Validate(written).IsValid);
+        Assert.Equal(first, Assert.Single(CiiReader.Read(written).PrecedingInvoices));
     }
 
     [Fact]

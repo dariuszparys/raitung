@@ -290,6 +290,42 @@ public sealed class ConversionTests
     }
 
     [Fact]
+    public void Several_preceding_invoices_block_an_XRechnung_CII_and_survive_in_a_target_with_room_for_them()
+    {
+        var simple = XRechnungInvoice.Prepare(Simple());
+        PrecedingInvoiceReference[] references =
+        [
+            new() { Number = "RE-1", IssueDate = simple.IssueDate },
+            new() { Number = "RE-2", IssueDate = simple.IssueDate },
+        ];
+        var source = UblWriter.ToBytes(simple with { PrecedingInvoices = [.. references] });
+
+        var blocked = Both(source);
+        Assert.Equal(ConversionStatus.Blocked, blocked.Status);
+        Assert.Equal(ConversionFailure.Write, blocked.Failure);
+        Assert.True(blocked.Export!.HasWriteBlocker);
+        Assert.True(blocked.TargetXml.IsEmpty);
+        Assert.Equal(references, blocked.Import!.Invoice.PrecedingInvoices);
+        var group = Assert.Single(blocked.Groups, g => g.Field?.Term == "BG-3");
+        Assert.Equal("PrecedingInvoices[1]", group.Field!.Path);
+        Assert.Equal(ExportEffect.RejectedByWriter, Assert.Single(group.Predictions).Effect);
+
+        var target = InvoiceReader.Open(source).AssessConversion(InvoiceProfiles.En16931.SpecificationIdentifier);
+        Assert.Null(target.Failure);
+        Assert.False(target.Export!.HasWriteBlocker);
+        Assert.Equal(references, target.ReadBack!.PrecedingInvoices);
+        Assert.True(CiiSchemaValidator.Validate(target.TargetXml.ToArray()).IsValid);
+
+        foreach (var count in new[] { 0, 1 })
+        {
+            var written = Both(UblWriter.ToBytes(simple with { PrecedingInvoices = [.. references.Take(count)] }));
+            Assert.Null(written.Failure);
+            Assert.Equal(references.Take(count), written.ReadBack!.PrecedingInvoices);
+            Assert.True(CiiSchemaValidator.Validate(written.TargetXml.ToArray()).IsValid);
+        }
+    }
+
+    [Fact]
     public void A_failed_source_read_blocks_writing_and_keeps_the_original()
     {
         var document = Parse(UblWriter.ToBytes(Simple()));

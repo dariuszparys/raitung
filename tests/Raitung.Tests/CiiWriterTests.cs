@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 using Raitung.Cii;
+using Raitung.XRechnung;
 
 namespace Raitung.Tests;
 
@@ -58,6 +59,19 @@ public sealed class CiiWriterTests
 
         var error = AssertFailure<InvalidOperationException>(invoice, "BT-147");
         Assert.Contains("BT-148", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Several_preceding_invoices_do_not_fit_an_XRechnung_and_the_error_keeps_their_numbers_private()
+    {
+        var invoice = XRechnungInvoice.Prepare(TestInvoices.Simple()) with
+        {
+            PrecedingInvoices = [new PrecedingInvoiceReference { Number = "SECRET-1" }, new PrecedingInvoiceReference { Number = "SECRET-2" }],
+        };
+
+        var error = AssertFailure<InvalidOperationException>(invoice, "BG-3");
+        Assert.Contains("UBL", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
