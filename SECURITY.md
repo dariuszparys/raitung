@@ -8,6 +8,19 @@ such a document cause harm as a security issue, for example:
 
 A wrong validation result is a bug, not a vulnerability; report it as an issue.
 
+## Handling inputs and build artifacts
+
+Treat XML, PDFs, supporting documents, filenames and links as untrusted. Keep DTDs and external
+resolution disabled. Avoid opening attachments or fetching referenced resources automatically.
+Use [upload and XML limits](docs/reading-invoices.md#limit-an-incoming-upload) and budget for
+PDF decoding, model construction and concurrency separately. Keep invoice bytes, validation
+reports, payment details and calculation traces out of shared logs.
+
+Use trusted [rules and schemas](docs/validation-rule-sources.md) and the existing checksum checks.
+Review changes to exact package pins, Actions, validator JARs, images and licenses. Record image
+digests for repeatable comparisons. Keep temporary package feeds and downloaded rules out of Git.
+Build and test without production credentials. Leave publication credentials in the release workflow.
+
 ## Supported versions
 
 Only the latest published version receives fixes. See the [versioning and support policy](docs/versioning.md)

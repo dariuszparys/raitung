@@ -62,21 +62,21 @@ def offline(binary, inputs, output, native):
     ], check=True)
 
 
-def consume(packages, work, inputs):
+def consume(packages, work, inputs, engine=None):
     project = work / "consumer"
     shutil.copytree(ROOT / "eng/hybrid-consumer", project, ignore=shutil.ignore_patterns("bin", "obj"))
     shutil.copy(ROOT / "global.json", project)
     shutil.copy(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
     versions = expected_versions(ET.parse(ROOT / "Directory.Build.props"))
     pin = pinned_blattkern(ROOT)
-    configure_feed(project, packages)
+    configure_feed(project, packages, engine)
     env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
     for mode in ("jit", "native"):
         binary = work / mode
         command = ["publish", "-p:PublishAot=true", "-p:PublishTrimmed=true"] if mode == "native" else ["build"]
         subprocess.run(["dotnet", *command, "-c", "Release", "--disable-build-servers", "-warnaserror",
                         "-p:PdfVersion=" + versions["Raitung.Pdf"], "-o", binary], cwd=project, check=True, env=env)
-        verify_restore(project, packages, versions, pin, renderer=True)
+        verify_restore(project, packages, versions, pin, renderer=True, engine=engine)
         offline(binary, inputs, work / (mode + "-files"), mode == "native")
     return work / "jit-files", work / "native-files"
 
@@ -188,14 +188,14 @@ def detach_invoice(pdf, target):
     subprocess.run(["pdfdetach", "-save", str(number), "-o", target, pdf], check=True)
 
 
-def qualify(packages):
+def qualify(packages, engine=None):
     reports = ROOT / "eng/out/hybrids"
     reports.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="raitung-hybrids-") as directory:
         work = Path(directory)
         inputs = work / "inputs"
         prepare(inputs)
-        jit, native = consume(packages, work, inputs)
+        jit, native = consume(packages, work, inputs, engine)
         (reports / "SHA256SUMS").write_text(compare_outputs(jit, native), encoding="ascii")
         for name in DOCUMENTS:
             pdf = jit / (name + ".pdf")
@@ -214,4 +214,6 @@ def qualify(packages):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packages", type=Path, help="directory containing the local Raitung NuGet packages")
-    qualify(parser.parse_args().packages.resolve())
+    parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
+    args = parser.parse_args()
+    qualify(args.packages.resolve(), args.blattkern)

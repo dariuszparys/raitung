@@ -61,3 +61,7 @@ have separate repository settings. Qualify a security fix before changing the pi
 
 An experiment leaves the released dependency unchanged. Adopt the new pin in a dedicated
 Raitung change and describe the effects for existing callers in the release notes.
+
+For a reproducible local evaluation, follow [the package comparison](../.agents/skills/verify-integration/SKILL.md).
+The command builds committed sources in disposable checkouts and verifies the candidate archive
+hash in the restore results. Qualify the actual published package separately before adopting it.
