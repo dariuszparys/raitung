@@ -36,10 +36,14 @@ class IntegrationTests(unittest.TestCase):
     def test_subprocesses_do_not_inherit_the_callers_index_or_output_locations(self):
         index = self.root / "other-index"
         index.write_bytes(b"untouched")
-        with patch.dict(os.environ, GIT_INDEX_FILE=str(index), NUGET_PACKAGES=str(self.root),
-                        RAITUNG_PDF_EXPORT_DIR=str(self.root)):
+        overrides = {"GIT_INDEX_FILE": str(index), "NUGET_PACKAGES": str(self.root),
+                     "RAITUNG_PDF_EXPORT_DIR": str(self.root), "JUST_DRY_RUN": "true",
+                     "JUST_JUSTFILE": str(self.root / "justfile"), "JUST_WORKING_DIRECTORY": str(self.root),
+                     "BaseIntermediateOutputPath": str(self.root), "OUTPUTPATH": str(self.root),
+                     "PackageOutputPath": str(self.root), "MSBuildProjectExtensionsPath": str(self.root)}
+        with patch.dict(os.environ, overrides):
             isolate_environment()
-            for name in ("GIT_INDEX_FILE", "GIT_COMMON_DIR", "NUGET_PACKAGES", "RAITUNG_PDF_EXPORT_DIR"):
+            for name in (*overrides, "GIT_COMMON_DIR"):
                 self.assertNotIn(name, os.environ)
             self.assertEqual(index.read_bytes(), b"untouched")
 
@@ -81,9 +85,12 @@ class IntegrationTests(unittest.TestCase):
     def test_only_the_explicit_feed_resolves_the_candidate(self):
         def mappings():
             tree = ET.parse(self.root / "NuGet.Config")
+            self.assertIsNotNone(tree.find("fallbackPackageFolders/clear"))
             return [node.get("key") for node in tree.findall(".//packageSource")
                     if node.find("package[@pattern='Blattkern']") is not None]
 
+        configure_sources(self.root)
+        self.assertEqual(mappings(), [])
         configure_sources(self.root, self.archive.parent)
         self.assertEqual(mappings(), ["engine"])
         with patch("qualify_renderer.subprocess.check_output", return_value=f"global-packages: {self.root}"):

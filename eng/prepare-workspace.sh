@@ -8,11 +8,19 @@ if [[ $# != 1 || ! -f "$1/Blattkern.slnx" ]]; then
 fi
 blattkern=$(cd "$1" && pwd -P)
 raitung=$(cd "$(dirname "$0")/.." && pwd -P)
-for tool in git dotnet just python3 curl unzip qpdf pdfdetach pdftoppm pdftotext clang; do
+for tool in git dotnet just python3 curl unzip qpdf pdfdetach pdftoppm pdftotext pdffonts fc-match clang; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
-unset RAITUNG_UPDATE_CORPORA RAITUNG_UPDATE_HYBRID_SAMPLES RAITUNG_UPDATE_FACTUR_X_EXAMPLES
-unset RAITUNG_EXPORT_DIR RAITUNG_PDF_EXPORT_DIR
+# Run the checkout's actual recipes. MSBuild treats environment property names case-insensitively.
+shopt -s nocasematch
+while IFS= read -r name; do
+    case "$name" in
+        JUST_*|RAITUNG_*|BaseIntermediateOutputPath|IntermediateOutputPath|MSBuildProjectExtensionsPath|\
+        ProjectAssetsFile|BaseOutputPath|OutputPath|OutDir|ArtifactsPath|PackageOutputPath|PublishDir|\
+        PublishUrl|TestResultsDirectory) unset "$name" ;;
+    esac
+done < <(compgen -e)
+shopt -u nocasematch
 sdk=$(sed -n "s/^  DOTNET_VERSION: '\([^']*\)'$/\1/p" "$blattkern/.github/workflows/ci.yml")
 for root in "$blattkern" "$raitung"; do
     (

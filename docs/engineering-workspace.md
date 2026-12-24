@@ -30,7 +30,8 @@ In a new joint chat start with this instruction.
 > skills for its files. Run an engine comparison only for a stated dependency need.
 
 Use an Ubuntu 24.04 x64 worker with Bash, Git, Python 3.10+, just (tested with 1.57.0), curl, unzip, SHA-256 tools,
-clang, zlib1g-dev, qpdf, poppler-utils and a working Docker daemon. Use trusted OS packages.
+clang, zlib1g-dev, qpdf, poppler-utils, fontconfig (for Blattkern's `fc-match` check) and a working
+Docker daemon. Use trusted OS packages.
 Install the SDK pinned by Blattkern's CI (10.0.403 at this writing) using a verified
 [Microsoft distribution](https://learn.microsoft.com/dotnet/core/install/linux-scripted-manual).
 Make that SDK active in both checkouts. Raitung's [global.json](../global.json) selects the
@@ -42,6 +43,8 @@ Local changes in a desktop worktree do not follow a GitHub checkout. In the setu
 from Raitung with `BLATTKERN_ROOT` set to the other checkout.
 The script verifies the SDK in both roots, restores each solution, exercises the PDF APIs and
 corpus, verifies invoice fixtures and Mustang JARs, and runs the normal Raitung build and tests.
+Setup and integration ignore inherited `JUST_*` settings and MSBuild output path overrides so the
+recipes run in the intended checkout.
 It seeds the standalone validators' ignored cache from the verified Mustang download and stops
 if an existing copy differs.
 It reports Docker availability separately. Inspect all skips.
@@ -75,7 +78,8 @@ Follow the [upgrade criteria](versioning.md#pdf-engine-upgrades). For dependent 
 operation first. Use the [integration skill](../.agents/skills/verify-integration/SKILL.md) with
 a full trusted Blattkern commit and Raitung HEAD. The command needs the fixture and NuGet endpoints
 **during the run** because it creates fresh caches and checkouts. It uses a separate package source
-for the exact engine. It leaves local validator reports and hashes under ignored
+for the exact engine. It clears inherited NuGet fallback folders and checks the restored local
+package hashes, including transitive Raitung dependencies. It leaves validator reports and hashes under ignored
 `artifacts/integration/` when available. Capture the console log as well. Temporary pins, packages,
 clones and caches are discarded. Do not copy their configuration into either repository.
 

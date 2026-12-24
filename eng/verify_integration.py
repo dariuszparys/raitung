@@ -21,8 +21,13 @@ from test_packages import pinned_blattkern
 def isolate_environment():
     # A Git hook can export an absolute GIT_INDEX_FILE or GIT_COMMON_DIR into every child checkout.
     local = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], cwd=ROOT, text=True).splitlines()
+    # MSBuild properties are case-insensitive. Keep all output inside the disposable checkouts.
+    outputs = {"BASEINTERMEDIATEOUTPUTPATH", "INTERMEDIATEOUTPUTPATH", "MSBUILDPROJECTEXTENSIONSPATH",
+               "PROJECTASSETSFILE", "BASEOUTPUTPATH", "OUTPUTPATH", "OUTDIR", "ARTIFACTSPATH",
+               "PACKAGEOUTPUTPATH", "PUBLISHDIR", "PUBLISHURL", "TESTRESULTSDIRECTORY"}
     for key in list(os.environ):
-        if key.upper() in local or key.upper().startswith(("RAITUNG_", "NUGET_", "RESTORE")):
+        name = key.upper()
+        if name in local or name in outputs or name.startswith(("RAITUNG_", "NUGET_", "RESTORE", "JUST_")):
             del os.environ[key]
     os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"
 
@@ -47,6 +52,7 @@ def checkout(source, sha, dest):
 
 def configure_sources(root, feed=None):
     config = ET.Element("configuration")
+    ET.SubElement(ET.SubElement(config, "fallbackPackageFolders"), "clear")
     sources = ET.SubElement(config, "packageSources")
     ET.SubElement(sources, "clear")
     mapping = ET.SubElement(config, "packageSourceMapping")

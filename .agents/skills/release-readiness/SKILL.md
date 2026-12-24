@@ -9,18 +9,25 @@ in the same major and src/Directory.Build.props. Review changes for existing cal
 In a fresh checkout with test inputs run the source checks in .agents/skills/verify/SKILL.md once,
 then the CI Release build and test commands. Use the same checkout and normal pin for the following checks.
 
-```sh
-just stress
-just pack
-python3 -I -B eng/qualify_documents.py artifacts/packages --isolated
-python3 -I -B eng/qualify_hybrids.py artifacts/packages
-python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered --aot
-just publish-sample
-mkdir -p eng/.tools
-jar=Mustang-CLI-2.26.0.jar
-test -e "eng/.tools/$jar" || cp ".tools/oracle/mustang/$jar" eng/.tools/
-cmp ".tools/oracle/mustang/$jar" "eng/.tools/$jar" || exit 1
-bash eng/conformance-gate.sh artifacts/rendered
+```bash
+(
+    set -eu
+    for name in "${!JUST_@}"; do unset "$name"; done
+    just stress
+    just pack
+    python3 -I -B eng/qualify_documents.py artifacts/packages --isolated
+    python3 -I -B eng/qualify_hybrids.py artifacts/packages
+    python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered --aot
+    just publish-sample
+    test -x samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot
+    mkdir -p eng/.tools
+    jar=Mustang-CLI-2.26.0.jar
+    if [[ ! -e "eng/.tools/$jar" && ! -L "eng/.tools/$jar" ]]; then
+        cp ".tools/oracle/mustang/$jar" "eng/.tools/$jar"
+    fi
+    cmp ".tools/oracle/mustang/$jar" "eng/.tools/$jar"
+    bash eng/conformance-gate.sh artifacts/rendered
+)
 ```
 
 The hybrid check verifies both Mustang JARs before the copy. If the destination already exists,

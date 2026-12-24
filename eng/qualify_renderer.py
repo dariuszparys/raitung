@@ -25,6 +25,8 @@ def configure_feed(project, packages, engine=None):
     ).strip()
     cache = Path(cache_line.split("global-packages: ")[-1])
     config = ET.Element("configuration")
+    # NuGet can resolve a fallback package before it consults the mapped sources.
+    ET.SubElement(ET.SubElement(config, "fallbackPackageFolders"), "clear")
     sources = ET.SubElement(config, "packageSources")
     ET.SubElement(sources, "clear")
     mapping = ET.SubElement(config, "packageSourceMapping")
@@ -56,21 +58,40 @@ def renderer_requirements(packages):
     return metadata.findtext("{*}metadata/{*}version"), pins[0]
 
 
-def verify_engine_archive(assets, engine):
+def verify_package_hash(assets, target, key, archive):
     """An exact version alone cannot distinguish a local build from the published release."""
-    digest = base64.b64encode(hashlib.sha512(engine.read_bytes()).digest()).decode()
+    digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+    metadata = assets.get("libraries", {}).get(key, {})
+    if metadata.get("sha512") == digest:
+        return digest
+    # Historical comparisons also consume signed releases. NuGet records their content hash,
+    # which excludes the repository signature. Check both the restore metadata and the full file.
+    if ".signature.p7s" in metadata.get("files", []) and metadata.get("path") == key.lower():
+        for folder in assets["packageFolders"]:
+            directory = Path(folder) / metadata["path"]
+            info = directory / ".nupkg.metadata"
+            if not info.is_file():
+                continue
+            restored = directory / (key.lower().replace("/", ".") + ".nupkg")
+            if (metadata.get("sha512") and json.loads(info.read_bytes())["contentHash"] == metadata["sha512"]
+                    and restored.read_bytes() == archive.read_bytes()):
+                return digest
+            break
+    sys.exit(f"{target}: restored {key} differs from {archive}")
+
+
+def verify_engine_archive(assets, engine):
     if not assets.get("targets"):
         sys.exit("No restore targets for the candidate engine.")
     for target, libraries in assets["targets"].items():
         keys = [key for key in libraries if key.startswith("Blattkern/")]
         if len(keys) != 1 or libraries[keys[0]].get("type") != "package":
             sys.exit(f"{target}: expected exactly one Blattkern package, got {keys}")
-        if assets["libraries"][keys[0]].get("sha512") != digest:
-            sys.exit(f"{target}: restored {keys[0]} differs from {engine}")
+        digest = verify_package_hash(assets, target, keys[0], engine)
         print(f"{target}: verified {keys[0]} SHA-512 {digest}", flush=True)
 
 
-def verify_pdf_engine(project, version, expected_pin, engine_package=None):
+def verify_pdf_engine(project, packages, version, expected_pin, engine_package=None):
     """Check every JIT and Native AOT target against a single, independently read package pin."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
     if engine_package is not None:
@@ -91,6 +112,11 @@ def verify_pdf_engine(project, version, expected_pin, engine_package=None):
             pin = library.get("dependencies", {}).get("Blattkern")
             if pin != expected_pin:
                 sys.exit(f"{target}: {package} declares Blattkern {pin}, expected {expected_pin}")
+        for key, library in libraries.items():
+            if key.startswith(("Raitung/", "Raitung.")):
+                if library["type"] != "package":
+                    sys.exit(f"{target}: {key} must come from NuGet")
+                verify_package_hash(assets, target, key, packages / (key.replace("/", ".") + ".nupkg"))
 
 
 def compare_outputs(first, candidate):
@@ -146,7 +172,7 @@ def qualify(packages, output, aot, fontless, baseline, engine=None):
 
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
-        verify_pdf_engine(project, version, engine_pin, engine)
+        verify_pdf_engine(project, packages, version, engine_pin, engine)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
         second = work / "jit-second"
@@ -159,7 +185,7 @@ def qualify(packages, output, aot, fontless, baseline, engine=None):
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                             "-o", str(native)], cwd=project, env=env, check=True)
-            verify_pdf_engine(project, version, engine_pin, engine)
+            verify_pdf_engine(project, packages, version, engine_pin, engine)
             suffix = ".exe" if os.name == "nt" else ""
             for attempt in ("native-first", "native-second"):
                 result = work / attempt

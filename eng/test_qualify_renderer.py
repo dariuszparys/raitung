@@ -1,4 +1,6 @@
 """The packed renderer and every restore target must agree on one exact PDF engine."""
+import base64
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -11,6 +13,7 @@ from qualify_renderer import renderer_requirements, verify_pdf_engine
 def target(engine="1.2.3"):
     return {
         f"Blattkern/{engine}": {"type": "package"},
+        "Raitung/2.0.0": {"type": "package"},
         "Raitung.Pdf/2.0.0": {"type": "package", "dependencies": {"Blattkern": f"[{engine}]"}},
         "Raitung.Pdf.Rendering/2.0.0": {"type": "package", "dependencies": {"Blattkern": f"[{engine}]"}},
     }
@@ -30,10 +33,43 @@ class RendererRestoreTests(unittest.TestCase):
                   </group></dependencies></metadata>
                 </package>""")
         self.requirements = renderer_requirements(self.root)
+        self.libraries = {}
+        for key in ("Raitung/2.0.0", "Raitung.Pdf/2.0.0", "Raitung.Pdf.Rendering/2.0.0"):
+            archive = self.root / (key.replace("/", ".") + ".nupkg")
+            if not archive.exists():
+                archive.write_bytes(key.encode())
+            digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+            self.libraries[key] = {"sha512": digest}
 
     def verify(self, targets):
-        (self.root / "obj/project.assets.json").write_text(json.dumps({"targets": targets}))
-        verify_pdf_engine(self.root, *self.requirements)
+        assets = {"targets": targets, "libraries": self.libraries, "packageFolders": {str(self.root / "cache"): {}}}
+        (self.root / "obj/project.assets.json").write_text(json.dumps(assets))
+        verify_pdf_engine(self.root, self.root, *self.requirements)
+
+    def test_rejects_same_version_fallback_for_direct_and_transitive_packages(self):
+        for key, metadata in self.libraries.items():
+            with self.subTest(key=key), self.assertRaisesRegex(SystemExit, "differs"):
+                self.libraries[key] = {"sha512": "different-package"}
+                self.verify({"net10.0": target()})
+            self.libraries[key] = metadata
+
+    def test_signed_release_needs_matching_content_hash_and_archive_bytes(self):
+        key = "Raitung.Pdf.Rendering/2.0.0"
+        folder = self.root / "cache" / key.lower()
+        folder.mkdir(parents=True)
+        published = self.root / "Raitung.Pdf.Rendering.2.0.0.nupkg"
+        restored = folder / published.name.lower()
+        restored.write_bytes(published.read_bytes())
+        self.libraries[key] = {"path": key.lower(), "files": [".signature.p7s"], "sha512": "content"}
+        (folder / ".nupkg.metadata").write_text(json.dumps({"contentHash": "content"}))
+        self.verify({"net10.0": target()})
+        self.libraries[key]["sha512"] = "different"
+        with self.assertRaisesRegex(SystemExit, "differs"):
+            self.verify({"net10.0": target()})
+        self.libraries[key]["sha512"] = "content"
+        restored.write_bytes(b"other archive")
+        with self.assertRaisesRegex(SystemExit, "differs"):
+            self.verify({"net10.0": target()})
 
     def test_jit_and_native_restores_use_the_supplied_release(self):
         self.verify({"net10.0": target()})

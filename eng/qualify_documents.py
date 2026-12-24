@@ -1,10 +1,8 @@
 """Verify the packed incoming reader using the same fixtures under the JIT and Native AOT."""
 import argparse
-import base64
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, replace
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "eng"))
 import hybrid_samples
 from oracle import refresh
-from qualify_renderer import configure_feed, verify_engine_archive
+from qualify_renderer import configure_feed, verify_engine_archive, verify_package_hash
 from test_packages import EXPECTED_DEPENDENCIES, expected_versions, pinned_blattkern
 
 
@@ -136,9 +134,7 @@ def verify_restore(project, packages, versions, pin, *, renderer=False, engine=N
             if "Blattkern" in dependencies and dependencies["Blattkern"] != pin:
                 sys.exit(f"{target}: wrong PDF engine pin in {key}")
             archive = packages / (key.replace("/", ".") + ".nupkg")
-            digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
-            if assets["libraries"][key]["sha512"] != digest:
-                sys.exit(f"{target}: restored {key} differs from {archive}")
+            verify_package_hash(assets, target, key, archive)
 
 
 @dataclass(frozen=True)
