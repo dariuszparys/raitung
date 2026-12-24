@@ -13,6 +13,7 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 | --- | --- |
 | `src/Raitung` | Model, calculation, code lists, CII reader and writer, XSD validation |
 | `src/Raitung.Ubl` | UBL reader and writer |
+| `src/Raitung.Documents` | Open incoming XML or PDF, retain the original XML and assess conversion fidelity without a validation dependency |
 | `src/Raitung.Pdf` | Hybrid PDF: turns an existing PDF into PDF/A-3b with the invoice XML, and extracts it |
 | `src/Raitung.Pdf.Rendering` | A4 invoice and credit note layout, with embedded font and German or English labels |
 | `src/Raitung.Schematron` | Schematron and XPath 2.0 engine |
@@ -25,6 +26,23 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 | `spike/` | Throwaway feasibility spikes; not part of the solution, don't change them |
 | `docs/decisions.md` | Design decisions with their reasons |
 
+## Working agreements
+
+- Start from an outcome, constraints and measurable acceptance criteria. Check local edits and nested
+  instructions. Use a goal or persistent task for multi-step work where available. Delegate independent
+  analysis, test investigation and review. Keep parallel writes in separate worktrees. The lead integrates,
+  resolves routine failures and reruns affected checks. Escalate missing access, conflicting requirements,
+  consequential design or scope changes and irreversible actions.
+- Follow [the engineering guide](docs/engineering-workspace.md) for cloud setup and review. Use this
+  root's [verify](.agents/skills/verify/SKILL.md), [benchmark](.agents/skills/benchmark/SKILL.md),
+  [review](.agents/skills/review/SKILL.md) and [release-readiness](.agents/skills/release-readiness/SKILL.md).
+  Read the file directly if the session resolves a different skill. Report the exact SHA, local changes,
+  commands, results and gaps. Add a synthetic regression for observable failures. Measure before optimizing.
+- Preserve [original XML and financial semantics](docs/invoice-fidelity.md). No silent rounding, repair,
+  normalization or loss outside the documented contract. Keep schema, rule, conversion, consistency and
+  PDF/A results distinct. Verify [supported scenarios](docs/standards-compatibility.md) against the
+  [pinned sources](docs/validation-rule-sources.md) before changing any claim.
+
 ## PDF engine and releases
 
 - Raitung and Blattkern ship independently. A new Blattkern version alone is no reason to recommend an
@@ -35,6 +53,9 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 - Consider a different engine version for a demonstrated impact on supported invoices, a security fix,
   a required capability or an explicit request. Explain the impact and follow the
   [upgrade checks](docs/versioning.md#pdf-engine-upgrades). Keep ordinary Raitung checks on the existing pin.
+- For authorized joint work read both roots' AGENTS.md files. Each governs its own tree. Verify Blattkern
+  first, then use [verify-integration](.agents/skills/verify-integration/SKILL.md) from Raitung. Keep
+  review, merge and release decisions separate.
 
 ## Commands
 
@@ -90,7 +111,7 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
   `just fetch-oracles` and `just oracle-refresh` (Docker); if you can't run Docker, say so in the pull request.
 - Don't change the corpora under `tests/oracle/corpora/` to make a test pass. After a deliberate change to a writer,
   rewrite the generated corpora with `just update-generated-corpora`, then run
-  `just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated`.
+  `just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated cii-facturx-1.10-pricing`.
 - Don't change fixed test bytes or expected strings to make a test pass unless the change in output is intended.
   Explain the intended change in the pull request.
 

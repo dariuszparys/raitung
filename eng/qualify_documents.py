@@ -1,10 +1,8 @@
 """Verify the packed incoming reader using the same fixtures under the JIT and Native AOT."""
 import argparse
-import base64
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, replace
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "eng"))
 import hybrid_samples
 from oracle import refresh
-from qualify_renderer import configure_feed
+from qualify_renderer import configure_feed, verify_engine_archive, verify_package_hash
 from test_packages import EXPECTED_DEPENDENCIES, expected_versions, pinned_blattkern
 
 
@@ -110,9 +108,11 @@ def prepare_probes(folder):
     shutil.copyfile(ROOT / "samples/Raitung.Samples.Aot/carrier.pdf", folder / "missing.pdf")
 
 
-def verify_restore(project, packages, versions, pin, *, renderer=False):
+def verify_restore(project, packages, versions, pin, *, renderer=False, engine=None):
     """Verify every target against the local archives even when the version already exists on NuGet."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
+    if engine is not None:
+        verify_engine_archive(assets, engine)
     if not assets.get("targets"):
         sys.exit("The consumer restore contains no targets.")
     required = {name: version for name, version in versions.items() if renderer or name != "Raitung.Pdf.Rendering"}
@@ -134,9 +134,7 @@ def verify_restore(project, packages, versions, pin, *, renderer=False):
             if "Blattkern" in dependencies and dependencies["Blattkern"] != pin:
                 sys.exit(f"{target}: wrong PDF engine pin in {key}")
             archive = packages / (key.replace("/", ".") + ".nupkg")
-            digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
-            if assets["libraries"][key]["sha512"] != digest:
-                sys.exit(f"{target}: restored {key} differs from {archive}")
+            verify_package_hash(assets, target, key, archive)
 
 
 @dataclass(frozen=True)
@@ -200,7 +198,7 @@ def offline_command(native, manifest):
             "/consumer/DocumentConsumer", "/inputs", "/probes/fixtures.txt"]
 
 
-def qualify(packages, isolated):
+def qualify(packages, isolated, engine=None):
     fixtures = input_paths()
     versions = expected_versions(ET.parse(ROOT / "Directory.Build.props"))
     pin = pinned_blattkern(ROOT)
@@ -214,18 +212,18 @@ def qualify(packages, isolated):
         project = work / "consumer"
         shutil.copytree(ROOT / "eng/document-consumer", project, ignore=shutil.ignore_patterns("bin", "obj"))
         shutil.copy2(ROOT / "global.json", project)
-        configure_feed(project, packages)
+        configure_feed(project, packages, engine)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
         common = ["-c", "Release", "--disable-build-servers", "-warnaserror",
                   f"-p:DocumentsVersion={versions['Raitung.Documents']}"]
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
-        verify_restore(project, packages, versions, pin)
+        verify_restore(project, packages, versions, pin, engine=engine)
         baseline = run(["dotnet", str(jit / "DocumentConsumer.dll"), str(ROOT), str(manifest)], fixtures)
         native = work / "native"
         subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                         "-o", str(native)], check=True, cwd=project, env=env)
-        verify_restore(project, packages, versions, pin)
+        verify_restore(project, packages, versions, pin, engine=engine)
         suffix = ".exe" if os.name == "nt" else ""
         command = [str(native / f"DocumentConsumer{suffix}"), str(ROOT), str(manifest)]
         rows = run(offline_command(native, manifest) if isolated else command, fixtures)
@@ -246,6 +244,7 @@ def qualify(packages, isolated):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packages", type=Path)
+    parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
     parser.add_argument("--isolated", action="store_true", help="Deny networking and file writes to the native consumer.")
     options = parser.parse_args()
-    qualify(options.packages.resolve(), options.isolated)
+    qualify(options.packages.resolve(), options.isolated, options.blattkern)

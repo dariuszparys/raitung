@@ -1,5 +1,6 @@
 """Build a consumer against the packed renderer and compare PDFs from fresh processes."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -17,18 +18,22 @@ PDFS = ("rendered-invoice-de.pdf", "rendered-invoice-de-long.pdf",
         "rendered-credit-note-en.pdf", "rendered-credit-note-en-short.pdf")
 
 
-def configure_feed(project, packages):
+def configure_feed(project, packages, engine=None):
     """Use only the supplied feed for Raitung, even when a released copy is cached."""
     cache_line = subprocess.check_output(
         ["dotnet", "nuget", "locals", "global-packages", "--list", "--force-english-output"], text=True
     ).strip()
     cache = Path(cache_line.split("global-packages: ")[-1])
     config = ET.Element("configuration")
+    # NuGet can resolve a fallback package before it consults the mapped sources.
+    ET.SubElement(ET.SubElement(config, "fallbackPackageFolders"), "clear")
     sources = ET.SubElement(config, "packageSources")
     ET.SubElement(sources, "clear")
     mapping = ET.SubElement(config, "packageSourceMapping")
     ET.SubElement(mapping, "clear")
     feeds = {"candidate": (packages, ["Raitung", "Raitung.*"])}
+    if engine is not None:
+        feeds["engine"] = (engine.resolve(strict=True).parent, ["Blattkern"])
     if cache.is_dir():
         feeds["cached-dependencies"] = (cache, ["*"])
     feeds["nuget.org"] = ("https://api.nuget.org/v3/index.json", ["*"])
@@ -53,9 +58,44 @@ def renderer_requirements(packages):
     return metadata.findtext("{*}metadata/{*}version"), pins[0]
 
 
-def verify_pdf_engine(project, version, expected_pin):
+def verify_package_hash(assets, target, key, archive):
+    """An exact version alone cannot distinguish a local build from the published release."""
+    digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+    metadata = assets.get("libraries", {}).get(key, {})
+    if metadata.get("sha512") == digest:
+        return digest
+    # Historical comparisons also consume signed releases. NuGet records their content hash,
+    # which excludes the repository signature. Check both the restore metadata and the full file.
+    if ".signature.p7s" in metadata.get("files", []) and metadata.get("path") == key.lower():
+        for folder in assets["packageFolders"]:
+            directory = Path(folder) / metadata["path"]
+            info = directory / ".nupkg.metadata"
+            if not info.is_file():
+                continue
+            restored = directory / (key.lower().replace("/", ".") + ".nupkg")
+            if (metadata.get("sha512") and json.loads(info.read_bytes())["contentHash"] == metadata["sha512"]
+                    and restored.read_bytes() == archive.read_bytes()):
+                return digest
+            break
+    sys.exit(f"{target}: restored {key} differs from {archive}")
+
+
+def verify_engine_archive(assets, engine):
+    if not assets.get("targets"):
+        sys.exit("No restore targets for the candidate engine.")
+    for target, libraries in assets["targets"].items():
+        keys = [key for key in libraries if key.startswith("Blattkern/")]
+        if len(keys) != 1 or libraries[keys[0]].get("type") != "package":
+            sys.exit(f"{target}: expected exactly one Blattkern package, got {keys}")
+        digest = verify_package_hash(assets, target, keys[0], engine)
+        print(f"{target}: verified {keys[0]} SHA-512 {digest}", flush=True)
+
+
+def verify_pdf_engine(project, packages, version, expected_pin, engine_package=None):
     """Check every JIT and Native AOT target against a single, independently read package pin."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
+    if engine_package is not None:
+        verify_engine_archive(assets, engine_package)
     if not assets.get("targets"):
         sys.exit("The renderer restore contains no targets.")
     for target, libraries in assets["targets"].items():
@@ -72,6 +112,11 @@ def verify_pdf_engine(project, version, expected_pin):
             pin = library.get("dependencies", {}).get("Blattkern")
             if pin != expected_pin:
                 sys.exit(f"{target}: {package} declares Blattkern {pin}, expected {expected_pin}")
+        for key, library in libraries.items():
+            if key.startswith(("Raitung/", "Raitung.")):
+                if library["type"] != "package":
+                    sys.exit(f"{target}: {key} must come from NuGet")
+                verify_package_hash(assets, target, key, packages / (key.replace("/", ".") + ".nupkg"))
 
 
 def compare_outputs(first, candidate):
@@ -112,14 +157,14 @@ def fontless_run(binary, output):
     ], check=True)
 
 
-def qualify(packages, output, aot, fontless, baseline):
+def qualify(packages, output, aot, fontless, baseline, engine=None):
     with tempfile.TemporaryDirectory(prefix="raitung-renderer-") as directory:
         work = Path(directory)
         project = work / "consumer"
         shutil.copytree(ROOT / "eng/renderer-consumer", project)
         shutil.copy2(ROOT / "global.json", project)
         shutil.copy2(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
-        configure_feed(project, packages)
+        configure_feed(project, packages, engine)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
         version, engine_pin = renderer_requirements(packages)
         common = ["-c", "Release", "--disable-build-servers",
@@ -127,7 +172,7 @@ def qualify(packages, output, aot, fontless, baseline):
 
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
-        verify_pdf_engine(project, version, engine_pin)
+        verify_pdf_engine(project, packages, version, engine_pin, engine)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
         second = work / "jit-second"
@@ -140,7 +185,7 @@ def qualify(packages, output, aot, fontless, baseline):
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                             "-o", str(native)], cwd=project, env=env, check=True)
-            verify_pdf_engine(project, version, engine_pin)
+            verify_pdf_engine(project, packages, version, engine_pin, engine)
             suffix = ".exe" if os.name == "nt" else ""
             for attempt in ("native-first", "native-second"):
                 result = work / attempt
@@ -163,9 +208,10 @@ if __name__ == "__main__":
     parser.add_argument("packages", type=Path, help="directory containing the local Raitung NuGet packages")
     parser.add_argument("output", type=Path, help="directory for single- and multipage invoices, credit notes and SHA256SUMS")
     parser.add_argument("--aot", action="store_true", help="also publish and run the trimmed Native AOT consumer")
+    parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
     parser.add_argument("--compare-with", type=Path, help="compare against a previous output directory using Poppler")
     parser.add_argument("--fontless", action="store_true", help="run Native AOT in a Linux Docker container without fonts")
     args = parser.parse_args()
     if args.fontless and (not args.aot or not sys.platform.startswith("linux")):
         parser.error("--fontless requires --aot on Linux")
-    qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with)
+    qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with, args.blattkern)
