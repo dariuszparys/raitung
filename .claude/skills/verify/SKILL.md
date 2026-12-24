@@ -52,10 +52,13 @@ what a caller of the library gets, not at whether the tests pass.
 5. Say what you ran and what it showed, including what you could not run and why. If something didn't build or
    start, give the error. Turn each bug you found into a test.
 
-In a Claude Code cloud session, install the tools first and start Docker:
+A Claude Code cloud session may already have the tools from its environment's setup script. Install them if
+`dotnet` or `just` is missing, and start Docker in every session:
 
 ```bash
-apt-get update && apt-get install -y --no-install-recommends dotnet-sdk-10.0 dotnet-sdk-aot-10.0 zlib1g-dev just
+{ command -v dotnet && command -v just; } || {
+  apt-get update && apt-get install -y --no-install-recommends dotnet-sdk-10.0 dotnet-sdk-aot-10.0 zlib1g-dev just
+}
 (dockerd > /tmp/dockerd.log 2>&1 &)
 ```
 
