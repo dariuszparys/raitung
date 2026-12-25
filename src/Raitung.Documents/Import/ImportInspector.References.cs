@@ -197,15 +197,7 @@ internal sealed partial class ImportInspector
     {
         Group(reference, field);
         Discarded([.. reference.Elements(s_cbc + "DocumentDescription")], null, field);
-        foreach (var attachment in reference.Elements(s_cac + "Attachment"))
-        {
-            var blank = attachment.DescendantsAndSelf().All(e => e.HasElements ? !e.Attributes().Any(a => !a.IsNamespaceDeclaration) : IsBlank(e));
-            _assessed[attachment] = new(field, blank ? null : ImportEffect.Omitted);
-            foreach (var part in blank ? attachment.Descendants() : [])
-            {
-                _assessed[part] = new(field);
-            }
-        }
+        Discarded([.. reference.Elements(s_cac + "Attachment")], null, field);
     }
 
     private void Supporting(List<XElement> sources, Action<XElement, SupportingDocument, string> inspect) =>
@@ -305,16 +297,22 @@ internal sealed partial class ImportInspector
     // The reader keeps the last value even if it is blank. A blank value neither is a loss nor represents a displaced one.
     private XElement? LastValue(IEnumerable<XElement> elements, string? value, InvoiceField field)
     {
+        var source = LastOf(elements, NullIfBlank(value), field);
+        return source is null ? null : Values([source], value, field);
+    }
+
+    private XElement? LastOf(IEnumerable<XElement> elements, object? kept, InvoiceField field)
+    {
         XElement[] sources = [.. elements];
-        Discarded([.. sources.SkipLast(1)], NullIfBlank(value), field);
-        return Values(sources.TakeLast(1), value, field);
+        Discarded([.. sources.SkipLast(1)], kept, field);
+        return sources.LastOrDefault();
     }
 
     // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static bool IsBlank(XElement element) =>
-        !element.HasElements && string.IsNullOrWhiteSpace(element.Value) && !element.Attributes().Any(a => !a.IsNamespaceDeclaration);
+        string.IsNullOrWhiteSpace(element.Value) && !element.DescendantsAndSelf().Attributes().Any(a => !a.IsNamespaceDeclaration);
 
     private static XElement? Last(XElement parent, XName name) => parent.Elements(name).LastOrDefault();
 }

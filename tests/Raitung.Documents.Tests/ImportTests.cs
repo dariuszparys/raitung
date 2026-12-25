@@ -339,7 +339,7 @@ public sealed partial class ImportTests
         Assert.All(names, f => Assert.Contains("AdditionalReferencedDocument[2]/Name[", f.SourcePath, StringComparison.Ordinal));
         static IEnumerable<(ImportEffect, string, InvoiceField?)> Places(IEnumerable<ImportFinding> findings) => findings.Select(f => (f.Effect, f.SourcePath, f.Field));
         Assert.Equal(Places(before), Places(report.Findings.Except(discarded).Except(names)));
-        Assert.False(report.IsComplete);
+        Assert.True(report.IsComplete);
     }
 
     [Theory]

@@ -69,14 +69,16 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         return XElement.Load(reader, LoadOptions.SetLineInfo | LoadOptions.PreserveWhitespace);
     }
 
+    // Any other namespace is an extension.
+    private bool IsKnown(XElement element) => syntax == InvoiceXmlSyntax.Cii
+        ? element.Name.NamespaceName is CiiNamespaces.Rsm or CiiNamespaces.Ram or CiiNamespaces.Udt or CiiNamespaces.Qdt
+        : element.Name.NamespaceName is UblNamespaces.Invoice or UblNamespaces.CreditNote or UblNamespaces.Cac or UblNamespaces.Cbc;
+
     private void Visit(XElement element, string path, InvoiceField? parent)
     {
         if (!_assessed.TryGetValue(element, out var assessment))
         {
-            var known = syntax == InvoiceXmlSyntax.Cii
-                ? element.Name.NamespaceName is CiiNamespaces.Rsm or CiiNamespaces.Ram or CiiNamespaces.Udt or CiiNamespaces.Qdt
-                : element.Name.NamespaceName is UblNamespaces.Invoice or UblNamespaces.CreditNote or UblNamespaces.Cac or UblNamespaces.Cbc;
-            Add(element, path, known ? ImportEffect.Unassessed : ImportEffect.UnsupportedExtension, parent);
+            Add(element, path, IsKnown(element) ? ImportEffect.Unassessed : ImportEffect.UnsupportedExtension, parent);
             return;
         }
 

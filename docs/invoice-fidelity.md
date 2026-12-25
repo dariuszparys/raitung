@@ -148,6 +148,16 @@ code is no finding. For VAT identifiers (BT-31, BT-48 and BT-63) the scheme `VAT
 date code (BT-8) has other codes in UBL than in the model. A mapped code is not a change, but a model code (5, 29 or 72)
 that stands in UBL is, because it gets a meaning that the supplier did not state.
 
+The model keeps one payment card (BG-18), one mandate (BT-89), one creditor ID (BT-90) and one debited account (BT-91).
+The card and the CII debited account come from the first payment method that has one. CII takes the last mandate of the
+payment terms and the creditor ID of the settlement. UBL takes the mandate and the account from the first mandate group,
+even if a later one has more. The UBL creditor ID is an ID with the scheme `SEPA` at the payee or else at the seller. A
+rewrite can move it between them, which is no loss. An ID with that scheme at
+the buyer is not read and is `Omitted` (BT-46). The name of a debited account, the payer's bank and a national
+routing code such as `GermanBankleitzahlID` have no place in the model and are reported as omitted. Several accounts within
+one CII method can't be matched and stay unassessed. Third-party payments (BG-DEX-09) are read from an XRechnung
+extension invoice only. `PrepaidPayment` in any other UBL document stays unassessed and is not the paid amount (BT-113).
+
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
 path names the sub-line. The model stores no currency on an amount or price and no

@@ -302,7 +302,6 @@ public sealed partial class ImportTests
             [
                 (ImportEffect.Unassessed, "Payee", "PayeeParty[1]/EndpointID[1]"),
                 (ImportEffect.Collapsed, "Payee.Identifier.Value", "PayeeParty[1]/PartyIdentification[2]/ID[1]"),
-                (ImportEffect.Unassessed, "Payee", "PayeeParty[1]/PartyIdentification[3]/ID[1]"),
                 (ImportEffect.Changed, "TaxRepresentative.VatIdentifier", "TaxRepresentativeParty[1]/PartyTaxScheme[1]/TaxScheme[1]/ID[1]"),
                 (ImportEffect.Collapsed, "TaxRepresentative.VatIdentifier", "TaxRepresentativeParty[1]/PartyTaxScheme[2]/CompanyID[1]"),
                 (ImportEffect.Omitted, "TaxRepresentative.VatIdentifier", "TaxRepresentativeParty[1]/PartyTaxScheme[2]/TaxScheme[1]/ID[1]"),

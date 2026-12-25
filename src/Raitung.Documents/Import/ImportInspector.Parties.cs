@@ -89,8 +89,7 @@ internal sealed partial class ImportInspector
     {
         var payee = One(root, s_cac + "PayeeParty", s_payee);
         // An ID with the SEPA scheme is the creditor of a direct debit, not the payee.
-        var ids = Groups(payee, "PartyIdentification").Elements(s_cbc + "ID")
-            .Where(id => !string.Equals(id.Attribute("schemeID")?.Value.Trim(), "SEPA", StringComparison.OrdinalIgnoreCase));
+        var ids = Groups(payee, "PartyIdentification").Elements(s_cbc + "ID").Where(id => !IsSepa(id));
         FirstIdentifier(ids, invoice.Payee?.Identifier, "Payee.Identifier", "BT-60");
         FirstValue(payee, "PartyName", "Name", invoice.Payee?.Name, new("Payee.Name", "BT-59"));
         FirstIdentifier(Groups(payee, "PartyLegalEntity").Elements(s_cbc + "CompanyID"), invoice.Payee?.LegalRegistrationIdentifier,
