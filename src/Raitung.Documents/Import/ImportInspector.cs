@@ -85,9 +85,8 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         {
             Add(element, path, effect, field);
             // A group with an effect of its own is still followed by the findings inside it.
-            // A scalar can have a bound attribute with an effect of its own, such as BT-82 or the scheme of a lost ID.
-            if (!assessment.Group && (effect == ImportEffect.Unassessed || element.HasElements
-                || (effect != ImportEffect.Changed && !element.Attributes().Any(_assessed.ContainsKey))))
+            // A scalar can have an attribute with an effect of its own, such as BT-82, the scheme of a lost ID or an unknown one.
+            if (!assessment.Group && (effect == ImportEffect.Unassessed || element.HasElements))
             {
                 return;
             }
@@ -102,6 +101,12 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
             if (!_assessed.TryGetValue(attribute, out var result))
             {
+                // The finding for a lost value covers the qualifiers that have no meaning without it.
+                if (!assessment.Group && assessment.Effect is (ImportEffect.Omitted or ImportEffect.Collapsed) && IsQualifier(attribute))
+                {
+                    continue;
+                }
+
                 Add(attribute, path + "/@" + attribute.Name.LocalName, ImportEffect.Unassessed, field);
             }
             else if (result.Effect is { } attributeEffect)

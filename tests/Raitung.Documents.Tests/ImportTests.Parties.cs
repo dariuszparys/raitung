@@ -82,16 +82,43 @@ public sealed partial class ImportTests
     }
 
     [Fact]
+    public void The_finding_for_a_lost_value_covers_its_qualifiers_but_no_unknown_attribute()
+    {
+        var xml = WithParties(cii: true, "380");
+        XNamespace foreign = "urn:example:notes";
+        XAttribute[] Unknown() => [new(foreign + "note", "hidden"), new("custom", "hidden"), new("uri", "hidden")];
+        xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(new XElement(s_ram + "PayerTradeParty",
+            new XElement(s_ram + "GlobalID", new XAttribute("schemeID", "0088"), new XAttribute("schemeAgencyID", "9"), Unknown(), "hidden"),
+            new XElement(s_ram + "Name", new XAttribute("languageID", "de"), Unknown(), "hidden"),
+            new XElement(s_ram + "RoleCode", new XAttribute("listID", "3035"), "hidden")));
+
+        Assert.Equal(
+            [
+                (ImportEffect.Omitted, "GlobalID[1]"), (ImportEffect.Omitted, "@schemeID"),
+                (ImportEffect.Unassessed, "@note"), (ImportEffect.Unassessed, "@custom"), (ImportEffect.Unassessed, "@uri"),
+                (ImportEffect.Omitted, "Name[1]"),
+                (ImportEffect.Unassessed, "@note"), (ImportEffect.Unassessed, "@custom"), (ImportEffect.Unassessed, "@uri"),
+                (ImportEffect.Omitted, "RoleCode[1]"),
+            ],
+            ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+    }
+
+    [Fact]
     public void Empty_ids_of_a_party_are_not_lost_and_do_not_stand_for_a_displaced_one()
     {
         var xml = WithParties(cii: true, "380");
         xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(
             new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "GlobalID", new XAttribute("schemeID", ""))));
         Assert.Empty(ReadBoth(Bytes(xml)).Findings);
-        var language = new XElement(s_ram + "Description", new XAttribute("languageID", "de"));
-        xml.Descendants(s_ram + "PayerTradeParty").Single().Add(language);
-        Assert.True(ReadBoth(Bytes(xml)).IsComplete);
-        language.Remove();
+        var id = xml.Descendants(s_ram + "PayerTradeParty").Single().Element(s_ram + "GlobalID")!;
+        id.Add(new XAttribute("schemeAgencyID", "9"), new XAttribute(XNamespace.Xml + "space", "preserve"));
+        id.AddAfterSelf(new XElement(s_ram + "Description", new XAttribute("languageID", "de")));
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+        id.SetAttributeValue("schemeID", "0088");
+        id.Add(new XAttribute(s_xsi + "nil", "true"));
+        Assert.Equal([(ImportEffect.Omitted, "@schemeID"), (ImportEffect.Unassessed, "@nil")],
+            ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+        id.Remove();
 
         var registration = xml.Descendants(s_ram + "SellerTaxRepresentativeTradeParty").Single().Elements(s_ram + "SpecifiedTaxRegistration").Single();
         var empty = new XElement(registration);
