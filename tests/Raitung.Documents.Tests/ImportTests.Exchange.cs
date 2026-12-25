@@ -95,6 +95,10 @@ public sealed partial class ImportTests
             Date(new XElement(udt + "DateTime", "2026-01-15T00:00:00"))))));
         Assert.Equal([(ImportEffect.Omitted, "ConversionRate[1]"), (ImportEffect.Omitted, "DateTime[1]")],
             report.Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+
+        // Only a date string has a format.
+        report = ReadBoth(Bytes(WithExchange(Payment(Date(new XElement(udt + "DateTime", new XAttribute("format", "102"), "2026-01-15T00:00:00"))))));
+        Assert.Equal(ImportEffect.Unassessed, Assert.Single(report.Findings, f => f.SourcePath.EndsWith("/@format", StringComparison.Ordinal)).Effect);
     }
 
     private static XElement Exchange(string rate) => new(s_ram + "TaxApplicableTradeCurrencyExchange",

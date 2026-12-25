@@ -166,8 +166,7 @@ internal sealed partial class ImportInspector
         var allowances = 0;
         foreach (var entry in entries)
         {
-            var indicator = cii ? entry.Elements(s_ram + "ChargeIndicator").Elements(s_udt + "Indicator").LastOrDefault()
-                : entry.Elements(s_cbc + "ChargeIndicator").LastOrDefault();
+            var indicator = cii ? Indicator(entry) : entry.Elements(s_cbc + "ChargeIndicator").LastOrDefault();
             if (indicator?.Value.Trim() is not ("true" or "1" or "false" or "0"))
             {
                 return;
@@ -195,9 +194,9 @@ internal sealed partial class ImportInspector
 
             _assessed[indicator] = new(field);
             var first = line is null ? (charge ? 99 : 92) : (charge ? 141 : 136);
-            void Check(string ram, string cbc, object? value, string name, int offset)
+            XElement? Check(string ram, string cbc, object? value, string name, int offset)
             {
-                Value(entry, cii ? s_ram + ram : s_cbc + cbc, value, path + "." + name,
+                return Value(entry, cii ? s_ram + ram : s_cbc + cbc, value, path + "." + name,
                     FormattableString.Invariant($"BT-{first + offset}"), first: !cii && name == "Reason");
             }
 
@@ -207,7 +206,20 @@ internal sealed partial class ImportInspector
             Check("Reason", "AllowanceChargeReason", lineItem?.Reason ?? documentItem?.Reason, "Reason", line is null ? 5 : 3);
             if (lineItem?.NonVatTaxCode is null && documentItem?.NonVatTaxCode is null)
             {
-                Check("ReasonCode", "AllowanceChargeReasonCode", lineItem?.ReasonCode ?? documentItem?.ReasonCode, "ReasonCode", line is null ? 6 : 4);
+                var code = Check("ReasonCode", "AllowanceChargeReasonCode", lineItem?.ReasonCode ?? documentItem?.ReasonCode, "ReasonCode", line is null ? 6 : 4);
+                if (cii)
+                {
+                    ReasonCodeList(code, charge, null);
+                }
+            }
+            else if (cii)
+            {
+                NonVatTax(entry, (lineItem?.NonVatTaxCode ?? documentItem?.NonVatTaxCode)!, new(path + ".NonVatTaxCode", line is null ? "BT-177" : "BT-193"));
+            }
+
+            if (cii && lineItem is not null)
+            {
+                IncludedTax(entry, "CategoryTradeTax", lineItem.AmountIncludingVat, new(path + ".AmountIncludingVat", charge ? "BT-X-626" : "BT-X-625"));
             }
 
             if (documentItem is not null)
@@ -219,7 +231,16 @@ internal sealed partial class ImportInspector
                     var tax = One(entry, s_ram + "CategoryTradeTax");
                     Value(tax, s_ram + "CategoryCode", documentItem.VatCategoryCode, path + ".VatCategoryCode", codeTerm);
                     Value(tax, s_ram + "RateApplicablePercent", documentItem.VatRate, path + ".VatRate", rateTerm);
-                    Value(tax, s_ram + "TypeCode", "VAT", path, field.Term);
+                    VatType(tax, path, field.Term);
+                    if (Extended)
+                    {
+                        Value(tax, s_ram + "ExemptionReason", documentItem.VatExemptionReason, path + ".VatExemptionReason", charge ? "BT-175" : "BT-173");
+                        Value(tax, s_ram + "ExemptionReasonCode", documentItem.VatExemptionReasonCode, path + ".VatExemptionReasonCode", charge ? "BT-176" : "BT-174");
+                        Value(tax, s_ram + "GrandTotalAmount", documentItem.AmountIncludingVat, path + ".AmountIncludingVat", charge ? "BT-X-628" : "BT-X-627");
+                    }
+
+                    // Other profiles have no terms for the exemption and the amount including VAT, and the reader drops them.
+                    LostParts(tax, s_allTaxParts, field);
                 }
                 else
                 {

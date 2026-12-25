@@ -16,6 +16,13 @@ internal sealed partial class ImportInspector
         "GermanBankleitzahlID", "SpanishDomesticInterbankingID", "SouthAfricanNCCID", "HongKongBankID", "AustralianBSBID",
         "IndianFinancialSystemID", "HellenicBankID", "PolishNationalClearingID", "Name", "JapanFinancialInstitutionCommonID"];
 
+    // What the reader takes from a tax group of a price, allowance or charge without a property for it.
+    private static readonly string[] s_taxParts = ["CalculatedAmount", "BasisAmount", "LineTotalBasisAmount",
+        "AllowanceChargeBasisAmount", "DueDateTypeCode", "TaxPointDate"];
+
+    private static readonly string[] s_allTaxParts = [.. s_taxParts, "TypeCode", "CategoryCode", "RateApplicablePercent",
+        "ExemptionReason", "ExemptionReasonCode", "GrandTotalAmount"];
+
     // The checked children of each CII group that can be lost. A child that is missing here stays unassessed.
     private static readonly Dictionary<string, string[]> s_lostGroups = new(StringComparer.Ordinal)
     {
@@ -47,18 +54,24 @@ internal sealed partial class ImportInspector
         ["ConversionRateDateTime"] = ["DateTimeString", "DateTime"],
         ["PayerPartyDebtorFinancialAccount"] = ["IBANID", "AccountName", "ProprietaryID"],
         ["PayerSpecifiedDebtorFinancialInstitution"] = s_institutionParts,
+        ["TaxPointDate"] = ["DateString"],
+        ["CategoryTradeTax"] = s_allTaxParts,
+        ["IncludedTradeTax"] = s_allTaxParts,
+        ["AppliedTradeTax"] = s_allTaxParts,
+        ["EffectiveNetProductTradePrice"] = ["ChargeAmount", "BasisQuantity"],
+        ["SpecifiedLogisticsServiceCharge"] = ["Description", "AppliedAmount", "AppliedTradeTax"],
     };
 
     // Reports each known part that the caller has not bound to the model. One finding per value shows what is lost
     // even if a party kept its name or ID, a line its item, or the invoice its currency codes.
     private void LostParts(XElement? parent, string[] parts, InvoiceField? field)
     {
-        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == (e.Name.LocalName is "DateTimeString" or "DateTime" ? s_udt : s_ram) && parts.Contains(e.Name.LocalName)))
+        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == (e.Name.LocalName is "DateTimeString" or "DateTime" or "DateString" ? s_udt : s_ram) && parts.Contains(e.Name.LocalName)))
         {
             var group = s_lostGroups.TryGetValue(part.Name.LocalName, out var children);
             if (!_assessed.TryGetValue(part, out var assessment))
             {
-                assessment = group ? new(field, Group: true) : new(field, HasValue(part) ? ImportEffect.Omitted : null);
+                assessment = group ? new(field, Group: true) : new(field, HasValue(part) && !VatMarker(part) ? ImportEffect.Omitted : null);
                 _assessed[part] = assessment;
                 if (assessment.Effect is null)
                 {
@@ -71,7 +84,7 @@ internal sealed partial class ImportInspector
                 }
 
                 // The format tells how to read a date. Without a date it says nothing.
-                if (part.Name == s_udt + "DateTimeString" && HasValue(part))
+                if (part.Name.LocalName is "DateTimeString" or "DateString" && HasValue(part))
                 {
                     Attribute(part, "format", null, field);
                 }
@@ -83,4 +96,8 @@ internal sealed partial class ImportInspector
             }
         }
     }
+
+    // The type of a tax group is always VAT, so losing it loses nothing.
+    private static bool VatMarker(XElement part) => part.Name == s_ram + "TypeCode" && part.Value.Trim() == "VAT"
+        && part.Parent?.Name.LocalName is ("CategoryTradeTax" or "IncludedTradeTax" or "AppliedTradeTax");
 }
