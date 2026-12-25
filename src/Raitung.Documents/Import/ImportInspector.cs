@@ -84,9 +84,10 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         if (assessment.Effect is { } effect)
         {
             Add(element, path, effect, field);
+            // A group with an effect of its own is still followed by the findings inside it.
             // A collapsed scalar can still supply an independently bound attribute, such as BT-82.
-            if (effect is ImportEffect.Unassessed or ImportEffect.Omitted || element.HasElements
-                || (effect == ImportEffect.Collapsed && !element.Attributes().Any(_assessed.ContainsKey)))
+            if (!assessment.Group && (effect is ImportEffect.Unassessed or ImportEffect.Omitted || element.HasElements
+                || (effect == ImportEffect.Collapsed && !element.Attributes().Any(_assessed.ContainsKey))))
             {
                 return;
             }

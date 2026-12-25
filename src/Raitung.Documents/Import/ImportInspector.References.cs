@@ -37,7 +37,7 @@ internal sealed partial class ImportInspector
             }
             else
             {
-                Discarded([.. tender.Elements(s_ram + "IssuerAssignedID")], invoice.TenderOrLotReference, s_tender);
+                Discarded([.. tender.Elements(s_ram + "IssuerAssignedID")], NullIfBlank(invoice.TenderOrLotReference), s_tender);
             }
         }
 
@@ -79,6 +79,7 @@ internal sealed partial class ImportInspector
 
         CiiObjects(objects, line.ObjectIdentifier, field.Path, "BT-128");
         foreach (var name in new[] { "SellerOrderReferencedDocument", "QuotationReferencedDocument", "ContractReferencedDocument",
+            "DemandForecastReferencedDocument", "PromotionalDealReferencedDocument", "RequisitionerReferencedDocument",
             "AdditionalReferencedDocument", "UltimateCustomerOrderReferencedDocument" })
         {
             DroppedReferences(agreement, name);
@@ -88,20 +89,23 @@ internal sealed partial class ImportInspector
     private void CiiObjects(List<XElement> documents, Identifier? kept, string path, string term)
     {
         var field = new InvoiceField(path, term);
+        var keptValue = NullIfBlank(kept?.Value);
+        var keptScheme = NullIfBlank(kept?.SchemeId);
         foreach (var document in documents)
         {
             Group(document, field);
-            Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
             Dropped(document, field, "URIID", "LineID", "Name", "AttachmentBinaryObject", "FormattedIssueDateTime");
             if (document == documents[^1])
             {
+                Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: true);
                 Value(document, s_ram + "IssuerAssignedID", kept?.Value, path + ".Value", term);
                 Value(document, s_ram + "ReferenceTypeCode", kept?.SchemeId, path + ".SchemeId", term);
             }
             else
             {
-                Discarded([.. document.Elements(s_ram + "IssuerAssignedID")], kept, new(path + ".Value", term));
-                Discarded([.. document.Elements(s_ram + "ReferenceTypeCode")], kept, new(path + ".SchemeId", term));
+                Discarded([.. document.Elements(s_ram + "IssuerAssignedID")], keptValue, new(path + ".Value", term));
+                DiscardedRole(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
+                Discarded([.. document.Elements(s_ram + "ReferenceTypeCode")], keptScheme, new(path + ".SchemeId", term));
             }
         }
     }
@@ -169,10 +173,18 @@ internal sealed partial class ImportInspector
     {
         var field = new InvoiceField(path + ".ObjectIdentifier", "BT-128");
         var references = element.Elements(s_cac + "DocumentReference").ToArray();
+        var kept = references.Elements(s_cbc + "ID").FirstOrDefault(id => !string.IsNullOrWhiteSpace(id.Value))?.Parent;
         foreach (var reference in references)
         {
-            Role(reference, s_cbc + "DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
             UblWithoutDocument(reference, field);
+            if (reference == kept)
+            {
+                Role(reference, s_cbc + "DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: true);
+            }
+            else
+            {
+                DiscardedRole(reference, s_cbc + "DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
+            }
         }
 
         UblObject(references.Elements(s_cbc + "ID"), line.ObjectIdentifier, field.Path, "BT-128");
@@ -184,7 +196,7 @@ internal sealed partial class ImportInspector
         var scheme = new InvoiceField(path + ".SchemeId", term);
         foreach (var attribute in sources.Attributes("schemeID"))
         {
-            _assessed[attribute] = new(scheme, ImportEffect.Collapsed);
+            _assessed[attribute] = new(scheme, kept?.SchemeId is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
         }
 
         var source = Values(sources, kept?.Value, new(path + ".Value", term), first: true);
@@ -202,8 +214,17 @@ internal sealed partial class ImportInspector
     private void Supporting(List<XElement> sources, Action<XElement, SupportingDocument, string> inspect) =>
         Repeated(sources, invoice.SupportingDocuments, "SupportingDocuments", "BG-24", (source, document, path) =>
         {
-            Role(source, syntax == InvoiceXmlSyntax.Cii ? s_ram + "TypeCode" : s_cbc + "DocumentTypeCode",
-                ReferencedDocumentTypeCodes.SupportingDocument, new(path, "BG-24"));
+            var group = new InvoiceField(path, "BG-24");
+            if (syntax == InvoiceXmlSyntax.Cii)
+            {
+                Role(source, s_ram + "TypeCode", ReferencedDocumentTypeCodes.SupportingDocument, group);
+            }
+            else
+            {
+                // UBL gives a supporting document no code, so any other code is gone rather than replaced.
+                DiscardedRole(source, s_cbc + "DocumentTypeCode", ReferencedDocumentTypeCodes.SupportingDocument, group);
+            }
+
             inspect(source, document, path);
         });
 
@@ -223,8 +244,37 @@ internal sealed partial class ImportInspector
     }
 
     // The model has no type code. A document that arrives with another one takes the role of the property it is read into.
-    private void Role(XElement reference, XName name, string role, InvoiceField field) =>
-        Values(reference.Elements(name), role, field);
+    // Where a code is expected, the reference itself is reported if it has none, because a rewrite adds the code.
+    private void Role(XElement reference, XName name, string role, InvoiceField field, bool expected = false)
+    {
+        var codes = reference.Elements(name).ToArray();
+        if (codes.All(code => string.IsNullOrWhiteSpace(code.Value)))
+        {
+            foreach (var code in codes)
+            {
+                _assessed[code] = new(field);
+            }
+
+            if (expected)
+            {
+                _assessed[reference] = new(field, ImportEffect.Changed, Group: true);
+            }
+
+            return;
+        }
+
+        Values(codes, role, field);
+    }
+
+    // A type code that nothing replaces. It is a loss only if it differs from the role that the finding's field implies.
+    private void DiscardedRole(XElement reference, XName name, string role, InvoiceField field)
+    {
+        foreach (var code in reference.Elements(name))
+        {
+            var known = string.IsNullOrWhiteSpace(code.Value) || code.Value.Trim() == role;
+            _assessed[code] = new(field, known ? null : ImportEffect.Omitted);
+        }
+    }
 
     private void DroppedReferences(XElement? parent, string name)
     {
@@ -253,6 +303,9 @@ internal sealed partial class ImportInspector
 
         return groups;
     }
+
+    // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static XElement? Last(XElement parent, XName name) => parent.Elements(name).LastOrDefault();
 }

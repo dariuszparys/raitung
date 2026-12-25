@@ -128,10 +128,11 @@ Document references are checked in the role that the reader gives them.
 
 | Reference | What the reader does with it |
 | --- | --- |
-| Invoiced object (type code 130, BT-18, on a line BT-128) | One slot. CII keeps the last with an ID, UBL the first. The other IDs and schemes are `Collapsed`. |
+| Invoiced object (type code 130, BT-18, on a line BT-128) | One slot. CII keeps the last with an ID, UBL the first. The other IDs and schemes are `Collapsed`. A scheme is `Omitted` if the kept reference has none. |
 | Tender or lot (BT-17), project (BT-11) | One slot. CII keeps the last document with type code 50 as tender. UBL keeps the first `OriginatorDocumentReference`, and the first `ProjectReference` or document with type code 50 as project. |
-| Any other type code | A supporting document (BG-24) with its ID, description, location and file. A code other than 916 is `Changed`, because writing uses the code of a supporting document. The same applies to a line reference with a code other than 130. |
-| Quotation, ultimate customer order, other line references in CII | Not in the model. Each supplied ID, line number and date is `Omitted`. |
+| Any other type code, no type code, or 130 without an ID in the CII header | A supporting document (BG-24) with its ID, description, location and file. A code other than 916 is `Changed` in CII, because writing uses 916, and `Omitted` in UBL, which writes none. |
+| A line reference with another type code or none | Read as the invoiced object of the line (BT-128). It is `Changed`, because writing uses 130. |
+| Quotation and ultimate customer order in CII. On a line also the seller order, contract, demand forecast, promotional deal, requisitioner and the additional documents of the line agreement | Not in the model. Each supplied ID, line number and date is `Omitted`. |
 | Despatch and receiving advice | The ID is kept, a CII issue date is `Omitted`. |
 
 The order of references alone causes no finding. An empty file arrives in the model unchanged. That a writer leaves it

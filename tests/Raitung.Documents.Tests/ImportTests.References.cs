@@ -103,7 +103,7 @@ public sealed partial class ImportTests
         Assert.Equal(
             [
                 (ImportEffect.Collapsed, "Lines[0].ObjectIdentifier.Value", "AdditionalReferencedDocument[1]/IssuerAssignedID[1]"),
-                (ImportEffect.Collapsed, "Lines[0].ObjectIdentifier.SchemeId", "AdditionalReferencedDocument[1]/ReferenceTypeCode[1]"),
+                (ImportEffect.Omitted, "Lines[0].ObjectIdentifier.SchemeId", "AdditionalReferencedDocument[1]/ReferenceTypeCode[1]"),
                 (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/TypeCode[1]"),
                 (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/ReferenceTypeCode[1]"),
                 (ImportEffect.Changed, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[3]/TypeCode[1]"),
@@ -112,6 +112,85 @@ public sealed partial class ImportTests
                 (ImportEffect.Omitted, "SupportingDocuments[3]", "AdditionalReferencedDocument[6]/ReferenceTypeCode[1]"),
             ],
             report.Findings.Select(f => (f.Effect, f.Field?.Path, f.SourcePath[f.SourcePath.IndexOf("AdditionalReferencedDocument", StringComparison.Ordinal)..])));
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, null)]
+    [InlineData(false, " ")]
+    public void A_line_reference_without_a_type_code_is_not_silently_an_invoiced_object(bool cii, string? code)
+    {
+        var xml = WithReferences(cii, "380");
+        var line = xml.Descendants().Single(e => e.Name.LocalName is "InvoiceLine" or "IncludedSupplyChainTradeLineItem");
+        var reference = line.Descendants().Single(e => e.Name.LocalName is "DocumentReference" or "AdditionalReferencedDocument");
+        var type = reference.Elements().Single(e => e.Name.LocalName is "DocumentTypeCode" or "TypeCode");
+        type.ReplaceWith(code is null ? null : new XElement(type.Name, code));
+        reference.Add(new XElement(type.Name.Namespace + "Unknown", "hidden"));
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("METER", report.Invoice.Lines[0].ObjectIdentifier!.Value);
+        Assert.Equal(
+            [(ImportEffect.Changed, reference.Name.LocalName + "[1]"), (ImportEffect.Unassessed, "Unknown[1]")],
+            report.Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+        Assert.All(report.Findings, f => Assert.Equal(new InvoiceField("Lines[0].ObjectIdentifier", "BT-128"), f.Field));
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "")]
+    [InlineData(false, "916")]
+    public void A_supporting_document_without_a_special_role_is_lossless(bool cii, string? code)
+    {
+        var xml = WithReferences(cii, "380");
+        if (cii)
+        {
+            xml.Descendants(s_ram + "TypeCode").First(e => e.Value == "916").Remove();
+        }
+        else
+        {
+            xml.Elements(s_cac + "AdditionalDocumentReference").First().Element(s_cbc + "ID")!.AddAfterSelf(new XElement(s_cbc + "DocumentTypeCode", code));
+        }
+
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+    }
+
+    [Theory]
+    [InlineData("50")]
+    [InlineData("130")]
+    public void A_blank_cii_reference_does_not_stand_for_the_one_it_displaces(string code)
+    {
+        var xml = WithReferences(cii: true, "380");
+        xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + "AdditionalReferencedDocument").Last()
+            .AddAfterSelf(CiiDocument(string.Empty, code, null));
+        var findings = ReadBoth(Bytes(xml)).Findings;
+        Assert.Equal(code == "50" ? 1 : 2, findings.Count);
+        Assert.All(findings, f => Assert.Equal((ImportEffect.Omitted, code == "50" ? "BT-17" : "BT-18"), (f.Effect, f.Field?.Term)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_scheme_is_omitted_when_the_kept_object_has_none(bool cii)
+    {
+        var xml = WithReferences(cii, "380");
+        var line = xml.Descendants().Single(e => e.Name.LocalName is "InvoiceLine" or "IncludedSupplyChainTradeLineItem");
+        var reference = line.Descendants().Single(e => e.Name.LocalName is "DocumentReference" or "AdditionalReferencedDocument");
+        if (cii)
+        {
+            reference.AddAfterSelf(CiiDocument("KEPT", "130", null));
+            reference.Element(s_ram + "TypeCode")!.Value = "916";
+        }
+        else
+        {
+            reference.AddBeforeSelf(new XElement(reference.Name, new XElement(s_cbc + "ID", "KEPT"), new XElement(s_cbc + "DocumentTypeCode", "130")));
+            reference.Element(s_cbc + "DocumentTypeCode")!.Value = "916";
+        }
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal(new Identifier("KEPT"), report.Invoice.Lines[0].ObjectIdentifier);
+        Assert.Equal(3, report.Findings.Count);
+        Assert.Single(report.Findings, f => f.Effect == ImportEffect.Collapsed && f.Field!.Path == "Lines[0].ObjectIdentifier.Value");
+        Assert.Single(report.Findings, f => f.Effect == ImportEffect.Omitted && f.Field!.Path == "Lines[0].ObjectIdentifier.SchemeId");
+        Assert.Single(report.Findings, f => f.Effect == ImportEffect.Omitted && f.SourcePath.EndsWith(cii ? "/TypeCode[1]" : "/DocumentTypeCode[1]", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -167,7 +246,7 @@ public sealed partial class ImportTests
         Assert.Contains((ImportEffect.Collapsed, "BT-15", "ReceivingAdviceReference"), findings);
         Assert.Contains((ImportEffect.Collapsed, "BT-17", "TenderOrLotReference"), findings);
         Assert.Contains((ImportEffect.Collapsed, "BT-11", "Project.Id"), findings);
-        Assert.Contains((ImportEffect.Changed, "BG-24", "SupportingDocuments[0]"), findings);
+        Assert.Contains((ImportEffect.Omitted, "BG-24", "SupportingDocuments[0]"), findings);
         Assert.Contains((ImportEffect.Collapsed, "BT-123", "SupportingDocuments[0].Description"), findings);
         Assert.Equal(2, findings.Count(f => f is (ImportEffect.Omitted, "BT-11", "Project.Id")));
         var unknown = Assert.Single(report.Findings, f => f.Effect == ImportEffect.Unassessed);

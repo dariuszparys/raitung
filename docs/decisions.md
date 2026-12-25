@@ -1012,8 +1012,8 @@ questions of its implementation plan (issue #13).
   repetition and no rule says which occurrence counts, so taking another one would change results without making them
   more correct.
 - **Assess each document reference in the role that the reader gives it.** The type code decides between tender,
-  invoiced object, project and supporting document, and a rewrite writes the code of that role. A different supplied
-  code is reported as changed, because the document no longer says what the supplier meant.
+  invoiced object, project and supporting document, and a rewrite keeps only that role. A different supplied code is
+  reported, because the document no longer says what the supplier meant.
 - **Report the ID and scheme of a displaced reference separately.** Two references can share an ID and differ only in
   the scheme. The reader's rule decides which one is kept (the last in CII, the first in UBL), so nothing is guessed.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
