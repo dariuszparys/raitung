@@ -52,9 +52,9 @@ internal sealed partial class ImportInspector
 
         void SupportingFields(XElement document, SupportingDocument value, string path)
         {
-            Value(document, s_ram + "IssuerAssignedID", value.Reference, path + ".Reference", "BT-122");
-            Value(document, s_ram + "Name", value.Description, path + ".Description", "BT-123");
-            Value(document, s_ram + "URIID", value.ExternalLocation, path + ".ExternalLocation", "BT-124");
+            LastValue(document.Elements(s_ram + "IssuerAssignedID"), value.Reference, new(path + ".Reference", "BT-122"));
+            LastValue(document.Elements(s_ram + "Name"), value.Description, new(path + ".Description", "BT-123"));
+            LastValue(document.Elements(s_ram + "URIID"), value.ExternalLocation, new(path + ".ExternalLocation", "BT-124"));
             Attached(document.Elements(s_ram + "AttachmentBinaryObject"), value.Attachment, path);
             Dropped(document, new(path, "BG-24"), "LineID", "ReferenceTypeCode", "FormattedIssueDateTime");
         }
@@ -99,7 +99,7 @@ internal sealed partial class ImportInspector
             Dropped(document, field, "URIID", "LineID", "Name", "AttachmentBinaryObject", "FormattedIssueDateTime");
             if (document == documents[^1])
             {
-                Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: true);
+                Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: keptValue is not null);
                 Value(document, s_ram + "IssuerAssignedID", kept?.Value, path + ".Value", term);
                 Value(document, s_ram + "ReferenceTypeCode", kept?.SchemeId, path + ".SchemeId", term);
             }
@@ -160,13 +160,13 @@ internal sealed partial class ImportInspector
         UblObject(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
         Supporting(supporting, (reference, value, path) =>
         {
-            var id = Value(reference, s_cbc + "ID", value.Reference, path + ".Reference", "BT-122");
+            var id = LastValue(reference.Elements(s_cbc + "ID"), value.Reference, new(path + ".Reference", "BT-122"));
             Attribute(id, "schemeID", null, new(path + ".Reference", "BT-122"));
             Value(reference, s_cbc + "DocumentDescription", value.Description, path + ".Description", "BT-123", first: true);
             var attachments = Groups(reference, "Attachment");
             Attached(attachments.Elements(s_cbc + "EmbeddedDocumentBinaryObject"), value.Attachment, path);
             var external = attachments.SelectMany(a => Groups(a, "ExternalReference"));
-            Values([.. external.Elements(s_cbc + "URI")], value.ExternalLocation, new(path + ".ExternalLocation", "BT-124"));
+            LastValue(external.Elements(s_cbc + "URI"), value.ExternalLocation, new(path + ".ExternalLocation", "BT-124"));
         });
     }
 
@@ -212,7 +212,7 @@ internal sealed partial class ImportInspector
         Discarded([.. reference.Elements(s_cbc + "DocumentDescription")], null, field);
         foreach (var attachment in reference.Elements(s_cac + "Attachment"))
         {
-            var blank = attachment.DescendantsAndSelf().All(e => e.HasElements ? !e.HasAttributes : IsBlank(e));
+            var blank = attachment.DescendantsAndSelf().All(e => e.HasElements ? !e.Attributes().Any(a => !a.IsNamespaceDeclaration) : IsBlank(e));
             _assessed[attachment] = new(field, blank ? null : ImportEffect.Omitted);
             foreach (var part in blank ? attachment.Descendants() : [])
             {
@@ -316,6 +316,14 @@ internal sealed partial class ImportInspector
     }
 
     // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
+    // The reader keeps the last value even if it is blank. A blank value neither is a loss nor represents a displaced one.
+    private XElement? LastValue(IEnumerable<XElement> elements, string? value, InvoiceField field)
+    {
+        XElement[] sources = [.. elements];
+        Discarded([.. sources.SkipLast(1)], NullIfBlank(value), field);
+        return Values(sources.TakeLast(1), value, field);
+    }
+
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static bool IsBlank(XElement element) =>

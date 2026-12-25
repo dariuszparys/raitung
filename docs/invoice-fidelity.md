@@ -101,7 +101,7 @@ payment, document and preceding invoice references, supporting documents, line i
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details, advance payments
 and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
-children. For a skipped document reference it reports each supplied value instead. A repeated XML value can be intentional, for example a payment code repeated for each
+children. For the document references in the table below it reports each supplied value instead. A repeated XML value can be intentional, for example a payment code repeated for each
 account. A collapsed occurrence describes the source cardinality. In UBL the code (BT-81)
 comes from the first payment method. Its description (BT-82) can come from a later method
 with a populated `name` attribute. Check the two source locations separately. A root due date
@@ -134,7 +134,7 @@ Document references are checked in the role that the reader gives them.
 | A line reference with another type code or none | If it is the kept one, it becomes the invoiced object of the line (BT-128) and is `Changed`, because writing uses 130. Otherwise its other code is `Omitted`. |
 | A CII line reference without an ID | Not in the model. Its other values are `Omitted`. |
 | Quotation, demand forecast, promotional deal, requisitioner and ultimate customer order in CII. In a line agreement also the seller order, contract and additional documents | Not in the model. Each supplied ID, line number and date is `Omitted`. |
-| Despatch and receiving advice | The ID is kept, a CII issue date is `Omitted`. |
+| Despatch and receiving advice in the header | The ID is kept, a CII issue date is `Omitted`. |
 
 The order of references alone causes no finding. An empty file arrives in the model unchanged. That a writer leaves it
 out is an export finding.

@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Raitung.Cii;
 using Raitung.CodeLists;
+using Raitung.Tests;
 using Raitung.Ubl;
 
 namespace Raitung.Documents.Tests;
@@ -300,6 +301,52 @@ public sealed partial class ImportTests
         var findings = ReadBoth(Bytes(xml)).Findings;
         Assert.Equal([(ImportEffect.Changed, "SupportingDocuments[0].Attachment.MimeCode"), (ImportEffect.Unassessed, "SupportingDocuments[0].Attachment.Content")],
             findings.Select(f => (f.Effect, f.Field?.Path)));
+    }
+
+    [Fact]
+    public void Blank_references_and_repeated_blank_details_are_not_losses()
+    {
+        var xml = WithReferences(cii: true, "380");
+        var document = xml.Descendants(s_ram + "AdditionalReferencedDocument").Single(d => d.Element(s_ram + "Name") is not null);
+        var name = document.Element(s_ram + "Name")!;
+        name.AddBeforeSelf(new XElement(s_ram + "Name", " "));
+        var settlement = xml.Descendants(s_ram + "SpecifiedLineTradeSettlement").Single();
+        settlement.Elements(s_ram + "AdditionalReferencedDocument").Remove();
+        settlement.Add(new XElement(s_ram + "AdditionalReferencedDocument", new XElement(s_ram + "IssuerAssignedID")));
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+
+        name.AddAfterSelf(new XElement(s_ram + "Name", " "));
+        var finding = Assert.Single(ReadBoth(Bytes(xml)).Findings);
+        Assert.Equal((ImportEffect.Omitted, "BT-123"), (finding.Effect, finding.Field?.Term));
+        Assert.EndsWith("/Name[2]", finding.SourcePath, StringComparison.Ordinal);
+
+        var ubl = Bytes(WithReferences(cii: false, "380"));
+        var text = System.Text.Encoding.UTF8.GetString(ubl);
+        var line = Parse(ubl).Descendants(s_cac + "InvoiceLine").Single().Element(s_cac + "DocumentReference")!;
+        var end = text.IndexOf("</cac:DocumentReference>", StringComparison.Ordinal);
+        Assert.True(line is not null && end > 0);
+        text = text.Insert(end, $"<cac:Attachment xmlns:cac=\"{s_cac}\"><cac:ExternalReference xmlns:cac=\"{s_cac}\"><cbc:URI/></cac:ExternalReference></cac:Attachment>");
+        Assert.Empty(ReadBoth(System.Text.Encoding.UTF8.GetBytes(text)).Findings);
+    }
+
+    [Fact]
+    public void An_empty_payment_term_is_not_mistaken_for_a_later_term_without_a_description()
+    {
+        var model = TestInvoices.Extended();
+        var xml = Parse(CiiWriter.ToBytes(model));
+        foreach (var terms in xml.Descendants(s_ram + "SpecifiedTradePaymentTerms").ToArray())
+        {
+            terms.Remove();
+        }
+
+        XElement Due() => new(s_ram + "DueDateDateTime", new XElement(XName.Get("DateTimeString", CiiNamespaces.Udt), new XAttribute("format", "102"), "20261231"));
+        xml.Descendants(s_ram + "SpecifiedTradeSettlementHeaderMonetarySummation").Single().AddBeforeSelf(
+            new XElement(s_ram + "SpecifiedTradePaymentTerms", new XElement(s_ram + "Description"), Due()),
+            new XElement(s_ram + "SpecifiedTradePaymentTerms", Due(),
+                new XElement(s_ram + "ApplicableTradePaymentDiscountTerms", new XElement(s_ram + "CalculationPercent", "2"))));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.DoesNotContain(report.Findings, f => f.SourcePath.Contains("/SpecifiedTradePaymentTerms[1]/", StringComparison.Ordinal));
     }
 
     private static XElement CiiDocument(string? id, string type, string? scheme) => new(s_ram + "AdditionalReferencedDocument",

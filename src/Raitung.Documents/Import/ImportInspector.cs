@@ -234,7 +234,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         bool flag => flag ? text?.Trim() is "true" or "1" : text?.Trim() is "false" or "0",
         DateOnly date => text?.Trim() == date.ToString(syntax == InvoiceXmlSyntax.Cii ? "yyyyMMdd" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
         // The CII reader trims a blank code or identifier to an empty string.
-        string token => text == token || (token.Length == 0 && string.IsNullOrWhiteSpace(text)),
+        string token => text == token || (text is not null && token.Length == 0 && string.IsNullOrWhiteSpace(text)),
         _ => string.IsNullOrWhiteSpace(text),
     };
 
