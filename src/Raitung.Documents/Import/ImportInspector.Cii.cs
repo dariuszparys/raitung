@@ -196,9 +196,10 @@ internal sealed partial class ImportInspector
     {
         foreach (var element in elements)
         {
-            var blank = !element.DescendantsAndSelf().Any(e => e.Attributes().Any(a => !a.IsNamespaceDeclaration)) && string.IsNullOrWhiteSpace(element.Value);
+            var blank = IsBlank(element);
             _assessed[element] = new(field, blank ? null : value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
-            foreach (var part in blank ? element.Descendants() : [])
+            // An empty element of an extension can have a meaning, so it keeps its own finding.
+            foreach (var part in blank ? element.Descendants().Where(IsKnown) : [])
             {
                 _assessed[part] = new(field);
             }

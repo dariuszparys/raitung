@@ -201,6 +201,12 @@ public sealed partial class ImportTests
         Assert.True(means.Length > 1);
         Assert.Empty(Others(ReadBoth(Bytes(cii))));
 
+        XNamespace foreign = "urn:example:cards";
+        var marker = new XElement(foreign + "Revoked");
+        means[^1].Element(s_ram + "ApplicableTradeSettlementFinancialCard")!.Add(marker);
+        Assert.Equal(ImportEffect.UnsupportedExtension, Assert.Single(Others(ReadBoth(Bytes(cii)))).Effect);
+        marker.Remove();
+
         // Within one method the last card and account count, even if they are empty.
         var method = means.Single(m => m.Descendants(s_ram + "CardholderName").Any());
         var card = method.Element(s_ram + "ApplicableTradeSettlementFinancialCard")!;

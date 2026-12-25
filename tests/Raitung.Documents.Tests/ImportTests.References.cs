@@ -241,6 +241,16 @@ public sealed partial class ImportTests
                 (ImportEffect.Omitted, "DespatchAdviceReference", "/ApplicableHeaderTradeDelivery[1]/DespatchAdviceReferencedDocument[1]/FormattedIssueDateTime[1]"),
             ],
             report.Findings.Select(f => (f.Effect, f.Field?.Path, string.Concat(f.SourcePath.Split('/').TakeLast(3).Select(p => "/" + p)))));
+
+        // An empty date loses nothing, although its value has another namespace than the reference.
+        foreach (var quotation in xml.Descendants(s_ram + "QuotationReferencedDocument"))
+        {
+            quotation.ReplaceNodes(new XElement(s_ram + "FormattedIssueDateTime", new XElement(qdt + "DateTimeString")));
+        }
+
+        report = ReadBoth(Bytes(xml));
+        Assert.True(report.IsComplete);
+        Assert.DoesNotContain(report.Findings, f => f.SourcePath.Contains("Quotation", StringComparison.Ordinal));
     }
 
     [Theory]

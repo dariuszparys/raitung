@@ -312,7 +312,7 @@ internal sealed partial class ImportInspector
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static bool IsBlank(XElement element) =>
-        !element.HasElements && string.IsNullOrWhiteSpace(element.Value) && !element.Attributes().Any(a => !a.IsNamespaceDeclaration);
+        string.IsNullOrWhiteSpace(element.Value) && !element.DescendantsAndSelf().Attributes().Any(a => !a.IsNamespaceDeclaration);
 
     private static XElement? Last(XElement parent, XName name) => parent.Elements(name).LastOrDefault();
 }
