@@ -160,6 +160,41 @@ public sealed partial class ImportTests
         }
     }
 
+    [Fact]
+    public void A_displaced_period_a_blank_id_and_a_buyer_scheme_report_what_is_lost()
+    {
+        var xml = WithQualifiers("380");
+        XElement Period(params object[] content) => new(s_cac + "InvoicePeriod", content);
+        xml.Element(s_cbc + "DocumentCurrencyCode")!.AddAfterSelf(
+            Period(new XElement(s_cbc + "StartDate", "2026-01-01"), new XElement(s_cbc + "EndDate", "2026-01-31")),
+            Period(new XElement(s_cbc + "StartDate", "2026-02-01"), new XElement(s_cbc + "DescriptionCode", "5"), new XElement(s_cbc + "DurationMeasure", new XAttribute("unitCode", "DAY"), "28")));
+        SellerRegistrations(xml).First().Element(s_cbc + "CompanyID")!.AddAfterSelf(new XElement(s_cbc + "CompanyID"));
+        var buyer = new XElement(SellerRegistrations(xml).Last());
+        TaxScheme(buyer).Value = "LOC";
+        xml.Element(s_cac + "AccountingCustomerParty")!.Element(s_cac + "Party")!.Element(s_cac + "PostalAddress")!.AddAfterSelf(buyer);
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("5", report.Invoice.VatPointDateCode);
+        Assert.Null(report.Invoice.Seller.VatIdentifier);
+        Assert.Equal(
+            [
+                (ImportEffect.Collapsed, "InvoicingPeriod", "InvoicePeriod[2]"),
+                (ImportEffect.Changed, "VatPointDateCode", "DescriptionCode[1]"),
+                (ImportEffect.Omitted, "Seller.VatIdentifier", "CompanyID[1]"),
+                (ImportEffect.Omitted, "Buyer.TaxRegistrationIdentifier", "ID[1]"),
+            ],
+            report.Findings.Select(f => (f.Effect, f.Field?.Path, f.SourcePath.Split('/')[^1])));
+
+        // Another registration fills the slot, so the first ID is displaced and not lost without a trace.
+        var other = new XElement(SellerRegistrations(xml).First());
+        other.Elements(s_cbc + "CompanyID").Last().Remove();
+        other.Element(s_cbc + "CompanyID")!.Value = "DE987654321";
+        SellerRegistrations(xml).First().AddAfterSelf(other);
+        var second = ReadBoth(Bytes(xml));
+        Assert.Equal("DE987654321", second.Invoice.Seller.VatIdentifier);
+        Assert.Contains(second.Findings, f => f.Effect == ImportEffect.Collapsed && f.Field?.Path == "Seller.VatIdentifier" && f.SourcePath.EndsWith("/CompanyID[1]", StringComparison.Ordinal));
+    }
+
     private static XElement TaxScheme(XElement registration) => registration.Element(s_cac + "TaxScheme")!.Element(s_cbc + "ID")!;
 
     private static IEnumerable<XElement> SellerRegistrations(XElement xml) =>

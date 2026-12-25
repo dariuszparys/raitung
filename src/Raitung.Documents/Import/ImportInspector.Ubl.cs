@@ -33,6 +33,20 @@ internal sealed partial class ImportInspector
         Value(root, s_cbc + "AccountingCost", invoice.BuyerAccountingReference, "BuyerAccountingReference", "BT-19");
         PeriodFields(FirstGroup(root, "InvoicePeriod", new("InvoicingPeriod", "BG-14"),
             e => e.Element(s_cbc + "StartDate") is not null || e.Element(s_cbc + "EndDate") is not null), invoice.InvoicingPeriod);
+        // A period that another one displaces can still supply the VAT point code.
+        foreach (var period in root.Elements(s_cac + "InvoicePeriod"))
+        {
+            if (_assessed.TryGetValue(period, out var displaced) && displaced.Effect == ImportEffect.Collapsed)
+            {
+                _assessed[period] = displaced with { Group = true };
+                foreach (var child in period.Elements().Where(e => e.Name.Namespace == s_cbc))
+                {
+                    _assessed[child] = new(displaced.Field);
+                    CoverAttributes(child);
+                }
+            }
+        }
+
         UblVatPointCode(root.Elements(s_cac + "InvoicePeriod").Elements(s_cbc + "DescriptionCode"));
         var order = One(root, s_cac + "OrderReference");
         Value(order, s_cbc + "SalesOrderID", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
@@ -168,7 +182,15 @@ internal sealed partial class ImportInspector
     // nothing about the source, so a different supplied scheme is lost and a missing one is not.
     private void UblRegistrations(IEnumerable<XElement> registrations, string? value, InvoiceField field, bool vat)
     {
-        var ids = registrations.Select(r => Select(r.Elements(s_cbc + "CompanyID"), field, first: false)).OfType<XElement>().ToArray();
+        // The reader takes the last ID of each registration, even a blank one, and keeps the first of these.
+        List<XElement> ids = [];
+        foreach (var registration in registrations)
+        {
+            XElement[] all = [.. registration.Elements(s_cbc + "CompanyID")];
+            Discarded([.. all.SkipLast(1)], NullIfBlank(value), field);
+            ids.AddRange(all.TakeLast(1));
+        }
+
         var kept = Values(ids, value, field, first: true)?.Parent;
         foreach (var registration in registrations)
         {
