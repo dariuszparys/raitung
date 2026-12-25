@@ -28,6 +28,8 @@
     <Compile Include="../Raitung.Pdf.Tests/Carriers/CarrierPatch.cs" Link="Shared/CarrierPatch.cs" />
     <Compile Include="../Raitung.Pdf.Tests/Carriers/InvoiceAttachments.cs" Link="Shared/InvoiceAttachments.cs" />
     <Compile Include="../Raitung.Tests/XmlCanonical.cs" Link="Shared/XmlCanonical.cs" />
+    <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
+    <Compile Include="../Raitung.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />
     <Compile Include="../Raitung.Validation.Tests/TestInputs.cs" Link="Shared/TestInputs.cs" />
     <None Update="Fixtures/factur-x-1.10/*.xml" Link="factur-x-1.10/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../samples/Raitung.Samples.Aot/carrier.pdf" Link="carrier.pdf" CopyToOutputDirectory="PreserveNewest" />

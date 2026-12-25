@@ -1,0 +1,154 @@
+using System.Xml.Linq;
+using Raitung.CodeLists;
+using Raitung.Tests;
+using Raitung.Ubl;
+using Raitung.Validation;
+using Raitung.Validation.Tests;
+using Raitung.XRechnung;
+
+namespace Raitung.Documents.Tests;
+
+public sealed partial class ImportTests
+{
+    // Path of the second child of the first group, whose ID is the same as that of its sibling.
+    private const string LeafSource = "/Invoice[1]/InvoiceLine[1]/SubInvoiceLine[1]/SubInvoiceLine[2]";
+    private const string LeafPath = "Lines[0].SubLines[0].SubLines[1]";
+
+    [Fact]
+    public void Sub_lines_with_matching_currencies_and_vat_are_lossless()
+    {
+        var report = ReadBoth(Bytes(SubLineInvoice()));
+        Assert.True(report.IsComplete);
+        Assert.Empty(report.Findings);
+        var groups = report.Invoice.Lines[0].SubLines;
+        Assert.Equal(["1.1", "1.2"], groups.Select(l => l.Id));
+        Assert.Equal(["same", "same"], groups[0].SubLines.Select(l => l.Id));
+        Assert.Null(groups[0].Price);
+        Assert.Null(groups[0].Quantity);
+    }
+
+    [Theory]
+    [InlineData("LineExtensionAmount", "/LineExtensionAmount[1]/@currencyID", ".NetAmount", "BT-131", "USD")]
+    [InlineData("PriceAmount", "/Price[1]/PriceAmount[1]/@currencyID", ".Price.NetPrice", "BT-146", "USD")]
+    [InlineData("TaxScheme", "/Item[1]/ClassifiedTaxCategory[1]/TaxScheme[1]/ID[1]", "", "BG-30", "GST")]
+    public void A_qualifier_changed_in_one_nested_sub_line_is_found_at_that_occurrence(string element, string source, string path, string term, string value)
+    {
+        var xml = SubLineInvoice();
+        var control = ReadBoth(Bytes(xml)).Invoice;
+        var target = Leaf(xml).Descendants().First(e => e.Name.LocalName == element);
+        if (element == "TaxScheme")
+        {
+            target.Element(s_cbc + "ID")!.Value = value;
+        }
+        else
+        {
+            target.SetAttributeValue("currencyID", value);
+        }
+
+        var bytes = Bytes(xml);
+        var report = ReadBoth(bytes);
+        Assert.True(report.IsComplete);
+        Assert.Equal(control, report.Invoice);
+        Assert.Equal(UblWriter.ToBytes(control), UblWriter.ToBytes(report.Invoice));
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal(ImportEffect.Changed, finding.Effect);
+        Assert.Equal(LeafSource + source, finding.SourcePath);
+        Assert.Equal(new InvoiceField(LeafPath + path, term), finding.Field);
+        Assert.True(finding.LineNumber > 0 && finding.LinePosition > 0);
+        Assert.DoesNotContain(value, report.Findings.ToString(), StringComparison.Ordinal);
+
+        var conversion = InvoiceReader.Open(bytes).AssessConversion();
+        Assert.Equal(ConversionStatus.Blocked, conversion.Status);
+        Assert.Equal(ConversionFailure.Write, conversion.Failure);
+        Assert.True(conversion.TargetXml.IsEmpty);
+        Assert.True(conversion.HasChanges);
+        Assert.Equal(finding, Assert.Single(conversion.Import!.Findings));
+        Assert.False(InvoiceReader.Open(Bytes(SubLineInvoice())).AssessConversion().HasChanges);
+    }
+
+    [Fact]
+    public void Unknown_content_in_a_sub_line_stays_visible_beside_a_changed_currency()
+    {
+        var xml = SubLineInvoice();
+        var leaf = Leaf(xml);
+        leaf.Element(s_cbc + "LineExtensionAmount")!.SetAttributeValue("currencyID", "USD");
+        leaf.Element(s_cac + "Item")!.AddBeforeSelf(new XElement(s_cac + "Delivery", new XElement(s_cbc + "ID", "hidden")));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.False(report.IsComplete);
+        Assert.Equal(
+            [(ImportEffect.Changed, LeafSource + "/LineExtensionAmount[1]/@currencyID"), (ImportEffect.Unassessed, LeafSource + "/Delivery[1]")],
+            report.Findings.Select(f => (f.Effect, f.SourcePath)));
+        Assert.Equal(LeafPath, report.Findings[1].Field?.Path);
+        Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sub_lines_outside_the_extension_stay_unassessed()
+    {
+        var xml = SubLineInvoice();
+        xml.Element(s_cbc + "CustomizationID")!.Value = InvoiceProfiles.XRechnung.SpecificationIdentifier;
+        var report = ReadBoth(Bytes(xml));
+        Assert.Empty(report.Invoice.Lines[0].SubLines);
+        Assert.Equal(
+            [(ImportEffect.Unassessed, "/Invoice[1]/InvoiceLine[1]/SubInvoiceLine[1]"), (ImportEffect.Unassessed, "/Invoice[1]/InvoiceLine[1]/SubInvoiceLine[2]")],
+            report.Findings.Select(f => (f.Effect, f.SourcePath)));
+    }
+
+    [Fact]
+    public void Official_sub_lines_are_checked_without_a_finding()
+    {
+        var directory = TestInputs.CorpusDirectory("ubl-xr-testsuite");
+        Assert.SkipWhen(directory is null, "Run just fetch-test-inputs to get the XRechnung test suite.");
+        foreach (var file in new[] { "04.01a-INVOICE_ubl.xml", "04.02a-INVOICE_ubl.xml", "04.03a-INVOICE_ubl.xml", "04.04a-INVOICE_ubl.xml" })
+        {
+            var report = ReadBoth(File.ReadAllBytes(Path.Combine(directory!, file)));
+            Assert.DoesNotContain(report.Findings, f => f.SourcePath.Contains("SubInvoiceLine", StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("EUR", "VAT")]
+    [InlineData("USD", "VAT")]
+    [InlineData("EUR", "GST")]
+    public void The_xrechnung_rules_do_not_report_a_changed_sub_line_qualifier(string currency, string scheme)
+    {
+        Assert.SkipWhen(TestInputs.Cen is null, "Run just fetch-test-inputs for the CEN rules.");
+        var xml = SubLineInvoice();
+        var leaf = Leaf(xml);
+        leaf.Descendants(s_cbc + "PriceAmount").Single().SetAttributeValue("currencyID", currency);
+        leaf.Descendants(s_cac + "TaxScheme").Single().Element(s_cbc + "ID")!.Value = scheme;
+        var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = TestInputs.Cen, Scenarios = ValidationScenarios.KoSit });
+        var verdict = validator.Validate(Bytes(xml));
+        Assert.Equal(ValidationScenarios.XRechnungExtensionUblInvoice, verdict.Scenario);
+        Assert.True(verdict.IsValid, verdict.ToString());
+    }
+
+    private static XElement Leaf(XElement xml) =>
+        xml.Element(s_cac + "InvoiceLine")!.Element(s_cac + "SubInvoiceLine")!.Elements(s_cac + "SubInvoiceLine").Last();
+
+    // One line with two groups. The first group has no quantity or price and holds two priced lines with the same ID.
+    private static XElement SubLineInvoice()
+    {
+        var model = XRechnungInvoices.Simple();
+        var line = model.Lines[0];
+        var half = line.NetAmount / 2;
+        SubInvoiceLine Sub(string id, decimal amount, ValueList<SubInvoiceLine> children) => new()
+        {
+            Id = id,
+            NetAmount = amount,
+            VatCategoryCode = line.VatCategoryCode,
+            VatRate = line.VatRate,
+            Item = line.Item,
+            Quantity = children.Count == 0 ? 1m : null,
+            UnitCode = children.Count == 0 ? line.UnitCode : null,
+            Price = children.Count == 0 ? new PriceDetails { NetPrice = amount } : null,
+            SubLines = children,
+        };
+        return Parse(UblWriter.ToBytes(model with
+        {
+            SpecificationIdentifier = XRechnungInvoice.ExtensionSpecificationIdentifier,
+            Lines = [line with { SubLines = [Sub("1.1", half, [Sub("same", half / 2, []), Sub("same", half / 2, [])]), Sub("1.2", half, [])] }],
+        }));
+    }
+}

@@ -108,7 +108,13 @@ The D16B schema of XRechnung lets a CII file repeat values that EN 16931 allows 
 official rules warn at most. `CiiReader` keeps the last one. The report names each dropped note text,
 seller legal text (BT-33), mandate reference and document description. Ask the sender which one applies.
 
-Coverage is partial. For example, supporting documents, sub-lines, price variations, some party
+In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
+depth, matched by position within their parent. The model stores no currency on an amount or price and no
+tax scheme on a line. Writing uses the invoice currency (BT-5) and VAT. A sub-line that supplied `USD` or `GST` is
+reported as `Changed` at `@currencyID` or `TaxScheme/ID`, although its amount or rate is unchanged and the
+official rules accept both documents. In any other document sub-lines are unassessed.
+
+Coverage is partial. For example, supporting documents, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
