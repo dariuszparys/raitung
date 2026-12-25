@@ -315,6 +315,12 @@ public sealed partial class ImportTests
         settlement.Add(new XElement(s_ram + "AdditionalReferencedDocument", new XElement(s_ram + "IssuerAssignedID")));
         Assert.Empty(ReadBoth(Bytes(xml)).Findings);
 
+        // A scheme alone still becomes the object identifier of the line.
+        var scheme = new XElement(s_ram + "ReferenceTypeCode", "AAB");
+        settlement.Element(s_ram + "AdditionalReferencedDocument")!.Add(scheme);
+        Assert.Equal((ImportEffect.Changed, "BT-128"), ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.Field?.Term)).Single());
+        scheme.Remove();
+
         name.AddAfterSelf(new XElement(s_ram + "Name", " "));
         var finding = Assert.Single(ReadBoth(Bytes(xml)).Findings);
         Assert.Equal((ImportEffect.Omitted, "BT-123"), (finding.Effect, finding.Field?.Term));
@@ -327,6 +333,25 @@ public sealed partial class ImportTests
         Assert.True(line is not null && end > 0);
         text = text.Insert(end, $"<cac:Attachment xmlns:cac=\"{s_cac}\"><cac:ExternalReference xmlns:cac=\"{s_cac}\"><cbc:URI/></cac:ExternalReference></cac:Attachment>");
         Assert.Empty(ReadBoth(System.Text.Encoding.UTF8.GetBytes(text)).Findings);
+    }
+
+    [Theory]
+    [InlineData(true, "IssuerAssignedID", "BT-122")]
+    [InlineData(true, "URIID", "BT-124")]
+    [InlineData(false, "ID", "BT-122")]
+    [InlineData(false, "URI", "BT-124")]
+    public void A_blank_repetition_in_a_supporting_document_is_only_a_loss_if_it_comes_last(bool cii, string name, string term)
+    {
+        var xml = WithReferences(cii, "380");
+        var value = xml.Descendants().Last(e => e.Name.LocalName == name
+            && e.Ancestors().Any(a => a.Parent == (cii ? xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single() : xml)
+                && a.Name.LocalName is "AdditionalReferencedDocument" or "AdditionalDocumentReference" && a.Value.Contains("LINK", StringComparison.Ordinal)));
+        var blank = new XElement(value.Name, " ");
+        value.AddBeforeSelf(blank);
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+        blank.Remove();
+        value.AddAfterSelf(blank);
+        Assert.Equal([(ImportEffect.Omitted, term)], ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.Field?.Term)));
     }
 
     [Fact]

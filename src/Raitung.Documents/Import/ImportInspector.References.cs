@@ -99,7 +99,7 @@ internal sealed partial class ImportInspector
             Dropped(document, field, "URIID", "LineID", "Name", "AttachmentBinaryObject", "FormattedIssueDateTime");
             if (document == documents[^1])
             {
-                Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: keptValue is not null);
+                Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: (keptValue ?? keptScheme) is not null);
                 Value(document, s_ram + "IssuerAssignedID", kept?.Value, path + ".Value", term);
                 Value(document, s_ram + "ReferenceTypeCode", kept?.SchemeId, path + ".SchemeId", term);
             }
@@ -315,7 +315,6 @@ internal sealed partial class ImportInspector
         return groups;
     }
 
-    // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
     // The reader keeps the last value even if it is blank. A blank value neither is a loss nor represents a displaced one.
     private XElement? LastValue(IEnumerable<XElement> elements, string? value, InvoiceField field)
     {
@@ -324,6 +323,7 @@ internal sealed partial class ImportInspector
         return Values(sources.TakeLast(1), value, field);
     }
 
+    // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static bool IsBlank(XElement element) =>
