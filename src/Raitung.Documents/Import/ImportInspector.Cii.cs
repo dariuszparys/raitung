@@ -211,11 +211,14 @@ internal sealed partial class ImportInspector
         Value(document, s_ram + "LineID", line.Id, path + ".Id", "BT-126");
         Value(document, s_ram + "ParentLineID", line.ParentLineId, path + ".ParentLineId", "BT-X-304");
         Value(document, s_ram + "LineStatusReasonCode", line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
+        LostParts(document, ["LineStatusCode"], null);
         var note = One(document, s_ram + "IncludedNote", new(path + ".Note", "BT-127"));
         Value(note, s_ram + "Content", line.Note, path + ".Note", "BT-127");
         Omitted(note, s_ram + "SubjectCode");
         var item = One(element, s_ram + "SpecifiedTradeProduct", new(path + ".Item", "BG-31"));
         ItemFields(item, line.Item, path + ".Item");
+        // The model has neither the serial numbers nor the components of an item.
+        LostParts(item, ["IndividualTradeProductInstance", "IncludedReferencedProduct"], new(path + ".Item", "BG-31"));
         Value(item, s_ram + "Name", line.Item.Name, path + ".Item.Name", "BT-153");
         Value(item, s_ram + "Description", line.Item.Description, path + ".Item.Description", "BT-154");
         var agreement = One(element, s_ram + "SpecifiedLineTradeAgreement");

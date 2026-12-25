@@ -1025,6 +1025,8 @@ questions of its implementation plan (issue #13).
   still has its own finding, and an unknown one stays unassessed. The end of the element name (`Amount`, `Code`, `ID`)
   tells which attributes count, because the inspector has no schema types. The `name` of an empty code is reported,
   because no other finding would show that text.
+- **Report lost components and serial numbers on the item of their line.** The model has no place for them, and the line
+  can agree in name, price and total while the goods can no longer be identified.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED
