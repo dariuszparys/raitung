@@ -105,28 +105,6 @@ internal sealed partial class ImportInspector
         Address(One(party, s_cac + "PostalAddress"), representative?.Address, "TaxRepresentative.Address", 64, "BT-164");
 
         // The reader takes the first identifier as the VAT identifier whatever tax scheme it has, or none.
-        var vat = new InvoiceField("TaxRepresentative.VatIdentifier", "BT-63");
-        var registrations = Groups(party, "PartyTaxScheme");
-        var kept = Values(registrations.Elements(s_cbc + "CompanyID"), representative?.VatIdentifier, vat, first: true)?.Parent;
-        foreach (var registration in registrations)
-        {
-            var schemes = Groups(registration, "TaxScheme");
-            if (registration == kept && schemes.Length == 0)
-            {
-                _assessed[registration] = new(vat, ImportEffect.Changed, Group: true);
-            }
-
-            foreach (var scheme in schemes)
-            {
-                if (registration == kept)
-                {
-                    Role(scheme, s_cbc + "ID", "VAT", vat, expected: true);
-                }
-                else
-                {
-                    DiscardedRole(scheme, s_cbc + "ID", "VAT", vat);
-                }
-            }
-        }
+        UblRegistrations(Groups(party, "PartyTaxScheme"), representative?.VatIdentifier, new("TaxRepresentative.VatIdentifier", "BT-63"), vat: true);
     }
 }
