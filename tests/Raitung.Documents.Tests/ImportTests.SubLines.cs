@@ -66,6 +66,28 @@ public sealed partial class ImportTests
         Assert.False(InvoiceReader.Open(Bytes(SubLineInvoice())).AssessConversion().HasChanges);
     }
 
+    [Theory]
+    [InlineData("false", "Allowances", "BT-136")]
+    [InlineData("true", "Charges", "BT-141")]
+    public void A_currency_changed_on_a_sub_line_allowance_or_charge_is_found_at_that_occurrence(string changed, string property, string term)
+    {
+        var xml = SubLineInvoice();
+        var leaf = Leaf(xml);
+        foreach (var indicator in new[] { "false", "true" })
+        {
+            leaf.Element(s_cac + "Item")!.AddBeforeSelf(new XElement(s_cac + "AllowanceCharge",
+                new XElement(s_cbc + "ChargeIndicator", indicator),
+                new XElement(s_cbc + "AllowanceChargeReason", "Test"),
+                new XElement(s_cbc + "Amount", new XAttribute("currencyID", indicator == changed ? "USD" : "EUR"), "5.00")));
+        }
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal(5m, Assert.Single(report.Invoice.Lines[0].SubLines[0].SubLines[1].Allowances).Amount);
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal(ImportEffect.Changed, finding.Effect);
+        Assert.Equal(new InvoiceField($"{LeafPath}.{property}[0].Amount", term), finding.Field);
+    }
+
     [Fact]
     public void Unknown_content_in_a_sub_line_stays_visible_beside_a_changed_currency()
     {
