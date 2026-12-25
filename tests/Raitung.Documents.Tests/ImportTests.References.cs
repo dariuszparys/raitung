@@ -1,0 +1,230 @@
+using System.Xml.Linq;
+using Raitung.Cii;
+using Raitung.CodeLists;
+using Raitung.Ubl;
+
+namespace Raitung.Documents.Tests;
+
+public sealed partial class ImportTests
+{
+    private static readonly Attachment s_file = new() { MimeCode = "text/csv", FileName = "hours.csv", Content = "a;b"u8.ToArray() };
+
+    [Theory]
+    [InlineData(true, "380")]
+    [InlineData(false, "380")]
+    [InlineData(false, "381")]
+    public void References_and_supporting_documents_are_lossless_in_any_order(bool cii, string type)
+    {
+        var xml = WithReferences(cii, type);
+        var report = ReadBoth(Bytes(xml));
+        Assert.Empty(report.Findings);
+        Assert.Equal("hours.csv", report.Invoice.SupportingDocuments[0].Attachment!.FileName);
+        Assert.Equal("P-1", report.Invoice.Project!.Id);
+
+        var name = cii ? s_ram + "AdditionalReferencedDocument" : s_cac + "AdditionalDocumentReference";
+        var documents = (cii ? xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single() : xml).Elements(name).ToArray();
+        Assert.True(documents.Length >= 3);
+        documents[0].AddBeforeSelf(documents.Reverse().Select(d => new XElement(d)));
+        documents.Remove();
+        var reordered = ReadBoth(Bytes(xml));
+        Assert.Empty(reordered.Findings);
+        Assert.Equal(report.Invoice.InvoicedObjectIdentifier, reordered.Invoice.InvoicedObjectIdentifier);
+        Assert.Equal(report.Invoice.SupportingDocuments.Reverse(), reordered.Invoice.SupportingDocuments);
+    }
+
+    [Theory]
+    [InlineData(false, "OTHER", "AAB")]
+    [InlineData(false, "METER", "ABZ")]
+    [InlineData(true, "OTHER", "AAB")]
+    [InlineData(true, "METER", "ABZ")]
+    public void Cii_keeps_the_last_invoiced_object_and_reports_the_earlier_one(bool line, string id, string scheme)
+    {
+        var xml = WithReferences(cii: true, "380");
+        var parent = xml.Descendants(s_ram + (line ? "SpecifiedLineTradeSettlement" : "ApplicableHeaderTradeAgreement")).Single();
+        var kept = parent.Elements(s_ram + "AdditionalReferencedDocument").Single(d => (string?)d.Element(s_ram + "TypeCode") == "130");
+        kept.AddBeforeSelf(CiiDocument(id, "130", scheme));
+        var bytes = Bytes(xml);
+        var report = ReadBoth(bytes);
+
+        var path = line ? "Lines[0].ObjectIdentifier" : "InvoicedObjectIdentifier";
+        var term = line ? "BT-128" : "BT-18";
+        Assert.Equal(new Identifier("METER", "AAB"), line ? report.Invoice.Lines[0].ObjectIdentifier : report.Invoice.InvoicedObjectIdentifier);
+        Assert.True(report.IsComplete);
+        Assert.Equal([new InvoiceField(path + ".Value", term), new InvoiceField(path + ".SchemeId", term)], report.Findings.Select(f => f.Field));
+        Assert.All(report.Findings, f =>
+        {
+            Assert.Equal(ImportEffect.Collapsed, f.Effect);
+            Assert.Contains($"/{parent.Name.LocalName}[1]/AdditionalReferencedDocument[{kept.ElementsBeforeSelf(kept.Name).Count()}]/", f.SourcePath, StringComparison.Ordinal);
+        });
+        Assert.DoesNotContain(id, report.Findings.ToString(), StringComparison.Ordinal);
+
+        var conversion = InvoiceReader.Open(bytes).AssessConversion();
+        Assert.True(conversion.HasChanges);
+        Assert.Equal(report.Findings, conversion.Import!.Findings);
+    }
+
+    [Theory]
+    [InlineData(false, "380", "OTHER", "AAB")]
+    [InlineData(false, "381", "METER", "ABZ")]
+    [InlineData(true, "380", "METER", "ABZ")]
+    [InlineData(true, "381", "OTHER", "AAB")]
+    public void Ubl_keeps_the_first_invoiced_object_and_reports_the_later_one(bool line, string type, string id, string scheme)
+    {
+        var xml = WithReferences(cii: false, type);
+        var parent = line ? xml.Elements().Single(e => e.Name.LocalName is "InvoiceLine" or "CreditNoteLine") : xml;
+        var kept = parent.Elements(s_cac + (line ? "DocumentReference" : "AdditionalDocumentReference"))
+            .Single(d => (string?)d.Element(s_cbc + "DocumentTypeCode") == "130");
+        kept.AddAfterSelf(new XElement(kept.Name, new XElement(s_cbc + "ID", new XAttribute("schemeID", scheme), id), new XElement(s_cbc + "DocumentTypeCode", "130")));
+        var report = ReadBoth(Bytes(xml));
+
+        var path = line ? "Lines[0].ObjectIdentifier" : "InvoicedObjectIdentifier";
+        Assert.Equal(new Identifier("METER", "AAB"), line ? report.Invoice.Lines[0].ObjectIdentifier : report.Invoice.InvoicedObjectIdentifier);
+        Assert.Equal([path + ".Value", path + ".SchemeId"], report.Findings.Select(f => f.Field?.Path));
+        Assert.All(report.Findings, f =>
+        {
+            Assert.Equal(ImportEffect.Collapsed, f.Effect);
+            Assert.Contains($"/{kept.Name.LocalName}[{kept.ElementsBeforeSelf(kept.Name).Count() + 2}]/ID[1]", f.SourcePath, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void Cii_document_roles_changed_by_the_reader_are_reported()
+    {
+        var xml = WithReferences(cii: true, "380");
+        var agreement = xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single();
+        var last = agreement.Elements(s_ram + "AdditionalReferencedDocument").Last();
+        last.AddAfterSelf(CiiDocument("QUOTE", "310", null), CiiDocument(null, "130", "AAB"));
+        xml.Descendants(s_ram + "SpecifiedLineTradeSettlement").Single().Element(s_ram + "AdditionalReferencedDocument")!.AddAfterSelf(
+            CiiDocument(null, "130", "ZZZ"), CiiDocument("NOTE", "916", null));
+        var report = ReadBoth(Bytes(xml));
+
+        Assert.Equal(["HOURS", "LINK", "QUOTE", null], report.Invoice.SupportingDocuments.Select(d => d.Reference));
+        Assert.Equal("NOTE", report.Invoice.Lines[0].ObjectIdentifier!.Value);
+        Assert.Equal(
+            [
+                (ImportEffect.Collapsed, "Lines[0].ObjectIdentifier.Value", "AdditionalReferencedDocument[1]/IssuerAssignedID[1]"),
+                (ImportEffect.Collapsed, "Lines[0].ObjectIdentifier.SchemeId", "AdditionalReferencedDocument[1]/ReferenceTypeCode[1]"),
+                (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/TypeCode[1]"),
+                (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/ReferenceTypeCode[1]"),
+                (ImportEffect.Changed, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[3]/TypeCode[1]"),
+                (ImportEffect.Changed, "SupportingDocuments[2]", "AdditionalReferencedDocument[5]/TypeCode[1]"),
+                (ImportEffect.Changed, "SupportingDocuments[3]", "AdditionalReferencedDocument[6]/TypeCode[1]"),
+                (ImportEffect.Omitted, "SupportingDocuments[3]", "AdditionalReferencedDocument[6]/ReferenceTypeCode[1]"),
+            ],
+            report.Findings.Select(f => (f.Effect, f.Field?.Path, f.SourcePath[f.SourcePath.IndexOf("AdditionalReferencedDocument", StringComparison.Ordinal)..])));
+    }
+
+    [Fact]
+    public void Cii_quotations_advice_dates_and_a_repeated_tender_are_reported()
+    {
+        XNamespace qdt = CiiNamespaces.Qdt;
+        var xml = WithReferences(cii: true, "380");
+        XElement Quotation() => new(s_ram + "QuotationReferencedDocument", new XElement(s_ram + "IssuerAssignedID", "Q-1"), new XElement(s_ram + "LineID", "7"));
+        xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + "AdditionalReferencedDocument").First()
+            .AddBeforeSelf(Quotation(), CiiDocument("OLD-LOT", "50", null));
+        xml.Descendants(s_ram + "SpecifiedLineTradeAgreement").Single().AddFirst(Quotation());
+        xml.Descendants(s_ram + "DespatchAdviceReferencedDocument").Single().Add(
+            new XElement(s_ram + "FormattedIssueDateTime", new XElement(qdt + "DateTimeString", new XAttribute("format", "102"), "20261101")));
+        var report = ReadBoth(Bytes(xml));
+        Assert.True(report.IsComplete);
+        Assert.Equal("LOT", report.Invoice.TenderOrLotReference);
+        Assert.Equal(
+            [
+                (ImportEffect.Omitted, "Lines[0]", "/SpecifiedLineTradeAgreement[1]/QuotationReferencedDocument[1]/IssuerAssignedID[1]"),
+                (ImportEffect.Omitted, "Lines[0]", "/SpecifiedLineTradeAgreement[1]/QuotationReferencedDocument[1]/LineID[1]"),
+                (ImportEffect.Omitted, null, "/ApplicableHeaderTradeAgreement[1]/QuotationReferencedDocument[1]/IssuerAssignedID[1]"),
+                (ImportEffect.Omitted, null, "/ApplicableHeaderTradeAgreement[1]/QuotationReferencedDocument[1]/LineID[1]"),
+                (ImportEffect.Collapsed, "TenderOrLotReference", "/ApplicableHeaderTradeAgreement[1]/AdditionalReferencedDocument[1]/IssuerAssignedID[1]"),
+                (ImportEffect.Omitted, "DespatchAdviceReference", "/ApplicableHeaderTradeDelivery[1]/DespatchAdviceReferencedDocument[1]/FormattedIssueDateTime[1]"),
+            ],
+            report.Findings.Select(f => (f.Effect, f.Field?.Path, string.Concat(f.SourcePath.Split('/').TakeLast(3).Select(p => "/" + p)))));
+    }
+
+    [Theory]
+    [InlineData("380")]
+    [InlineData("381")]
+    public void Ubl_repeated_references_and_dropped_details_are_reported(string type)
+    {
+        var xml = WithReferences(cii: false, type);
+        foreach (var name in new[] { "DespatchDocumentReference", "ReceiptDocumentReference", "OriginatorDocumentReference" })
+        {
+            var reference = xml.Element(s_cac + name)!;
+            reference.AddAfterSelf(new XElement(reference.Name, new XElement(s_cbc + "ID", "LATER")));
+        }
+
+        // Type code 50 is read as the project. The first project in the document wins.
+        var documents = xml.Elements(s_cac + "AdditionalDocumentReference").ToArray();
+        documents[0].AddBeforeSelf(new XElement(s_cac + "AdditionalDocumentReference",
+            new XElement(s_cbc + "ID", new XAttribute("schemeID", "X"), "P-0"), new XElement(s_cbc + "DocumentTypeCode", "50"), new XElement(s_cbc + "DocumentDescription", "hidden")));
+        documents[0].Element(s_cbc + "ID")!.AddAfterSelf(new XElement(s_cbc + "IssueDate", "2026-01-01"), new XElement(s_cbc + "DocumentTypeCode", "220"));
+        documents[0].Element(s_cbc + "DocumentDescription")!.AddAfterSelf(new XElement(s_cbc + "DocumentDescription", "Second"));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("P-0", report.Invoice.Project!.Id);
+        Assert.Equal("Timesheet", report.Invoice.SupportingDocuments[0].Description);
+        var findings = report.Findings.Select(f => (f.Effect, f.Field?.Term, f.Field?.Path)).ToArray();
+        Assert.Contains((ImportEffect.Collapsed, "BT-16", "DespatchAdviceReference"), findings);
+        Assert.Contains((ImportEffect.Collapsed, "BT-15", "ReceivingAdviceReference"), findings);
+        Assert.Contains((ImportEffect.Collapsed, "BT-17", "TenderOrLotReference"), findings);
+        Assert.Contains((ImportEffect.Collapsed, "BT-11", "Project.Id"), findings);
+        Assert.Contains((ImportEffect.Changed, "BG-24", "SupportingDocuments[0]"), findings);
+        Assert.Contains((ImportEffect.Collapsed, "BT-123", "SupportingDocuments[0].Description"), findings);
+        Assert.Equal(2, findings.Count(f => f is (ImportEffect.Omitted, "BT-11", "Project.Id")));
+        var unknown = Assert.Single(report.Findings, f => f.Effect == ImportEffect.Unassessed);
+        Assert.EndsWith("/AdditionalDocumentReference[2]/IssueDate[1]", unknown.SourcePath, StringComparison.Ordinal);
+        Assert.Equal(9, findings.Length);
+        Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_empty_file_is_an_export_effect_and_a_trimmed_media_type_an_import_effect(bool cii)
+    {
+        var xml = WithReferences(cii, "380");
+        var file = xml.Descendants().Single(e => e.Name.LocalName is "AttachmentBinaryObject" or "EmbeddedDocumentBinaryObject");
+        file.Value = " YTti ";
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+        file.Value = string.Empty;
+        var empty = ReadBoth(Bytes(xml));
+        Assert.Empty(empty.Findings);
+        Assert.True(empty.Invoice.SupportingDocuments[0].Attachment!.Content.IsEmpty);
+        var conversion = InvoiceReader.Open(Bytes(xml)).AssessConversion();
+        Assert.Empty(conversion.Import!.Findings);
+        Assert.Contains(conversion.Export!.Findings, f => f.Field.Term == "BT-125");
+
+        file.SetAttributeValue("mimeCode", " text/csv ");
+        file.SetAttributeValue("format", "x");
+        var findings = ReadBoth(Bytes(xml)).Findings;
+        Assert.Equal([(ImportEffect.Changed, "SupportingDocuments[0].Attachment.MimeCode"), (ImportEffect.Unassessed, "SupportingDocuments[0].Attachment.Content")],
+            findings.Select(f => (f.Effect, f.Field?.Path)));
+    }
+
+    private static XElement CiiDocument(string? id, string type, string? scheme) => new(s_ram + "AdditionalReferencedDocument",
+        id is null ? null : new XElement(s_ram + "IssuerAssignedID", id),
+        new XElement(s_ram + "TypeCode", type),
+        scheme is null ? null : new XElement(s_ram + "ReferenceTypeCode", scheme));
+
+    private static XElement WithReferences(bool cii, string type)
+    {
+        var model = UblReader.Read(Fixtures.Read("ubl/simple.xml"));
+        model = model with
+        {
+            SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier,
+            TypeCode = type,
+            Project = new ProjectReference { Id = "P-1" },
+            TenderOrLotReference = "LOT",
+            DespatchAdviceReference = "DESPATCH",
+            ReceivingAdviceReference = "RECEIPT",
+            ContractReference = "CONTRACT",
+            InvoicedObjectIdentifier = new Identifier("METER", "AAB"),
+            SupportingDocuments =
+            [
+                new SupportingDocument { Reference = "HOURS", Description = "Timesheet", Attachment = s_file },
+                new SupportingDocument { Reference = "LINK", ExternalLocation = "https://example.com/plan" },
+            ],
+            Lines = [model.Lines[0] with { ObjectIdentifier = new Identifier("METER", "AAB") }],
+        };
+        return Parse(cii ? CiiWriter.ToBytes(model) : UblWriter.ToBytes(model));
+    }
+}

@@ -306,7 +306,7 @@ public sealed partial class ImportTests
     }
 
     [Fact]
-    public void Cii_reports_a_dropped_document_description_beside_the_unassessed_document()
+    public void Cii_reports_a_dropped_document_description()
     {
         // The fixture has a supporting document, a tender (50) and an invoiced object (130), in this order.
         var xml = XRechnungWithDocuments();
@@ -315,6 +315,7 @@ public sealed partial class ImportTests
         added.Element(s_ram + "IssuerAssignedID")!.Value = "TIMESHEET-12";
         documents[^1].AddAfterSelf(added);
         var before = ReadBoth(Bytes(xml)).Findings;
+        Assert.DoesNotContain(before, f => f.SourcePath.Contains("AdditionalReferencedDocument", StringComparison.Ordinal));
 
         added.Element(s_ram + "Name")!.AddAfterSelf(new XElement(s_ram + "Name", "Second"), new XElement(s_ram + "Name", "Third"));
         documents[1].Element(s_ram + "TypeCode")!.AddAfterSelf(new XElement(s_ram + "Name", "Tender"), new XElement(s_ram + "Name", "Tender"));
@@ -332,9 +333,12 @@ public sealed partial class ImportTests
             Assert.Equal(new InvoiceField("SupportingDocuments[1].Description", "BT-123"), f.Field);
         });
 
-        // Everything reported without the repetition is still reported.
+        // The tender has no property for its names. Everything reported without the repetition is still reported.
+        var names = report.Findings.Where(f => f.Field?.Term == "BT-17").ToArray();
+        Assert.Equal([ImportEffect.Omitted, ImportEffect.Omitted], names.Select(f => f.Effect));
+        Assert.All(names, f => Assert.Contains("AdditionalReferencedDocument[2]/Name[", f.SourcePath, StringComparison.Ordinal));
         static IEnumerable<(ImportEffect, string, InvoiceField?)> Places(IEnumerable<ImportFinding> findings) => findings.Select(f => (f.Effect, f.SourcePath, f.Field));
-        Assert.Equal(Places(before), Places(report.Findings.Except(discarded)));
+        Assert.Equal(Places(before), Places(report.Findings.Except(discarded).Except(names)));
         Assert.False(report.IsComplete);
     }
 

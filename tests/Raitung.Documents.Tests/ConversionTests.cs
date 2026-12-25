@@ -417,7 +417,7 @@ public sealed class ConversionTests
         }
 
         var report = Both(Bytes(root));
-        Assert.Equal(ConversionStatus.Incomplete, report.Status);
+        Assert.Equal(ConversionStatus.ChangesDetected, report.Status);
         Assert.True(report.HasChanges);
         var groups = report.Groups.Where(g => g.Field?.Term == "BT-125").ToArray();
         Assert.Equal(2, groups.Length);

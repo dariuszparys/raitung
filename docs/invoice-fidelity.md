@@ -124,7 +124,20 @@ EXTENDED only. In any other profile the report names each one as `Omitted` on it
 no term for it. Compare it with the reason in the VAT breakdown (BT-120, BT-121), which is a separate value. The
 rewritten invoice can validate without the explanation that the supplier gave for that line.
 
-Coverage is partial. For example, supporting documents, price variations, some party
+Document references are checked in the role that the reader gives them.
+
+| Reference | What the reader does with it |
+| --- | --- |
+| Invoiced object (type code 130, BT-18, on a line BT-128) | One slot. CII keeps the last with an ID, UBL the first. The other IDs and schemes are `Collapsed`. |
+| Tender or lot (BT-17), project (BT-11) | One slot. CII keeps the last document with type code 50 as tender. UBL keeps the first `OriginatorDocumentReference`, and the first `ProjectReference` or document with type code 50 as project. |
+| Any other type code | A supporting document (BG-24) with its ID, description, location and file. A code other than 916 is `Changed`, because writing uses the code of a supporting document. The same applies to a line reference with a code other than 130. |
+| Quotation, ultimate customer order, other line references in CII | Not in the model. Each supplied ID, line number and date is `Omitted`. |
+| Despatch and receiving advice | The ID is kept, a CII issue date is `Omitted`. |
+
+The order of references alone causes no finding. An empty file arrives in the model unchanged. That a writer leaves it
+out is an export finding.
+
+Coverage is partial. For example, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
