@@ -96,12 +96,12 @@ can both disappear while the original and the rewritten XML both validate.
 | UnsupportedExtension | A foreign element or UBL extension whose meaning the inspector cannot establish. |
 | Unassessed | An element, attribute or section outside the checked bindings or resource limits. |
 
-**Scope.** The inspector checks common identifiers, dates, party and contact fields, delivery,
+**Scope.** The inspector checks common identifiers, dates, party and contact fields, the payee, the seller tax representative, delivery,
 payment, document and preceding invoice references, supporting documents, line items and applied prices, allowances and charges,
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details, advance payments
 and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
-children. For the document references in the table below it reports each supplied value instead, and a UBL attachment once
+children. For a document reference in the table below or a skipped header party it reports each supplied value instead, and a UBL attachment once
 with its file and location. A repeated XML value can be intentional, for example a payment code repeated for each
 account. A collapsed occurrence describes the source cardinality. In UBL the code (BT-81)
 comes from the first payment method. Its description (BT-82) can come from a later method
@@ -111,6 +111,21 @@ with a populated `name` attribute. Check the two source locations separately. A 
 The D16B schema of XRechnung lets a CII file repeat values that EN 16931 allows only once, and the
 official rules warn at most. `CiiReader` keeps the last one. The report names each dropped note text,
 seller legal text (BT-33), mandate reference and document description. Ask the sender which one applies.
+
+In CII the report covers every party of the invoice header except the unread parts of seller and buyer. A payee, a tax
+representative or a ship-to party can keep its name and ID and still lose its role, address, electronic address or tax
+registrations, so each lost value and each lost scheme has its own finding. The field names the group that the model
+has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. A payer, invoicer, invoicee, sales agent or another party without a model
+property has no field, and the source path shows the role. The issuer reference (`InvoiceIssuerReference`) is not the
+remittance information (BT-83), and the payer is not the debited account (BT-91). A ship-to party of a line is still one
+finding. Notes, logos, contact persons and the registers behind a legal or tax registration, which only D16B
+allows, stay unassessed. In UBL a payee or tax representative element that the reader does not know stays unassessed.
+A UBL tax representative ID without the tax scheme VAT is reported as changed, because the reader takes it as the VAT identifier (BT-63).
+
+The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
+and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party ID has its own
+finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost party causes
+no finding, but a name or scheme that it carries is `Omitted`.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the

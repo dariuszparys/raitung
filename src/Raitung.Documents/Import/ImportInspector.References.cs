@@ -157,7 +157,7 @@ internal sealed partial class ImportInspector
         }
 
         Values(projects, invoice.Project?.Id, s_project, first: true);
-        UblObject(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
+        FirstIdentifier(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
         Supporting(supporting, (reference, value, path) =>
         {
             var id = LastValue(reference.Elements(s_cbc + "ID"), value.Reference, new(path + ".Reference", "BT-122"));
@@ -189,20 +189,7 @@ internal sealed partial class ImportInspector
             }
         }
 
-        UblObject(references.Elements(s_cbc + "ID"), line.ObjectIdentifier, field.Path, "BT-128");
-    }
-
-    private void UblObject(IEnumerable<XElement> ids, Identifier? kept, string path, string term)
-    {
-        var sources = ids.ToArray();
-        var scheme = new InvoiceField(path + ".SchemeId", term);
-        foreach (var attribute in sources.Attributes("schemeID"))
-        {
-            _assessed[attribute] = new(scheme, string.IsNullOrWhiteSpace(attribute.Value) ? null : kept?.SchemeId is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
-        }
-
-        var source = Values(sources, kept?.Value, new(path + ".Value", term), first: true);
-        Attribute(source, "schemeID", kept?.SchemeId, scheme);
+        FirstIdentifier(references.Elements(s_cbc + "ID"), line.ObjectIdentifier, field.Path, "BT-128");
     }
 
     // The reader takes only the ID of such a reference, so a description or file on it is lost.
@@ -304,9 +291,9 @@ internal sealed partial class ImportInspector
         }
     }
 
-    private XElement[] Groups(XElement parent, string name)
+    private XElement[] Groups(XElement? parent, string name)
     {
-        var groups = parent.Elements(s_cac + name).ToArray();
+        XElement[] groups = [.. parent?.Elements(s_cac + name) ?? []];
         foreach (var group in groups)
         {
             Group(group);

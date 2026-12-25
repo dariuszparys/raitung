@@ -45,7 +45,9 @@ internal sealed partial class ImportInspector
         });
         UblParty(One(root, s_cac + "AccountingSupplierParty", new("Seller", "BG-4")), invoice.Seller, seller: true);
         UblParty(One(root, s_cac + "AccountingCustomerParty", new("Buyer", "BG-7")), invoice.Buyer, seller: false);
-        var delivery = FirstGroup(root, "Delivery", new("Delivery", "BG-13"), e =>
+        UblPayee(root);
+        UblTaxRepresentative(root);
+        var delivery = FirstGroup(root, "Delivery", s_delivery, e =>
             e.Element(s_cbc + "ActualDeliveryDate") is not null ||
             e.Elements(s_cac + "DeliveryLocation").Any(l => l.Element(s_cac + "Address") is not null ||
                 l.Elements(s_cbc + "ID").Any(id => !string.IsNullOrWhiteSpace(id.Value))) ||

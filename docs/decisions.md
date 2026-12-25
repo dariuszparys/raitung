@@ -1016,6 +1016,15 @@ questions of its implementation plan (issue #13).
   reported, because the document no longer says what the supplier meant.
 - **Report the ID and scheme of a displaced reference separately.** Two references can share an ID and differ only in
   the scheme. The reader's rule decides which one is kept (the last in CII, the first in UBL), so nothing is guessed.
+- **Report each lost value of a CII header party, not the party.** A kept name or ID says nothing about a lost address or
+  tax registration, and one warning per party would hide which of them a payment or a delivery needs.
+- **Leave the field empty for a party that the model does not have.** The source path names the role. Pointing a payer to
+  the buyer or an invoicer to the seller would claim that both are the same party.
+- **Let the finding for a lost value cover its qualifiers.** Attributes such as `listID` and `currencyID` mean little
+  without the value. An attribute that the inspector checks itself, such as the scheme of a lost party ID or BT-82,
+  still has its own finding, and an unknown one stays unassessed. The end of the element name (`Amount`, `Code`, `ID`)
+  tells which attributes count, because the inspector has no schema types. The `name` of an empty code is reported,
+  because no other finding would show that text.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED
