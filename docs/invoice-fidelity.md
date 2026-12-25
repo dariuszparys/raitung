@@ -119,8 +119,8 @@ Coverage is partial. For example, supporting documents, price variations, some p
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
-Sub-lines stay unassessed once the model paths of their parents add up to 1,000,000 characters. That takes
-thousands of sub-lines nested several levels deep.
+Sub-lines also have a limit of 20,000,000 path characters, counting the model path of the parent line once for each
+element and attribute. Sub-lines beyond it stay unassessed. Only a very large invoice with deep nesting reaches it.
 After 4,096 findings a final `/` marks an unassessed remainder. An empty complete report means
 only that no differences were found in the checked source information.
 

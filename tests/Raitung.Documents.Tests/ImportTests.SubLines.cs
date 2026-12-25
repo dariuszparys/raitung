@@ -93,8 +93,10 @@ public sealed partial class ImportTests
         Assert.Equal(new InvoiceField(LeafPath + ".Price", "BG-DEX-07"), finding.Field);
     }
 
-    [Fact]
-    public void Many_deeply_nested_sub_lines_stay_unassessed_instead_of_exhausting_memory()
+    [Theory]
+    [InlineData(2000, 0)]
+    [InlineData(1, 20_000)]
+    public void Large_deeply_nested_sub_lines_stay_unassessed_instead_of_exhausting_memory(int siblings, int classifications)
     {
         var xml = SubLineInvoice();
         var leaf = new XElement(Leaf(xml));
@@ -106,7 +108,10 @@ public sealed partial class ImportTests
             group = child;
         }
 
-        group.Add(Enumerable.Repeat(leaf, 2000));
+        leaf.Element(s_cac + "Item")!.Element(s_cac + "ClassifiedTaxCategory")!.AddBeforeSelf(Enumerable.Repeat(
+            new XElement(s_cac + "CommodityClassification",
+                new XElement(s_cbc + "ItemClassificationCode", new XAttribute("listID", "STI"), "1")), classifications));
+        group.Add(Enumerable.Repeat(leaf, siblings));
         var document = InvoiceReader.Open(Bytes(xml));
         var before = GC.GetAllocatedBytesForCurrentThread();
         document.ReadInvoice();
@@ -115,9 +120,9 @@ public sealed partial class ImportTests
         var inspection = GC.GetAllocatedBytesForCurrentThread() - read - (read - before);
 
         Assert.False(report.IsComplete);
-        Assert.Equal(2000, report.Findings.Count);
+        Assert.Equal(siblings, report.Findings.Count);
         Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Unassessed, f.Effect));
-        Assert.InRange(inspection, 0, 200_000_000);
+        Assert.InRange(inspection, 0, 250_000_000);
     }
 
     [Fact]

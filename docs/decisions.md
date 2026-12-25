@@ -1011,6 +1011,10 @@ questions of its implementation plan (issue #13).
 - **Report a repeated CII value that EN 16931 allows only once, and keep reading the last one.** D16B permits the
   repetition and no rule says which occurrence counts, so taking another one would change results without making them
   more correct. A supporting document stays unassessed as a group; only its dropped description (BT-123) is named.
+- **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
+  either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
+- **Limit the inspection of sub-lines by path length times content.** Each checked field stores its full path, so a small
+  file with 250 nested levels could take gigabytes. The sub-lines beyond the limit are unassessed, never assumed intact.
 - **Predict export effects directly from the model, with the input and normalized target fields.**
   A sender can inspect all known incompatibilities before writing, even when the first one would stop the writer.
 - **Report CII profile restrictions separately from writer outcomes.** A detailed line can survive a

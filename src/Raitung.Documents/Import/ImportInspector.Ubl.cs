@@ -5,8 +5,9 @@ namespace Raitung.Documents;
 
 internal sealed partial class ImportInspector
 {
-    // Every checked field holds its full path, so deep nesting multiplies the memory for a small document.
-    private const long MaximumSubLinePathLength = 1_000_000;
+    // Every checked field holds its full path, so deep nesting multiplies the memory for a small document. Counts the
+    // path length of a sub-line's parent once for each element and attribute of the sub-line.
+    private const long MaximumSubLinePathLength = 20_000_000;
 
     private static readonly XNamespace s_cbc = UblNamespaces.Cbc;
     private static readonly XNamespace s_cac = UblNamespaces.Cac;
@@ -255,10 +256,15 @@ internal sealed partial class ImportInspector
 
         // The reader takes sub-lines from an XRechnung extension invoice only. Elsewhere they stay unassessed, and so
         // do those that exceed the limit.
-        _subLinePathLength += (long)line.SubLines.Count * path.Length;
-        if (_subLinePathLength <= MaximumSubLinePathLength)
+        if (line.SubLines.Count > 0)
         {
-            Repeated(element.Elements(s_cac + "SubInvoiceLine"), line.SubLines, path + ".SubLines", "BG-DEX-01", UblLine);
+            var children = element.Elements(s_cac + "SubInvoiceLine");
+            var nodes = children.Elements().Where(e => e.Name != s_cac + "SubInvoiceLine").DescendantsAndSelf().Sum(e => 1L + e.Attributes().Count());
+            _subLinePathLength += nodes * path.Length;
+            if (_subLinePathLength <= MaximumSubLinePathLength)
+            {
+                Repeated(children, line.SubLines, path + ".SubLines", "BG-DEX-01", UblLine);
+            }
         }
     }
 }
