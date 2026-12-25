@@ -38,6 +38,10 @@ public sealed partial class ImportTests
     [InlineData("ApplicableHeaderTradeAgreement", "BuyerTaxRepresentativeTradeParty")]
     [InlineData("ApplicableHeaderTradeAgreement", "ProductEndUserTradeParty")]
     [InlineData("ApplicableHeaderTradeAgreement", "BuyerAgentTradeParty")]
+    [InlineData("ApplicableHeaderTradeAgreement", "BuyerRequisitionerTradeParty")]
+    [InlineData("ApplicableHeaderTradeAgreement", "BuyerAssignedAccountantTradeParty")]
+    [InlineData("ApplicableHeaderTradeAgreement", "SellerAssignedAccountantTradeParty")]
+    [InlineData("ApplicableHeaderTradeSettlement", "UltimatePayeeTradeParty")]
     [InlineData("ApplicableHeaderTradeDelivery", "UltimateShipToTradeParty")]
     [InlineData("ApplicableHeaderTradeDelivery", "ShipFromTradeParty")]
     [InlineData("ApplicableHeaderTradeSettlement", "InvoicerTradeParty")]
@@ -52,8 +56,7 @@ public sealed partial class ImportTests
         var report = ReadBoth(Bytes(xml));
         Assert.True(report.IsComplete);
         Assert.Equal(expected, report.Invoice);
-        Assert.All(report.Findings, f => Assert.Equal((ImportEffect.Omitted, name.StartsWith("Ship", StringComparison.Ordinal) || name.StartsWith("Ultimate", StringComparison.Ordinal)
-            ? new InvoiceField("Delivery", "BG-13") : null), (f.Effect, f.Field)));
+        Assert.All(report.Findings, f => Assert.Equal((ImportEffect.Omitted, null), (f.Effect, f.Field)));
         Assert.Equal(s_allPartyParts, report.Findings.Select(f => f.SourcePath.Split($"/{section}[1]/{name}[1]")[1]));
         Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
     }
@@ -69,10 +72,12 @@ public sealed partial class ImportTests
         Assert.True(report.IsComplete);
 
         string[] kept = ["/ID[1]", "/Name[1]", "/SpecifiedLegalOrganization[1]/ID[1]", "/SpecifiedLegalOrganization[1]/ID[1]/@schemeID"];
-        Assert.Equal(s_allPartyParts.Except([.. kept, "/GlobalID[1]/@schemeID"]), report.Findings.Select(f => f.SourcePath.Split("/PayeeTradeParty[1]")[1]));
+        Assert.Equal(s_allPartyParts.Except(kept), report.Findings.Select(f => f.SourcePath.Split("/PayeeTradeParty[1]")[1]));
         var global = Assert.Single(report.Findings, f => f.Effect == ImportEffect.Collapsed);
         Assert.Equal(new InvoiceField("Payee.Identifier.Value", "BT-60"), global.Field);
-        Assert.All(report.Findings.Where(f => f != global), f => Assert.Equal((ImportEffect.Omitted, new InvoiceField("Payee", "BG-10")), (f.Effect, f.Field)));
+        var scheme = Assert.Single(report.Findings, f => f.SourcePath.EndsWith("/GlobalID[1]/@schemeID", StringComparison.Ordinal));
+        Assert.Equal((ImportEffect.Omitted, new InvoiceField("Payee.Identifier.SchemeId", "BT-60")), (scheme.Effect, scheme.Field));
+        Assert.All(report.Findings.Where(f => f != global && f != scheme), f => Assert.Equal((ImportEffect.Omitted, new InvoiceField("Payee", "BG-10")), (f.Effect, f.Field)));
 
         // Both models agree, so only the import shows the loss. The EXTENDED profile itself keeps a UBL export from being complete.
         var conversion = InvoiceReader.Open(bytes).AssessConversion();
@@ -93,10 +98,11 @@ public sealed partial class ImportTests
         Assert.Equal("hidden-city", report.Invoice.Delivery!.Address!.City);
 
         var ship = report.Findings.Where(f => f.SourcePath.Contains("/ShipToTradeParty[1]/", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(s_allPartyParts.Where(p => p is not ("/ID[1]" or "/Name[1]" or "/GlobalID[1]/@schemeID") && !p.StartsWith("/Postal", StringComparison.Ordinal)),
+        Assert.Equal(s_allPartyParts.Where(p => p is not ("/ID[1]" or "/Name[1]") && !p.StartsWith("/Postal", StringComparison.Ordinal)),
             ship.Select(f => f.SourcePath.Split("/ShipToTradeParty[1]")[1]));
         Assert.Equal("Delivery.LocationIdentifier.Value", Assert.Single(ship, f => f.Effect == ImportEffect.Collapsed).Field!.Path);
-        Assert.All(ship.Where(f => f.Effect != ImportEffect.Collapsed), f => Assert.Equal((ImportEffect.Omitted, new InvoiceField("Delivery", "BG-13")), (f.Effect, f.Field)));
+        Assert.Equal("Delivery.LocationIdentifier.SchemeId", ship[1].Field!.Path);
+        Assert.All(ship.Skip(2), f => Assert.Equal((ImportEffect.Omitted, new InvoiceField("Delivery", "BG-13")), (f.Effect, f.Field)));
 
         var tax = report.Findings.Where(f => f.SourcePath.Contains("/SellerTaxRepresentativeTradeParty[1]/", StringComparison.Ordinal)).ToArray();
         Assert.Equal(s_allPartyParts.Where(p => p != "/Name[1]" && !p.StartsWith("/Postal", StringComparison.Ordinal) && !p.StartsWith("/SpecifiedTaxRegistration[1]", StringComparison.Ordinal)),
@@ -197,6 +203,45 @@ public sealed partial class ImportTests
                 (ImportEffect.Omitted, "TaxRepresentative.VatIdentifier", "TaxRepresentativeParty[1]/PartyTaxScheme[2]/TaxScheme[1]/ID[1]"),
             ],
             report.Findings.Select(f => (f.Effect, f.Field?.Path, string.Join('/', f.SourcePath.Split('/').Skip(2)))));
+    }
+
+    [Fact]
+    public void A_blank_id_does_not_stand_for_the_global_id_it_displaces()
+    {
+        var xml = WithParties(cii: true, "380");
+        var payee = xml.Descendants(s_ram + "PayeeTradeParty").Single();
+        payee.Elements(s_ram + "GlobalID").Single().AddBeforeSelf(new XElement(s_ram + "ID", " "));
+        var ship = xml.Descendants(s_ram + "ShipToTradeParty").Single().Elements(s_ram + "GlobalID").Single();
+        ship.AddAfterSelf(new XElement(s_ram + "GlobalID", new XAttribute("schemeID", ""), ""));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal(string.Empty, report.Invoice.Payee!.Identifier!.Value);
+        Assert.Equal(
+            [(ImportEffect.Omitted, "Payee.Identifier.Value"), (ImportEffect.Omitted, "Payee.Identifier.SchemeId")],
+            report.Findings.Select(f => (f.Effect, f.Field!.Path)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_ubl_tax_representative_without_a_tax_scheme_is_changed(bool empty)
+    {
+        var xml = WithParties(cii: false, "380");
+        var scheme = xml.Element(s_cac + "TaxRepresentativeParty")!.Element(s_cac + "PartyTaxScheme")!.Element(s_cac + "TaxScheme")!;
+        if (empty)
+        {
+            scheme.RemoveNodes();
+        }
+        else
+        {
+            scheme.Remove();
+        }
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("DE987654321", report.Invoice.TaxRepresentative!.VatIdentifier);
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal((ImportEffect.Changed, new InvoiceField("TaxRepresentative.VatIdentifier", "BT-63")), (finding.Effect, finding.Field));
+        Assert.EndsWith(empty ? "/PartyTaxScheme[1]/TaxScheme[1]" : "/PartyTaxScheme[1]", finding.SourcePath, StringComparison.Ordinal);
     }
 
     private static XElement FullParty(string name) => new(s_ram + name,

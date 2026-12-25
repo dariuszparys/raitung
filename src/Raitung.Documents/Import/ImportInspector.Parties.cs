@@ -8,7 +8,7 @@ internal sealed partial class ImportInspector
     private static readonly InvoiceField s_representative = new("TaxRepresentative", "BG-11");
     private static readonly InvoiceField s_delivery = new("Delivery", "BG-13");
 
-    // The parts of a CII party in Factur-X EXTENDED. Anything else in a party stays unassessed.
+    // The parts of a CII party that Factur-X EXTENDED uses. Anything else in a party stays unassessed.
     private static readonly string[] s_partyParts =
         ["ID", "GlobalID", "Name", "RoleCode", "Description", "SpecifiedLegalOrganization", "DefinedTradeContact",
             "PostalTradeAddress", "URIUniversalCommunication", "SpecifiedTaxRegistration"];
@@ -30,7 +30,7 @@ internal sealed partial class ImportInspector
     {
         var payee = One(settlement, s_ram + "PayeeTradeParty", s_payee);
         Value(payee, s_ram + "Name", invoice.Payee?.Name, "Payee.Name", "BT-59");
-        FirstIdentifier(payee, invoice.Payee?.Identifier, "Payee.Identifier", "BT-60");
+        FirstIdentifier(Identifiers(payee), invoice.Payee?.Identifier, "Payee.Identifier", "BT-60");
         IdentifierValue(One(payee, s_ram + "SpecifiedLegalOrganization"), s_ram + "ID", invoice.Payee?.LegalRegistrationIdentifier,
             "Payee.LegalRegistrationIdentifier", "BT-61");
         LostParts(payee, s_partyParts, s_payee);
@@ -53,17 +53,17 @@ internal sealed partial class ImportInspector
     {
         var party = One(delivery, s_ram + "ShipToTradeParty", s_delivery);
         Value(party, s_ram + "Name", invoice.Delivery?.Name, "Delivery.Name", "BT-70");
-        FirstIdentifier(party, invoice.Delivery?.LocationIdentifier, "Delivery.LocationIdentifier", "BT-71");
+        FirstIdentifier(Identifiers(party), invoice.Delivery?.LocationIdentifier, "Delivery.LocationIdentifier", "BT-71");
         Address(One(party, s_ram + "PostalTradeAddress"), invoice.Delivery?.Address, "Delivery.Address", 75, "BT-165");
         LostParts(party, s_partyParts, s_delivery);
     }
 
-    // The model has no property for these parties, so the source path is what tells their role.
+    // The model has no property for these parties, not even within a group such as Delivery. The source path tells their role.
     private void LostParties(XElement? parent, params string[] names)
     {
         foreach (var party in names.SelectMany(name => parent?.Elements(s_ram + name) ?? []))
         {
-            Group(party);
+            _assessed[party] = new(null, Group: true, Unmapped: true);
             LostParts(party, s_partyParts, null);
         }
     }
@@ -89,12 +89,33 @@ internal sealed partial class ImportInspector
         }
     }
 
-    // The CII reader puts every ID before the global IDs and takes the first of them.
-    private void FirstIdentifier(XElement? party, Identifier? kept, string path, string term)
+    // The CII reader puts every ID before the global IDs.
+    private static IEnumerable<XElement> Identifiers(XElement? party) =>
+        (party?.Elements(s_ram + "ID") ?? []).Concat(party?.Elements(s_ram + "GlobalID") ?? []);
+
+    // Binds the first ID, in UBL the first populated one, and reports the value and the scheme of each other ID.
+    private void FirstIdentifier(IEnumerable<XElement> ids, Identifier? kept, string path, string term)
     {
-        var ids = (party?.Elements(s_ram + "ID") ?? []).Concat(party?.Elements(s_ram + "GlobalID") ?? []);
-        var source = Values(ids, kept?.Value, new(path + ".Value", term), first: true);
-        Attribute(source, "schemeID", kept?.SchemeId, new(path + ".SchemeId", term));
+        var sources = ids.ToArray();
+        var value = new InvoiceField(path + ".Value", term);
+        var scheme = new InvoiceField(path + ".SchemeId", term);
+        var source = sources.FirstOrDefault(id => syntax == InvoiceXmlSyntax.Cii || !string.IsNullOrWhiteSpace(id.Value));
+        foreach (var other in sources.Where(id => id != source))
+        {
+            _assessed[other] = new(value, Displaced(other.Value, kept?.Value));
+            if (other.Attribute("schemeID") is { } attribute)
+            {
+                _assessed[attribute] = new(scheme, Displaced(attribute.Value, kept?.SchemeId));
+            }
+        }
+
+        if (source is not null)
+        {
+            Attribute(Values([source], kept?.Value, value), "schemeID", kept?.SchemeId, scheme);
+        }
+
+        static ImportEffect? Displaced(string text, string? kept) => string.IsNullOrWhiteSpace(text) ? null
+            : string.IsNullOrWhiteSpace(kept) ? ImportEffect.Omitted : ImportEffect.Collapsed;
     }
 
     private void UblPayee(XElement root)
@@ -103,16 +124,10 @@ internal sealed partial class ImportInspector
         // An ID with the SEPA scheme is the creditor of a direct debit, not the payee.
         var ids = Groups(payee, "PartyIdentification").Elements(s_cbc + "ID")
             .Where(id => !string.Equals(id.Attribute("schemeID")?.Value.Trim(), "SEPA", StringComparison.OrdinalIgnoreCase));
-        FirstUblIdentifier(ids, invoice.Payee?.Identifier, "Payee.Identifier", "BT-60");
+        FirstIdentifier(ids, invoice.Payee?.Identifier, "Payee.Identifier", "BT-60");
         FirstValue(payee, "PartyName", "Name", invoice.Payee?.Name, new("Payee.Name", "BT-59"));
-        FirstUblIdentifier(Groups(payee, "PartyLegalEntity").Elements(s_cbc + "CompanyID"), invoice.Payee?.LegalRegistrationIdentifier,
+        FirstIdentifier(Groups(payee, "PartyLegalEntity").Elements(s_cbc + "CompanyID"), invoice.Payee?.LegalRegistrationIdentifier,
             "Payee.LegalRegistrationIdentifier", "BT-61");
-    }
-
-    private void FirstUblIdentifier(IEnumerable<XElement> ids, Identifier? kept, string path, string term)
-    {
-        var source = Values(ids, kept?.Value, new(path + ".Value", term), first: true);
-        Attribute(source, "schemeID", kept?.SchemeId, new(path + ".SchemeId", term));
     }
 
     private void UblTaxRepresentative(XElement root)
@@ -122,17 +137,23 @@ internal sealed partial class ImportInspector
         FirstValue(party, "PartyName", "Name", representative?.Name, new("TaxRepresentative.Name", "BT-62"));
         Address(One(party, s_cac + "PostalAddress"), representative?.Address, "TaxRepresentative.Address", 64, "BT-164");
 
-        // The reader takes the first VAT identifier whatever tax scheme it has.
+        // The reader takes the first identifier as the VAT identifier whatever tax scheme it has, or none.
         var vat = new InvoiceField("TaxRepresentative.VatIdentifier", "BT-63");
         var registrations = Groups(party, "PartyTaxScheme");
         var kept = Values(registrations.Elements(s_cbc + "CompanyID"), representative?.VatIdentifier, vat, first: true)?.Parent;
         foreach (var registration in registrations)
         {
-            foreach (var scheme in Groups(registration, "TaxScheme"))
+            var schemes = Groups(registration, "TaxScheme");
+            if (registration == kept && schemes.Length == 0)
+            {
+                _assessed[registration] = new(vat, ImportEffect.Changed, Group: true);
+            }
+
+            foreach (var scheme in schemes)
             {
                 if (registration == kept)
                 {
-                    Role(scheme, s_cbc + "ID", "VAT", vat);
+                    Role(scheme, s_cbc + "ID", "VAT", vat, expected: true);
                 }
                 else
                 {

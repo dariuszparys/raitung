@@ -36,7 +36,8 @@ internal sealed partial class ImportInspector
         CiiParty(One(agreement, s_ram + "SellerTradeParty", new("Seller", "BG-4")), invoice.Seller, seller: true);
         CiiParty(One(agreement, s_ram + "BuyerTradeParty", new("Buyer", "BG-7")), invoice.Buyer, seller: false);
         CiiTaxRepresentative(agreement);
-        LostParties(agreement, "SalesAgentTradeParty", "BuyerTaxRepresentativeTradeParty", "ProductEndUserTradeParty", "BuyerAgentTradeParty");
+        LostParties(agreement, "SalesAgentTradeParty", "BuyerTaxRepresentativeTradeParty", "ProductEndUserTradeParty", "BuyerAgentTradeParty",
+            "BuyerRequisitionerTradeParty", "BuyerAssignedAccountantTradeParty", "SellerAssignedAccountantTradeParty");
         Value(agreement, s_ram + "BuyerReference", invoice.BuyerReference, "BuyerReference", "BT-10");
         var project = One(agreement, s_ram + "SpecifiedProcuringProject");
         Value(project, s_ram + "ID", invoice.Project?.Id, "Project.Id", "BT-11");
@@ -106,7 +107,7 @@ internal sealed partial class ImportInspector
         Omitted(settlement, s_ram + "SpecifiedAdvancePayment");
         Discarded([.. settlement?.Elements(s_ram + "InvoiceIssuerReference") ?? []], null, null);
         CiiPayee(settlement);
-        LostParties(settlement, "PayerTradeParty", "InvoicerTradeParty", "InvoiceeTradeParty");
+        LostParties(settlement, "PayerTradeParty", "InvoicerTradeParty", "InvoiceeTradeParty", "UltimatePayeeTradeParty");
         Adjustments(settlement);
         PeriodFields(One(settlement, s_ram + "BillingSpecifiedPeriod"), invoice.InvoicingPeriod);
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", invoice.BuyerAccountingReference, "BuyerAccountingReference", "BT-19");

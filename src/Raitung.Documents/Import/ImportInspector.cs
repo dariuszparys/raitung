@@ -16,7 +16,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
     private readonly Dictionary<XObject, Assessment> _assessed = [];
     private readonly List<ImportFinding> _findings = [];
 
-    private readonly record struct Assessment(InvoiceField? Field, ImportEffect? Effect = null, bool Group = false);
+    private readonly record struct Assessment(InvoiceField? Field, ImportEffect? Effect = null, bool Group = false, bool Unmapped = false);
 
     internal static InvoiceImportReport Inspect(InvoiceDocument document, Invoice invoice)
     {
@@ -80,7 +80,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
             return;
         }
 
-        var field = assessment.Field ?? parent;
+        var field = assessment.Unmapped ? null : assessment.Field ?? parent;
         if (assessment.Effect is { } effect)
         {
             Add(element, path, effect, field);
