@@ -241,7 +241,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
     {
         if (element?.Attribute(name) is { } attribute)
         {
-            _assessed[attribute] = new(field, attribute.Value == value ? null : value is null ? ImportEffect.Omitted : ImportEffect.Changed);
+            _assessed[attribute] = new(field, attribute.Value == value || (value is null && string.IsNullOrWhiteSpace(attribute.Value)) ? null : value is null ? ImportEffect.Omitted : ImportEffect.Changed);
         }
     }
 

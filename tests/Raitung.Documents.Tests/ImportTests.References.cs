@@ -104,7 +104,6 @@ public sealed partial class ImportTests
             [
                 (ImportEffect.Collapsed, "Lines[0].ObjectIdentifier.Value", "AdditionalReferencedDocument[1]/IssuerAssignedID[1]"),
                 (ImportEffect.Omitted, "Lines[0].ObjectIdentifier.SchemeId", "AdditionalReferencedDocument[1]/ReferenceTypeCode[1]"),
-                (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/TypeCode[1]"),
                 (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/ReferenceTypeCode[1]"),
                 (ImportEffect.Changed, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[3]/TypeCode[1]"),
                 (ImportEffect.Changed, "SupportingDocuments[2]", "AdditionalReferencedDocument[5]/TypeCode[1]"),
@@ -151,6 +150,26 @@ public sealed partial class ImportTests
         }
 
         Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+    }
+
+    [Fact]
+    public void Blank_references_and_padded_codes_lose_nothing()
+    {
+        var cii = WithReferences(cii: true, "380");
+        cii.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + "AdditionalReferencedDocument").First()
+            .AddBeforeSelf(CiiDocument(string.Empty, "130", string.Empty), CiiDocument(string.Empty, "50", null));
+        foreach (var code in cii.Descendants(s_ram + "AdditionalReferencedDocument").Elements(s_ram + "TypeCode"))
+        {
+            code.Value = " " + code.Value + " ";
+        }
+
+        Assert.Empty(ReadBoth(Bytes(cii)).Findings);
+
+        var ubl = WithReferences(cii: false, "380");
+        var line = ubl.Element(s_cac + "InvoiceLine")!.Element(s_cac + "DocumentReference")!;
+        line.Element(s_cbc + "DocumentTypeCode")!.Value = " 130 ";
+        line.Element(s_cbc + "ID")!.SetAttributeValue("schemeID", "");
+        Assert.Empty(ReadBoth(Bytes(ubl)).Findings);
     }
 
     [Theory]

@@ -9,7 +9,7 @@ internal sealed partial class ImportInspector
     private static readonly InvoiceField s_project = new("Project.Id", "BT-11");
 
     private static readonly string[] s_referenceFields =
-        ["IssuerAssignedID", "URIID", "LineID", "TypeCode", "Name", "AttachmentBinaryObject", "ReferenceTypeCode", "FormattedIssueDateTime"];
+        ["IssuerAssignedID", "URIID", "LineID", "Name", "AttachmentBinaryObject", "ReferenceTypeCode", "FormattedIssueDateTime"];
 
     // The reader decides the role of a document by its last type code: 50 is the tender or lot, 130 with an ID the
     // invoiced object, anything else a supporting document. For the first two it keeps the last document.
@@ -44,7 +44,8 @@ internal sealed partial class ImportInspector
         CiiObjects(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
         Supporting(supporting, SupportingFields);
 
-        foreach (var name in new[] { "QuotationReferencedDocument", "UltimateCustomerOrderReferencedDocument" })
+        foreach (var name in new[] { "QuotationReferencedDocument", "DemandForecastReferencedDocument", "PromotionalDealReferencedDocument",
+            "RequisitionerReferencedDocument", "UltimateCustomerOrderReferencedDocument" })
         {
             DroppedReferences(agreement, name);
         }
@@ -74,6 +75,7 @@ internal sealed partial class ImportInspector
             {
                 Group(document, field);
                 Dropped(document, field, s_referenceFields);
+                DiscardedRole(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
             }
         }
 
@@ -196,7 +198,7 @@ internal sealed partial class ImportInspector
         var scheme = new InvoiceField(path + ".SchemeId", term);
         foreach (var attribute in sources.Attributes("schemeID"))
         {
-            _assessed[attribute] = new(scheme, kept?.SchemeId is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            _assessed[attribute] = new(scheme, string.IsNullOrWhiteSpace(attribute.Value) ? null : kept?.SchemeId is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
         }
 
         var source = Values(sources, kept?.Value, new(path + ".Value", term), first: true);
@@ -263,7 +265,8 @@ internal sealed partial class ImportInspector
             return;
         }
 
-        Values(codes, role, field);
+        // The readers trim the code before they compare it.
+        Values(codes, codes[^1].Value.Trim() == role ? codes[^1].Value : role, field);
     }
 
     // A type code that nothing replaces. It is a loss only if it differs from the role that the finding's field implies.
@@ -281,7 +284,7 @@ internal sealed partial class ImportInspector
         foreach (var reference in parent?.Elements(s_ram + name) ?? [])
         {
             Group(reference);
-            Dropped(reference, null, s_referenceFields);
+            Dropped(reference, null, [.. s_referenceFields, "TypeCode"]);
         }
     }
 
@@ -289,7 +292,7 @@ internal sealed partial class ImportInspector
     {
         foreach (var name in names)
         {
-            Omitted(reference, s_ram + name, field);
+            Discarded([.. reference.Elements(s_ram + name)], null, field);
         }
     }
 
@@ -306,6 +309,9 @@ internal sealed partial class ImportInspector
 
     // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static bool IsBlank(XElement element) =>
+        !element.HasElements && string.IsNullOrWhiteSpace(element.Value) && !element.Attributes().Any(a => !a.IsNamespaceDeclaration);
 
     private static XElement? Last(XElement parent, XName name) => parent.Elements(name).LastOrDefault();
 }

@@ -196,11 +196,11 @@ internal sealed partial class ImportInspector
             new("PaymentInstructions.DirectDebit.MandateReference", "BT-89"));
     }
 
-    private void Discarded(XElement[] elements, object? value, InvoiceField field)
+    private void Discarded(XElement[] elements, object? value, InvoiceField? field)
     {
         foreach (var element in elements)
         {
-            _assessed[element] = new(field, value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            _assessed[element] = new(field, IsBlank(element) ? null : value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
         }
     }
 
