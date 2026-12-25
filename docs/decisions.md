@@ -1027,6 +1027,8 @@ questions of its implementation plan (issue #13).
   because no other finding would show that text.
 - **Report lost components and serial numbers on the item of their line.** The model has no place for them, and the line
   can agree in name, price and total while the goods can no longer be identified.
+- **Report a lost tax exchange record without a field and never derive its rate.** Two VAT totals give a rounded quotient,
+  not the rate and date that the supplier used, and BT-5 or BT-6 would look like the place where the rate went.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED

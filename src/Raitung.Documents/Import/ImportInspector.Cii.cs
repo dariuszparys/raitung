@@ -107,6 +107,7 @@ internal sealed partial class ImportInspector
         Omitted(settlement, s_ram + "SpecifiedAdvancePayment");
         Discarded([.. settlement?.Elements(s_ram + "InvoiceIssuerReference") ?? []], null, null);
         CiiPayee(settlement);
+        LostParts(settlement, ["TaxApplicableTradeCurrencyExchange", "InvoiceApplicableTradeCurrencyExchange"], null);
         LostParties(settlement, "PayerTradeParty", "InvoicerTradeParty", "InvoiceeTradeParty", "UltimatePayeeTradeParty");
         Adjustments(settlement);
         PeriodFields(One(settlement, s_ram + "BillingSpecifiedPeriod"), invoice.InvoicingPeriod);

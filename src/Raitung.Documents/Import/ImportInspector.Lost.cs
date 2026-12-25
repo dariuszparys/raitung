@@ -6,6 +6,9 @@ internal sealed partial class ImportInspector
 {
     private static readonly string[] s_communicationParts = ["URIID", "ChannelCode", "CompleteNumber"];
 
+    private static readonly string[] s_exchangeParts = ["SourceCurrencyCode", "SourceUnitBasisNumeric", "TargetCurrencyCode",
+        "TargetUnitBaseNumeric", "MarketID", "ConversionRate", "ConversionRateDateTime"];
+
     // The checked children of each CII group that can be lost. A child that is missing here stays unassessed.
     private static readonly Dictionary<string, string[]> s_lostGroups = new(StringComparer.Ordinal)
     {
@@ -31,13 +34,16 @@ internal sealed partial class ImportInspector
         ["IndividualTradeProductInstance"] = ["GlobalSerialID", "BatchID", "SupplierAssignedSerialID", "SerialID"],
         ["IncludedReferencedProduct"] = ["ID", "GlobalID", "SellerAssignedID", "BuyerAssignedID", "ManufacturerAssignedID",
             "IndustryAssignedID", "Name", "Description", "RelationshipTypeCode", "UnitQuantity"],
+        ["TaxApplicableTradeCurrencyExchange"] = s_exchangeParts,
+        ["InvoiceApplicableTradeCurrencyExchange"] = s_exchangeParts,
+        ["ConversionRateDateTime"] = ["DateTimeString"],
     };
 
     // Reports each known part that the caller has not bound to the model. One finding per value shows what is lost
-    // even if a party kept its name or ID, or a line its item.
+    // even if a party kept its name or ID, a line its item, or the invoice its currency codes.
     private void LostParts(XElement? parent, string[] parts, InvoiceField? field)
     {
-        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == s_ram && parts.Contains(e.Name.LocalName)))
+        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == (e.Name.LocalName == "DateTimeString" ? s_udt : s_ram) && parts.Contains(e.Name.LocalName)))
         {
             var group = s_lostGroups.TryGetValue(part.Name.LocalName, out var children);
             if (!_assessed.TryGetValue(part, out var assessment))
@@ -49,7 +55,7 @@ internal sealed partial class ImportInspector
                     CoverAttributes(part);
                 }
 
-                foreach (var attribute in part.Attributes().Where(a => a.Name.LocalName is "schemeID" or "unitCode" && IsQualifier(a)))
+                foreach (var attribute in part.Attributes().Where(a => a.Name.LocalName is "schemeID" or "unitCode" or "format" && IsQualifier(a)))
                 {
                     Attribute(part, attribute.Name.LocalName, null, field);
                 }
