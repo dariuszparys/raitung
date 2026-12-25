@@ -62,6 +62,42 @@ public sealed partial class ImportTests
     }
 
     [Fact]
+    public void D16b_party_details_are_omitted_one_by_one_and_its_notes_stay_unassessed()
+    {
+        var xml = WithParties(cii: true, "380");
+        XElement Part(string name, params object[] content) => new(s_ram + name, content);
+        xml.Descendants(s_ram + "ShipToTradeParty").Single().Add(
+            Part("DefinedTradeContact", Part("JobTitle", "hidden"), Part("MobileTelephoneUniversalCommunication", Part("ChannelCode", "hidden")),
+                Part("SpecifiedNote", Part("Content", "hidden"))),
+            Part("EndPointURIUniversalCommunication", Part("URIID", "hidden")));
+        xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(
+            Part("PayerTradeParty", Part("PostalTradeAddress", Part("StreetName", "hidden"), Part("BuildingNumber", "hidden"))));
+
+        Assert.Equal(
+            [
+                (ImportEffect.Omitted, "JobTitle[1]"), (ImportEffect.Omitted, "ChannelCode[1]"), (ImportEffect.Unassessed, "SpecifiedNote[1]"),
+                (ImportEffect.Omitted, "URIID[1]"), (ImportEffect.Omitted, "StreetName[1]"), (ImportEffect.Omitted, "BuildingNumber[1]"),
+            ],
+            ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+    }
+
+    [Fact]
+    public void Empty_ids_of_a_party_are_not_lost_and_do_not_stand_for_a_displaced_one()
+    {
+        var xml = WithParties(cii: true, "380");
+        xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(
+            new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "GlobalID", new XAttribute("schemeID", ""))));
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+
+        var registration = xml.Descendants(s_ram + "SellerTaxRepresentativeTradeParty").Single().Elements(s_ram + "SpecifiedTaxRegistration").Single();
+        var empty = new XElement(registration);
+        empty.Element(s_ram + "ID")!.Value = string.Empty;
+        registration.AddAfterSelf(empty);
+        var finding = Assert.Single(ReadBoth(Bytes(xml)).Findings);
+        Assert.Equal((ImportEffect.Omitted, "BT-63"), (finding.Effect, finding.Field?.Term));
+    }
+
+    [Fact]
     public void A_kept_payee_name_and_id_do_not_hide_its_lost_details()
     {
         var xml = WithParties(cii: true, "380");

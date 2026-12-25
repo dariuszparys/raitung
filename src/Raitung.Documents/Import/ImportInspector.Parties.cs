@@ -8,21 +8,34 @@ internal sealed partial class ImportInspector
     private static readonly InvoiceField s_representative = new("TaxRepresentative", "BG-11");
     private static readonly InvoiceField s_delivery = new("Delivery", "BG-13");
 
-    // The parts of a CII party that Factur-X EXTENDED uses. Anything else in a party stays unassessed.
+    // The values that Factur-X and D16B allow in a CII party. Notes, files, contact persons and the registers behind a
+    // legal or tax registration stay unassessed.
     private static readonly string[] s_partyParts =
         ["ID", "GlobalID", "Name", "RoleCode", "Description", "SpecifiedLegalOrganization", "DefinedTradeContact",
-            "PostalTradeAddress", "URIUniversalCommunication", "SpecifiedTaxRegistration"];
+            "PostalTradeAddress", "URIUniversalCommunication", "SpecifiedTaxRegistration", "EndPointURIUniversalCommunication"];
+
+    private static readonly string[] s_communicationParts = ["URIID", "ChannelCode", "CompleteNumber"];
 
     private static readonly Dictionary<string, string[]> s_partyGroups = new(StringComparer.Ordinal)
     {
-        ["SpecifiedLegalOrganization"] = ["ID", "TradingBusinessName", "PostalTradeAddress"],
-        ["DefinedTradeContact"] = ["PersonName", "DepartmentName", "TypeCode", "TelephoneUniversalCommunication",
-            "FaxUniversalCommunication", "EmailURIUniversalCommunication"],
-        ["PostalTradeAddress"] = ["PostcodeCode", "LineOne", "LineTwo", "LineThree", "CityName", "CountryID", "CountrySubDivisionName"],
-        ["URIUniversalCommunication"] = ["URIID", "CompleteNumber"],
-        ["TelephoneUniversalCommunication"] = ["URIID", "CompleteNumber"],
-        ["FaxUniversalCommunication"] = ["URIID", "CompleteNumber"],
-        ["EmailURIUniversalCommunication"] = ["URIID", "CompleteNumber"],
+        ["SpecifiedLegalOrganization"] = ["LegalClassificationCode", "Name", "ID", "TradingBusinessName", "PostalTradeAddress"],
+        ["DefinedTradeContact"] = ["ID", "PersonName", "DepartmentName", "TypeCode", "JobTitle", "Responsibility", "PersonID",
+            "TelephoneUniversalCommunication", "DirectTelephoneUniversalCommunication", "MobileTelephoneUniversalCommunication",
+            "FaxUniversalCommunication", "EmailURIUniversalCommunication", "TelexUniversalCommunication",
+            "VOIPUniversalCommunication", "InstantMessagingUniversalCommunication"],
+        ["PostalTradeAddress"] = ["ID", "PostcodeCode", "PostOfficeBox", "BuildingName", "LineOne", "LineTwo", "LineThree", "LineFour",
+            "LineFive", "StreetName", "CityName", "CitySubDivisionName", "CountryID", "CountryName", "CountrySubDivisionID",
+            "CountrySubDivisionName", "AttentionOf", "CareOf", "BuildingNumber", "DepartmentName", "AdditionalStreetName"],
+        ["URIUniversalCommunication"] = s_communicationParts,
+        ["EndPointURIUniversalCommunication"] = s_communicationParts,
+        ["TelephoneUniversalCommunication"] = s_communicationParts,
+        ["DirectTelephoneUniversalCommunication"] = s_communicationParts,
+        ["MobileTelephoneUniversalCommunication"] = s_communicationParts,
+        ["FaxUniversalCommunication"] = s_communicationParts,
+        ["EmailURIUniversalCommunication"] = s_communicationParts,
+        ["TelexUniversalCommunication"] = s_communicationParts,
+        ["VOIPUniversalCommunication"] = s_communicationParts,
+        ["InstantMessagingUniversalCommunication"] = s_communicationParts,
         ["SpecifiedTaxRegistration"] = ["ID"],
     };
 
@@ -44,7 +57,7 @@ internal sealed partial class ImportInspector
         var vat = new InvoiceField("TaxRepresentative.VatIdentifier", "BT-63");
         var ids = (party?.Elements(s_ram + "SpecifiedTaxRegistration") ?? []).Select(r => Last(r, s_ram + "ID")).OfType<XElement>()
             .Where(id => id.Attribute("schemeID")?.Value.Trim() == "VA");
-        Attribute(Values(ids, representative?.VatIdentifier, vat), "schemeID", "VA", vat);
+        Attribute(LastValue(ids, representative?.VatIdentifier, vat), "schemeID", "VA", vat);
         Address(One(party, s_ram + "PostalTradeAddress"), representative?.Address, "TaxRepresentative.Address", 64, "BT-164");
         LostParts(party, s_partyParts, s_representative);
     }
@@ -77,7 +90,7 @@ internal sealed partial class ImportInspector
             var group = s_partyGroups.TryGetValue(part.Name.LocalName, out var children);
             if (!_assessed.TryGetValue(part, out var assessment))
             {
-                assessment = group ? new(field, Group: true) : new(field, IsBlank(part) ? null : ImportEffect.Omitted);
+                assessment = group ? new(field, Group: true) : new(field, string.IsNullOrWhiteSpace(part.Value) && !part.HasElements ? null : ImportEffect.Omitted);
                 _assessed[part] = assessment;
                 Attribute(part, "schemeID", null, field);
             }
