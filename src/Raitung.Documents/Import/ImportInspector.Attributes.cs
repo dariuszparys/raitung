@@ -12,6 +12,8 @@ internal sealed partial class ImportInspector
         bool Is(string kind) => value.EndsWith(kind, StringComparison.Ordinal);
         var identifier = Is("ID") || Is("URI");
         var date = Is("DateTimeString") || Is("DateString");
+        // UBL dates and times have no attributes.
+        var day = Is("Date") || Is("Time");
         var number = Is("Percent") || Is("Numeric") || Is("Rate") || Is("Indicator") || Is("IndicatorString");
         var measured = Is("Quantity") || Is("Measure");
         return attribute.Name.Namespace == XNamespace.None && attribute.Name.LocalName switch
@@ -22,19 +24,19 @@ internal sealed partial class ImportInspector
             "unitCode" or "unitCodeListID" or "unitCodeListAgencyID" or "unitCodeListAgencyName" or "unitCodeListVersionID" => measured,
             "mimeCode" or "filename" or "characterSetCode" or "encodingCode" or "uri" => Is("BinaryObject"),
             "format" => Is("BinaryObject") || date || number,
-            "languageID" or "languageLocaleID" => !(Is("Amount") || Is("BinaryObject") || identifier || date || number || measured),
+            "languageID" or "languageLocaleID" => !(Is("Amount") || Is("BinaryObject") || identifier || date || day || number || measured),
             _ => false,
         };
     }
 
     private static bool HasValue(XElement element) => element.HasElements || !string.IsNullOrWhiteSpace(element.Value);
 
-    // For a value that needs no finding of its own.
+    // For a value that needs no finding of its own. The name of a code can hold text of its own.
     private void CoverAttributes(XElement element)
     {
         foreach (var attribute in element.Attributes().Where(IsQualifier))
         {
-            _assessed[attribute] = default;
+            _assessed[attribute] = new(null, attribute.Name == "name" && !string.IsNullOrWhiteSpace(attribute.Value) ? ImportEffect.Omitted : null);
         }
     }
 }

@@ -103,6 +103,44 @@ public sealed partial class ImportTests
             ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
     }
 
+    [Theory]
+    [InlineData("BuyerReference", "languageID", "currencyID")]
+    [InlineData("TaxBasisTotalAmount", "currencyID", "languageID")]
+    [InlineData("BilledQuantity", "unitCode", "listID")]
+    [InlineData("InvoiceCurrencyCode", "listID", "unitCode")]
+    [InlineData("DateTimeString", "format", "languageID")]
+    public void A_displaced_cii_value_covers_only_the_attributes_of_its_type(string name, string known, string other)
+    {
+        var xml = WithParties(cii: true, "380");
+        if (name == "BuyerReference")
+        {
+            xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + name).Remove();
+            xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().AddFirst(new XElement(s_ram + name, "kept"));
+        }
+
+        var kept = xml.Descendants().First(e => e.Name.LocalName == name);
+        var displaced = new XElement(kept.Name, new XAttribute(known, known == "format" ? "102" : "x"), new XAttribute(other, "x"), kept.Value);
+        kept.AddBeforeSelf(displaced);
+        Assert.Equal([(ImportEffect.Collapsed, name + "[1]"), (ImportEffect.Unassessed, "@" + other)],
+            ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+    }
+
+    [Fact]
+    public void Qualifiers_of_displaced_ubl_dates_and_names_of_empty_codes_stay_visible()
+    {
+        var xml = WithParties(cii: false, "380");
+        xml.Elements(s_cbc + "DueDate").Remove();
+        xml.Element(s_cbc + "IssueDate")!.AddAfterSelf(new XElement(s_cbc + "DueDate", "2026-12-31"));
+        xml.Elements(s_cac + "PaymentMeans").First().Add(new XElement(s_cbc + "PaymentDueDate", new XAttribute("languageID", "de"), "2026-12-31"));
+        Assert.Contains(ReadBoth(Bytes(xml)).Findings, f => f.Effect == ImportEffect.Unassessed && f.SourcePath.EndsWith("/PaymentDueDate[1]/@languageID", StringComparison.Ordinal));
+
+        var cii = WithParties(cii: true, "380");
+        cii.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(new XElement(s_ram + "PayerTradeParty",
+            new XElement(s_ram + "RoleCode", new XAttribute("name", "hidden"), new XAttribute("listID", "3035"))));
+        var finding = Assert.Single(ReadBoth(Bytes(cii)).Findings);
+        Assert.Equal((ImportEffect.Omitted, "@name"), (finding.Effect, finding.SourcePath.Split('/')[^1]));
+    }
+
     [Fact]
     public void Empty_ids_of_a_party_are_not_lost_and_do_not_stand_for_a_displaced_one()
     {
