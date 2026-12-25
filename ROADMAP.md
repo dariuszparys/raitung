@@ -6,10 +6,11 @@ should know what will reach the recipient.
 
 ## Current focus
 
-**Reconcile invoice totals with the amount charged.** A shop should be able to calculate an
-invoice from prices that include VAT and see how discounts, charges and rounding affect the
-VAT breakdown and amount due. If the result differs from the checkout total, show where the
-difference arose and explain it in German or English so the sender can decide how to resolve it.
+**Keep the supplier's data visible and intact.** When an application reads a CII or UBL invoice,
+the recipient should learn which information did not reach the invoice model and where it stands in
+the original. After an unrelated edit, supported details such as line exemption reasons, delivery
+parties and object references should still be there. If a target format cannot carry something,
+the sender should know before writing.
 
 ## Standards transitions
 
