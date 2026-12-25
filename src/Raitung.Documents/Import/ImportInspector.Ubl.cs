@@ -183,14 +183,7 @@ internal sealed partial class ImportInspector
     private void UblRegistrations(IEnumerable<XElement> registrations, string? value, InvoiceField field, bool vat)
     {
         // The reader takes the last ID of each registration, even a blank one, and keeps the first of these.
-        List<XElement> ids = [];
-        foreach (var registration in registrations)
-        {
-            XElement[] all = [.. registration.Elements(s_cbc + "CompanyID")];
-            Discarded([.. all.SkipLast(1)], NullIfBlank(value), field);
-            ids.AddRange(all.TakeLast(1));
-        }
-
+        var ids = registrations.Select(r => LastOf(r.Elements(s_cbc + "CompanyID"), NullIfBlank(value), field)).OfType<XElement>().ToArray();
         var kept = Values(ids, value, field, first: true)?.Parent;
         foreach (var registration in registrations)
         {

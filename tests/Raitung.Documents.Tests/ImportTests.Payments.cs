@@ -177,6 +177,50 @@ public sealed partial class ImportTests
     }
 
     [Fact]
+    public void Values_that_a_blank_one_displaces_are_omitted_and_an_empty_card_is_no_loss()
+    {
+        // The fixture has several methods with the same code (BT-81).
+        static ImportFinding[] Others(InvoiceImportReport report) => [.. report.Findings.Where(f => f.Field?.Term != "BT-81")];
+        var ubl = WithPayments(cii: false, "380");
+        var mandate = ubl.Descendants(s_cac + "PaymentMandate").First();
+        mandate.Element(s_cbc + "ID")!.AddAfterSelf(new XElement(s_cbc + "ID"));
+        var account = mandate.Element(s_cac + "PayerFinancialAccount")!;
+        account.Element(s_cbc + "ID")!.AddAfterSelf(new XElement(s_cbc + "ID"));
+        account.Add(new XElement(s_cac + "FinancialInstitutionBranch", new XElement(s_cbc + "Name", "hidden"),
+            new XElement(s_cac + "FinancialInstitution", new XElement(s_cbc + "ID", "hidden"), new XElement(s_cbc + "Name", "hidden"))));
+        var report = ReadBoth(Bytes(ubl));
+        Assert.Null(report.Invoice.PaymentInstructions!.DirectDebit!.MandateReference);
+        Assert.Null(report.Invoice.PaymentInstructions.DirectDebit.DebitedAccountIdentifier);
+        Assert.Equal(["BT-89", "BT-91", "BG-19", "BG-19", "BG-19"], Others(report).Select(f => f.Field?.Term));
+        Assert.All(Others(report), f => Assert.Equal(ImportEffect.Omitted, f.Effect));
+
+        var cii = WithPayments(cii: true, "380");
+        var means = cii.Descendants(s_ram + "SpecifiedTradeSettlementPaymentMeans").ToArray();
+        means[^1].Elements(s_ram + "ApplicableTradeSettlementFinancialCard").Remove();
+        means[^1].Element(s_ram + "TypeCode")!.AddAfterSelf(new XElement(s_ram + "ApplicableTradeSettlementFinancialCard", new XElement(s_ram + "ID")));
+        Assert.True(means.Length > 1);
+        Assert.Empty(Others(ReadBoth(Bytes(cii))));
+
+        // Within one method the last card and account count, even if they are empty.
+        var method = means.Single(m => m.Descendants(s_ram + "CardholderName").Any());
+        var card = method.Element(s_ram + "ApplicableTradeSettlementFinancialCard")!;
+        var blankCard = new XElement(card.Name, new XElement(s_ram + "ID"));
+        card.AddAfterSelf(blankCard);
+        var debited = cii.Descendants(s_ram + "PayerPartyDebtorFinancialAccount").First().Element(s_ram + "IBANID")!;
+        var blankId = new XElement(debited.Name);
+        debited.AddAfterSelf(blankId);
+        Assert.Equal([(ImportEffect.Omitted, "ApplicableTradeSettlementFinancialCard[1]"), (ImportEffect.Omitted, "IBANID[1]")],
+            Others(ReadBoth(Bytes(cii))).Where(f => f.SourcePath.EndsWith("Card[1]", StringComparison.Ordinal) || f.Field?.Term == "BT-91")
+                .Select(f => (f.Effect, f.SourcePath.Split('/')[^1])).Order());
+        blankCard.Remove();
+        blankId.Remove();
+        var creditor = cii.Descendants(s_ram + "CreditorReferenceID").Single();
+        creditor.AddAfterSelf(new XElement(s_ram + "CreditorReferenceID"));
+        var finding = Assert.Single(Others(ReadBoth(Bytes(cii))));
+        Assert.Equal((ImportEffect.Omitted, "BT-90"), (finding.Effect, finding.Field?.Term));
+    }
+
+    [Fact]
     public void Third_party_payments_are_separate_from_the_paid_amount()
     {
         var model = XRechnungInvoices.Simple();

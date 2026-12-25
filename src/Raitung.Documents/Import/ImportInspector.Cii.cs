@@ -196,7 +196,12 @@ internal sealed partial class ImportInspector
     {
         foreach (var element in elements)
         {
-            _assessed[element] = new(field, IsBlank(element) ? null : value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            var blank = !element.DescendantsAndSelf().Any(e => e.Attributes().Any(a => !a.IsNamespaceDeclaration)) && string.IsNullOrWhiteSpace(element.Value);
+            _assessed[element] = new(field, blank ? null : value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            foreach (var part in blank ? element.Descendants() : [])
+            {
+                _assessed[part] = new(field);
+            }
         }
     }
 

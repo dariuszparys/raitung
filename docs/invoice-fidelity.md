@@ -152,7 +152,8 @@ The model keeps one payment card (BG-18), one mandate (BT-89), one creditor ID (
 The card and the CII debited account come from the first payment method that has one. CII takes the last mandate of the
 payment terms and the creditor ID of the settlement. UBL takes the mandate and the account from the first mandate group,
 even if a later one has more. The UBL creditor ID is an ID with the scheme `SEPA` at the payee or else at the seller. A
-rewrite can move it between them, which is no loss. The name of a debited account, the payer's bank and a national
+rewrite can move it between them, which is no loss. An ID with that scheme at
+the buyer is not read and is `Omitted` (BT-46). The name of a debited account, the payer's bank and a national
 routing code such as `GermanBankleitzahlID` have no place in the model and are reported as omitted. Several accounts within
 one CII method can't be matched and stay unassessed. Third-party payments (BG-DEX-09) are read from an XRechnung
 extension invoice only. `PrepaidPayment` in any other UBL document stays unassessed and is not the paid amount (BT-113).

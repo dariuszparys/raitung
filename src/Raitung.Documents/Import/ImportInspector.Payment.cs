@@ -17,9 +17,9 @@ internal sealed partial class ImportInspector
     private void CiiDirectDebit(XElement? settlement, IEnumerable<XElement> methods)
     {
         var debit = invoice.PaymentInstructions?.DirectDebit;
-        Value(settlement, s_ram + "CreditorReferenceID", debit?.CreditorIdentifier, s_creditor.Path, s_creditor.Term);
-        var accounts = methods.Select(method => Select(method.Elements(s_ram + "PayerPartyDebtorFinancialAccount").Elements(s_ram + "IBANID"),
-            s_debited, first: false)).OfType<XElement>().ToArray();
+        LastValue(settlement?.Elements(s_ram + "CreditorReferenceID") ?? [], debit?.CreditorIdentifier, s_creditor);
+        var accounts = methods.Select(method => LastOf(method.Elements(s_ram + "PayerPartyDebtorFinancialAccount").Elements(s_ram + "IBANID"),
+            NullIfBlank(debit?.DebitedAccountIdentifier), s_debited)).OfType<XElement>().ToArray();
         FirstOfMethods(accounts, debit?.DebitedAccountIdentifier, s_debited);
         foreach (var method in methods)
         {
@@ -77,10 +77,10 @@ internal sealed partial class ImportInspector
         var cii = syntax == InvoiceXmlSyntax.Cii;
         var field = new InvoiceField("PaymentInstructions.Card", "BG-18");
         var name = cii ? s_ram + "ApplicableTradeSettlementFinancialCard" : s_cac + "CardAccount";
-        var cards = methods.Select(method => Select(method.Elements(name), field, first: false)).OfType<XElement>().ToArray();
         var card = invoice.PaymentInstructions?.Card;
         // CII allows a card without a number. If the kept one is empty, it does not represent the others.
         var empty = string.IsNullOrWhiteSpace(card?.PrimaryAccountNumber) && string.IsNullOrWhiteSpace(card?.HolderName);
+        var cards = methods.Select(method => LastOf(method.Elements(name), empty ? null : card, field)).OfType<XElement>().ToArray();
         Discarded(cards[Math.Min(1, cards.Length)..], empty ? null : card, field);
         if (cards.Length > 0)
         {
@@ -104,16 +104,18 @@ internal sealed partial class ImportInspector
             Group(mandate, s_debit);
             var holders = Groups(mandate, "PayerFinancialAccount");
             var accounts = holders.Elements(s_cbc + "ID");
-            Discarded([.. holders.Elements(s_cbc + "Name"), .. holders.SelectMany(h => Groups(h, "FinancialInstitutionBranch")).Elements(s_cbc + "ID")], null, s_debit);
+            var branches = holders.SelectMany(h => Groups(h, "FinancialInstitutionBranch")).ToArray();
+            var banks = branches.SelectMany(b => Groups(b, "FinancialInstitution"));
+            Discarded([.. holders.Concat(branches).Concat(banks).Elements(s_cbc + "Name"), .. branches.Concat(banks).Elements(s_cbc + "ID")], null, s_debit);
             if (mandate == mandates[0])
             {
-                Value(mandate, s_cbc + "ID", debit?.MandateReference, s_mandate.Path, s_mandate.Term);
-                Values(accounts, debit?.DebitedAccountIdentifier, s_debited);
+                LastValue(mandate.Elements(s_cbc + "ID"), debit?.MandateReference, s_mandate);
+                LastValue(accounts, debit?.DebitedAccountIdentifier, s_debited);
             }
             else
             {
-                Discarded([.. mandate.Elements(s_cbc + "ID")], debit?.MandateReference, s_mandate);
-                Discarded([.. accounts], debit?.DebitedAccountIdentifier, s_debited);
+                Discarded([.. mandate.Elements(s_cbc + "ID")], NullIfBlank(debit?.MandateReference), s_mandate);
+                Discarded([.. accounts], NullIfBlank(debit?.DebitedAccountIdentifier), s_debited);
             }
         }
 
