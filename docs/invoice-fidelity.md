@@ -97,11 +97,12 @@ can both disappear while the original and the rewritten XML both validate.
 | Unassessed | An element, attribute or section outside the checked bindings or resource limits. |
 
 **Scope.** The inspector checks common identifiers, dates, party and contact fields, delivery,
-payment and preceding invoice references, line items and applied prices, allowances and charges,
+payment, document and preceding invoice references, supporting documents, line items and applied prices, allowances and charges,
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details, advance payments
 and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
-children. A repeated XML value can be intentional, for example a payment code repeated for each
+children. For the document references in the table below it reports each supplied value instead, and a UBL attachment once
+with its file and location. A repeated XML value can be intentional, for example a payment code repeated for each
 account. A collapsed occurrence describes the source cardinality. In UBL the code (BT-81)
 comes from the first payment method. Its description (BT-82) can come from a later method
 with a populated `name` attribute. Check the two source locations separately. A root due date
@@ -124,7 +125,22 @@ EXTENDED only. In any other profile the report names each one as `Omitted` on it
 no term for it. Compare it with the reason in the VAT breakdown (BT-120, BT-121), which is a separate value. The
 rewritten invoice can validate without the explanation that the supplier gave for that line.
 
-Coverage is partial. For example, supporting documents, price variations, some party
+Document references are checked in the role that the reader gives them.
+
+| Reference | What the reader does with it |
+| --- | --- |
+| Invoiced object (type code 130, BT-18, on a line BT-128) | One slot. CII keeps the last with an ID, UBL the first. The other IDs and schemes are `Collapsed`. A scheme is `Omitted` if the kept reference has none. |
+| Tender or lot (BT-17), project (BT-11) | One slot. CII keeps the last document with type code 50 as tender. UBL keeps the first `OriginatorDocumentReference`, and the first `ProjectReference` or document with type code 50 as project. |
+| Any other type code, no type code, or 130 without an ID in the CII header | A supporting document (BG-24) with its ID, description, location and file. A code other than 916 is `Changed` in CII, because writing uses 916, and `Omitted` in UBL, which writes none. |
+| A line reference with another type code or none | If it is the kept one, it becomes the invoiced object of the line (BT-128) and is `Changed`, because writing uses 130. Otherwise its other code is `Omitted`. A kept CII reference with a blank ID and no scheme, type code or other value causes no finding. |
+| A CII line reference without an ID | Not in the model. Its other values are `Omitted`. |
+| Quotation, demand forecast, promotional deal, requisitioner and ultimate customer order in CII. In a line agreement also the seller order, contract and additional documents | Not in the model. Each supplied ID, line number and date is `Omitted`. |
+| Despatch and receiving advice in the header | The ID is kept, a CII issue date is `Omitted`. |
+
+The order of references alone causes no finding. An empty file arrives in the model unchanged. That a writer leaves it
+out is an export finding.
+
+Coverage is partial. For example, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.

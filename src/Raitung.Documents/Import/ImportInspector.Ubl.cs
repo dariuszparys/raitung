@@ -35,8 +35,7 @@ internal sealed partial class ImportInspector
             e => e.Element(s_cbc + "StartDate") is not null || e.Element(s_cbc + "EndDate") is not null), invoice.InvoicingPeriod);
         var order = One(root, s_cac + "OrderReference");
         Value(order, s_cbc + "SalesOrderID", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
-        FirstValue(root, "ProjectReference", "ID", invoice.Project?.Id, new("Project.Id", "BT-11"));
-        FirstValue(root, "ContractDocumentReference", "ID", invoice.ContractReference, new("ContractReference", "BT-12"));
+        UblReferences(root);
         Value(order, s_cbc + "ID", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
         Repeated(root.Elements(s_cac + "BillingReference"), invoice.PrecedingInvoices, "PrecedingInvoices", "BG-3", (element, preceding, path) =>
         {
@@ -238,6 +237,7 @@ internal sealed partial class ImportInspector
         Value(element, s_cbc + "LineExtensionAmount", line.NetAmount, path + ".NetAmount", "BT-131");
         PeriodFields(FirstGroup(element, "InvoicePeriod", new(path + ".Period", "BG-26"), _ => true), line.Period, path);
         FirstValue(element, "OrderLineReference", "LineID", line.PurchaseOrderLineReference, new(path + ".PurchaseOrderLineReference", "BT-132"));
+        UblLineReferences(element, line, path);
         Value(element, s_cbc + "AccountingCost", line.BuyerAccountingReference, path + ".BuyerAccountingReference", "BT-133");
         Adjustments(element, line, path);
         var item = One(element, s_cac + "Item", new(path + ".Item", "BG-31"));

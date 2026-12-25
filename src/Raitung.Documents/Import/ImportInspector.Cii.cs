@@ -39,10 +39,10 @@ internal sealed partial class ImportInspector
         var project = One(agreement, s_ram + "SpecifiedProcuringProject");
         Value(project, s_ram + "ID", invoice.Project?.Id, "Project.Id", "BT-11");
         Value(project, s_ram + "Name", invoice.Project?.Name, "Project.Name", null);
-        DocumentDescriptions(agreement?.Elements(s_ram + "AdditionalReferencedDocument") ?? []);
-        Order("ContractReferencedDocument", invoice.ContractReference, "ContractReference", "BT-12");
-        Order("SellerOrderReferencedDocument", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
-        Order("BuyerOrderReferencedDocument", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
+        CiiReferences(agreement);
+        Order(agreement, "ContractReferencedDocument", invoice.ContractReference, "ContractReference", "BT-12");
+        Order(agreement, "SellerOrderReferencedDocument", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
+        Order(agreement, "BuyerOrderReferencedDocument", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
 
         var delivery = One(transaction, s_ram + "ApplicableHeaderTradeDelivery", new("Delivery", "BG-13"));
         var ship = One(delivery, s_ram + "ShipToTradeParty", new("Delivery", "BG-13"));
@@ -52,42 +52,19 @@ internal sealed partial class ImportInspector
         Attribute(location, "schemeID", invoice.Delivery?.LocationIdentifier?.SchemeId, new("Delivery.LocationIdentifier.SchemeId", "BT-71"));
         Address(One(ship, s_ram + "PostalTradeAddress"), invoice.Delivery?.Address, "Delivery.Address", 75, "BT-165");
         Omitted(ship, s_ram + "DefinedTradeContact");
-        Value(One(delivery, s_ram + "DespatchAdviceReferencedDocument"), s_ram + "IssuerAssignedID", invoice.DespatchAdviceReference, "DespatchAdviceReference", "BT-16");
-        Value(One(delivery, s_ram + "ReceivingAdviceReferencedDocument"), s_ram + "IssuerAssignedID", invoice.ReceivingAdviceReference, "ReceivingAdviceReference", "BT-15");
+        Order(delivery, "DespatchAdviceReferencedDocument", invoice.DespatchAdviceReference, "DespatchAdviceReference", "BT-16");
+        Order(delivery, "ReceivingAdviceReferencedDocument", invoice.ReceivingAdviceReference, "ReceivingAdviceReference", "BT-15");
         var actual = One(delivery, s_ram + "ActualDeliverySupplyChainEvent");
         Value(One(actual, s_ram + "OccurrenceDateTime"), s_udt + "DateTimeString", invoice.Delivery?.ActualDeliveryDate, "Delivery.ActualDeliveryDate", "BT-72");
         Omitted(delivery, s_ram + "DeliveryNoteReferencedDocument");
         Omitted(delivery, s_ram + "UltimateShipToTradeParty");
         CiiSettlement(One(transaction, s_ram + "ApplicableHeaderTradeSettlement"));
 
-        void Order(string name, string? value, string path, string term)
+        void Order(XElement? parent, string name, string? value, string path, string term)
         {
-            var order = One(agreement, s_ram + name, new(path, term));
+            var order = One(parent, s_ram + name, new(path, term));
             Value(order, s_ram + "IssuerAssignedID", value, path, term);
             Omitted(order, s_ram + "FormattedIssueDateTime");
-        }
-    }
-
-    // A supporting document is not assessed, but the reader is known to keep only its last description.
-    private void DocumentDescriptions(IEnumerable<XElement> documents)
-    {
-        string? Last(XElement document, string name) => document.Elements(s_ram + name).LastOrDefault()?.Value.Trim();
-        var supporting = documents
-            .Where(d => SupportingDocumentReader.IsSupporting(Last(d, "TypeCode"), Last(d, "IssuerAssignedID"), cii: true))
-            .ToArray();
-        if (supporting.Length != invoice.SupportingDocuments.Count)
-        {
-            return;
-        }
-
-        for (var i = 0; i < supporting.Length; i++)
-        {
-            var names = supporting[i].Elements(s_ram + "Name").ToArray();
-            if (names.Length > 1)
-            {
-                UnassessedGroup(supporting[i]);
-                Discarded(names[..^1], invoice.SupportingDocuments[i].Description, new(At("SupportingDocuments", i) + ".Description", "BT-123"));
-            }
         }
     }
 
@@ -219,11 +196,11 @@ internal sealed partial class ImportInspector
             new("PaymentInstructions.DirectDebit.MandateReference", "BT-89"));
     }
 
-    private void Discarded(XElement[] elements, object? value, InvoiceField field)
+    private void Discarded(XElement[] elements, object? value, InvoiceField? field)
     {
         foreach (var element in elements)
         {
-            _assessed[element] = new(field, value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            _assessed[element] = new(field, IsBlank(element) ? null : value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
         }
     }
 
@@ -245,6 +222,7 @@ internal sealed partial class ImportInspector
         Value(order, s_ram + "LineID", line.PurchaseOrderLineReference, path + ".PurchaseOrderLineReference", "BT-132");
         Omitted(order, s_ram + "IssuerAssignedID");
         Omitted(order, s_ram + "FormattedIssueDateTime");
+        CiiLineReferences(agreement, element.Element(s_ram + "SpecifiedLineTradeSettlement"), line, path);
         // A typed price can be a variation, not a second occurrence of the applied price.
         var gross = agreement?.Elements(s_ram + "GrossPriceProductTradePrice").FirstOrDefault(p => p.Element(s_ram + "TypeCode") is null);
         if (gross is not null)
