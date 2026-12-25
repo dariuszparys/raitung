@@ -116,6 +116,11 @@ reported as `Changed` at `@currencyID` or `TaxScheme/ID`, although its amount or
 official rules accept both documents. A `SubInvoiceLine` in any other UBL document is unassessed.
 Factur-X EXTENDED sub-lines are ordinary lines with a parent ID (BT-X-304) and are checked as such.
 
+A CII line can carry its own VAT exemption reason. The model keeps the text (BT-X-96) and code (BT-X-97) in
+EXTENDED only. In any other profile the report names each one as `Omitted` on its line (BG-30), because EN 16931 has
+no term for it. Compare it with the reason in the VAT breakdown (BT-120, BT-121), which is a separate value. The
+rewritten invoice can validate without the explanation that the supplier gave for that line.
+
 Coverage is partial. For example, supporting documents, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,

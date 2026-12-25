@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Raitung.Cii;
+using Raitung.CodeLists;
 
 namespace Raitung.Documents;
 
@@ -284,6 +285,12 @@ internal sealed partial class ImportInspector
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", line.BuyerAccountingReference, path + ".BuyerAccountingReference", "BT-133");
         var tax = One(settlement, s_ram + "ApplicableTradeTax", new(path, "BG-30"));
         Tax(tax, line.VatCategoryCode, line.VatRate, path, line: true);
+        // The reader takes a line's exemption reason in EXTENDED only (BT-X-96, BT-X-97). Other profiles have no term for
+        // it, so the finding names the line VAT information. The reason of the VAT breakdown (BT-120) is a separate value.
+        var extended = InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier);
+        InvoiceField Exemption(string property, string term) => extended ? new(path + "." + property, term) : new(path, "BG-30");
+        Values(tax?.Elements(s_ram + "ExemptionReason") ?? [], line.VatExemptionReason, Exemption("VatExemptionReason", "BT-X-96"));
+        Values(tax?.Elements(s_ram + "ExemptionReasonCode") ?? [], line.VatExemptionReasonCode, Exemption("VatExemptionReasonCode", "BT-X-97"));
         Omitted(tax, s_ram + "DueDateTypeCode");
         Omitted(settlement, s_ram + "InvoiceReferencedDocument");
         var totals = One(settlement, s_ram + "SpecifiedTradeSettlementLineMonetarySummation");
