@@ -112,12 +112,15 @@ In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (B
 depth, matched by position within their parent. The model stores no currency on an amount or price and no
 tax scheme on a line. Writing uses the invoice currency (BT-5) and VAT. A sub-line that supplied `USD` or `GST` is
 reported as `Changed` at `@currencyID` or `TaxScheme/ID`, although its amount or rate is unchanged and the
-official rules accept both documents. In any other document sub-lines are unassessed.
+official rules accept both documents. A `SubInvoiceLine` in any other UBL document is unassessed.
+Factur-X EXTENDED sub-lines are ordinary lines with a parent ID (BT-X-304) and are checked as such.
 
 Coverage is partial. For example, supporting documents, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
+Sub-lines stay unassessed once the model paths of their parents add up to 1,000,000 characters. That takes
+thousands of sub-lines nested several levels deep.
 After 4,096 findings a final `/` marks an unassessed remainder. An empty complete report means
 only that no differences were found in the checked source information.
 

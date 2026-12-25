@@ -30,7 +30,7 @@ public sealed partial class ImportTests
     [Theory]
     [InlineData("LineExtensionAmount", "/LineExtensionAmount[1]/@currencyID", ".NetAmount", "BT-131", "USD")]
     [InlineData("PriceAmount", "/Price[1]/PriceAmount[1]/@currencyID", ".Price.NetPrice", "BT-146", "USD")]
-    [InlineData("TaxScheme", "/Item[1]/ClassifiedTaxCategory[1]/TaxScheme[1]/ID[1]", "", "BG-30", "GST")]
+    [InlineData("TaxScheme", "/Item[1]/ClassifiedTaxCategory[1]/TaxScheme[1]/ID[1]", "", "BG-DEX-06", "GST")]
     public void A_qualifier_changed_in_one_nested_sub_line_is_found_at_that_occurrence(string element, string source, string path, string term, string value)
     {
         var xml = SubLineInvoice();
@@ -81,6 +81,43 @@ public sealed partial class ImportTests
             report.Findings.Select(f => (f.Effect, f.SourcePath)));
         Assert.Equal(LeafPath, report.Findings[1].Field?.Path);
         Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unknown_price_field_belongs_to_the_sub_line_price_group()
+    {
+        var xml = SubLineInvoice();
+        Leaf(xml).Element(s_cac + "Price")!.Add(new XElement(s_cbc + "PriceType", "hidden"));
+        var finding = Assert.Single(ReadBoth(Bytes(xml)).Findings);
+        Assert.Equal(ImportEffect.Unassessed, finding.Effect);
+        Assert.Equal(new InvoiceField(LeafPath + ".Price", "BG-DEX-07"), finding.Field);
+    }
+
+    [Fact]
+    public void Many_deeply_nested_sub_lines_stay_unassessed_instead_of_exhausting_memory()
+    {
+        var xml = SubLineInvoice();
+        var leaf = new XElement(Leaf(xml));
+        var group = xml.Element(s_cac + "InvoiceLine")!.Element(s_cac + "SubInvoiceLine")!;
+        for (var depth = 0; depth < 200; depth++)
+        {
+            var child = new XElement(leaf);
+            group.Add(child);
+            group = child;
+        }
+
+        group.Add(Enumerable.Repeat(leaf, 2000));
+        var document = InvoiceReader.Open(Bytes(xml));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        document.ReadInvoice();
+        var read = GC.GetAllocatedBytesForCurrentThread();
+        var report = document.ReadWithReport();
+        var inspection = GC.GetAllocatedBytesForCurrentThread() - read - (read - before);
+
+        Assert.False(report.IsComplete);
+        Assert.Equal(2000, report.Findings.Count);
+        Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Unassessed, f.Effect));
+        Assert.InRange(inspection, 0, 200_000_000);
     }
 
     [Fact]

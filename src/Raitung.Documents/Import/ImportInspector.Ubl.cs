@@ -5,8 +5,12 @@ namespace Raitung.Documents;
 
 internal sealed partial class ImportInspector
 {
+    // Every checked field holds its full path, so deep nesting multiplies the memory for a small document.
+    private const long MaximumSubLinePathLength = 1_000_000;
+
     private static readonly XNamespace s_cbc = UblNamespaces.Cbc;
     private static readonly XNamespace s_cac = UblNamespaces.Cac;
+    private long _subLinePathLength;
 
     private void Ubl(XElement root)
     {
@@ -239,8 +243,8 @@ internal sealed partial class ImportInspector
         ItemFields(item, line.Item, path + ".Item");
         Value(item, s_cbc + "Name", line.Item.Name, path + ".Item.Name", "BT-153");
         Value(item, s_cbc + "Description", line.Item.Description, path + ".Item.Description", "BT-154", first: true);
-        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, "BG-30"), "BT-151", "BT-152");
-        var price = One(element, s_cac + "Price", new(path + ".Price", "BG-29"));
+        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, sub is null ? "BG-30" : "BG-DEX-06"), "BT-151", "BT-152");
+        var price = One(element, s_cac + "Price", new(path + ".Price", sub is null ? "BG-29" : "BG-DEX-07"));
         Value(price, s_cbc + "PriceAmount", prices?.NetPrice, path + ".Price.NetPrice", "BT-146");
         var basis = Value(price, s_cbc + "BaseQuantity", prices?.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
         Attribute(basis, "unitCode", prices?.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
@@ -248,7 +252,13 @@ internal sealed partial class ImportInspector
         Value(adjustment, s_cbc + "Amount", prices?.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
         Value(adjustment, s_cbc + "BaseAmount", prices?.GrossPrice, path + ".Price.GrossPrice", "BT-148");
         Value(adjustment, s_cbc + "ChargeIndicator", false, path + ".Price.PriceDiscount", "BT-147");
-        // The reader takes sub-lines from an XRechnung extension invoice only. Elsewhere they stay unassessed.
-        Repeated(element.Elements(s_cac + "SubInvoiceLine"), line.SubLines, path + ".SubLines", "BG-DEX-01", UblLine);
+
+        // The reader takes sub-lines from an XRechnung extension invoice only. Elsewhere they stay unassessed, and so
+        // do those that exceed the limit.
+        _subLinePathLength += (long)line.SubLines.Count * path.Length;
+        if (_subLinePathLength <= MaximumSubLinePathLength)
+        {
+            Repeated(element.Elements(s_cac + "SubInvoiceLine"), line.SubLines, path + ".SubLines", "BG-DEX-01", UblLine);
+        }
     }
 }
