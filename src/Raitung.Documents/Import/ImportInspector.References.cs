@@ -304,9 +304,9 @@ internal sealed partial class ImportInspector
         }
     }
 
-    private XElement[] Groups(XElement parent, string name)
+    private XElement[] Groups(XElement? parent, string name)
     {
-        var groups = parent.Elements(s_cac + name).ToArray();
+        XElement[] groups = [.. parent?.Elements(s_cac + name) ?? []];
         foreach (var group in groups)
         {
             Group(group);

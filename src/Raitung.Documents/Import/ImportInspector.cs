@@ -85,9 +85,9 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         {
             Add(element, path, effect, field);
             // A group with an effect of its own is still followed by the findings inside it.
-            // A collapsed scalar can still supply an independently bound attribute, such as BT-82.
-            if (!assessment.Group && (effect is ImportEffect.Unassessed or ImportEffect.Omitted || element.HasElements
-                || (effect == ImportEffect.Collapsed && !element.Attributes().Any(_assessed.ContainsKey))))
+            // A scalar can have a bound attribute with an effect of its own, such as BT-82 or the scheme of a lost ID.
+            if (!assessment.Group && (effect == ImportEffect.Unassessed || element.HasElements
+                || (effect != ImportEffect.Changed && !element.Attributes().Any(_assessed.ContainsKey))))
             {
                 return;
             }
@@ -106,7 +106,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
             }
             else if (result.Effect is { } attributeEffect)
             {
-                Add(attribute, path + "/@" + attribute.Name.LocalName, attributeEffect, result.Field);
+                Add(attribute, path + "/@" + attribute.Name.LocalName, attributeEffect, result.Field ?? field);
             }
         }
 
@@ -238,7 +238,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         _ => string.IsNullOrWhiteSpace(text),
     };
 
-    private void Attribute(XElement? element, string name, string? value, InvoiceField field)
+    private void Attribute(XElement? element, string name, string? value, InvoiceField? field)
     {
         if (element?.Attribute(name) is { } attribute)
         {

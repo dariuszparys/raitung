@@ -35,6 +35,8 @@ internal sealed partial class ImportInspector
         var agreement = One(transaction, s_ram + "ApplicableHeaderTradeAgreement");
         CiiParty(One(agreement, s_ram + "SellerTradeParty", new("Seller", "BG-4")), invoice.Seller, seller: true);
         CiiParty(One(agreement, s_ram + "BuyerTradeParty", new("Buyer", "BG-7")), invoice.Buyer, seller: false);
+        CiiTaxRepresentative(agreement);
+        LostParties(agreement, "SalesAgentTradeParty", "BuyerTaxRepresentativeTradeParty", "ProductEndUserTradeParty", "BuyerAgentTradeParty");
         Value(agreement, s_ram + "BuyerReference", invoice.BuyerReference, "BuyerReference", "BT-10");
         var project = One(agreement, s_ram + "SpecifiedProcuringProject");
         Value(project, s_ram + "ID", invoice.Project?.Id, "Project.Id", "BT-11");
@@ -44,20 +46,14 @@ internal sealed partial class ImportInspector
         Order(agreement, "SellerOrderReferencedDocument", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
         Order(agreement, "BuyerOrderReferencedDocument", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
 
-        var delivery = One(transaction, s_ram + "ApplicableHeaderTradeDelivery", new("Delivery", "BG-13"));
-        var ship = One(delivery, s_ram + "ShipToTradeParty", new("Delivery", "BG-13"));
-        Value(ship, s_ram + "Name", invoice.Delivery?.Name, "Delivery.Name", "BT-70");
-        var ids = (ship?.Elements(s_ram + "ID") ?? []).Concat(ship?.Elements(s_ram + "GlobalID") ?? []);
-        var location = Values(ids, invoice.Delivery?.LocationIdentifier?.Value, new("Delivery.LocationIdentifier.Value", "BT-71"), first: true);
-        Attribute(location, "schemeID", invoice.Delivery?.LocationIdentifier?.SchemeId, new("Delivery.LocationIdentifier.SchemeId", "BT-71"));
-        Address(One(ship, s_ram + "PostalTradeAddress"), invoice.Delivery?.Address, "Delivery.Address", 75, "BT-165");
-        Omitted(ship, s_ram + "DefinedTradeContact");
+        var delivery = One(transaction, s_ram + "ApplicableHeaderTradeDelivery", s_delivery);
+        CiiShipTo(delivery);
+        LostParties(delivery, "UltimateShipToTradeParty", "ShipFromTradeParty");
         Order(delivery, "DespatchAdviceReferencedDocument", invoice.DespatchAdviceReference, "DespatchAdviceReference", "BT-16");
         Order(delivery, "ReceivingAdviceReferencedDocument", invoice.ReceivingAdviceReference, "ReceivingAdviceReference", "BT-15");
         var actual = One(delivery, s_ram + "ActualDeliverySupplyChainEvent");
         Value(One(actual, s_ram + "OccurrenceDateTime"), s_udt + "DateTimeString", invoice.Delivery?.ActualDeliveryDate, "Delivery.ActualDeliveryDate", "BT-72");
         Omitted(delivery, s_ram + "DeliveryNoteReferencedDocument");
-        Omitted(delivery, s_ram + "UltimateShipToTradeParty");
         CiiSettlement(One(transaction, s_ram + "ApplicableHeaderTradeSettlement"));
 
         void Order(XElement? parent, string name, string? value, string path, string term)
@@ -83,7 +79,9 @@ internal sealed partial class ImportInspector
         Value(contact, s_ram + "PersonName", party.Contact?.Name, path + ".Contact.Name", seller ? "BT-41" : "BT-56");
         Value(contact, s_ram + "DepartmentName", party.Contact?.DepartmentName, path + ".Contact.DepartmentName", seller ? "BT-41" : "BT-56");
         Value(One(contact, s_ram + "TelephoneUniversalCommunication"), s_ram + "CompleteNumber", party.Contact?.Telephone, path + ".Contact.Telephone", seller ? "BT-42" : "BT-57");
-        Value(One(contact, s_ram + "EmailURIUniversalCommunication"), s_ram + "URIID", party.Contact?.Email, path + ".Contact.Email", seller ? "BT-43" : "BT-58");
+        var mail = new InvoiceField(path + ".Contact.Email", seller ? "BT-43" : "BT-58");
+        var address = Value(One(contact, s_ram + "EmailURIUniversalCommunication"), s_ram + "URIID", party.Contact?.Email, mail.Path, mail.Term);
+        Attribute(address, "schemeID", null, mail);
         var registrations = element?.Elements(s_ram + "SpecifiedTaxRegistration") ?? [];
         foreach (var registration in registrations)
         {
@@ -106,7 +104,9 @@ internal sealed partial class ImportInspector
         Value(settlement, s_ram + "InvoiceCurrencyCode", invoice.CurrencyCode, "CurrencyCode", "BT-5");
         Value(settlement, s_ram + "TaxCurrencyCode", invoice.VatAccountingCurrencyCode, "VatAccountingCurrencyCode", "BT-6");
         Omitted(settlement, s_ram + "SpecifiedAdvancePayment");
-        Omitted(settlement, s_ram + "InvoiceeTradeParty");
+        Discarded([.. settlement?.Elements(s_ram + "InvoiceIssuerReference") ?? []], null, null);
+        CiiPayee(settlement);
+        LostParties(settlement, "PayerTradeParty", "InvoicerTradeParty", "InvoiceeTradeParty");
         Adjustments(settlement);
         PeriodFields(One(settlement, s_ram + "BillingSpecifiedPeriod"), invoice.InvoicingPeriod);
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", invoice.BuyerAccountingReference, "BuyerAccountingReference", "BT-19");
