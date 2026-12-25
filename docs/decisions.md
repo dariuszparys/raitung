@@ -848,8 +848,10 @@ questions of its implementation plan (issue #13).
 
 - **Qualify packed hybrids with each release's Mustang and inspect the catalog and pages separately.**
   The releases share XMP and BT-24, and a passing XML verdict can hide a mismatched PDF.
-- **Skip the test jobs for documentation-only pull requests.** Keeping the two required checks under
-  their existing names lets GitHub record them as skipped without blocking the merge.
+- **Skip the test jobs when no code or project file changes.** Markdown (also `README.md`, which the packages only
+  copy), agent files, images and repository settings can't change a result. The exceptions are listed in `ci.yml`, so
+  an unknown file runs everything. Keeping the two required checks under their existing names lets GitHub record them
+  as skipped without blocking the merge. A release tag always runs every check.
 
 ### Stable package versions
 

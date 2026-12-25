@@ -3,17 +3,19 @@ name: CI
 on:
   push:
     branches: [main, '*/ci/**'] # opt in to hosted qualification before opening a pull request
-    # Keep in sync with the PR diff below. README.md, unlike these files, is checked in every package.
-    paths-ignore:
-      - ROADMAP.md
-      - CONTRIBUTING.md
-      - SECURITY.md
-      - AGENTS.md
-      - CLAUDE.md
-      - docs/**/*.md
-      - benchmarks/README.md
-      - .github/ISSUE_TEMPLATE/**
-      - .github/pull_request_template.md
+    # Only code and project files start a run; the last matching pattern wins. An unknown file counts as code.
+    # Keep in sync with the PR diff below.
+    paths:
+      - '**'
+      - '!**.md'
+      - '!.agents/**'
+      - '!.claude/**'
+      - '!.gitignore'
+      - '!.github/ISSUE_TEMPLATE/**'
+      - '!.github/dependabot.yml'
+      - '!assets/**'
+      - assets/raitung-icon.png # in every package
+      - tests/** # Markdown in the corpora counts as test data
   # Filtering this event would leave main's two required checks pending.
   pull_request:
   workflow_call: # the release workflow runs the same checks before it publishes
@@ -33,15 +35,16 @@ jobs:
         with:
           fetch-depth: 2 # Include the PR merge commit's first parent (the base).
 
-      - name: Check for a documentation-only pull request
+      - name: Check for a pull request without code or project changes
         id: changes
         if: github.event_name == 'pull_request'
         run: |
           # Count both sides of renames. A missing base or any other diff error runs the full suite.
-          if git diff --quiet --no-renames HEAD^1 HEAD -- . \
-            ':!ROADMAP.md' ':!CONTRIBUTING.md' ':!SECURITY.md' ':!AGENTS.md' ':!CLAUDE.md' \
-            ':(exclude,glob)docs/**/*.md' ':!benchmarks/README.md' \
-            ':!.github/ISSUE_TEMPLATE/**' ':!.github/pull_request_template.md'; then
+          # The packages contain README.md, so removing it runs everything, but its text affects no check.
+          if git diff --quiet --no-renames HEAD^1 HEAD -- . ':!*.md' ':!.agents' ':!.claude' ':!.gitignore' \
+              ':!.github/ISSUE_TEMPLATE' ':!.github/dependabot.yml' ':!assets' &&
+            git diff --quiet --no-renames HEAD^1 HEAD -- assets/raitung-icon.png tests &&
+            test -f README.md; then
             echo 'docs_only=true' >> "$GITHUB_OUTPUT"
           fi
 
