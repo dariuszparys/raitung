@@ -209,8 +209,7 @@ internal sealed partial class ImportInspector
                 var code = Check("ReasonCode", "AllowanceChargeReasonCode", lineItem?.ReasonCode ?? documentItem?.ReasonCode, "ReasonCode", line is null ? 6 : 4);
                 if (cii)
                 {
-                    // The model has no list for the code. Outside EXTENDED this also loses the mark of a non-VAT tax.
-                    Attribute(code, "listID", null, null);
+                    ReasonCodeList(code, charge, null);
                 }
             }
             else if (cii)
@@ -232,7 +231,7 @@ internal sealed partial class ImportInspector
                     var tax = One(entry, s_ram + "CategoryTradeTax");
                     Value(tax, s_ram + "CategoryCode", documentItem.VatCategoryCode, path + ".VatCategoryCode", codeTerm);
                     Value(tax, s_ram + "RateApplicablePercent", documentItem.VatRate, path + ".VatRate", rateTerm);
-                    Value(tax, s_ram + "TypeCode", "VAT", path, field.Term);
+                    VatType(tax, path, field.Term);
                     if (Extended)
                     {
                         Value(tax, s_ram + "ExemptionReason", documentItem.VatExemptionReason, path + ".VatExemptionReason", charge ? "BT-175" : "BT-173");

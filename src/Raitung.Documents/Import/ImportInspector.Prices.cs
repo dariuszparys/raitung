@@ -134,7 +134,7 @@ internal sealed partial class ImportInspector
             if (item.NonVatTaxCode is null)
             {
                 var code = Value(element, s_ram + "ReasonCode", item.ReasonCode, path + ".ReasonCode", Term("BT-X-313", "BT-X-314"));
-                Attribute(code, "listID", null, new(path + ".ReasonCode", Term("BT-X-313", "BT-X-314")));
+                ReasonCodeList(code, item.IsCharge, new(path + ".ReasonCode", Term("BT-X-313", "BT-X-314")));
             }
             else
             {
@@ -144,6 +144,41 @@ internal sealed partial class ImportInspector
             IncludedTax(element, "CategoryTradeTax", item.AmountIncludingVat, new(path + ".AmountIncludingVat", Term("BT-X-620", "BT-X-622")));
         });
 
+    // The model has no list for a reason code, because its term implies one: 5189 for allowances, 7161 for charges.
+    // The schemas fix or default the attribute to their own name for these lists. Losing any other list is a loss.
+    // Outside EXTENDED that includes 5153, the mark of a non-VAT tax. An empty code loses no list.
+    private void ReasonCodeList(XElement? code, bool charge, InvoiceField? field)
+    {
+        var list = code?.Attribute("listID")?.Value;
+        var lossless = string.IsNullOrWhiteSpace(code?.Value) || list?.Trim() is "4465_AllowanceChargeReasonCode"
+            || list?.Trim() == (charge ? "7161" : "5189");
+        Attribute(code, "listID", lossless ? list : null, field);
+        if (lossless && list is not null)
+        {
+            StandardAgency(code, field);
+        }
+    }
+
+    // The type of a tax is always VAT, a code of list 5153.
+    private void VatType(XElement? tax, string path, string? term)
+    {
+        var type = Value(tax, s_ram + "TypeCode", "VAT", path, term);
+        if (type?.Attribute("listID") is { } list && list.Value.Trim() == "5153")
+        {
+            _assessed[list] = new(new(path, term));
+            StandardAgency(type, new(path, term));
+        }
+    }
+
+    // Agency 6 is UN/CEFACT, which publishes the code lists that the model implies.
+    private void StandardAgency(XElement? code, InvoiceField? field)
+    {
+        if (code?.Attribute("listAgencyID") is { } agency && agency.Value.Trim() == "6")
+        {
+            _assessed[agency] = new(field);
+        }
+    }
+
     // The list of the code is what tells the reader that this is a tax and not a reason.
     private void NonVatTax(XElement entry, string code, InvoiceField field)
     {
@@ -151,6 +186,7 @@ internal sealed partial class ImportInspector
         if (source?.Attribute("listID") is { } list)
         {
             _assessed[list] = new(field);
+            StandardAgency(source, field);
         }
     }
 
@@ -160,7 +196,7 @@ internal sealed partial class ImportInspector
         if (Extended)
         {
             var tax = One(parent, s_ram + name, field);
-            Value(tax, s_ram + "TypeCode", "VAT", field.Path, field.Term);
+            VatType(tax, field.Path, field.Term);
             Value(tax, s_ram + "GrandTotalAmount", amount, field.Path, field.Term);
             LostParts(tax, s_taxParts, field);
         }
@@ -176,7 +212,7 @@ internal sealed partial class ImportInspector
         {
             var group = new InvoiceField(path, "BG-X-4");
             var tax = One(price, s_ram + "IncludedTradeTax", group);
-            Value(tax, s_ram + "TypeCode", "VAT", path, "BT-X-38");
+            VatType(tax, path, "BT-X-38");
             Value(tax, s_ram + "CalculatedAmount", vat?.TaxAmount, path + ".TaxAmount", "BT-X-37");
             Value(tax, s_ram + "ExemptionReason", vat?.ExemptionReason, path + ".ExemptionReason", "BT-X-39");
             Value(tax, s_ram + "CategoryCode", vat?.CategoryCode, path + ".CategoryCode", "BT-X-40");
@@ -207,7 +243,7 @@ internal sealed partial class ImportInspector
                 Value(element, s_ram + "AppliedAmount", charge.Amount, path + ".Amount", "BT-X-272");
                 Repeated(element.Elements(s_ram + "AppliedTradeTax"), charge.Taxes, path + ".Taxes", "BT-X-273-00", (tax, vat, prefix) =>
                 {
-                    Value(tax, s_ram + "TypeCode", "VAT", prefix, "BT-X-273-0");
+                    VatType(tax, prefix, "BT-X-273-0");
                     Value(tax, s_ram + "CategoryCode", vat.CategoryCode, prefix + ".CategoryCode", "BT-X-273");
                     Value(tax, s_ram + "RateApplicablePercent", vat.Rate, prefix + ".Rate", "BT-X-274");
                     Value(tax, s_ram + "ExemptionReason", vat.ExemptionReason, prefix + ".ExemptionReason", "BT-X-591");

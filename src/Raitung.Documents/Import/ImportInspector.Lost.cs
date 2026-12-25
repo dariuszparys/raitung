@@ -17,7 +17,8 @@ internal sealed partial class ImportInspector
         "IndianFinancialSystemID", "HellenicBankID", "PolishNationalClearingID", "Name", "JapanFinancialInstitutionCommonID"];
 
     // What the reader takes from a tax group of a price, allowance or charge without a property for it.
-    private static readonly string[] s_taxParts = ["CalculatedAmount", "BasisAmount", "DueDateTypeCode", "TaxPointDate"];
+    private static readonly string[] s_taxParts = ["CalculatedAmount", "BasisAmount", "LineTotalBasisAmount",
+        "AllowanceChargeBasisAmount", "DueDateTypeCode", "TaxPointDate"];
 
     private static readonly string[] s_allTaxParts = [.. s_taxParts, "TypeCode", "CategoryCode", "RateApplicablePercent",
         "ExemptionReason", "ExemptionReasonCode", "GrandTotalAmount"];
@@ -83,7 +84,7 @@ internal sealed partial class ImportInspector
                 }
 
                 // The format tells how to read a date. Without a date it says nothing.
-                if (part.Name.Namespace == s_udt && HasValue(part))
+                if (part.Name.LocalName is "DateTimeString" or "DateString" && HasValue(part))
                 {
                     Attribute(part, "format", null, field);
                 }

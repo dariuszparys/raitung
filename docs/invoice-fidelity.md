@@ -101,8 +101,8 @@ payment, document and preceding invoice references, supporting documents, line i
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details, advance payments
 and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
-children. For a document reference in the table below and for a skipped header party, item component, product instance or
-exchange record it reports each supplied value instead, and a UBL attachment once with its file and location. A
+children. For a document reference in the table below and for a skipped header party, item component, product instance,
+exchange record, logistics charge, effective net price or tax group of a price or allowance it reports each supplied value instead, and a UBL attachment once with its file and location. A
 repeated XML value can be intentional, for example a payment code repeated for each
 account. A collapsed occurrence describes the source cardinality. In UBL the code (BT-81)
 comes from the first payment method. Its description (BT-82) can come from a later method
@@ -125,7 +125,8 @@ A UBL tax representative ID without the tax scheme VAT is reported as changed, b
 
 The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
 and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party or component ID,
-the unit of a lost component quantity and the format of a lost exchange date have their own finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
+the unit of a lost component or price quantity and the format of a lost exchange or tax point date have their own
+finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
 no finding, but a name, scheme or unit that it carries is `Omitted`.
 
 The model holds one item per line. In CII the report names each value of an included component
@@ -160,10 +161,13 @@ extension invoice only. `PrepaidPayment` in any other UBL document stays unasses
 
 The report covers the prices, allowances and charges of a CII invoice. In EXTENDED it matches applied prices, typed
 price variations, the effective net price, price adjustments, included VAT, non-VAT tax codes and logistics charges
-with the model. Outside EXTENDED the reader keeps one price discount for each line, so other price discounts are
-`Collapsed` and price charges are `Omitted`. Values that the reader keeps only in EXTENDED, such as logistics charges
-and VAT exemption reasons of allowances, are `Omitted` in any other profile. The report describes what the reader kept. It does not depend on the Factur-X release that a validator
-applies.
+with the model. Outside EXTENDED the reader keeps one discount of the applied price for each line, so its other
+discounts are `Collapsed` and its charges are `Omitted`. Typed prices beside another one are matched as variations in
+every profile, but a single typed price outside EXTENDED is the applied price and its type is `Omitted`. Values
+that the reader keeps only in EXTENDED, such as logistics charges and VAT exemption reasons of allowances, are
+`Omitted` in any other profile. A reason code that names a code list other than the one its term implies (UNTDID 5189
+for allowances, 7161 for charges) loses that list, except for the fixed schema value `4465_AllowanceChargeReasonCode`. The report describes what the reader kept. It does not depend on
+the Factur-X release that a validator applies.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the

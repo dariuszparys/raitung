@@ -1039,6 +1039,8 @@ questions of its implementation plan (issue #13).
   when it stands alone in another profile. The import report uses the same rule, because matching by position alone would
   report a kept variation as a lost price.
 - **Report nothing for the type `VAT` of a lost tax group.** The type never varies, so losing it loses nothing.
+- **Report the code list of a CII reason code only if its term or schema doesn't imply it.** BT-98 and BT-140 use UNTDID
+  5189, BT-105 and BT-145 use 7161, so losing one of these names loses nothing. Any other list changes what the code means.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED

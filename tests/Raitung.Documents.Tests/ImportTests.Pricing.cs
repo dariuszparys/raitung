@@ -27,6 +27,19 @@ public sealed partial class ImportTests
         Assert.Null(price.NetPriceVariations[0].Vat);
         Assert.Equal(2, report.Invoice.LogisticsServiceCharges[0].Taxes.Count);
         Assert.True(CiiSchemaValidator.Validate(bytes, FacturXRelease.V110).IsValid);
+
+        // The standard list of a VAT marker or a non-VAT tax says nothing that the model lacks.
+        var xml = WithPricing();
+        var types = xml.Descendants(s_ram + "TypeCode").Where(e => e.Value == "VAT" && e.Ancestors().Any(a => s_pricingGroups.Contains(a.Name.LocalName)))
+            .Concat(xml.Descendants(s_ram + "ReasonCode").Where(e => e.Attribute("listID")?.Value == "5153")).ToArray();
+        Assert.True(types.Select(e => e.Parent!.Name).Distinct().Count() > 3);
+        foreach (var type in types)
+        {
+            type.SetAttributeValue("listID", "5153");
+            type.SetAttributeValue("listAgencyID", "6");
+        }
+
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
     }
 
     // Each value under a price or charge must reach the model or have a finding, otherwise the report hides a loss.
@@ -153,7 +166,7 @@ public sealed partial class ImportTests
                 new XElement(s_ram + "GrandTotalAmount", new XAttribute("currencyID", "USD"), "1")));
         tax.AddBeforeSelf(new XElement(s_ram + "ReasonCode", new XAttribute("listID", "5153"), "AAE"));
         var net = xml.Descendants(s_ram + "NetPriceProductTradePrice").Single();
-        net.Add(new XElement(s_ram + "IncludedTradeTax", new XElement(s_ram + "GrandTotalAmount", "1")));
+        net.Add(new XElement(s_ram + "IncludedTradeTax", new XElement(s_ram + "LineTotalBasisAmount", "1"), new XElement(s_ram + "AllowanceChargeBasisAmount", "1"), new XElement(s_ram + "GrandTotalAmount", "1")));
         net.AddAfterSelf(new XElement(s_ram + "EffectiveNetProductTradePrice", new XElement(s_ram + "ChargeAmount", "1")));
 
         var report = ReadBoth(Bytes(xml));
@@ -162,6 +175,8 @@ public sealed partial class ImportTests
         Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Omitted, f.Effect));
         Assert.Equal(
             [
+                ("Lines[0].Price", "BG-29", "LineTotalBasisAmount[1]"),
+                ("Lines[0].Price", "BG-29", "AllowanceChargeBasisAmount[1]"),
                 ("Lines[0].Price", "BG-29", "GrandTotalAmount[1]"),
                 ("Lines[0].Price", "BG-29", "ChargeAmount[1]"),
                 ("Lines[0].Allowances[0]", "BG-27", "GrandTotalAmount[1]"),
@@ -174,6 +189,27 @@ public sealed partial class ImportTests
                 ("Allowances[0]", "BG-20", "GrandTotalAmount[2]"),
             ],
             report.Findings.Select(f => (f.Field?.Path, f.Field?.Term, f.SourcePath.Split('/')[^1])));
+    }
+
+    [Theory]
+    [InlineData(false, "5189", true)]
+    [InlineData(false, "7161", false)]
+    [InlineData(true, "7161", true)]
+    [InlineData(true, "5189", false)]
+    [InlineData(false, "4465_AllowanceChargeReasonCode", true)]
+    [InlineData(true, "4465_AllowanceChargeReasonCode", true)]
+    public void The_code_list_that_the_term_of_a_reason_code_implies_is_no_loss(bool charge, string list, bool implied)
+    {
+        DocumentAllowanceCharge[] items = [new() { Amount = 1m, Reason = "Document", VatCategoryCode = "S", VatRate = 19m }];
+        var model = TestInvoices.Simple();
+        var xml = Parse(CiiWriter.ToBytes(charge ? model with { Charges = [.. items] } : model with { Allowances = [.. items] }));
+        xml.Descendants(s_ram + "SpecifiedTradeAllowanceCharge").Single().Element(s_ram + "Reason")!
+            .AddBeforeSelf(new XElement(s_ram + "ReasonCode", new XAttribute("listID", list), implied ? new XAttribute("listAgencyID", "6") : null, "AA"));
+
+        var findings = ReadBoth(Bytes(xml)).Findings;
+        Assert.Equal(implied ? [] : [ImportEffect.Omitted], findings.Select(f => f.Effect));
+        xml.Descendants(s_ram + "ReasonCode").Single().Value = "";
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
     }
 
     [Fact]
