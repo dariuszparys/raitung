@@ -36,14 +36,15 @@ internal sealed partial class ImportInspector
             "IndustryAssignedID", "Name", "Description", "RelationshipTypeCode", "UnitQuantity"],
         ["TaxApplicableTradeCurrencyExchange"] = s_exchangeParts,
         ["InvoiceApplicableTradeCurrencyExchange"] = s_exchangeParts,
-        ["ConversionRateDateTime"] = ["DateTimeString"],
+        ["PaymentApplicableTradeCurrencyExchange"] = s_exchangeParts,
+        ["ConversionRateDateTime"] = ["DateTimeString", "DateTime"],
     };
 
     // Reports each known part that the caller has not bound to the model. One finding per value shows what is lost
     // even if a party kept its name or ID, a line its item, or the invoice its currency codes.
     private void LostParts(XElement? parent, string[] parts, InvoiceField? field)
     {
-        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == (e.Name.LocalName == "DateTimeString" ? s_udt : s_ram) && parts.Contains(e.Name.LocalName)))
+        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == (e.Name.LocalName is "DateTimeString" or "DateTime" ? s_udt : s_ram) && parts.Contains(e.Name.LocalName)))
         {
             var group = s_lostGroups.TryGetValue(part.Name.LocalName, out var children);
             if (!_assessed.TryGetValue(part, out var assessment))
@@ -55,9 +56,15 @@ internal sealed partial class ImportInspector
                     CoverAttributes(part);
                 }
 
-                foreach (var attribute in part.Attributes().Where(a => a.Name.LocalName is "schemeID" or "unitCode" or "format" && IsQualifier(a)))
+                foreach (var attribute in part.Attributes().Where(a => a.Name.LocalName is "schemeID" or "unitCode" && IsQualifier(a)))
                 {
                     Attribute(part, attribute.Name.LocalName, null, field);
+                }
+
+                // The format tells how to read a date. Without a date it says nothing.
+                if (part.Name == s_udt + "DateTimeString" && HasValue(part))
+                {
+                    Attribute(part, "format", null, field);
                 }
             }
 

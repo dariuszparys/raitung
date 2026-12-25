@@ -83,6 +83,20 @@ public sealed partial class ImportTests
         Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Payment_exchange_records_and_plain_dates_are_covered_and_empty_dates_are_not_lost()
+    {
+        XNamespace udt = CiiNamespaces.Udt;
+        XElement Payment(params object[] content) => new(s_ram + "PaymentApplicableTradeCurrencyExchange", content);
+        XElement Date(params object[] content) => new(s_ram + "ConversionRateDateTime", content);
+        Assert.Empty(ReadBoth(Bytes(WithExchange(Payment(Date(new XElement(udt + "DateTimeString", new XAttribute("format", "102"))))))).Findings);
+
+        var report = ReadBoth(Bytes(WithExchange(Payment(new XElement(s_ram + "ConversionRate", new XAttribute("format", "0.0000"), "1.0875"),
+            Date(new XElement(udt + "DateTime", "2026-01-15T00:00:00"))))));
+        Assert.Equal([(ImportEffect.Omitted, "ConversionRate[1]"), (ImportEffect.Omitted, "DateTime[1]")],
+            report.Findings.Select(f => (f.Effect, f.SourcePath.Split('/')[^1])));
+    }
+
     private static XElement Exchange(string rate) => new(s_ram + "TaxApplicableTradeCurrencyExchange",
         new XElement(s_ram + "SourceCurrencyCode", "EUR"),
         new XElement(s_ram + "TargetCurrencyCode", "USD"),

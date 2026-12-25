@@ -124,8 +124,8 @@ allows, stay unassessed. In UBL a payee or tax representative element that the r
 A UBL tax representative ID without the tax scheme VAT is reported as changed, because the reader takes it as the VAT identifier (BT-63).
 
 The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
-and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party or component ID
-and the unit of a lost component quantity have their own finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
+and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party or component ID,
+the unit of a lost component quantity and the format of a lost exchange date have their own finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
 no finding, but a name, scheme or unit that it carries is `Omitted`.
 
 The model holds one item per line. In CII the report names each value of an included component
@@ -135,10 +135,11 @@ source index tells equal components apart. The line status (`LineStatusCode`) is
 subtype (BT-X-8), which EXTENDED keeps. Other product details that the reader skips, such as a brand name, stay unassessed.
 
 The model has no exchange rate. In CII each value of a tax exchange record (`TaxApplicableTradeCurrencyExchange`), or
-of the invoice exchange record that D16B adds (`InvoiceApplicableTradeCurrencyExchange`), is reported on its own,
+of the invoice and payment exchange records that D16B adds (`InvoiceApplicableTradeCurrencyExchange`,
+`PaymentApplicableTradeCurrencyExchange`), is reported on its own,
 including the rate, its date and the date's format. These findings have no field. The invoice currency (BT-5), the VAT
 accounting currency (BT-6) and a VAT total in that currency (BT-111) can all be kept while the record is lost, and the
-report does not derive a rate from them.
+report does not derive a rate from them. A UBL exchange rate (`TaxExchangeRate`) stays one unassessed group.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
