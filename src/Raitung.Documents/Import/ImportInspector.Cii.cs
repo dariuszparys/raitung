@@ -132,15 +132,9 @@ internal sealed partial class ImportInspector
 
         FirstMethodValue("TypeCode", payment?.TypeCode, new("PaymentInstructions.TypeCode", "BT-81"));
         FirstMethodValue("Information", payment?.TypeText, new("PaymentInstructions.TypeText", "BT-82"));
-        Repeated(means.Elements(s_ram + "PayeePartyCreditorFinancialAccount"), payment?.CreditTransfers ?? [],
-            "PaymentInstructions.CreditTransfers", "BG-17", (element, account, path) =>
-            {
-                Value(element, s_ram + "IBANID", account.Iban, path + ".Iban", "BT-84");
-                Value(element, s_ram + "ProprietaryID", account.ProprietaryId, path + ".ProprietaryId", "BT-84");
-                Value(One(element.Parent, s_ram + "PayeeSpecifiedCreditorFinancialInstitution"), s_ram + "BICID", account.ServiceProviderIdentifier, path + ".ServiceProviderIdentifier", "BT-86");
-                Value(element, s_ram + "AccountName", account.AccountName, path + ".AccountName", "BT-85");
-            });
-
+        CiiCreditTransfers(means);
+        CiiDirectDebit(settlement, means);
+        Card(means);
         PaymentTerms(settlement?.Elements(s_ram + "SpecifiedTradePaymentTerms").ToArray() ?? []);
         var taxes = settlement?.Elements(s_ram + "ApplicableTradeTax") ?? [];
         Values(taxes.Elements(s_ram + "DueDateTypeCode"), invoice.VatPointDateCode, new("VatPointDateCode", "BT-8"), first: true);
@@ -195,7 +189,7 @@ internal sealed partial class ImportInspector
 
         // The reader keeps the last mandate reference of all terms.
         Values(terms.Elements(s_ram + "DirectDebitMandateID"), invoice.PaymentInstructions?.DirectDebit?.MandateReference,
-            new("PaymentInstructions.DirectDebit.MandateReference", "BT-89"));
+            s_mandate);
     }
 
     private void Discarded(XElement[] elements, object? value, InvoiceField? field)

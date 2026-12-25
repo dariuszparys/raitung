@@ -149,7 +149,7 @@ internal sealed partial class ImportInspector
             Group(identifier);
         }
 
-        PartyIdentifiers(identifiers.Elements(s_cbc + "ID").Where(x => !string.Equals(x.Attribute("schemeID")?.Value, "SEPA", StringComparison.OrdinalIgnoreCase)),
+        PartyIdentifiers(identifiers.Elements(s_cbc + "ID").Where(id => !IsSepa(id)),
             party, path, seller ? "BT-29" : "BT-46");
         FirstValue(element, "PartyName", "Name", party.TradingName, new(path + ".TradingName", seller ? "BT-28" : "BT-45"));
         var legal = element?.Elements(s_cac + "PartyLegalEntity") ?? [];
@@ -227,22 +227,6 @@ internal sealed partial class ImportInspector
         }
     }
 
-    // Each method supplies its last card, and the first of these is kept. The model has no property for the card network.
-    // The writer puts the placeholder NA, which a supplier can also use.
-    private void UblCard(IEnumerable<XElement> methods)
-    {
-        var field = new InvoiceField("PaymentInstructions.Card", "BG-18");
-        var cards = methods.Select(method => Select(method.Elements(s_cac + "CardAccount"), field, first: false)).OfType<XElement>().ToArray();
-        Discarded(cards[Math.Min(1, cards.Length)..], invoice.PaymentInstructions?.Card, field);
-        if (cards.Length > 0)
-        {
-            Group(cards[0], field);
-            Value(cards[0], s_cbc + "PrimaryAccountNumberID", invoice.PaymentInstructions?.Card?.PrimaryAccountNumber, "PaymentInstructions.Card.PrimaryAccountNumber", "BT-87");
-            Value(cards[0], s_cbc + "HolderName", invoice.PaymentInstructions?.Card?.HolderName, "PaymentInstructions.Card.HolderName", "BT-88");
-            DiscardedRole(cards[0], s_cbc + "NetworkID", UblWriter.UnknownCardNetwork, field);
-        }
-    }
-
     private void UblPayment(XElement root)
     {
         var methods = root.Elements(s_cac + "PaymentMeans");
@@ -253,7 +237,9 @@ internal sealed partial class ImportInspector
 
         var payment = invoice.PaymentInstructions;
         UblPaymentFields(root, methods);
-        UblCard(methods);
+        Card(methods);
+        UblDirectDebit(root, methods);
+        UblThirdPartyPayments(root);
         Values(methods.Elements(s_cbc + "PaymentID"), payment?.RemittanceInformation, new("PaymentInstructions.RemittanceInformation", "BT-83"), first: true);
         Repeated(methods.Elements(s_cac + "PayeeFinancialAccount"), payment?.CreditTransfers ?? [], "PaymentInstructions.CreditTransfers", "BG-17",
             (element, account, path) =>

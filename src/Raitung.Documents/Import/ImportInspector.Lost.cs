@@ -9,6 +9,13 @@ internal sealed partial class ImportInspector
     private static readonly string[] s_exchangeParts = ["SourceCurrencyCode", "SourceUnitBasisNumeric", "TargetCurrencyCode",
         "TargetUnitBaseNumeric", "MarketID", "ConversionRate", "ConversionRateDateTime"];
 
+    // The BIC, the national clearing codes of D16B and the names. The address and the branch stay unassessed.
+    private static readonly string[] s_institutionParts = ["BICID", "ClearingSystemName", "CHIPSUniversalID", "NewZealandNCCID",
+        "IrishNSCID", "UKSortCodeID", "CHIPSParticipantID", "SwissBCID", "FedwireRoutingNumberID", "PortugueseNCCID",
+        "RussianCentralBankID", "ItalianDomesticID", "AustrianBankleitzahlID", "CanadianPaymentsAssociationID", "SICID",
+        "GermanBankleitzahlID", "SpanishDomesticInterbankingID", "SouthAfricanNCCID", "HongKongBankID", "AustralianBSBID",
+        "IndianFinancialSystemID", "HellenicBankID", "PolishNationalClearingID", "Name", "JapanFinancialInstitutionCommonID"];
+
     // The checked children of each CII group that can be lost. A child that is missing here stays unassessed.
     private static readonly Dictionary<string, string[]> s_lostGroups = new(StringComparer.Ordinal)
     {
@@ -38,6 +45,8 @@ internal sealed partial class ImportInspector
         ["InvoiceApplicableTradeCurrencyExchange"] = s_exchangeParts,
         ["PaymentApplicableTradeCurrencyExchange"] = s_exchangeParts,
         ["ConversionRateDateTime"] = ["DateTimeString", "DateTime"],
+        ["PayerPartyDebtorFinancialAccount"] = ["IBANID", "AccountName", "ProprietaryID"],
+        ["PayerSpecifiedDebtorFinancialInstitution"] = s_institutionParts,
     };
 
     // Reports each known part that the caller has not bound to the model. One finding per value shows what is lost

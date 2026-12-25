@@ -1031,6 +1031,10 @@ questions of its implementation plan (issue #13).
   not the rate and date that the supplier used, and BT-5 or BT-6 would look like the place where the rate went.
 - **Report a UBL tax scheme or card network that differs from the writer's placeholder as omitted.** `FC` and `NA` only
   satisfy the schema. They are not the value that was read, so the import loses the code and does not change it.
+- **Do not report the UBL creditor ID (BT-90) for its place.** Seller and payee are two places for one term. Only a second ID
+  that the reader passes over is reported.
+- **Leave repeated accounts of one CII payment method unassessed.** The reader merges their fields into one transfer, and a
+  guess could pair the IBAN of one account with the name of another.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED
