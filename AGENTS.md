@@ -161,5 +161,17 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
 - Push directly to `main` only when the maintainer asks for it, and only for changes that don't affect the build,
   the tests or the packages, such as `.gitignore`. Use a pull request for everything else.
 - One topic per pull request, with tests for the change.
+- Before you open a pull request that changes code in `src/`, `tests/`, `eng/`, `benchmarks/`, `samples/` or
+  `.github/workflows/`, review it: commit the change, run `git fetch origin main`, then
+  `/code-review medium --include-nits origin/main...HEAD` in this repository. Without the flag, broken rules from
+  this file can be left out. If you don't have that command, follow the
+  [review skill](.agents/skills/review/SKILL.md) on the same diff.
+- Skip the review if the pull request only changes documentation, the roadmap, agent instructions, images, version
+  numbers, release notes or the API baseline.
+- Fix each confirmed finding and rerun the checks it affects. Review again after later commits that change
+  behaviour. Under "How it was tested", say what the review found, what you fixed and why you left anything open.
+  If a required review didn't run, say so. Approving and merging stay with the maintainer.
+- Keep a vulnerability in a published version out of pull requests, commit messages and issues. Tell the maintainer
+  privately and follow [SECURITY.md](SECURITY.md).
 - Fill in the pull request template. Under AI assistance, list only the harness name and model ID, one pair
   per row. Write "None" if no AI was used.
