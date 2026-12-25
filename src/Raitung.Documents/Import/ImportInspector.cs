@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using System.Xml.Schema;
 using Raitung.Cii;
 using Raitung.Ubl;
 
@@ -99,7 +100,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
         foreach (var attribute in element.Attributes())
         {
-            if (attribute.IsNamespaceDeclaration || attribute.Name == XNamespace.Xml + "space")
+            if (attribute.IsNamespaceDeclaration || attribute.Name == XNamespace.Xml + "space" || IsSchemaLocationHint(attribute))
             {
                 continue;
             }
@@ -124,6 +125,12 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
             VisitChildren(element, path, field, assessedOnly: false);
         }
     }
+
+    // XML Schema Part 1 defines both attributes as hints where a processor may find a schema. They hold no invoice
+    // information, and nothing here or in the readers follows them. Others of the namespace (xsi:type, xsi:nil) can.
+    private static bool IsSchemaLocationHint(XAttribute attribute) =>
+        attribute.Name.NamespaceName == XmlSchema.InstanceNamespace
+        && attribute.Name.LocalName is ("schemaLocation" or "noNamespaceSchemaLocation");
 
     private void VisitChildren(XElement element, string path, InvoiceField? field, bool assessedOnly)
     {
