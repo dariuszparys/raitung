@@ -79,10 +79,12 @@ public sealed record ConversionGroup(InvoiceField? Field, bool TargetOnly, Value
     {
         private readonly Dictionary<InvoiceField, InvoiceField?> _terms = [];
         private readonly Dictionary<string, InvoiceField?> _movedGroups = new(StringComparer.Ordinal);
+        private readonly HashSet<int> _lengths = [];
 
         public void Add(InvoiceField key, ExportFinding prediction)
         {
             Link(_terms, key, prediction.Field);
+            _lengths.Add(key.Path.Length);
             if (prediction.TargetField is not null && key.Term?.StartsWith("BG-", StringComparison.Ordinal) == true)
             {
                 Link(_movedGroups, key.Path, prediction.Field);
@@ -99,32 +101,23 @@ public sealed record ConversionGroup(InvoiceField? Field, bool TargetOnly, Value
 
         public InvoiceField? Match(InvoiceField field)
         {
-            if (_terms.Count == 0)
+            // A deeply nested sub-line has hundreds of parents. Copy only a parent path as long as an indexed one.
+            for (var length = field.Path.Length; length > 0; length = field.Path.LastIndexOf('.', length - 1))
             {
-                return null;
-            }
+                if (!_lengths.Contains(length))
+                {
+                    continue;
+                }
 
-            while (true)
-            {
-                if (_terms.TryGetValue(field, out var origin))
+                var path = field.Path[..length];
+                if ((length < field.Path.Length && _movedGroups.TryGetValue(path, out var origin))
+                    || _terms.TryGetValue(field with { Path = path }, out origin))
                 {
                     return origin;
                 }
-
-                var separator = field.Path.LastIndexOf('.');
-                if (separator < 0)
-                {
-                    return null;
-                }
-
-                var parent = field.Path[..separator];
-                if (_movedGroups.TryGetValue(parent, out origin))
-                {
-                    return origin;
-                }
-
-                field = field with { Path = parent };
             }
+
+            return null;
         }
     }
 

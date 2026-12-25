@@ -108,10 +108,20 @@ The D16B schema of XRechnung lets a CII file repeat values that EN 16931 allows 
 official rules warn at most. `CiiReader` keeps the last one. The report names each dropped note text,
 seller legal text (BT-33), mandate reference and document description. Ask the sender which one applies.
 
-Coverage is partial. For example, supporting documents, sub-lines, price variations, some party
+In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
+depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
+path names the sub-line. The model stores no currency on an amount or price and no
+tax scheme on a line. Writing uses the invoice currency (BT-5) and VAT. A sub-line that supplied `USD` or `GST` is
+reported as `Changed` at `@currencyID` or `TaxScheme/ID`, although its amount or rate is unchanged and the
+official rules accept both documents. A `SubInvoiceLine` in any other UBL document is unassessed.
+Factur-X EXTENDED sub-lines are ordinary lines with a parent ID (BT-X-304) and are checked as such.
+
+Coverage is partial. For example, supporting documents, price variations, some party
 roles and payment details can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
+Sub-lines also have a limit of 20,000,000 path characters, counting the model path of the parent line once for each
+element and attribute. Sub-lines beyond it stay unassessed. Only a very large invoice with deep nesting reaches it.
 After 4,096 findings a final `/` marks an unassessed remainder. An empty complete report means
 only that no differences were found in the checked source information.
 

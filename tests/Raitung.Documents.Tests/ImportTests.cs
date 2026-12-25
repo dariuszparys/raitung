@@ -8,7 +8,7 @@ using Raitung.Validation;
 
 namespace Raitung.Documents.Tests;
 
-public sealed class ImportTests
+public sealed partial class ImportTests
 {
     private static readonly XNamespace s_ram = CiiNamespaces.Ram;
     private static readonly XNamespace s_cac = UblNamespaces.Cac;

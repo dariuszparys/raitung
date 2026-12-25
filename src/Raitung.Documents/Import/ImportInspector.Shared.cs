@@ -158,7 +158,7 @@ internal sealed partial class ImportInspector
         });
     }
 
-    private void Adjustments(XElement? parent, InvoiceLine? line = null, string? linePath = null)
+    private void Adjustments(XElement? parent, InvoiceLineBase? line = null, string? linePath = null)
     {
         var cii = syntax == InvoiceXmlSyntax.Cii;
         var entries = parent?.Elements(cii ? s_ram + "SpecifiedTradeAllowanceCharge" : s_cac + "AllowanceCharge") ?? [];

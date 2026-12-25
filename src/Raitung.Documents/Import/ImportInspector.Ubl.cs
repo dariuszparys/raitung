@@ -5,8 +5,13 @@ namespace Raitung.Documents;
 
 internal sealed partial class ImportInspector
 {
+    // Every checked field holds its full path, so deep nesting multiplies the memory for a small document. Counts the
+    // path length of a sub-line's parent once for each element and attribute of the sub-line.
+    private const long MaximumSubLinePathLength = 20_000_000;
+
     private static readonly XNamespace s_cbc = UblNamespaces.Cbc;
     private static readonly XNamespace s_cac = UblNamespaces.Cac;
+    private long _subLinePathLength;
 
     private void Ubl(XElement root)
     {
@@ -219,12 +224,16 @@ internal sealed partial class ImportInspector
         Values(dates, invoice.PaymentDueDate, due, first: true);
     }
 
-    private void UblLine(XElement element, InvoiceLine line, string path)
+    // Sub-lines (BG-DEX-01) carry the terms of an invoice line and are reported with them, but their quantity and price are optional.
+    private void UblLine(XElement element, InvoiceLineBase line, string path)
     {
+        var sub = line as SubInvoiceLine;
+        var detail = line as InvoiceLine;
+        var prices = detail?.Price ?? sub?.Price;
         Value(element, s_cbc + "ID", line.Id, path + ".Id", "BT-126");
         Value(element, s_cbc + "Note", line.Note, path + ".Note", "BT-127", first: true);
         var quantityName = syntax == InvoiceXmlSyntax.UblCreditNote ? "CreditedQuantity" : "InvoicedQuantity";
-        var quantity = Value(element, s_cbc + quantityName, line.Quantity, path + ".Quantity", "BT-129");
+        var quantity = Value(element, s_cbc + quantityName, detail?.Quantity ?? sub?.Quantity, path + ".Quantity", "BT-129");
         Attribute(quantity, "unitCode", line.UnitCode, new(path + ".UnitCode", "BT-130"));
         Value(element, s_cbc + "LineExtensionAmount", line.NetAmount, path + ".NetAmount", "BT-131");
         PeriodFields(FirstGroup(element, "InvoicePeriod", new(path + ".Period", "BG-26"), _ => true), line.Period, path);
@@ -237,12 +246,26 @@ internal sealed partial class ImportInspector
         Value(item, s_cbc + "Description", line.Item.Description, path + ".Item.Description", "BT-154", first: true);
         UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, "BG-30"), "BT-151", "BT-152");
         var price = One(element, s_cac + "Price", new(path + ".Price", "BG-29"));
-        Value(price, s_cbc + "PriceAmount", line.Price.NetPrice, path + ".Price.NetPrice", "BT-146");
-        var basis = Value(price, s_cbc + "BaseQuantity", line.Price.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
-        Attribute(basis, "unitCode", line.Price.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
+        Value(price, s_cbc + "PriceAmount", prices?.NetPrice, path + ".Price.NetPrice", "BT-146");
+        var basis = Value(price, s_cbc + "BaseQuantity", prices?.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
+        Attribute(basis, "unitCode", prices?.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
         var adjustment = One(price, s_cac + "AllowanceCharge");
-        Value(adjustment, s_cbc + "Amount", line.Price.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
-        Value(adjustment, s_cbc + "BaseAmount", line.Price.GrossPrice, path + ".Price.GrossPrice", "BT-148");
+        Value(adjustment, s_cbc + "Amount", prices?.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
+        Value(adjustment, s_cbc + "BaseAmount", prices?.GrossPrice, path + ".Price.GrossPrice", "BT-148");
         Value(adjustment, s_cbc + "ChargeIndicator", false, path + ".Price.PriceDiscount", "BT-147");
+
+        // The reader takes sub-lines from an XRechnung extension invoice only. Elsewhere they stay unassessed, and so
+        // do those that exceed the limit.
+        if (line.SubLines.Count > 0)
+        {
+            var children = element.Elements(s_cac + "SubInvoiceLine");
+            var nodes = children.Elements().Where(e => e.Name != s_cac + "SubInvoiceLine").DescendantsAndSelf().Sum(e => 1L + e.Attributes().Count());
+            var cost = nodes * path.Length;
+            if (_subLinePathLength + cost <= MaximumSubLinePathLength)
+            {
+                _subLinePathLength += cost;
+                Repeated(children, line.SubLines, path + ".SubLines", "BG-DEX-01", UblLine);
+            }
+        }
     }
 }
