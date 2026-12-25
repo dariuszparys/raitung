@@ -313,8 +313,8 @@ internal sealed partial class ImportInspector
     // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static bool IsBlank(XElement element) =>
-        !element.HasElements && string.IsNullOrWhiteSpace(element.Value) && !element.Attributes().Any(a => !a.IsNamespaceDeclaration);
+    private static bool IsBlank(XElement element, string? checkedAttribute = null) =>
+        !element.HasElements && string.IsNullOrWhiteSpace(element.Value) && !element.Attributes().Any(a => !a.IsNamespaceDeclaration && a.Name != checkedAttribute);
 
     private static XElement? Last(XElement parent, XName name) => parent.Elements(name).LastOrDefault();
 }

@@ -90,7 +90,7 @@ internal sealed partial class ImportInspector
             var group = s_partyGroups.TryGetValue(part.Name.LocalName, out var children);
             if (!_assessed.TryGetValue(part, out var assessment))
             {
-                assessment = group ? new(field, Group: true) : new(field, string.IsNullOrWhiteSpace(part.Value) && !part.HasElements ? null : ImportEffect.Omitted);
+                assessment = group ? new(field, Group: true) : new(field, IsBlank(part, "schemeID") ? null : ImportEffect.Omitted);
                 _assessed[part] = assessment;
                 Attribute(part, "schemeID", null, field);
             }

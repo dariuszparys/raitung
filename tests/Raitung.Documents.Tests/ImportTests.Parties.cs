@@ -88,6 +88,10 @@ public sealed partial class ImportTests
         xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(
             new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "GlobalID", new XAttribute("schemeID", ""))));
         Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+        var language = new XElement(s_ram + "Description", new XAttribute("languageID", "de"));
+        xml.Descendants(s_ram + "PayerTradeParty").Single().Add(language);
+        Assert.True(ReadBoth(Bytes(xml)).IsComplete);
+        language.Remove();
 
         var registration = xml.Descendants(s_ram + "SellerTaxRepresentativeTradeParty").Single().Elements(s_ram + "SpecifiedTaxRegistration").Single();
         var empty = new XElement(registration);
