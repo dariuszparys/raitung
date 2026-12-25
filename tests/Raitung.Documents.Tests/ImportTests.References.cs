@@ -158,6 +158,8 @@ public sealed partial class ImportTests
         var cii = WithReferences(cii: true, "380");
         cii.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + "AdditionalReferencedDocument").First()
             .AddBeforeSelf(CiiDocument(string.Empty, "130", string.Empty), CiiDocument(string.Empty, "50", null));
+        cii.Descendants(s_ram + "SpecifiedLineTradeSettlement").Single().Element(s_ram + "AdditionalReferencedDocument")!
+            .Element(s_ram + "ReferenceTypeCode")!.Value = "\n  ";
         foreach (var code in cii.Descendants(s_ram + "AdditionalReferencedDocument").Elements(s_ram + "TypeCode"))
         {
             code.Value = " " + code.Value + " ";
@@ -169,6 +171,8 @@ public sealed partial class ImportTests
         var line = ubl.Element(s_cac + "InvoiceLine")!.Element(s_cac + "DocumentReference")!;
         line.Element(s_cbc + "DocumentTypeCode")!.Value = " 130 ";
         line.Element(s_cbc + "ID")!.SetAttributeValue("schemeID", "");
+        line.Add(new XElement(s_cbc + "DocumentDescription", " "),
+            new XElement(s_cac + "Attachment", new XElement(s_cac + "ExternalReference", new XElement(s_cbc + "URI"))));
         Assert.Empty(ReadBoth(Bytes(ubl)).Findings);
     }
 

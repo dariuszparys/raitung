@@ -209,8 +209,16 @@ internal sealed partial class ImportInspector
     private void UblWithoutDocument(XElement reference, InvoiceField field)
     {
         Group(reference, field);
-        Omitted(reference, s_cbc + "DocumentDescription", field);
-        Omitted(reference, s_cac + "Attachment", field);
+        Discarded([.. reference.Elements(s_cbc + "DocumentDescription")], null, field);
+        foreach (var attachment in reference.Elements(s_cac + "Attachment"))
+        {
+            var blank = attachment.DescendantsAndSelf().All(e => e.HasElements ? !e.HasAttributes : IsBlank(e));
+            _assessed[attachment] = new(field, blank ? null : ImportEffect.Omitted);
+            foreach (var part in blank ? attachment.Descendants() : [])
+            {
+                _assessed[part] = new(field);
+            }
+        }
     }
 
     private void Supporting(List<XElement> sources, Action<XElement, SupportingDocument, string> inspect) =>
