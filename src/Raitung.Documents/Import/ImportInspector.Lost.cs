@@ -49,8 +49,10 @@ internal sealed partial class ImportInspector
                     CoverAttributes(part);
                 }
 
-                Attribute(part, "schemeID", null, field);
-                Attribute(part, "unitCode", null, field);
+                foreach (var attribute in part.Attributes().Where(a => a.Name.LocalName is "schemeID" or "unitCode" && IsQualifier(a)))
+                {
+                    Attribute(part, attribute.Name.LocalName, null, field);
+                }
             }
 
             if (group && assessment.Effect is null)

@@ -111,6 +111,23 @@ public sealed partial class ImportTests
         Assert.Empty(report.Differences);
     }
 
+    [Fact]
+    public void Empty_details_are_not_lost_and_a_misplaced_unit_stays_unassessed()
+    {
+        var xml = TwoLines();
+        xml.Descendants(s_ram + "LineID").First().AddAfterSelf(new XElement(s_ram + "LineStatusCode", new XAttribute("listID", "1229")));
+        Product(xml, 0).Add(new XElement(s_ram + "IncludedReferencedProduct",
+            new XElement(s_ram + "RelationshipTypeCode", new XAttribute("listID", "x"))));
+        Assert.Empty(ReadBoth(Bytes(xml)).Findings);
+
+        Product(xml, 0).Element(s_ram + "IncludedReferencedProduct")!.Add(
+            new XElement(s_ram + "Name", new XAttribute("unitCode", "H87"), new XAttribute("schemeID", "0088"), "hidden"),
+            new XElement(s_ram + "UnitQuantity", new XAttribute("unitCode", "H87")));
+        Assert.Equal([(ImportEffect.Omitted, "Name[1]"), (ImportEffect.Unassessed, "Name[1]/@unitCode"),
+                (ImportEffect.Unassessed, "Name[1]/@schemeID"), (ImportEffect.Omitted, "UnitQuantity[1]/@unitCode")],
+            ReadBoth(Bytes(xml)).Findings.Select(f => (f.Effect, f.SourcePath.Split("/IncludedReferencedProduct[1]/")[1])));
+    }
+
     private static XElement Component() => new(s_ram + "IncludedReferencedProduct",
         new XElement(s_ram + "ID", "hidden-id"),
         new XElement(s_ram + "GlobalID", new XAttribute("schemeID", "0160"), "hidden-global"),

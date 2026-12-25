@@ -124,9 +124,9 @@ allows, stay unassessed. In UBL a payee or tax representative element that the r
 A UBL tax representative ID without the tax scheme VAT is reported as changed, because the reader takes it as the VAT identifier (BT-63).
 
 The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
-and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party ID has its own
-finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
-no finding, but a name or scheme that it carries is `Omitted`.
+and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party or component ID
+and the unit of a lost component quantity have their own finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
+no finding, but a name, scheme or unit that it carries is `Omitted`.
 
 The model holds one item per line. In CII the report names each value of an included component
 (`IncludedReferencedProduct`) and each batch or serial number of a product instance (`IndividualTradeProductInstance`),

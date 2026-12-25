@@ -211,7 +211,7 @@ internal sealed partial class ImportInspector
         Value(document, s_ram + "LineID", line.Id, path + ".Id", "BT-126");
         Value(document, s_ram + "ParentLineID", line.ParentLineId, path + ".ParentLineId", "BT-X-304");
         Value(document, s_ram + "LineStatusReasonCode", line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
-        Discarded([.. document?.Elements(s_ram + "LineStatusCode") ?? []], null, null);
+        LostParts(document, ["LineStatusCode"], null);
         var note = One(document, s_ram + "IncludedNote", new(path + ".Note", "BT-127"));
         Value(note, s_ram + "Content", line.Note, path + ".Note", "BT-127");
         Omitted(note, s_ram + "SubjectCode");
