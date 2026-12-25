@@ -1015,6 +1015,8 @@ questions of its implementation plan (issue #13).
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED
   only, and an equal reason in the VAT breakdown (BT-120) does not show that the line kept its own.
+- **Ignore only the two schema location hints of the XML Schema instance namespace.** They tell a processor where to
+  find a schema, so they alone need no review. Every other unknown attribute except `xml:space` can carry information.
 - **Limit the inspection of sub-lines by path length times content.** Each checked field stores its full path, so a small
   file with 250 nested levels could take gigabytes. The sub-lines beyond the limit are unassessed, never assumed intact.
 - **Predict export effects directly from the model, with the input and normalized target fields.**

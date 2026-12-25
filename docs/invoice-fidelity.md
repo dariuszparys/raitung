@@ -80,6 +80,9 @@ a valid document. Redundant trailing zeros don't count.
 A source path uses local XML names and **one-based** sibling indexes, counting siblings
 with that local name. The inspector binds by namespace URI. It ignores prefix spelling,
 comments, indentation and differences in decimal spelling that preserve the number.
+It also ignores `xml:space`, and `schemaLocation` and `noNamespaceSchemaLocation` of the XML Schema instance namespace
+(`http://www.w3.org/2001/XMLSchema-instance`). They say where a schema may be found and hold no invoice data. Raitung
+never opens those locations. `xsi:type`, `xsi:nil` and an attribute with the same name in another namespace stay unassessed.
 A model path instead uses **zero-based** indexes. For a line-level CII `ShipToTradeParty`,
 the field identifies its containing line because there is no corresponding delivery
 property. Review the entire source group at that location. Two different shipping sites
