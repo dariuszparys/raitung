@@ -30,7 +30,7 @@ public sealed partial class ImportTests
     [Theory]
     [InlineData("LineExtensionAmount", "/LineExtensionAmount[1]/@currencyID", ".NetAmount", "BT-131", "USD")]
     [InlineData("PriceAmount", "/Price[1]/PriceAmount[1]/@currencyID", ".Price.NetPrice", "BT-146", "USD")]
-    [InlineData("TaxScheme", "/Item[1]/ClassifiedTaxCategory[1]/TaxScheme[1]/ID[1]", "", "BG-DEX-06", "GST")]
+    [InlineData("TaxScheme", "/Item[1]/ClassifiedTaxCategory[1]/TaxScheme[1]/ID[1]", "", "BG-30", "GST")]
     public void A_qualifier_changed_in_one_nested_sub_line_is_found_at_that_occurrence(string element, string source, string path, string term, string value)
     {
         var xml = SubLineInvoice();
@@ -84,13 +84,13 @@ public sealed partial class ImportTests
     }
 
     [Fact]
-    public void An_unknown_price_field_belongs_to_the_sub_line_price_group()
+    public void An_unknown_price_field_belongs_to_the_price_of_that_sub_line()
     {
         var xml = SubLineInvoice();
         Leaf(xml).Element(s_cac + "Price")!.Add(new XElement(s_cbc + "PriceType", "hidden"));
         var finding = Assert.Single(ReadBoth(Bytes(xml)).Findings);
         Assert.Equal(ImportEffect.Unassessed, finding.Effect);
-        Assert.Equal(new InvoiceField(LeafPath + ".Price", "BG-DEX-07"), finding.Field);
+        Assert.Equal(new InvoiceField(LeafPath + ".Price", "BG-29"), finding.Field);
     }
 
     [Theory]
@@ -100,13 +100,15 @@ public sealed partial class ImportTests
     {
         var xml = SubLineInvoice();
         var leaf = new XElement(Leaf(xml));
-        var group = xml.Element(s_cac + "InvoiceLine")!.Element(s_cac + "SubInvoiceLine")!;
-        for (var depth = 0; depth < 200; depth++)
-        {
-            var child = new XElement(leaf);
-            group.Add(child);
-            group = child;
-        }
+        var line = xml.Element(s_cac + "InvoiceLine")!;
+        var group = Nest(line.Element(s_cac + "SubInvoiceLine")!, leaf);
+        var changed = new XElement(leaf);
+        changed.Element(s_cbc + "LineExtensionAmount")!.SetAttributeValue("currencyID", "USD");
+        line.Add(changed);
+        var second = new XElement(line);
+        second.Elements(s_cac + "SubInvoiceLine").SkipLast(1).Remove();
+        line.AddAfterSelf(second);
+        changed.Remove();
 
         leaf.Element(s_cac + "Item")!.Element(s_cac + "ClassifiedTaxCategory")!.AddBeforeSelf(Enumerable.Repeat(
             new XElement(s_cac + "CommodityClassification",
@@ -120,9 +122,30 @@ public sealed partial class ImportTests
         var inspection = GC.GetAllocatedBytesForCurrentThread() - read - (read - before);
 
         Assert.False(report.IsComplete);
-        Assert.Equal(siblings, report.Findings.Count);
-        Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Unassessed, f.Effect));
+        Assert.Equal(siblings + 1, report.Findings.Count);
+        Assert.All(report.Findings.SkipLast(1), f => Assert.Equal(ImportEffect.Unassessed, f.Effect));
+
+        // The skipped group does not use up the limit for the next line.
+        Assert.Equal((ImportEffect.Changed, "Lines[1].SubLines[0].NetAmount"), (report.Findings[^1].Effect, report.Findings[^1].Field?.Path));
         Assert.InRange(inspection, 0, 250_000_000);
+    }
+
+    [Fact]
+    public void Findings_in_a_deeply_nested_sub_line_are_grouped_without_exhausting_memory()
+    {
+        var xml = SubLineInvoice();
+        var leaf = new XElement(Leaf(xml));
+        var group = Nest(xml.Element(s_cac + "InvoiceLine")!.Element(s_cac + "SubInvoiceLine")!, leaf);
+        group.Add(Enumerable.Repeat(new XElement(s_cac + "Delivery"), 3000));
+        var document = InvoiceReader.Open(Bytes(xml));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var conversion = document.AssessConversion();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(3000, conversion.Import!.Findings.Count);
+        var blocked = Assert.Single(conversion.Groups, g => g.Field == new InvoiceField("Lines[0].SubLines[0]", "BG-DEX-01"));
+        Assert.Single(blocked.Predictions);
+        Assert.InRange(allocated, 0, 400_000_000);
     }
 
     [Fact]
@@ -150,20 +173,34 @@ public sealed partial class ImportTests
     }
 
     [Theory]
-    [InlineData("EUR", "VAT")]
-    [InlineData("USD", "VAT")]
-    [InlineData("EUR", "GST")]
-    public void The_xrechnung_rules_do_not_report_a_changed_sub_line_qualifier(string currency, string scheme)
+    [InlineData("EUR", "EUR", "VAT")]
+    [InlineData("USD", "EUR", "VAT")]
+    [InlineData("EUR", "USD", "VAT")]
+    [InlineData("EUR", "EUR", "GST")]
+    public void The_xrechnung_rules_do_not_report_a_changed_sub_line_qualifier(string netCurrency, string priceCurrency, string scheme)
     {
         Assert.SkipWhen(TestInputs.Cen is null, "Run just fetch-test-inputs for the CEN rules.");
         var xml = SubLineInvoice();
         var leaf = Leaf(xml);
-        leaf.Descendants(s_cbc + "PriceAmount").Single().SetAttributeValue("currencyID", currency);
+        leaf.Element(s_cbc + "LineExtensionAmount")!.SetAttributeValue("currencyID", netCurrency);
+        leaf.Descendants(s_cbc + "PriceAmount").Single().SetAttributeValue("currencyID", priceCurrency);
         leaf.Descendants(s_cac + "TaxScheme").Single().Element(s_cbc + "ID")!.Value = scheme;
         var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = TestInputs.Cen, Scenarios = ValidationScenarios.KoSit });
         var verdict = validator.Validate(Bytes(xml));
         Assert.Equal(ValidationScenarios.XRechnungExtensionUblInvoice, verdict.Scenario);
         Assert.True(verdict.IsValid, verdict.ToString());
+    }
+
+    private static XElement Nest(XElement group, XElement leaf)
+    {
+        for (var depth = 0; depth < 200; depth++)
+        {
+            var child = new XElement(leaf);
+            group.Add(child);
+            group = child;
+        }
+
+        return group;
     }
 
     private static XElement Leaf(XElement xml) =>

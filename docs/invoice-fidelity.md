@@ -109,7 +109,8 @@ official rules warn at most. `CiiReader` keeps the last one. The report names ea
 seller legal text (BT-33), mandate reference and document description. Ask the sender which one applies.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
-depth, matched by position within their parent. The model stores no currency on an amount or price and no
+depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
+path names the sub-line. The model stores no currency on an amount or price and no
 tax scheme on a line. Writing uses the invoice currency (BT-5) and VAT. A sub-line that supplied `USD` or `GST` is
 reported as `Changed` at `@currencyID` or `TaxScheme/ID`, although its amount or rate is unchanged and the
 official rules accept both documents. A `SubInvoiceLine` in any other UBL document is unassessed.

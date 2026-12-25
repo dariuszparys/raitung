@@ -224,7 +224,7 @@ internal sealed partial class ImportInspector
         Values(dates, invoice.PaymentDueDate, due, first: true);
     }
 
-    // Sub-lines (BG-DEX-01) carry the terms of an invoice line, but their quantity and price are optional.
+    // Sub-lines (BG-DEX-01) carry the terms of an invoice line and are reported with them, but their quantity and price are optional.
     private void UblLine(XElement element, InvoiceLineBase line, string path)
     {
         var sub = line as SubInvoiceLine;
@@ -244,8 +244,8 @@ internal sealed partial class ImportInspector
         ItemFields(item, line.Item, path + ".Item");
         Value(item, s_cbc + "Name", line.Item.Name, path + ".Item.Name", "BT-153");
         Value(item, s_cbc + "Description", line.Item.Description, path + ".Item.Description", "BT-154", first: true);
-        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, sub is null ? "BG-30" : "BG-DEX-06"), "BT-151", "BT-152");
-        var price = One(element, s_cac + "Price", new(path + ".Price", sub is null ? "BG-29" : "BG-DEX-07"));
+        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, "BG-30"), "BT-151", "BT-152");
+        var price = One(element, s_cac + "Price", new(path + ".Price", "BG-29"));
         Value(price, s_cbc + "PriceAmount", prices?.NetPrice, path + ".Price.NetPrice", "BT-146");
         var basis = Value(price, s_cbc + "BaseQuantity", prices?.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
         Attribute(basis, "unitCode", prices?.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
@@ -260,9 +260,10 @@ internal sealed partial class ImportInspector
         {
             var children = element.Elements(s_cac + "SubInvoiceLine");
             var nodes = children.Elements().Where(e => e.Name != s_cac + "SubInvoiceLine").DescendantsAndSelf().Sum(e => 1L + e.Attributes().Count());
-            _subLinePathLength += nodes * path.Length;
-            if (_subLinePathLength <= MaximumSubLinePathLength)
+            var cost = nodes * path.Length;
+            if (_subLinePathLength + cost <= MaximumSubLinePathLength)
             {
+                _subLinePathLength += cost;
                 Repeated(children, line.SubLines, path + ".SubLines", "BG-DEX-01", UblLine);
             }
         }
