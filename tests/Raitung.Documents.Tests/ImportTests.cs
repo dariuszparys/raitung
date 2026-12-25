@@ -196,8 +196,7 @@ public sealed partial class ImportTests
     {
         var report = ReadBoth(Fixtures.Read("factur-x-1.10/extended-price-variations.xml"));
         Assert.NotEmpty(report.Invoice.Lines[0].Price.NetPriceVariations);
-        Assert.False(report.IsComplete);
-        Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Unassessed, f.Effect));
+        Assert.Empty(report.Findings);
     }
 
     [Fact]

@@ -132,6 +132,7 @@ internal sealed partial class ImportInspector
 
         FirstMethodValue("TypeCode", payment?.TypeCode, new("PaymentInstructions.TypeCode", "BT-81"));
         FirstMethodValue("Information", payment?.TypeText, new("PaymentInstructions.TypeText", "BT-82"));
+        LogisticsCharges(settlement);
         CiiCreditTransfers(means);
         CiiDirectDebit(settlement, means);
         Card(means);
@@ -228,31 +229,7 @@ internal sealed partial class ImportInspector
         Omitted(order, s_ram + "IssuerAssignedID");
         Omitted(order, s_ram + "FormattedIssueDateTime");
         CiiLineReferences(agreement, element.Element(s_ram + "SpecifiedLineTradeSettlement"), line, path);
-        // A typed price can be a variation, not a second occurrence of the applied price.
-        var gross = agreement?.Elements(s_ram + "GrossPriceProductTradePrice").FirstOrDefault(p => p.Element(s_ram + "TypeCode") is null);
-        if (gross is not null)
-        {
-            Group(gross, new(path + ".Price", "BG-29"));
-            Value(gross, s_ram + "ChargeAmount", line.Price.GrossPrice, path + ".Price.GrossPrice", "BT-148");
-            var basis = Value(gross, s_ram + "BasisQuantity", line.Price.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
-            Attribute(basis, "unitCode", line.Price.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
-            if (line.Price.PriceDiscount is not null && gross.Elements(s_ram + "AppliedTradeAllowanceCharge").Count() == 1)
-            {
-                var discount = One(gross, s_ram + "AppliedTradeAllowanceCharge");
-                Value(discount, s_ram + "ActualAmount", line.Price.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
-                Value(One(discount, s_ram + "ChargeIndicator"), s_udt + "Indicator", false, path + ".Price.PriceDiscount", "BT-147");
-            }
-        }
-
-        var net = agreement?.Elements(s_ram + "NetPriceProductTradePrice").FirstOrDefault(p => p.Element(s_ram + "TypeCode") is null);
-        if (net is not null)
-        {
-            Group(net, new(path + ".Price", "BG-29"));
-            Value(net, s_ram + "ChargeAmount", line.Price.NetPrice, path + ".Price.NetPrice", "BT-146");
-            var basis = Value(net, s_ram + "BasisQuantity", line.Price.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
-            Attribute(basis, "unitCode", line.Price.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
-        }
-
+        CiiPrices(agreement, line.Price, path);
         var delivery = One(element, s_ram + "SpecifiedLineTradeDelivery");
         var quantity = Value(delivery, s_ram + "BilledQuantity", line.Quantity, path + ".Quantity", "BT-129");
         Attribute(quantity, "unitCode", line.UnitCode, new(path + ".UnitCode", "BT-130"));
@@ -270,8 +247,7 @@ internal sealed partial class ImportInspector
         Tax(tax, line.VatCategoryCode, line.VatRate, path, line: true);
         // The reader takes a line's exemption reason in EXTENDED only (BT-X-96, BT-X-97). Other profiles have no term for
         // it, so the finding names the line VAT information. The reason of the VAT breakdown (BT-120) is a separate value.
-        var extended = InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier);
-        InvoiceField Exemption(string property, string term) => extended ? new(path + "." + property, term) : new(path, "BG-30");
+        InvoiceField Exemption(string property, string term) => Extended ? new(path + "." + property, term) : new(path, "BG-30");
         Values(tax?.Elements(s_ram + "ExemptionReason") ?? [], line.VatExemptionReason, Exemption("VatExemptionReason", "BT-X-96"));
         Values(tax?.Elements(s_ram + "ExemptionReasonCode") ?? [], line.VatExemptionReasonCode, Exemption("VatExemptionReasonCode", "BT-X-97"));
         Omitted(tax, s_ram + "DueDateTypeCode");

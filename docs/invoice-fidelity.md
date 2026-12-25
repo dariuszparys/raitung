@@ -158,6 +158,13 @@ routing code such as `GermanBankleitzahlID` have no place in the model and are r
 one CII method can't be matched and stay unassessed. Third-party payments (BG-DEX-09) are read from an XRechnung
 extension invoice only. `PrepaidPayment` in any other UBL document stays unassessed and is not the paid amount (BT-113).
 
+The report covers the prices, allowances and charges of a CII invoice. In EXTENDED it matches applied prices, typed
+price variations, the effective net price, price adjustments, included VAT, non-VAT tax codes and logistics charges
+with the model. Outside EXTENDED the reader keeps one price discount for each line, so other price discounts are
+`Collapsed` and price charges are `Omitted`. Values that the reader keeps only in EXTENDED, such as logistics charges
+and VAT exemption reasons of allowances, are `Omitted` in any other profile. The report describes what the reader kept. It does not depend on the Factur-X release that a validator
+applies.
+
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
 path names the sub-line. The model stores no currency on an amount or price and no
@@ -186,8 +193,8 @@ Document references are checked in the role that the reader gives them.
 The order of references alone causes no finding. An empty file arrives in the model unchanged. That a writer leaves it
 out is an export finding.
 
-Coverage is partial. For example, price variations, some party
-roles and payment details can be unassessed. An unassessed group can contain significant data.
+Coverage is partial. For example, some address details of a lost bank and
+elements outside the supported profiles can be unassessed. An unassessed group can contain significant data.
 The inspector uses a second, bounded XML tree. Beyond 200,000 XML reader events plus attributes,
 or an element name longer than 256 characters, it reports the whole document (`/`) as unassessed.
 Sub-lines also have a limit of 20,000,000 path characters, counting the model path of the parent line once for each
