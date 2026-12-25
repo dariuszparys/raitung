@@ -38,6 +38,8 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
   [review](.agents/skills/review/SKILL.md) and [release-readiness](.agents/skills/release-readiness/SKILL.md).
   Read the file directly if the session resolves a different skill. Report the exact SHA, local changes,
   commands, results and gaps. Add a synthetic regression for observable failures. Measure before optimizing.
+- The skills live in `.agents/skills/`. `.claude/skills/` holds one symbolic link per skill, so that Claude Code finds
+  them too. When you add a skill, add its link.
 - Preserve [original XML and financial semantics](docs/invoice-fidelity.md). No silent rounding, repair,
   normalization or loss outside the documented contract. Keep schema, rule, conversion, consistency and
   PDF/A results distinct. Verify [supported scenarios](docs/standards-compatibility.md) against the
@@ -79,7 +81,7 @@ Run before you finish:
 - `just pack` if you changed a `.csproj`, `Directory.Build.props`, `Directory.Packages.props` or a package's files.
 - `just publish-sample` if you changed code that the AOT sample uses; it fails on any trimming or AOT warning.
 - `just conformance` (Docker) if you changed the hybrid PDF code.
-- The verify skill in [.claude/skills/verify/SKILL.md](.claude/skills/verify/SKILL.md) before you commit a change to
+- The verify skill in [.agents/skills/verify/SKILL.md](.agents/skills/verify/SKILL.md) before you commit a change to
   `src/`. Read that file directly if the skill named `verify` in your session belongs to another repository.
 
 The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.Test.Sdk` or a VSTest adapter.
