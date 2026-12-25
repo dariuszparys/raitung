@@ -122,9 +122,10 @@ finding. Notes, logos, contact persons and the registers behind a legal or tax r
 allows, stay unassessed. In UBL a payee or tax representative element that the reader does not know stays unassessed.
 A UBL tax representative ID without the tax scheme VAT is reported as changed, because the reader takes it as the VAT identifier (BT-63).
 
-The finding for a lost value covers the attributes that its type defines, such as `listID` on a code or `currencyID` on
-an amount. The scheme of a lost party or reference ID has its own finding. An attribute that the type does not define
-stays unassessed. An empty value in a lost party causes no finding, but a name or scheme that it carries is `Omitted`.
+The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
+and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party ID has its own
+finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost party causes
+no finding, but a name or scheme that it carries is `Omitted`.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the

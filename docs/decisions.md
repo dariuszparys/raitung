@@ -1020,10 +1020,11 @@ questions of its implementation plan (issue #13).
   tax registration, and one warning per party would hide which of them a payment or a delivery needs.
 - **Leave the field empty for a party that the model does not have.** The source path names the role. Pointing a payer to
   the buyer or an invoicer to the seller would claim that both are the same party.
-- **Let the finding for a lost value cover its qualifiers.** Attributes such as `listID` and `currencyID` mean nothing
-  without the value. The scheme of a displaced or lost party or reference ID still has its own finding, and any other
-  attribute stays unassessed. The end of the element name (`Amount`, `Code`, `ID`) tells which attributes count,
-  because the inspector has no schema types.
+- **Let the finding for a lost value cover its qualifiers.** Attributes such as `listID` and `currencyID` mean little
+  without the value. An attribute that the inspector checks itself, such as the scheme of a lost party ID or BT-82,
+  still has its own finding, and an unknown one stays unassessed. The end of the element name (`Amount`, `Code`, `ID`)
+  tells which attributes count, because the inspector has no schema types. The `name` of an empty code is reported,
+  because no other finding would show that text.
 - **Report a sub-line currency or tax scheme that differs from BT-5 or VAT as changed.** The model has no property for
   either, and a rewrite supplies the invoice currency and VAT while every rule set accepts both documents.
 - **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED
