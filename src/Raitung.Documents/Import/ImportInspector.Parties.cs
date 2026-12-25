@@ -14,31 +14,6 @@ internal sealed partial class ImportInspector
         ["ID", "GlobalID", "Name", "RoleCode", "Description", "SpecifiedLegalOrganization", "DefinedTradeContact",
             "PostalTradeAddress", "URIUniversalCommunication", "SpecifiedTaxRegistration", "EndPointURIUniversalCommunication"];
 
-    private static readonly string[] s_communicationParts = ["URIID", "ChannelCode", "CompleteNumber"];
-
-    private static readonly Dictionary<string, string[]> s_partyGroups = new(StringComparer.Ordinal)
-    {
-        ["SpecifiedLegalOrganization"] = ["LegalClassificationCode", "Name", "ID", "TradingBusinessName", "PostalTradeAddress"],
-        ["DefinedTradeContact"] = ["ID", "PersonName", "DepartmentName", "TypeCode", "JobTitle", "Responsibility", "PersonID",
-            "TelephoneUniversalCommunication", "DirectTelephoneUniversalCommunication", "MobileTelephoneUniversalCommunication",
-            "FaxUniversalCommunication", "EmailURIUniversalCommunication", "TelexUniversalCommunication",
-            "VOIPUniversalCommunication", "InstantMessagingUniversalCommunication"],
-        ["PostalTradeAddress"] = ["ID", "PostcodeCode", "PostOfficeBox", "BuildingName", "LineOne", "LineTwo", "LineThree", "LineFour",
-            "LineFive", "StreetName", "CityName", "CitySubDivisionName", "CountryID", "CountryName", "CountrySubDivisionID",
-            "CountrySubDivisionName", "AttentionOf", "CareOf", "BuildingNumber", "DepartmentName", "AdditionalStreetName"],
-        ["URIUniversalCommunication"] = s_communicationParts,
-        ["EndPointURIUniversalCommunication"] = s_communicationParts,
-        ["TelephoneUniversalCommunication"] = s_communicationParts,
-        ["DirectTelephoneUniversalCommunication"] = s_communicationParts,
-        ["MobileTelephoneUniversalCommunication"] = s_communicationParts,
-        ["FaxUniversalCommunication"] = s_communicationParts,
-        ["EmailURIUniversalCommunication"] = s_communicationParts,
-        ["TelexUniversalCommunication"] = s_communicationParts,
-        ["VOIPUniversalCommunication"] = s_communicationParts,
-        ["InstantMessagingUniversalCommunication"] = s_communicationParts,
-        ["SpecifiedTaxRegistration"] = ["ID"],
-    };
-
     private void CiiPayee(XElement? settlement)
     {
         var payee = One(settlement, s_ram + "PayeeTradeParty", s_payee);
@@ -78,32 +53,6 @@ internal sealed partial class ImportInspector
         {
             _assessed[party] = new(null, Group: true, Unmapped: true);
             LostParts(party, s_partyParts, null);
-        }
-    }
-
-    // Reports each known part that the caller has not bound to the model. One finding per value shows what is lost
-    // even if the party kept its name or ID.
-    private void LostParts(XElement? parent, string[] parts, InvoiceField? field)
-    {
-        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == s_ram && parts.Contains(e.Name.LocalName)))
-        {
-            var group = s_partyGroups.TryGetValue(part.Name.LocalName, out var children);
-            if (!_assessed.TryGetValue(part, out var assessment))
-            {
-                assessment = group ? new(field, Group: true) : new(field, HasValue(part) ? ImportEffect.Omitted : null);
-                _assessed[part] = assessment;
-                if (assessment.Effect is null)
-                {
-                    CoverAttributes(part);
-                }
-
-                Attribute(part, "schemeID", null, field);
-            }
-
-            if (group && assessment.Effect is null)
-            {
-                LostParts(part, children!, field);
-            }
         }
     }
 

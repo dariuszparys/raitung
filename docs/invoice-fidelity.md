@@ -101,8 +101,9 @@ payment, document and preceding invoice references, supporting documents, line i
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details, advance payments
 and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
-children. For a document reference in the table below or a skipped header party it reports each supplied value instead, and a UBL attachment once
-with its file and location. A repeated XML value can be intentional, for example a payment code repeated for each
+children. For a document reference in the table below and for a skipped header party, item component or product instance it
+reports each supplied value instead, and a UBL attachment once with its file and location. A repeated XML value can be
+intentional, for example a payment code repeated for each
 account. A collapsed occurrence describes the source cardinality. In UBL the code (BT-81)
 comes from the first payment method. Its description (BT-82) can come from a later method
 with a populated `name` attribute. Check the two source locations separately. A root due date
@@ -124,8 +125,14 @@ A UBL tax representative ID without the tax scheme VAT is reported as changed, b
 
 The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
 and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party ID has its own
-finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost party causes
+finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
 no finding, but a name or scheme that it carries is `Omitted`.
+
+The model holds one item per line. In CII the report names each value of an included component
+(`IncludedReferencedProduct`) and each batch or serial number of a product instance (`IndividualTradeProductInstance`),
+with the scheme of an ID and the unit of a quantity. The field is the item of the line, such as `Lines[1].Item`, and the
+source index tells equal components apart. The line status (`LineStatusCode`) is reported on the line. It is not the line
+subtype (BT-X-8), which EXTENDED keeps. Other product details that the reader skips, such as a brand name, stay unassessed.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the

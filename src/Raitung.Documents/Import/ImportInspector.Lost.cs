@@ -1,0 +1,62 @@
+using System.Xml.Linq;
+
+namespace Raitung.Documents;
+
+internal sealed partial class ImportInspector
+{
+    private static readonly string[] s_communicationParts = ["URIID", "ChannelCode", "CompleteNumber"];
+
+    // The checked children of each CII group that can be lost. A child that is missing here stays unassessed.
+    private static readonly Dictionary<string, string[]> s_lostGroups = new(StringComparer.Ordinal)
+    {
+        ["SpecifiedLegalOrganization"] = ["LegalClassificationCode", "Name", "ID", "TradingBusinessName", "PostalTradeAddress"],
+        ["DefinedTradeContact"] = ["ID", "PersonName", "DepartmentName", "TypeCode", "JobTitle", "Responsibility", "PersonID",
+            "TelephoneUniversalCommunication", "DirectTelephoneUniversalCommunication", "MobileTelephoneUniversalCommunication",
+            "FaxUniversalCommunication", "EmailURIUniversalCommunication", "TelexUniversalCommunication",
+            "VOIPUniversalCommunication", "InstantMessagingUniversalCommunication"],
+        ["PostalTradeAddress"] = ["ID", "PostcodeCode", "PostOfficeBox", "BuildingName", "LineOne", "LineTwo", "LineThree", "LineFour",
+            "LineFive", "StreetName", "CityName", "CitySubDivisionName", "CountryID", "CountryName", "CountrySubDivisionID",
+            "CountrySubDivisionName", "AttentionOf", "CareOf", "BuildingNumber", "DepartmentName", "AdditionalStreetName"],
+        ["URIUniversalCommunication"] = s_communicationParts,
+        ["EndPointURIUniversalCommunication"] = s_communicationParts,
+        ["TelephoneUniversalCommunication"] = s_communicationParts,
+        ["DirectTelephoneUniversalCommunication"] = s_communicationParts,
+        ["MobileTelephoneUniversalCommunication"] = s_communicationParts,
+        ["FaxUniversalCommunication"] = s_communicationParts,
+        ["EmailURIUniversalCommunication"] = s_communicationParts,
+        ["TelexUniversalCommunication"] = s_communicationParts,
+        ["VOIPUniversalCommunication"] = s_communicationParts,
+        ["InstantMessagingUniversalCommunication"] = s_communicationParts,
+        ["SpecifiedTaxRegistration"] = ["ID"],
+        ["IndividualTradeProductInstance"] = ["GlobalSerialID", "BatchID", "SupplierAssignedSerialID", "SerialID"],
+        ["IncludedReferencedProduct"] = ["ID", "GlobalID", "SellerAssignedID", "BuyerAssignedID", "ManufacturerAssignedID",
+            "IndustryAssignedID", "Name", "Description", "RelationshipTypeCode", "UnitQuantity"],
+    };
+
+    // Reports each known part that the caller has not bound to the model. One finding per value shows what is lost
+    // even if a party kept its name or ID, or a line its item.
+    private void LostParts(XElement? parent, string[] parts, InvoiceField? field)
+    {
+        foreach (var part in (parent?.Elements() ?? []).Where(e => e.Name.Namespace == s_ram && parts.Contains(e.Name.LocalName)))
+        {
+            var group = s_lostGroups.TryGetValue(part.Name.LocalName, out var children);
+            if (!_assessed.TryGetValue(part, out var assessment))
+            {
+                assessment = group ? new(field, Group: true) : new(field, HasValue(part) ? ImportEffect.Omitted : null);
+                _assessed[part] = assessment;
+                if (assessment.Effect is null)
+                {
+                    CoverAttributes(part);
+                }
+
+                Attribute(part, "schemeID", null, field);
+                Attribute(part, "unitCode", null, field);
+            }
+
+            if (group && assessment.Effect is null)
+            {
+                LostParts(part, children!, field);
+            }
+        }
+    }
+}
