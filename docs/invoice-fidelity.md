@@ -115,10 +115,11 @@ seller legal text (BT-33), mandate reference and document description. Ask the s
 In CII the report covers every party of the invoice header except the unread parts of seller and buyer. A payee, a tax
 representative or a ship-to party can keep its name and ID and still lose its role, address, electronic address or tax
 registrations, so each lost value and each lost scheme has its own finding. The field names the group that the model
-has (`Payee`, `TaxRepresentative` or `Delivery`). A payer, invoicer, invoicee, sales agent or another party without a model
+has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. A payer, invoicer, invoicee, sales agent or another party without a model
 property has no field, and the source path shows the role. The issuer reference (`InvoiceIssuerReference`) is not the
 remittance information (BT-83), and the payer is not the debited account (BT-91). A ship-to party of a line is still one
 finding. In UBL a payee or tax representative element that the reader does not know stays unassessed.
+A UBL tax representative ID without the tax scheme VAT is reported as changed, because the reader takes it as the VAT identifier (BT-63).
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the

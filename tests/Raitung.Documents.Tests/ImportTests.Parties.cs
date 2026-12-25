@@ -244,6 +244,29 @@ public sealed partial class ImportTests
         Assert.EndsWith(empty ? "/PartyTaxScheme[1]/TaxScheme[1]" : "/PartyTaxScheme[1]", finding.SourcePath, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Ubl_payee_ids_that_another_one_displaces_report_value_and_scheme()
+    {
+        var xml = WithParties(cii: false, "380");
+        var payee = xml.Element(s_cac + "PayeeParty")!;
+        payee.Element(s_cac + "PartyIdentification")!.AddAfterSelf(
+            new XElement(s_cac + "PartyIdentification", new XElement(s_cbc + "ID", new XAttribute("schemeID", "0204"), "later")));
+        var company = payee.Element(s_cac + "PartyLegalEntity")!.Element(s_cbc + "CompanyID")!;
+        company.Attribute("schemeID")!.Remove();
+        company.AddAfterSelf(new XElement(s_cbc + "CompanyID", new XAttribute("schemeID", "0002"), "later"));
+
+        var report = ReadBoth(Bytes(xml));
+        Assert.True(report.IsComplete);
+        Assert.Equal(
+            [
+                (ImportEffect.Collapsed, new InvoiceField("Payee.Identifier.Value", "BT-60")),
+                (ImportEffect.Collapsed, new InvoiceField("Payee.Identifier.SchemeId", "BT-60")),
+                (ImportEffect.Collapsed, new InvoiceField("Payee.LegalRegistrationIdentifier.Value", "BT-61")),
+                (ImportEffect.Omitted, new InvoiceField("Payee.LegalRegistrationIdentifier.SchemeId", "BT-61")),
+            ],
+            report.Findings.Select(f => (f.Effect, f.Field!)));
+    }
+
     private static XElement FullParty(string name) => new(s_ram + name,
         new XElement(s_ram + "ID", "hidden-id"),
         new XElement(s_ram + "GlobalID", new XAttribute("schemeID", "0088"), "hidden-global"),
