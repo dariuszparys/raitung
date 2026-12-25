@@ -141,6 +141,13 @@ including the rate, its date and the date's format. These findings have no field
 accounting currency (BT-6) and a VAT total in that currency (BT-111) can all be kept while the record is lost, and the
 report does not derive a rate from them. A UBL exchange rate (`TaxExchangeRate`) stays one unassessed group.
 
+In UBL the model keeps the tax registration of a seller (BT-32) or a buyer and a card number (BT-87), but not the tax scheme of the
+registration or the card network. The writer fills them with the placeholders `FC` and `NA`. The report names a supplied
+code that differs from the placeholder at `TaxScheme/ID` or `NetworkID`, although the number itself is kept. A missing
+code is no finding. For VAT identifiers (BT-31, BT-48 and BT-63) the scheme `VAT` is part of the meaning. The VAT point
+date code (BT-8) has other codes in UBL than in the model. A mapped code is not a change, but a model code (5, 29 or 72)
+that stands in UBL is, because it gets a meaning that the supplier did not state.
+
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
 path names the sub-line. The model stores no currency on an amount or price and no

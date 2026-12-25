@@ -269,7 +269,7 @@ internal sealed partial class ImportInspector
     {
         foreach (var code in reference.Elements(name))
         {
-            var known = string.IsNullOrWhiteSpace(code.Value) || code.Value.Trim() == role;
+            var known = string.IsNullOrWhiteSpace(code.Value) || string.Equals(code.Value.Trim(), role, StringComparison.OrdinalIgnoreCase);
             _assessed[code] = new(field, known ? null : ImportEffect.Omitted);
         }
     }

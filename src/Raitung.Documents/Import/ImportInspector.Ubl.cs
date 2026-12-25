@@ -33,6 +33,21 @@ internal sealed partial class ImportInspector
         Value(root, s_cbc + "AccountingCost", invoice.BuyerAccountingReference, "BuyerAccountingReference", "BT-19");
         PeriodFields(FirstGroup(root, "InvoicePeriod", new("InvoicingPeriod", "BG-14"),
             e => e.Element(s_cbc + "StartDate") is not null || e.Element(s_cbc + "EndDate") is not null), invoice.InvoicingPeriod);
+        // A period that another one displaces can still supply the VAT point code.
+        foreach (var period in root.Elements(s_cac + "InvoicePeriod"))
+        {
+            if (_assessed.TryGetValue(period, out var displaced) && displaced.Effect == ImportEffect.Collapsed)
+            {
+                _assessed[period] = displaced with { Group = true };
+                foreach (var child in period.Elements().Where(e => e.Name.Namespace == s_cbc))
+                {
+                    _assessed[child] = new(displaced.Field);
+                    CoverAttributes(child);
+                }
+            }
+        }
+
+        UblVatPointCode(root.Elements(s_cac + "InvoicePeriod").Elements(s_cbc + "DescriptionCode"));
         var order = One(root, s_cac + "OrderReference");
         Value(order, s_cbc + "SalesOrderID", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
         UblReferences(root);
@@ -150,23 +165,82 @@ internal sealed partial class ImportInspector
         var company = Values(legal.Elements(s_cbc + "CompanyID"), party.LegalRegistrationIdentifier?.Value, new(id + ".Value", term), first: true);
         Attribute(company, "schemeID", party.LegalRegistrationIdentifier?.SchemeId, new(id + ".SchemeId", term));
 
-        var schemes = element?.Elements(s_cac + "PartyTaxScheme") ?? [];
-        foreach (var scheme in schemes)
-        {
-            Group(scheme);
-            var tax = One(scheme, s_cac + "TaxScheme");
-            if (string.Equals(tax?.Element(s_cbc + "ID")?.Value, "VAT", StringComparison.OrdinalIgnoreCase))
-            {
-                Value(tax, s_cbc + "ID", "VAT", path + ".VatIdentifier", seller ? "BT-31" : "BT-48");
-            }
-        }
+        var registrations = Groups(element, "PartyTaxScheme").ToLookup(IsVat);
+        UblRegistrations(registrations[true], party.VatIdentifier, new(path + ".VatIdentifier", seller ? "BT-31" : "BT-48"), vat: true);
+        UblRegistrations(registrations[false], party.TaxRegistrationIdentifier, new(path + ".TaxRegistrationIdentifier", seller ? "BT-32" : null), vat: false);
 
-        var vat = schemes.Where(x => string.Equals(x.Element(s_cac + "TaxScheme")?.Element(s_cbc + "ID")?.Value, "VAT", StringComparison.OrdinalIgnoreCase));
-        Values(vat.Elements(s_cbc + "CompanyID"), party.VatIdentifier, new(path + ".VatIdentifier", seller ? "BT-31" : "BT-48"), first: true);
+        static bool IsVat(XElement registration) => string.Equals(registration.Elements(s_cac + "TaxScheme").LastOrDefault()?
+            .Elements(s_cbc + "ID").LastOrDefault()?.Value.Trim(), "VAT", StringComparison.OrdinalIgnoreCase);
         var contact = One(element, s_cac + "Contact", new(path + ".Contact", seller ? "BG-6" : "BG-9"));
         Value(contact, s_cbc + "Name", party.Contact?.Name, path + ".Contact.Name", seller ? "BT-41" : "BT-56");
         Value(contact, s_cbc + "Telephone", party.Contact?.Telephone, path + ".Contact.Telephone", seller ? "BT-42" : "BT-57");
         Value(contact, s_cbc + "ElectronicMail", party.Contact?.Email, path + ".Contact.Email", seller ? "BT-43" : "BT-58");
+    }
+
+    // The reader takes the first identifier, and of several in one registration the last. The model has no property for its tax scheme. A VAT identifier is written with
+    // VAT, so any other scheme or none is a change. For a tax registration the writer puts the placeholder FC, which says
+    // nothing about the source, so a different supplied scheme is lost and a missing one is not.
+    private void UblRegistrations(IEnumerable<XElement> registrations, string? value, InvoiceField field, bool vat)
+    {
+        // The reader takes the last ID of each registration, even a blank one, and keeps the first of these.
+        List<XElement> ids = [];
+        foreach (var registration in registrations)
+        {
+            XElement[] all = [.. registration.Elements(s_cbc + "CompanyID")];
+            Discarded([.. all.SkipLast(1)], NullIfBlank(value), field);
+            ids.AddRange(all.TakeLast(1));
+        }
+
+        var kept = Values(ids, value, field, first: true)?.Parent;
+        foreach (var registration in registrations)
+        {
+            var schemes = Groups(registration, "TaxScheme");
+            if (vat && registration == kept && schemes.Length == 0)
+            {
+                _assessed[registration] = new(field, ImportEffect.Changed, Group: true);
+            }
+
+            foreach (var scheme in schemes)
+            {
+                if (vat && registration == kept)
+                {
+                    Role(scheme, s_cbc + "ID", "VAT", field, expected: true);
+                }
+                else
+                {
+                    DiscardedRole(scheme, s_cbc + "ID", vat ? "VAT" : "FC", field);
+                }
+            }
+        }
+    }
+
+    // UBL states BT-8 with other codes than CII and the model. The reader keeps a code that it cannot map, so a supplied
+    // model code gets a meaning that it does not have in UBL.
+    private void UblVatPointCode(IEnumerable<XElement> codes)
+    {
+        var field = new InvoiceField("VatPointDateCode", "BT-8");
+        var source = Values(codes, invoice.VatPointDateCode, field, first: true);
+        var code = source?.Value.Trim() switch { "3" => "5", "35" => "29", "432" => "72", "5" or "29" or "72" => null, var other => other };
+        if (source is not null)
+        {
+            _assessed[source] = new(field, code == invoice.VatPointDateCode ? null : ImportEffect.Changed);
+        }
+    }
+
+    // Each method supplies its last card, and the first of these is kept. The model has no property for the card network.
+    // The writer puts the placeholder NA, which a supplier can also use.
+    private void UblCard(IEnumerable<XElement> methods)
+    {
+        var field = new InvoiceField("PaymentInstructions.Card", "BG-18");
+        var cards = methods.Select(method => Select(method.Elements(s_cac + "CardAccount"), field, first: false)).OfType<XElement>().ToArray();
+        Discarded(cards[Math.Min(1, cards.Length)..], invoice.PaymentInstructions?.Card, field);
+        if (cards.Length > 0)
+        {
+            Group(cards[0], field);
+            Value(cards[0], s_cbc + "PrimaryAccountNumberID", invoice.PaymentInstructions?.Card?.PrimaryAccountNumber, "PaymentInstructions.Card.PrimaryAccountNumber", "BT-87");
+            Value(cards[0], s_cbc + "HolderName", invoice.PaymentInstructions?.Card?.HolderName, "PaymentInstructions.Card.HolderName", "BT-88");
+            DiscardedRole(cards[0], s_cbc + "NetworkID", UblWriter.UnknownCardNetwork, field);
+        }
     }
 
     private void UblPayment(XElement root)
@@ -179,6 +253,7 @@ internal sealed partial class ImportInspector
 
         var payment = invoice.PaymentInstructions;
         UblPaymentFields(root, methods);
+        UblCard(methods);
         Values(methods.Elements(s_cbc + "PaymentID"), payment?.RemittanceInformation, new("PaymentInstructions.RemittanceInformation", "BT-83"), first: true);
         Repeated(methods.Elements(s_cac + "PayeeFinancialAccount"), payment?.CreditTransfers ?? [], "PaymentInstructions.CreditTransfers", "BG-17",
             (element, account, path) =>
