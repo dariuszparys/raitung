@@ -33,7 +33,7 @@ namespace Raitung.Ubl;
 public static partial class UblWriter
 {
     /// <summary>
-    /// The value written into <c>cbc:NetworkID</c> of a payment card (BG-18). The UBL schema requires the element;
+    /// The value written into <c>cbc:NetworkID</c> of a payment card (BG-18) without a <see cref="PaymentCard.NetworkId"/>. The UBL schema requires the element;
     /// EN 16931 has no business term for it.
     /// </summary>
     public const string UnknownCardNetwork = "NA";
@@ -371,7 +371,12 @@ public static partial class UblWriter
             PartyName(party.TradingName);
             Address("PostalAddress", party.Address);
             TaxScheme(party.VatIdentifier, Vat);
-            TaxScheme(party.TaxRegistrationIdentifier, TaxRegistrationScheme);
+            if (!string.IsNullOrWhiteSpace(party.TaxRegistrationIdentifier) && string.Equals(party.TaxRegistrationSchemeId?.Trim(), Vat, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"The tax registration of the {(party == invoice.Seller ? "seller (BT-32)" : "buyer")} has the scheme VAT and would be read as the VAT identifier. Use VatIdentifier.");
+            }
+
+            TaxScheme(party.TaxRegistrationIdentifier, NullIfBlank(party.TaxRegistrationSchemeId) ?? TaxRegistrationScheme);
             Start("PartyLegalEntity");
             Text("RegistrationName", party.Name);
             Id("CompanyID", party.LegalRegistrationIdentifier);
@@ -507,7 +512,7 @@ public static partial class UblWriter
 
                     Start("CardAccount");
                     Text("PrimaryAccountNumberID", card.PrimaryAccountNumber);
-                    Text("NetworkID", UnknownCardNetwork);
+                    Text("NetworkID", NullIfBlank(card.NetworkId) ?? UnknownCardNetwork);
                     Text("HolderName", card.HolderName);
                     End();
                 }

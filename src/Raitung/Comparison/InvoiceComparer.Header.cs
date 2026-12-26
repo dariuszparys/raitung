@@ -136,6 +136,7 @@ public static partial class InvoiceComparer
         IdentifierFields(s.Child("LegalRegistrationIdentifier"), a.LegalRegistrationIdentifier, b.LegalRegistrationIdentifier, seller ? "BT-30" : "BT-47");
         s.Value("VatIdentifier", seller ? "BT-31" : "BT-48", a.VatIdentifier, b.VatIdentifier);
         s.Value("TaxRegistrationIdentifier", seller ? "BT-32" : null, a.TaxRegistrationIdentifier, b.TaxRegistrationIdentifier);
+        s.Value("TaxRegistrationSchemeId", seller ? "BT-32" : null, a.TaxRegistrationSchemeId, b.TaxRegistrationSchemeId);
         s.Value("AdditionalLegalInformation", seller ? "BT-33" : null, a.AdditionalLegalInformation, b.AdditionalLegalInformation);
         IdentifierFields(s.Child("ElectronicAddress"), a.ElectronicAddress, b.ElectronicAddress, seller ? "BT-34" : "BT-49");
         Address(s.Child("Address"), a.Address, b.Address, seller ? 35 : 50, seller ? "BT-162" : "BT-163");
@@ -215,6 +216,7 @@ public static partial class InvoiceComparer
 
         s.Value("Card.PrimaryAccountNumber", "BT-87", a?.Card?.PrimaryAccountNumber, b?.Card?.PrimaryAccountNumber);
         s.Value("Card.HolderName", "BT-88", a?.Card?.HolderName, b?.Card?.HolderName);
+        s.Value("Card.NetworkId", "BG-18", a?.Card?.NetworkId, b?.Card?.NetworkId);
         s.Value("DirectDebit.MandateReference", "BT-89", a?.DirectDebit?.MandateReference, b?.DirectDebit?.MandateReference);
         s.Value("DirectDebit.CreditorIdentifier", "BT-90", a?.DirectDebit?.CreditorIdentifier, b?.DirectDebit?.CreditorIdentifier);
         s.Value("DirectDebit.DebitedAccountIdentifier", "BT-91", a?.DirectDebit?.DebitedAccountIdentifier, b?.DirectDebit?.DebitedAccountIdentifier);

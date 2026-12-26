@@ -29,7 +29,7 @@ public static partial class UblWriter
         private void Omit(string path, string? term, string reason) => _findings.Add(new(ExportEffect.Omitted, new(path, term), reason));
         private void Normalize(string path, string? term, string target, string reason) =>
             _findings.Add(new(ExportEffect.Normalized, new(path, term), reason, new(target, term)));
-        private void Invalid(string path, string term, string reason) => _findings.Add(new(ExportEffect.InvalidInput, new(path, term), reason));
+        private void Invalid(string path, string? term, string reason) => _findings.Add(new(ExportEffect.InvalidInput, new(path, term), reason));
         private void Reject(string path, string term, string reason) => _findings.Add(new(ExportEffect.RejectedByWriter, new(path, term), reason));
 
         private void Extended(object? value, string path, string term)
@@ -222,6 +222,16 @@ public static partial class UblWriter
         private void Party(Party party, string path, string term, string secondLineTerm)
         {
             Blank(party.Address?.Line2, path + ".Address.Line2", secondLineTerm);
+            var scheme = path + ".TaxRegistrationSchemeId";
+            if (!string.IsNullOrWhiteSpace(party.TaxRegistrationIdentifier) && string.Equals(party.TaxRegistrationSchemeId?.Trim(), VatScheme, StringComparison.OrdinalIgnoreCase))
+            {
+                Invalid(scheme, TaxRegistrationTerm(path), "A tax registration with the scheme VAT would be read as the VAT identifier.");
+            }
+            else
+            {
+                Label(party.TaxRegistrationSchemeId, TaxRegistrationScheme, party.TaxRegistrationIdentifier, scheme, TaxRegistrationTerm(path));
+            }
+
             if (party.Contact is not { } contact)
             {
                 return;
@@ -248,6 +258,29 @@ public static partial class UblWriter
             }
         }
 
+        private static string? TaxRegistrationTerm(string path) => path == "Seller" ? "BT-32" : null;
+
+        // A code beside an identifier. Without the identifier the writer leaves out both.
+        private void Label(string? code, string implied, string? identifier, string path, string? term)
+        {
+            if (code is not null && string.IsNullOrWhiteSpace(identifier))
+            {
+                Omit(path, term, "The code is only written with its identifier.");
+            }
+            else if (string.Equals(code?.Trim(), implied, StringComparison.OrdinalIgnoreCase))
+            {
+                Omit(path, term, "Reading makes the usual code implicit.");
+            }
+            else if (code is not null && code.Trim().Contains('\r'))
+            {
+                Normalize(path, term, path, "The reader trims the code, and XML normalizes its line endings.");
+            }
+            else
+            {
+                Qualifier(code, implied, path, term, "Reading makes the usual code implicit.");
+            }
+        }
+
         private void Payments(bool credit)
         {
             var payment = invoice.PaymentInstructions;
@@ -264,6 +297,7 @@ public static partial class UblWriter
                 return;
             }
 
+            Label(payment.Card?.NetworkId, UnknownCardNetwork, payment.Card?.PrimaryAccountNumber, "PaymentInstructions.Card.NetworkId", "BG-18");
             if (payment.Card is { } card && string.IsNullOrWhiteSpace(card.PrimaryAccountNumber) && !string.IsNullOrWhiteSpace(card.HolderName))
             {
                 Invalid("PaymentInstructions.Card.PrimaryAccountNumber", "BT-87", "UBL requires the number of a payment card with a holder name.");
@@ -521,7 +555,7 @@ public static partial class UblWriter
         }
 
         // A currency or tax scheme that is only stored when it differs from the one the invoice implies.
-        private void Qualifier(string? code, string implied, string path, string term, string reason)
+        private void Qualifier(string? code, string implied, string path, string? term, string reason)
         {
             if (code is null)
             {

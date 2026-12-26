@@ -53,6 +53,13 @@ public sealed record PaymentCard
 
     /// <summary>BT-88 Payment card holder name.</summary>
     public string? HolderName { get; init; }
+
+    /// <summary>
+    /// The card network that UBL states, for example <c>VISA</c>, if it isn't <c>NA</c>. Null stands for <c>NA</c>, which the
+    /// UBL writer supplies because the schema requires a network.
+    /// </summary>
+    /// <remarks>EN 16931 has no term for it, and CII has no place for it.</remarks>
+    public string? NetworkId { get; init; }
 }
 
 /// <summary>BG-19 Direct debit.</summary>
