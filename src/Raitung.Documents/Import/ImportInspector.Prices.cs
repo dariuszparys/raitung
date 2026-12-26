@@ -5,7 +5,10 @@ namespace Raitung.Documents;
 
 internal sealed partial class ImportInspector
 {
-    private static readonly string[] s_discountParts = ["CalculationPercent", "BasisAmount", "ReasonCode", "Reason", "CategoryTradeTax"];
+    // The reader skips these in every allowance, charge and price adjustment.
+    private static readonly string[] s_adjustmentParts = ["SequenceNumeric", "BasisQuantity"];
+
+    private static readonly string[] s_discountParts = [.. s_adjustmentParts, "CalculationPercent", "BasisAmount", "ReasonCode", "Reason", "CategoryTradeTax"];
 
     private bool Extended => InvoiceProfiles.Extended.Matches(invoice.SpecificationIdentifier);
 
@@ -142,6 +145,7 @@ internal sealed partial class ImportInspector
             }
 
             IncludedTax(element, "CategoryTradeTax", item.AmountIncludingVat, new(path + ".AmountIncludingVat", Term("BT-X-620", "BT-X-622")));
+            LostParts(element, s_adjustmentParts, new(path, Term("BT-147-00", "BT-X-302-00")));
         });
 
     // The model has no list for a reason code, because its term implies one: 5189 for allowances, 7161 for charges.

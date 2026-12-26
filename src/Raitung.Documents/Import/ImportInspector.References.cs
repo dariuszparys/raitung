@@ -311,8 +311,10 @@ internal sealed partial class ImportInspector
     // The CII reader keeps an empty ID as an empty string. It does not represent the values that it displaced.
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
+    // A language, format or currency says nothing without a value. A name, scheme or unit does.
     private static bool IsBlank(XElement element) =>
-        string.IsNullOrWhiteSpace(element.Value) && !element.DescendantsAndSelf().Attributes().Any(a => !a.IsNamespaceDeclaration);
+        string.IsNullOrWhiteSpace(element.Value) && element.DescendantsAndSelf().Attributes().All(a => a.IsNamespaceDeclaration
+            || (IsQualifier(a) && (string.IsNullOrWhiteSpace(a.Value) || a.Name.LocalName is "languageID" or "languageLocaleID" or "format" or "currencyID")));
 
     private static XElement? Last(XElement parent, XName name) => parent.Elements(name).LastOrDefault();
 }

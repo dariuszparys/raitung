@@ -217,6 +217,11 @@ internal sealed partial class ImportInspector
                 NonVatTax(entry, (lineItem?.NonVatTaxCode ?? documentItem?.NonVatTaxCode)!, new(path + ".NonVatTaxCode", line is null ? "BT-177" : "BT-193"));
             }
 
+            if (cii)
+            {
+                LostParts(entry, s_adjustmentParts, field);
+            }
+
             if (cii && lineItem is not null)
             {
                 IncludedTax(entry, "CategoryTradeTax", lineItem.AmountIncludingVat, new(path + ".AmountIncludingVat", charge ? "BT-X-626" : "BT-X-625"));

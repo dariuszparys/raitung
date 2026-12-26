@@ -170,6 +170,8 @@ internal sealed partial class ImportInspector
         foreach (var term in terms)
         {
             Group(term);
+            // Not the payee of the invoice (BG-10), which the model has.
+            LostParties(term, "PayeeTradeParty");
             Omitted(term, s_ram + "ApplicableTradePaymentDiscountTerms", text);
             foreach (var date in term.Elements(s_ram + "DueDateDateTime"))
             {
@@ -199,10 +201,17 @@ internal sealed partial class ImportInspector
         {
             var blank = IsBlank(element);
             _assessed[element] = new(field, blank ? null : value is null ? ImportEffect.Omitted : ImportEffect.Collapsed);
+            if (!blank)
+            {
+                continue;
+            }
+
+            CoverAttributes(element);
             // An empty element of an extension can have a meaning, so it keeps its own finding.
-            foreach (var part in blank ? element.Descendants().Where(IsKnown) : [])
+            foreach (var part in element.Descendants().Where(IsKnown))
             {
                 _assessed[part] = new(field);
+                CoverAttributes(part);
             }
         }
     }
@@ -228,7 +237,8 @@ internal sealed partial class ImportInspector
         Value(order, s_ram + "LineID", line.PurchaseOrderLineReference, path + ".PurchaseOrderLineReference", "BT-132");
         Omitted(order, s_ram + "IssuerAssignedID");
         Omitted(order, s_ram + "FormattedIssueDateTime");
-        CiiLineReferences(agreement, element.Element(s_ram + "SpecifiedLineTradeSettlement"), line, path);
+        var settlement = One(element, s_ram + "SpecifiedLineTradeSettlement");
+        CiiLineReferences(agreement, settlement, line, path);
         CiiPrices(agreement, line.Price, path);
         var delivery = One(element, s_ram + "SpecifiedLineTradeDelivery");
         var quantity = Value(delivery, s_ram + "BilledQuantity", line.Quantity, path + ".Quantity", "BT-129");
@@ -239,7 +249,6 @@ internal sealed partial class ImportInspector
             Omitted(delivery, s_ram + name);
         }
 
-        var settlement = One(element, s_ram + "SpecifiedLineTradeSettlement");
         Adjustments(settlement, line, path);
         PeriodFields(One(settlement, s_ram + "BillingSpecifiedPeriod"), line.Period, path);
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", line.BuyerAccountingReference, path + ".BuyerAccountingReference", "BT-133");
