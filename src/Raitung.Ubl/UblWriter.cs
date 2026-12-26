@@ -118,6 +118,11 @@ public static partial class UblWriter
                 throw new InvalidOperationException("The UBL binding cannot carry EXTENDED logistics service charges (BG-X-42).");
             }
 
+            if (invoice.Invoicee is not null)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED invoicee (BG-X-36).");
+            }
+
             if (invoice.AdvancePayments.Count != 0)
             {
                 throw new InvalidOperationException("The UBL binding cannot carry EXTENDED advance payments (BG-X-45). Only the paid amount (BT-113) has a place.");

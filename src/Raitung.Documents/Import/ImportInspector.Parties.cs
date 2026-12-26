@@ -24,6 +24,62 @@ internal sealed partial class ImportInspector
         LostParts(payee, s_partyParts, s_payee);
     }
 
+    // The reader takes the party in EXTENDED only. Any other profile loses it.
+    private void CiiTradeParty(XElement? parent, string name, TradeParty? party, string path, TradePartyTerms terms)
+    {
+        if (party is null)
+        {
+            LostParties(parent, name);
+            return;
+        }
+
+        string T(int number) => TradePartyTerms.Term(number);
+        var group = new InvoiceField(path, terms.Group);
+        var element = One(parent, s_ram + name, group);
+        Value(element, s_ram + "Name", party.Name, path + ".Name", T(terms.Name));
+        Repeated(Identifiers(element), party.Identifiers, path + ".Identifiers", terms.Group, (source, id, prefix) =>
+            IdentifierElement(source, id, prefix, terms.Identifier(id)));
+        var organization = One(element, s_ram + "SpecifiedLegalOrganization");
+        IdentifierValue(organization, s_ram + "ID", party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", T(terms.LegalId));
+        ExtendedAddress(element, party.Address, path + ".Address", terms.Address);
+        Value(organization, s_ram + "TradingBusinessName", party.TradingName, path + ".TradingName", T(terms.TradingName));
+        Value(element, s_ram + "RoleCode", party.RoleCode, path + ".RoleCode", T(terms.Role));
+        ExtendedAddress(organization, party.LegalAddress, path + ".LegalAddress", terms.LegalAddress);
+        IdentifierValue(One(element, s_ram + "URIUniversalCommunication"), s_ram + "URIID", party.ElectronicAddress, path + ".ElectronicAddress", T(terms.ElectronicAddress));
+        var registrations = element?.Elements(s_ram + "SpecifiedTaxRegistration").ToArray() ?? [];
+        foreach (var registration in registrations)
+        {
+            Group(registration);
+        }
+
+        Repeated(registrations.Select(x => Last(x, s_ram + "ID")).OfType<XElement>(), party.TaxRegistrations, path + ".TaxRegistrations", terms.Group,
+            (source, id, prefix) => IdentifierElement(source, id, prefix, T(terms.TaxRegistration)));
+        Repeated(element?.Elements(s_ram + "DefinedTradeContact") ?? [], party.Contacts, path + ".Contacts", terms.Group, (source, contact, prefix) =>
+        {
+            Value(source, s_ram + "PersonName", contact.Name, prefix + ".Name", terms.Contact(0));
+            Value(source, s_ram + "DepartmentName", contact.DepartmentName, prefix + ".DepartmentName", terms.Contact(1));
+            Value(source, s_ram + "TypeCode", contact.TypeCode, prefix + ".TypeCode", T(terms.ContactType));
+            Value(One(source, s_ram + "TelephoneUniversalCommunication"), s_ram + "CompleteNumber", contact.Telephone, prefix + ".Telephone", terms.Contact(2));
+            Value(One(source, s_ram + "FaxUniversalCommunication"), s_ram + "CompleteNumber", contact.Fax, prefix + ".Fax", terms.Contact(3));
+            var email = Value(One(source, s_ram + "EmailURIUniversalCommunication"), s_ram + "URIID", contact.Email, prefix + ".Email", terms.Contact(4));
+            Attribute(email, "schemeID", null, new(prefix + ".Email", terms.Contact(4)));
+        });
+        LostParts(element, s_partyParts, group);
+    }
+
+    private void IdentifierElement(XElement source, Identifier id, string path, string term) =>
+        Attribute(Values([source], id.Value, new(path + ".Value", term)), "schemeID", id.SchemeId, new(path + ".SchemeId", term));
+
+    private void ExtendedAddress(XElement? parent, PostalAddress? address, string path, int first)
+    {
+        var element = One(parent, s_ram + "PostalTradeAddress");
+        string[] names = ["PostcodeCode", "LineOne", "LineTwo", "LineThree", "CityName", "CountryID", "CountrySubDivisionName"];
+        foreach (var (name, part) in names.Zip(TradePartyTerms.AddressParts(address, first)))
+        {
+            Value(element, s_ram + name, part.Value, path + "." + part.Property, part.Term);
+        }
+    }
+
     private void CiiTaxRepresentative(XElement? agreement)
     {
         var party = One(agreement, s_ram + "SellerTaxRepresentativeTradeParty", s_representative);

@@ -4,6 +4,101 @@ public static partial class CiiWriter
 {
     private sealed partial class Previewer
     {
+        private void Parties()
+        {
+            if (invoice.Invoicee is { } invoicee)
+            {
+                Extended(invoicee, "Invoicee", "BG-X-36");
+                if (!Populated(invoicee))
+                {
+                    Omit("Invoicee", "BG-X-36", "An empty party is omitted.");
+                }
+                else
+                {
+                    TradeParty(invoicee, "Invoicee", TradePartyTerms.Invoicee);
+                }
+            }
+        }
+
+        private void TradeParty(TradeParty party, string path, TradePartyTerms terms)
+        {
+            Identifiers(party.Identifiers, path + ".Identifiers", terms.Identifier);
+            Blank(party.Name, path + ".Name", TradePartyTerms.Term(terms.Name));
+            Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
+            Address(party.Address, path + ".Address", terms.Group, terms.Address);
+            Blank(party.TradingName, path + ".TradingName", TradePartyTerms.Term(terms.TradingName));
+            Trimmed(party.RoleCode, path, path, ".RoleCode", TradePartyTerms.Term(terms.Role));
+            Address(party.LegalAddress, path + ".LegalAddress", terms.Group, terms.LegalAddress);
+            Trimmed(party.ElectronicAddress, path + ".ElectronicAddress", path + ".ElectronicAddress", TradePartyTerms.Term(terms.ElectronicAddress));
+            var written = 0;
+            for (var i = 0; i < party.TaxRegistrations.Count; i++)
+            {
+                var registration = party.TaxRegistrations[i];
+                var target = At(path + ".TaxRegistrations", written);
+                Trimmed(registration, At(path + ".TaxRegistrations", i), target, TradePartyTerms.Term(terms.TaxRegistration));
+                written += Populated(registration) ? 1 : 0;
+            }
+
+            written = 0;
+            for (var i = 0; i < party.Contacts.Count; i++)
+            {
+                var contact = party.Contacts[i];
+                var prefix = At(path + ".Contacts", i);
+                if (!Populated(contact))
+                {
+                    Omit(prefix, terms.Group, "An empty contact is omitted. The contacts after it move up.");
+                    continue;
+                }
+
+                var target = At(path + ".Contacts", written++);
+                Blank(contact.Name, prefix + ".Name", terms.Contact(0));
+                Blank(contact.DepartmentName, prefix + ".DepartmentName", terms.Contact(1));
+                Trimmed(contact.TypeCode, prefix, target, ".TypeCode", TradePartyTerms.Term(terms.ContactType));
+                Blank(contact.Telephone, prefix + ".Telephone", terms.Contact(2));
+                Blank(contact.Fax, prefix + ".Fax", terms.Contact(3));
+                Trimmed(contact.Email, prefix, target, ".Email", terms.Contact(4));
+            }
+        }
+
+        private void Address(PostalAddress? address, string path, string group, int first)
+        {
+            if (address is not null && !Populated(address))
+            {
+                Omit(path, group, "An empty address is omitted.");
+                return;
+            }
+
+            foreach (var (property, term, value) in TradePartyTerms.AddressParts(address, first))
+            {
+                if (property is "PostCode" or "CountryCode")
+                {
+                    // Reading an address without a country gives an empty code.
+                    Trimmed(value?.Length == 0 && property == "CountryCode" ? null : value, path, path, "." + property, term);
+                }
+                else
+                {
+                    Blank(value, path + "." + property, term);
+                }
+            }
+        }
+
+        private void Trimmed(Identifier? id, string path, string target, string term)
+        {
+            if (id is null)
+            {
+                return;
+            }
+
+            if (!Populated(id))
+            {
+                Omit(path, term, "An identifier without content is omitted with its scheme. Those after it in a list move up.");
+                return;
+            }
+
+            Trimmed(id.Value, path, target, ".Value", term);
+            Trimmed(id.SchemeId, path, target, ".SchemeId", term);
+        }
+
         private void Advances()
         {
             for (var i = 0; i < invoice.AdvancePayments.Count; i++)

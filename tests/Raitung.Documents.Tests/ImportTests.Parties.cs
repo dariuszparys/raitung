@@ -45,7 +45,6 @@ public sealed partial class ImportTests
     [InlineData("ApplicableHeaderTradeDelivery", "UltimateShipToTradeParty")]
     [InlineData("ApplicableHeaderTradeDelivery", "ShipFromTradeParty")]
     [InlineData("ApplicableHeaderTradeSettlement", "InvoicerTradeParty")]
-    [InlineData("ApplicableHeaderTradeSettlement", "InvoiceeTradeParty")]
     [InlineData("ApplicableHeaderTradeSettlement", "PayerTradeParty")]
     public void Every_part_of_a_party_without_a_model_property_is_omitted(string section, string name)
     {
