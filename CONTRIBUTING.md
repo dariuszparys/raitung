@@ -158,6 +158,21 @@ just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated cii-f
 For the design rationale, see [the decisions](docs/decisions.md). The early feasibility
 experiments in `spike/` are outside the solution.
 
+### Compare the calculator with the totals model
+
+`tests/reference/InvoiceTotals.dfy` states the rules BR-CO-10 to BR-CO-17 in [Dafny](https://dafny.org/), proves that
+they allow exactly one result, and computes it. `just test` compares `InvoiceCalculator` with 502 stored results. To
+prove the model again and compare 20,000 new cases, run the following command on Linux x64 or macOS. It downloads Dafny
+into `.tools/`.
+
+```bash
+just totals-reference
+```
+
+A failure names the seed, the invoice and the first business term that differs. Repeat it with
+`just totals-reference <seed>`. After you change the model, run `just update-totals-reference`.
+The [design decisions](docs/decisions.md#checking-the-totals-against-a-model) explain what this check does not cover.
+
 ## Check compatibility and prepare a release
 
 Run `just pack` after changing a public API. The .NET SDK compares each package with its

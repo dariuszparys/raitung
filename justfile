@@ -93,6 +93,15 @@ oracle-refresh *corpora:
 update-generated-corpora:
     RAITUNG_UPDATE_CORPORA=1 dotnet run --project tests/Raitung.Ubl.Tests -- -class Raitung.Ubl.Tests.GeneratedCorpusTests
 
+# The totals model covers BR-CO-10 to BR-CO-17. A seed repeats a run.
+# Prove the Dafny model of the invoice totals and compare the calculator with new cases from it
+totals-reference seed="" count="20000":
+    sh eng/totals-reference.sh compare {{quote(seed)}} {{quote(count)}}
+
+# Rewrite tests/reference/invoice-totals.txt after a change of the Dafny model
+update-totals-reference:
+    sh eng/totals-reference.sh update
+
 # Regenerate the bundled code lists from the Factur-X code list database
 codelists:
     python3 -I eng/extract-codelists.py

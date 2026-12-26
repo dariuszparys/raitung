@@ -998,6 +998,22 @@ questions of its implementation plan (issue #13).
 - **Compare stored amounts directly with the trace and keep checkout evidence optional.** A rounding
   explanation needs the original price because a discount error can produce the same one-cent gap.
 
+### Checking the totals against a model
+
+- **Compare the calculator with one executable Dafny model of BR-CO-10 to BR-CO-17 (`tests/reference/`), and don't prove
+  the compiled code.** Its main methods hold about 2,500 bytes of IL, much of it calls into LINQ and `BigInteger`.
+  A proof would have to trust a model of those and follow every refactoring, while a comparison of results only
+  depends on the public API. The IL translators of the earlier experiment are retired without a replay.
+- **The proofs cover the model and the comparison covers samples.** The proofs show that `Calculate` follows the
+  eight rules and that the rules allow no other result, for any number of groups and amounts. Agreement with the C#
+  code is only shown for the cases that ran.
+- **The model takes rounded line amounts and their VAT groups as given.** It doesn't check how BT-131 is calculated,
+  which group a line belongs to, logistics fees or third-party payments.
+- **The model rounds halves away from zero and has no tolerance.** BR-CO-17 accepts a deviation of up to one currency
+  unit, so passing the published rule does not show that a tax amount is right to the cent.
+- **Commit the model's results and keep Dafny out of the build.** The tests read `invoice-totals.txt` and fail if it
+  doesn't belong to the current model. Only `just totals-reference` and `just update-totals-reference` need Dafny.
+
 ## Invoice fidelity and conversion
 
 - **Refer to model fields by term and zero-based property path on each side.** Reordered lines can move a

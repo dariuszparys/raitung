@@ -21,6 +21,7 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 | `src/Raitung.Validation.Pdf` | Validation of the invoice embedded in a hybrid PDF; the only link between validation and PDF |
 | `tests/Raitung*.Tests` | One test project per package |
 | `tests/oracle` | Corpora and the reference validators' expected verdicts |
+| `tests/reference` | Dafny model of the invoice totals and the results that the calculator is compared with |
 | `samples/Raitung.Samples.Aot` | Sample app published with Native AOT |
 | `eng/` | Scripts for downloads, the oracle, the conformance gate and package checks |
 | `spike/` | Throwaway feasibility spikes; not part of the solution, don't change them |
@@ -114,6 +115,9 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
 - Don't change the corpora under `tests/oracle/corpora/` to make a test pass. After a deliberate change to a writer,
   rewrite the generated corpora with `just update-generated-corpora`, then run
   `just oracle-refresh cii-generated cii-generated-facturx-1.10 ubl-generated cii-facturx-1.10-pricing`.
+- Don't edit `tests/reference/invoice-totals.txt` by hand. After a change to the Dafny model next to it, run
+  `just update-totals-reference`. If the calculator differs from the model, find out which one is wrong before you
+  change either.
 - Don't change fixed test bytes or expected strings to make a test pass unless the change in output is intended.
   Explain the intended change in the pull request.
 
