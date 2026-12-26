@@ -39,7 +39,14 @@ public static partial class CiiWriter
 
                 var target = At(path + ".Components", written++);
                 Trimmed(component.Id, place, target, ".Id", "BT-X-308");
-                Identifiers(component.StandardIdentifiers, place + ".StandardIdentifiers", _ => "BT-X-15");
+                var next = 0;
+                for (var j = 0; j < component.StandardIdentifiers.Count; j++)
+                {
+                    var id = component.StandardIdentifiers[j];
+                    Trimmed(id, At(place + ".StandardIdentifiers", j), At(target + ".StandardIdentifiers", next), "BT-X-15");
+                    next += Populated(id) ? 1 : 0;
+                }
+
                 Trimmed(component.SellerIdentifier, place, target, ".SellerIdentifier", "BT-X-16");
                 Trimmed(component.BuyerIdentifier, place, target, ".BuyerIdentifier", "BT-X-17");
                 Trimmed(component.IndustryIdentifier, place, target, ".IndustryIdentifier", "BT-X-309");

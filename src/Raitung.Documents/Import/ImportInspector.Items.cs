@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Xml.Linq;
 
 namespace Raitung.Documents;
@@ -40,7 +39,7 @@ internal sealed partial class ImportInspector
         IEnumerable<XElement> Filled(string name, string[] fields) => element?.Elements(s_ram + name)
             .Where(group => fields.Any(field => group.Elements(s_ram + field).LastOrDefault() is { } last
                 && (field == "GlobalID" ? group.Elements(s_ram + field).Any(HasText) : HasText(last))
-                && (field != "UnitQuantity" || decimal.TryParse(last.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _)))) ?? [];
+                && (field != "UnitQuantity" || ExactDecimal.TryParse(last.Value.Trim(), out _)))) ?? [];
 
         static bool HasText(XElement source) => !source.HasElements && !string.IsNullOrWhiteSpace(source.Value);
 

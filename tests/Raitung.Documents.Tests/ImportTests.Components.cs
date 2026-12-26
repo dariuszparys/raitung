@@ -194,7 +194,7 @@ public sealed partial class ImportTests
         Product(xml, 0).Add(
             new XElement(s_ram + "IndividualTradeProductInstance"),
             new XElement(s_ram + "IndividualTradeProductInstance", new XElement(s_ram + "BatchID", new XAttribute("schemeID", "X"), " B-1 ")),
-            new XElement(s_ram + "IncludedReferencedProduct", new XElement(s_ram + "UnitQuantity", new XAttribute("unitCode", "H87"), "many")),
+            new XElement(s_ram + "IncludedReferencedProduct", new XElement(s_ram + "UnitQuantity", new XAttribute("unitCode", "H87"), "1e3")),
             new XElement(s_ram + "IncludedReferencedProduct", new XElement(s_ram + "GlobalID", "4012345678901"), new XElement(s_ram + "GlobalID"),
                 new XElement(s_ram + "Name", "Frame"), new XElement(s_ram + "UnitQuantity", "1.50")));
         var report = ReadBoth(Bytes(xml));
@@ -213,18 +213,20 @@ public sealed partial class ImportTests
         var odd = report.Invoice with { Lines = [report.Invoice.Lines[0] with { Item = item with
         {
             Instances = [new() { BatchId = " " }, new() { SerialNumber = "S " }],
-            Components = [new() { UnitCode = "H87" }, new() { Id = " C", Name = " ", UnitCode = "H87" }],
+            Components = [new() { UnitCode = "H87" }, new() { Id = " C", StandardIdentifiers = [new("1", "0160"), new(""), new(" X")], Name = " ", UnitCode = "H87" }],
         } }] };
         Assert.Equal(
             [
                 (ExportEffect.Omitted, "Lines[0].Item.Instances[0]"), (ExportEffect.Normalized, "Lines[0].Item.Instances[1].SerialNumber"),
                 (ExportEffect.Omitted, "Lines[0].Item.Components[0]"), (ExportEffect.Normalized, "Lines[0].Item.Components[1].Id"),
+                (ExportEffect.Omitted, "Lines[0].Item.Components[1].StandardIdentifiers[1]"), (ExportEffect.Normalized, "Lines[0].Item.Components[1].StandardIdentifiers[2].Value"),
                 (ExportEffect.Omitted, "Lines[0].Item.Components[1].Name"), (ExportEffect.Omitted, "Lines[0].Item.Components[1].UnitCode"),
             ],
             CiiWriter.Preview(odd).Findings.Select(f => (f.Effect, f.Field.Path)));
+        Assert.Contains("Lines[0].Item.Components[0].StandardIdentifiers[1].Value", CiiWriter.Preview(odd).Findings.Select(f => f.TargetField?.Path));
         var back = ReadBoth(CiiWriter.ToBytes(odd)).Invoice.Lines[0].Item;
         Assert.Equal([new ItemInstance { SerialNumber = "S" }], back.Instances);
-        Assert.Equal([new ItemComponent { Id = "C" }], back.Components);
+        Assert.Equal([new ItemComponent { Id = "C", StandardIdentifiers = [new("1", "0160"), new("X")] }], back.Components);
     }
 
     // Two equal wheels, a serial number that appears twice and one on the second line.
