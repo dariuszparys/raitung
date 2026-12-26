@@ -2,7 +2,7 @@ using Blattkern;
 
 namespace Raitung.Pdf.Internal;
 
-/// <summary>The carrier to write to, or the problems against it and the first reader error that led to one.</summary>
+/// <summary>The carrier to write to, or the problems against it and the first reader error that stopped the inspection or a repair.</summary>
 internal sealed record CarrierPreflight(ReadOnlyMemory<byte> Pdf, List<PdfProblem> Problems, ValueList<PdfAppliedRepair> AppliedRepairs,
     PdfException? Cause = null);
 

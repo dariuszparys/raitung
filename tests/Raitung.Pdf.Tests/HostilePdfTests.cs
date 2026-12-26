@@ -98,6 +98,7 @@ public sealed class HostilePdfTests
         if (outcomes["CheckConsistency"] is { } error)
         {
             AssertRefused(error, refusal);
+            Assert.True(error.IsLimitExceeded);
         }
         else
         {
