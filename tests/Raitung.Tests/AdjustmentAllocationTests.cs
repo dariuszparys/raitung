@@ -139,6 +139,74 @@ public sealed class AdjustmentAllocationTests
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_tie_between_unequal_bases_follows_the_documented_order(bool reverseLines, bool reverseGroups)
+    {
+        var line = Basket().Lines[1];
+        ValueList<InvoiceLine> lines = [Priced(line, 7m, 1m), Priced(line, 19m, 3m)];
+        ValueList<VatAllocationGroup> groups = [s_reduced, s_standard];
+        var basket = Basket() with { Lines = reverseLines ? lines.Reverse().ToValueList() : lines };
+
+        // The exact shares are 0.005 and 0.015. The larger basis must not win the leftover cent.
+        var allocation = AdjustmentAllocation.ForCharge(basket, new() { Amount = 0.02m, Reason = "Shipping" },
+            reverseGroups ? groups.Reverse().ToValueList() : groups);
+
+        Assert.Equal([7m, 19m], allocation.Shares.Select(s => s.Adjustment.VatRate));
+        Assert.Equal([0.01m, 0.01m], allocation.Shares.Select(s => s.Adjustment.Amount));
+        Assert.Equal([true, false], allocation.Shares.Select(s => s.ReceivedResidualCent));
+    }
+
+    [Fact]
+    public void Every_small_split_gives_leftover_cents_to_the_documented_groups()
+    {
+        // Derive the recipients from the amounts, so that a moved cent cannot hide behind the reported flag.
+        const int largest = 6;
+        var line = Basket().Lines[1];
+        for (var code = 0; code < largest * largest * largest; code++)
+        {
+            // In the documented order: 0% in category E, then 7% and 19% in category S.
+            int[] bases = [(code % largest) + 1, (code / largest % largest) + 1, (code / (largest * largest)) + 1];
+            var total = bases.Sum();
+            var basket = Basket() with
+            {
+                Lines =
+                [
+                    Priced(line, 19m, bases[2] / 100m), Priced(line, 7m, bases[1] / 100m),
+                    Priced(line, 0m, bases[0] / 100m) with { VatCategoryCode = "E" },
+                ],
+            };
+            for (var cents = -7; cents <= 7; cents++)
+            {
+                var allocation = AdjustmentAllocation.ForCharge(basket, new() { Amount = cents / 100m, Reason = "Shipping" },
+                    [s_standard, new("E", 0m), s_reduced]);
+                var shares = allocation.Shares.Select(s => (int)(s.Adjustment.Amount * 100m)).ToArray();
+                var split = $"{cents} over {string.Join("/", bases)} gave {string.Join("/", shares)}";
+
+                Assert.True(shares.Sum() == cents, split);
+                Assert.True(shares.All(share => share == 0 || Math.Sign(share) == Math.Sign(cents)), split);
+                var exact = bases.Select(basis => Math.Abs(cents) * basis).ToArray();
+                var extra = shares.Select((share, i) => Math.Abs(share) - (exact[i] / total)).ToArray();
+                Assert.True(extra.All(cent => cent is 0 or 1), split);
+                Assert.Equal(extra.Select(cent => cent == 1), allocation.Shares.Select(s => s.ReceivedResidualCent));
+                for (var i = 0; i < extra.Length; i++)
+                {
+                    for (var j = 0; j < extra.Length; j++)
+                    {
+                        var (winner, loser) = (exact[i] % total, exact[j] % total);
+                        Assert.True(extra[i] <= extra[j] || winner > loser || (winner == loser && i < j), split);
+                    }
+                }
+            }
+        }
+    }
+
+    private static InvoiceLine Priced(InvoiceLine line, decimal rate, decimal price) =>
+        line with { VatRate = rate, Price = new PriceDetails { NetPrice = price } };
+
     private static Invoice Basket()
     {
         var line = TestInvoices.Simple().Lines[0] with { Quantity = 1m, Price = new PriceDetails { NetPrice = 10m } };
