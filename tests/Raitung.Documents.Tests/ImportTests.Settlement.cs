@@ -80,10 +80,33 @@ public sealed partial class ImportTests
         ], report.Findings.Select(f => (f.SourcePath, f.Field!)));
         Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Omitted, f.Effect));
 
-        advances[2].Element(s_ram + "PaidAmount")!.Remove();
+        // A payment without an amount does not hide the findings of the others.
+        advances[0].Element(s_ram + "PaidAmount")!.Remove();
         var incomplete = ReadBoth(Bytes(xml));
-        Assert.Equal(2, incomplete.Invoice.AdvancePayments.Count);
-        Assert.False(incomplete.IsComplete);
+        Assert.Equal(["ADV-2", null], incomplete.Invoice.AdvancePayments.Select(a => a.Invoice?.Number));
+        Assert.Equal([new("AdvancePayments", "BG-X-45"), new InvoiceField("AdvancePayments[0].Taxes[0].TaxAmount", "BT-X-293")], incomplete.Findings.Select(f => f.Field!));
+
+        // The strict reader refuses an element inside a text value. Older versions skipped the whole group.
+        advances[1].Element(s_ram + "InvoiceSpecifiedReferencedDocument")!.Element(s_ram + "IssuerAssignedID")!.Add(new XElement(s_ram + "Name", "nested"));
+        advances[2].Element(s_ram + "PaidAmount")!.Add(new XElement(s_ram + "Name", "nested"));
+        var nested = ReadBoth(Bytes(xml));
+        Assert.Null(Assert.Single(nested.Invoice.AdvancePayments).Invoice!.Number);
+        Assert.Contains(nested.Findings, f => f.Field == new InvoiceField("AdvancePayments[0].Invoice.Number", "BT-X-558"));
+    }
+
+    [Fact]
+    public void The_preview_names_empty_parts_of_an_advance_payment()
+    {
+        var invoice = WithAdvances() with
+        {
+            AdvancePayments = [new() { Amount = 1m, Taxes = [new() { TypeCode = null }, new() { TaxAmount = 0m, CategoryCode = "S", ExemptionReason = " " }], Invoice = new() { Number = "" } }],
+        };
+        var findings = CiiWriter.Preview(invoice).Findings;
+        Assert.All(findings, f => Assert.Equal(ExportEffect.Omitted, f.Effect));
+        Assert.Equal(["BG-X-46", "BT-X-295", "BT-X-558"], findings.Select(f => f.Field.Term));
+        var read = CiiReader.Read(CiiWriter.ToBytes(invoice)).AdvancePayments[0];
+        Assert.Single(read.Taxes);
+        Assert.Null(read.Invoice);
     }
 
     [Fact]

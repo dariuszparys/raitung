@@ -15,7 +15,14 @@ internal sealed partial class ImportInspector
             return;
         }
 
-        Repeated(settlement?.Elements(s_ram + "SpecifiedAdvancePayment") ?? [], invoice.AdvancePayments, "AdvancePayments", "BG-X-45", (element, advance, path) =>
+        var readable = (settlement?.Elements(s_ram + "SpecifiedAdvancePayment") ?? [])
+            .ToLookup(e => e.Elements(s_ram + "PaidAmount").LastOrDefault() is { HasElements: false } paid && ExactDecimal.TryParse(paid.Value, out _));
+        foreach (var element in readable[false])
+        {
+            _assessed[element] = new(new("AdvancePayments", "BG-X-45"), ImportEffect.Omitted);
+        }
+
+        Repeated(readable[true], invoice.AdvancePayments, "AdvancePayments", "BG-X-45", (element, advance, path) =>
         {
             Value(element, s_ram + "PaidAmount", advance.Amount, path + ".Amount", "BT-X-291");
             FormattedDate(element, "FormattedReceivedDateTime", advance.ReceivedDate, path + ".ReceivedDate", "BT-X-292");

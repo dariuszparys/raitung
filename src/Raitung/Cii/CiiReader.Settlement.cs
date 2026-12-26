@@ -1,3 +1,6 @@
+using System.Text;
+using System.Xml;
+
 namespace Raitung.Cii;
 
 public static partial class CiiReader
@@ -50,16 +53,16 @@ public static partial class CiiReader
                         tax = tax with { TaxAmount = OptionalDecimal() };
                         break;
                     case "TypeCode":
-                        tax = tax with { TypeCode = Token() };
+                        tax = tax with { TypeCode = OptionalText()?.Trim() };
                         break;
                     case "ExemptionReason":
-                        tax = tax with { ExemptionReason = TextValue() };
+                        tax = tax with { ExemptionReason = OptionalText() };
                         break;
                     case "CategoryCode":
-                        tax = tax with { CategoryCode = Token() };
+                        tax = tax with { CategoryCode = OptionalText()?.Trim() };
                         break;
                     case "ExemptionReasonCode":
-                        tax = tax with { ExemptionReasonCode = Token() };
+                        tax = tax with { ExemptionReasonCode = OptionalText()?.Trim() };
                         break;
                     case "RateApplicablePercent":
                         tax = tax with { Rate = OptionalDecimal() };
@@ -80,10 +83,10 @@ public static partial class CiiReader
                 switch (name)
                 {
                     case "IssuerAssignedID":
-                        invoice = invoice with { Number = Token() };
+                        invoice = invoice with { Number = OptionalText()?.Trim() };
                         break;
                     case "TypeCode":
-                        invoice = invoice with { TypeCode = Token() };
+                        invoice = invoice with { TypeCode = OptionalText()?.Trim() };
                         break;
                     case "FormattedIssueDateTime":
                         invoice = invoice with { IssueDate = OptionalDate(Qdt, "DateTimeString") };
@@ -96,7 +99,7 @@ public static partial class CiiReader
             return invoice;
         }
 
-        private decimal? OptionalDecimal() => ExactDecimal.TryParse(TextValue(), out var value) ? value : null;
+        private decimal? OptionalDecimal() => ExactDecimal.TryParse(OptionalText() ?? string.Empty, out var value) ? value : null;
 
         /// <summary>A date in format 102. EXTENDED also permits format 205, a time with an offset.</summary>
         private DateOnly? OptionalDate(string childNamespace, string childName)
@@ -111,9 +114,43 @@ public static partial class CiiReader
                 }
 
                 var format = r.GetAttribute("format")?.Trim();
-                value = CiiFormat.TryParseDate(TextValue(), out var date) && format == CiiFormat.DateFormatCode ? date : null;
+                value = CiiFormat.TryParseDate(OptionalText() ?? string.Empty, out var date) && format == CiiFormat.DateFormatCode ? date : null;
             });
             return value;
+        }
+
+        /// <summary>The text of an element, or null if it holds other elements. The strict readers refuse such a document.</summary>
+        private string? OptionalText()
+        {
+            if (r.IsEmptyElement)
+            {
+                r.Read();
+                return string.Empty;
+            }
+
+            var text = new StringBuilder();
+            var simple = true;
+            var depth = r.Depth;
+            r.Read();
+            while (r.NodeType != XmlNodeType.EndElement || r.Depth != depth)
+            {
+                if (r.NodeType == XmlNodeType.Element)
+                {
+                    simple = false;
+                    r.Skip();
+                    continue;
+                }
+
+                if (r.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+                {
+                    text.Append(r.Value);
+                }
+
+                r.Read();
+            }
+
+            r.Read();
+            return simple ? text.ToString() : null;
         }
     }
 }

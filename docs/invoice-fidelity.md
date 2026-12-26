@@ -99,8 +99,8 @@ can both disappear while the original and the rewritten XML both validate.
 **Scope.** The inspector checks common identifiers, dates, party and contact fields, the payee, the seller tax representative, delivery,
 payment, document and preceding invoice references, supporting documents, line items and applied prices, allowances and charges,
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
-specific omitted EXTENDED groups, including line deliveries, order details, advance payments
-and discount terms. It reports one finding for a skipped group. It doesn't interpret that group's
+specific omitted EXTENDED groups, including line deliveries, order details
+and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
 children. For a document reference in the table below and for a skipped header party, item component, product instance,
 exchange record, logistics charge, effective net price or tax group of a price or allowance it reports each supplied value instead, and a UBL attachment once with its file and location. A
 repeated XML value can be intentional, for example a payment code repeated for each
@@ -271,9 +271,10 @@ and 1.10.
 - They are evidence for the paid amount (BT-113) and change no total. Raitung doesn't check that they add up to it, and
   `InvoiceCalculator` leaves both as they are. They are not payment terms.
 - Other CII profiles and UBL have no place for them. `Preview` names each one and the writer refuses the invoice. The
-  import report names each `SpecifiedAdvancePayment` that another CII profile supplied as `Omitted`.
+  import report names each `SpecifiedAdvancePayment` that another CII profile supplied as `Omitted`. To convert an invoice
+  that may lose the details, set `AdvancePayments = []` first. The paid amount stays.
 - A date with a time (format 205) is reported as `Omitted`, because the model holds the day only. A payment without a
-  readable amount is not kept.
+  readable amount is `Omitted` as a whole.
 - The writer doesn't check that a payment has a tax, although the Factur-X rules require one. Validate the output.
 
 ## Tell the net due date from a discount deadline
