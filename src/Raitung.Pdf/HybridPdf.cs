@@ -312,7 +312,7 @@ public static class HybridPdf
             : new CarrierPreflight(carrier, [], []);
         if (prepared.Problems.Count != 0)
         {
-            throw new HybridPdfException(prepared.Problems);
+            throw new HybridPdfException(prepared.Problems, prepared.Cause);
         }
 
         try

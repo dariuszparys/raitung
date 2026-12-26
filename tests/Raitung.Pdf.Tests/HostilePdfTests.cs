@@ -116,6 +116,7 @@ public sealed class HostilePdfTests
         var problem = Assert.Single(Assert.IsType<HybridPdfException>(error).Problems);
         Assert.Equal(PdfProblemKind.Unreadable, problem.Kind);
         Assert.Contains(refusal, problem.Message, StringComparison.Ordinal);
+        Assert.Equal(refusal.StartsWith("(LimitExceeded)", StringComparison.Ordinal), error.IsLimitExceeded);
     }
 
     // Runs every call within the stack, time and allocation limits. Only a HybridPdfException is a valid failure.

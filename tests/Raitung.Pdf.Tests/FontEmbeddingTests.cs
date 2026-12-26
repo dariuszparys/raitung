@@ -91,6 +91,18 @@ public sealed class FontEmbeddingTests
     }
 
     [Fact]
+    public void A_supplied_font_above_the_size_limit_is_reported_as_an_exceeded_limit()
+    {
+        // The carrier itself passes the reader. Only the repair exceeds a limit.
+        var options = s_options with { FontResolver = _ => new byte[(8 << 20) + 1] };
+
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Create(CarrierFactory.UnembeddedTrueType(), TestInvoices.Simple(), options));
+
+        Assert.Equal([PdfProblemKind.FontNotEmbedded, PdfProblemKind.Unreadable], error.Problems.Select(p => p.Kind));
+        Assert.True(error.IsLimitExceeded);
+    }
+
+    [Fact]
     public void The_resolver_alone_embeds_the_font_and_preserves_the_printed_invoice_number()
     {
         var carrier = CarrierFactory.UnembeddedTrueType();
