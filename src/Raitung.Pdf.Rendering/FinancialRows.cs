@@ -149,14 +149,13 @@ internal static partial class InvoiceDisplayMapper
             var group = row.GroupAt("Item.Properties", i, "Artikelmerkmal", "Item attribute");
             group.Text("Name", "Merkmal", "Name", attribute.Name, required: true);
             group.Text("Value", "Wert", "Value", attribute.Value, required: true);
-            if (attribute.TypeCode is not null || attribute.TypeCodeListId is not null)
+            foreach (var (property, value) in new (string, object?)[] { ("TypeCode", attribute.TypeCode), ("TypeCodeListId", attribute.TypeCodeListId),
+                ("Measure", attribute.Measure), ("MeasureUnitCode", attribute.MeasureUnitCode) })
             {
-                group.Unsupported("TypeCode");
-            }
-
-            if (attribute.Measure is not null || attribute.MeasureUnitCode is not null)
-            {
-                group.Unsupported("Measure");
+                if (value is not null)
+                {
+                    group.Unsupported(property);
+                }
             }
         }
     }

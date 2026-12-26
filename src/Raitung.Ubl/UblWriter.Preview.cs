@@ -438,6 +438,11 @@ public static partial class UblWriter
             {
                 var property = line.Item.Properties[i];
                 var place = At(path + ".Item.Properties", i);
+                if (string.IsNullOrWhiteSpace(property.Name) || string.IsNullOrWhiteSpace(property.Value))
+                {
+                    Omit(place, "BG-32", "An attribute without a name or a value is incomplete in the output, and reading it can drop it.");
+                }
+
                 Extended(property.TypeCode, place + ".TypeCode", "BT-X-11");
                 Extended(property.TypeCodeListId, place + ".TypeCodeListId", "BT-X-11-1");
                 Extended(property.Measure, place + ".Measure", "BT-X-12");

@@ -1184,6 +1184,7 @@ public static partial class CiiReader
                         string? attributeName = null;
                         string? attributeValue = null;
                         var extension = new ItemProperty("", "");
+                        var measured = false;
                         Children(Ram, child =>
                         {
                             switch (child)
@@ -1195,6 +1196,7 @@ public static partial class CiiReader
                                     attributeValue = TextValue();
                                     break;
                                 case "TypeCode" or "ValueMeasure" when _extended:
+                                    measured |= child == "ValueMeasure";
                                     extension = CodedProperty(extension, child);
                                     break;
                                 default:
@@ -1207,7 +1209,8 @@ public static partial class CiiReader
                             Name = attributeName ?? (extension.TypeCode is not null ? ""
                                 : throw Error("ApplicableProductCharacteristic/Description (BT-160) is missing.", characteristicPosition)),
                             Value = attributeValue ?? (extension.Measure is not null ? ""
-                                : throw Error("ApplicableProductCharacteristic/Value (BT-161) is missing.", characteristicPosition)),
+                                : throw Error(measured ? "ApplicableProductCharacteristic/ValueMeasure (BT-X-12) is not a number."
+                                    : "ApplicableProductCharacteristic/Value (BT-161) is missing.", characteristicPosition)),
                         });
                         break;
                     case "DesignatedProductClassification":

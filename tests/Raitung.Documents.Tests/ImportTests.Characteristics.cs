@@ -55,6 +55,16 @@ public sealed partial class ImportTests
         Assert.Equal(new InvoiceField("Lines[0].Item.Properties[4].TypeCodeListId", "BT-X-11-1"), finding.Field);
         Assert.Contains("BT-X-11-1", Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(invoice)).Message, StringComparison.Ordinal);
 
+        // A code or measure that is cleared leaves nothing in its place.
+        var cleared = invoice with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier, Lines = [invoice.Lines[0] with { Item = invoice.Lines[0].Item with { Properties = [new("", "Red"), new("Weight", ""), new("Colour", "Blue")] } }, invoice.Lines[1]] };
+        foreach (var preview in new[] { CiiWriter.Preview(cleared), UblWriter.Preview(cleared) })
+        {
+            Assert.Equal(["Lines[0].Item.Properties[0]", "Lines[0].Item.Properties[1]"], preview.Findings.Where(f => f.Effect == ExportEffect.Omitted).Select(f => f.Field.Path));
+        }
+
+        var named = InvoiceComparer.Compare(cleared, cleared with { Lines = [cleared.Lines[0] with { Item = cleared.Lines[0].Item with { Properties = [new("Colour", "Red"), .. cleared.Lines[0].Item.Properties.Skip(1)] } }, cleared.Lines[1]] });
+        Assert.Null(Assert.Single(named).Before);
+
         string[] terms = ["BT-X-11", "BT-X-12", "BT-X-12", "BT-X-11", "BT-X-11-1", "BT-X-11", "BT-X-12"];
         foreach (var profile in new[] { InvoiceProfiles.Basic, InvoiceProfiles.En16931, InvoiceProfiles.XRechnung })
         {
@@ -94,6 +104,8 @@ public sealed partial class ImportTests
         Assert.Equal((ImportEffect.Omitted, "BT-X-11"), (Assert.Single(lost.Findings).Effect, lost.Findings[0].Field!.Term));
 
         characteristics[2].Element(s_ram + "ValueMeasure")!.Value = "heavy";
+        Assert.Contains("BT-X-12", Assert.Throws<InvoiceReadException>(InvoiceReader.Open(Bytes(xml)).ReadInvoice).Message, StringComparison.Ordinal);
+        characteristics[2].Element(s_ram + "ValueMeasure")!.Remove();
         Assert.Contains("BT-161", Assert.Throws<InvoiceReadException>(InvoiceReader.Open(Bytes(xml)).ReadInvoice).Message, StringComparison.Ordinal);
         characteristics[2].Remove();
         characteristics[1].Element(s_ram + "TypeCode")!.Remove();

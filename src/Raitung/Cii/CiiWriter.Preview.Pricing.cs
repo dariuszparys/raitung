@@ -18,7 +18,7 @@ public static partial class CiiWriter
             // The broad D16B schema and an unknown profile cannot establish this restriction.
             if (_profile is not null && _profile != InvoiceProfiles.XRechnung && requires110)
             {
-                _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term), "This pricing feature requires the Factur-X 1.10 EXTENDED binding."));
+                _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term), "This field requires the Factur-X 1.10 EXTENDED binding."));
             }
         }
 

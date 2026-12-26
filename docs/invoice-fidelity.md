@@ -364,9 +364,9 @@ of the name, and a measure with a unit instead of the value. `ItemProperty` keep
 - Without a name in the XML `Name` is empty, and without a text value `Value` is empty. Raitung never makes up a name for a code
   or writes a measure as text.
 - **The code list needs Factur-X 1.10.** `CiiWriter` refuses it for 1.09.2, the default, and `Preview` names it. Pass
-  `FacturXRelease.V110`, or set `TypeCodeListId` to null if the code is from UNTDID 6313.
+  `FacturXRelease.V110`, or set `TypeCodeListId` to null if the code is from UNTDID 6313 or the Factur-X list.
 - Other CII profiles and UBL have only a name and a value. The writers refuse a code or a measure, and so does
-  `InvoicePdfRenderer`.
+  `InvoicePdfRenderer`. If you clear them, give the attribute a name and a value. `Preview` names one that lacks either.
 - An attribute with neither a name nor a code, or with neither a text value nor a readable measure, still stops the read.
 
 ## Keep GROUP lines that leave out values

@@ -10,6 +10,11 @@ public static partial class CiiWriter
             {
                 var property = item.Properties[i];
                 var place = At(path + ".Properties", i);
+                if ((!Populated(property.Name) && !Populated(property.TypeCode)) || (!Populated(property.Value) && property.Measure is null))
+                {
+                    Omit(place, "BG-32", "An attribute without a name or a value is incomplete in the output, and reading it fails.");
+                }
+
                 Trimmed(property.TypeCode, place, place, ".TypeCode", "BT-X-11");
                 if (Populated(property.TypeCode))
                 {
