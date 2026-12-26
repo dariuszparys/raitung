@@ -214,6 +214,12 @@ public static partial class CiiWriter
                 return;
             }
 
+            if (payment.DirectDebit is { CreditorIdentifierParty: { } party } && Populated(payment.DirectDebit.CreditorIdentifier)
+                && party != InvoiceComparer.UsualCreditorParty(invoice))
+            {
+                Omit("PaymentInstructions.DirectDebit.CreditorIdentifierParty", "BT-90", "CII keeps the creditor identifier without the party it stands beside in UBL.");
+            }
+
             if (payment.TypeCode is null)
             {
                 if (payment.CreditTransfers.Count != 0 || payment.Card is not null || payment.DirectDebit?.DebitedAccountIdentifier is not null)

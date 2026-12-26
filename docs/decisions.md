@@ -491,7 +491,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   repeat.
 - **The bank assigned creditor identifier (BT-90) is a `cac:PartyIdentification/cbc:ID` with scheme `SEPA` in the
   payee party when there is one, otherwise in the seller party**, as UBL-SR-29 and BR-CL-10 bind it; the reader takes
-  the payee's before the seller's.
+  the payee's before the seller's. An invoice that was read keeps another place.
 - **BT-18 is an `AdditionalDocumentReference` with document type 130; BT-17 is `OriginatorDocumentReference`; a
   supporting document is an `AdditionalDocumentReference` without document type**, per the CEN binding.
 - **Elements the XSD requires but EN 16931 does not get a placeholder: `cac:OrderReference/cbc:ID` is `NA` when only
@@ -1076,6 +1076,8 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   Their attributes are still checked, as on any kept value.
 - **Report the payee of CII payment terms without a model field.** It is a different party from the payee of the invoice
   (BG-10), and naming that field would suggest that the kept payee is the one to pay under these terms.
+- **Keep the party of a UBL creditor ID (BT-90) only if it isn't the usual one.** `CreditorIdentifierParty` is null for the
+  payee or, without one, the seller, so existing models and their output stay the same.
 - **Do not report the UBL creditor ID (BT-90) for its place.** Seller and payee are two places for one term. Only an ID
   that the reader passes over is reported: a second one, or one at the buyer, which can't be the creditor.
 - **Leave repeated accounts of one CII payment method unassessed.** The reader merges their fields into one transfer, and a

@@ -56,6 +56,7 @@ public static partial class InvoiceComparer
         Address(s.Child("TaxRepresentative.Address"), a.TaxRepresentative?.Address, b.TaxRepresentative?.Address, 64, "BT-164");
         Address(s.Child("Delivery.Address"), a.Delivery?.Address, b.Delivery?.Address, 75, "BT-165");
         Payment(s.Child("PaymentInstructions"), a.PaymentInstructions, b.PaymentInstructions);
+        CreditorParty(s, a, b);
         s.Ordered("ThirdPartyPayments", a.ThirdPartyPayments, b.ThirdPartyPayments, static (s, a, b) =>
         {
             s.Value("Type", "BT-DEX-001", a?.Type, b?.Type);
@@ -146,6 +147,22 @@ public static partial class InvoiceComparer
         s.Value("CountryCode", Term(5), a?.CountryCode, b?.CountryCode);
 
         string Term(int offset) => FormattableString.Invariant($"BT-{first + offset}");
+    }
+
+    /// <summary>The party that UBL names with BT-90 if the model doesn't say.</summary>
+    internal static CreditorIdentifierParty UsualCreditorParty(Invoice invoice) =>
+        invoice.Payee is null ? CreditorIdentifierParty.Seller : CreditorIdentifierParty.Payee;
+
+    // Without an explicit party the identifier only follows the payee, whose own differences are reported.
+    private static void CreditorParty(Scope s, Invoice a, Invoice b)
+    {
+        var (x, y) = (a.PaymentInstructions?.DirectDebit, b.PaymentInstructions?.DirectDebit);
+        if (!string.IsNullOrWhiteSpace(x?.CreditorIdentifier) && !string.IsNullOrWhiteSpace(y?.CreditorIdentifier)
+            && (x.CreditorIdentifierParty ?? y.CreditorIdentifierParty) is not null)
+        {
+            s.Value("PaymentInstructions.DirectDebit.CreditorIdentifierParty", "BT-90",
+                x.CreditorIdentifierParty ?? UsualCreditorParty(a), y.CreditorIdentifierParty ?? UsualCreditorParty(b));
+        }
     }
 
     private static void Payment(Scope s, PaymentInstructions? a, PaymentInstructions? b)
