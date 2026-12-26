@@ -182,15 +182,13 @@ public static partial class CiiReader
             public PriceGroups Net { get; } = new();
             public EffectiveNetPrice? Effective { get; set; }
 
-            public PriceDetails? Build(bool extended)
+            public bool HasNet(bool extended) => Net.Applied(extended) is not null;
+
+            public PriceDetails Build(bool extended)
             {
                 var gross = Gross.Applied(extended);
-                if (Net.Applied(extended) is not { } net)
-                {
-                    return null;
-                }
-
-                if (extended && gross is not null && (gross.Basis != net.Basis || gross.Unit != net.Unit))
+                var net = Net.Applied(extended);
+                if (extended && gross is not null && net is not null && (gross.Basis != net.Basis || gross.Unit != net.Unit))
                 {
                     throw Error("Applied gross and net price bases must agree (BT-149 / BT-150, BR-FX-01 / BR-FX-02).", position);
                 }
@@ -212,14 +210,14 @@ public static partial class CiiReader
 
                 return new PriceDetails
                 {
-                    NetPrice = net.Amount,
+                    NetPrice = net?.Amount ?? 0m,
                     GrossPrice = gross?.Amount,
                     PriceDiscount = discount,
                     Adjustments = adjustments,
-                    BaseQuantity = net.Basis ?? gross?.Basis,
-                    BaseQuantityUnitCode = net.Basis is not null ? net.Unit : gross?.Unit,
+                    BaseQuantity = net?.Basis ?? gross?.Basis,
+                    BaseQuantityUnitCode = net?.Basis is not null ? net.Unit : gross?.Unit,
                     GrossPriceIncludingVat = gross?.Tax?.IncludingVat,
-                    NetPriceVat = net.NetVat(),
+                    NetPriceVat = net?.NetVat(),
                     GrossPriceVariations = Gross.Variations(extended, static p => new GrossPriceVariation
                     {
                         TypeCode = p.Type!,

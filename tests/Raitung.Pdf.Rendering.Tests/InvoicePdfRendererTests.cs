@@ -92,6 +92,7 @@ public sealed class InvoicePdfRendererTests
         AssertError(invoice with { CurrencyExchange = new CurrencyExchange { SourceCurrencyCode = "EUR", TargetCurrencyCode = "USD", Rate = 1.1m } }, "CurrencyExchange");
         AssertError(invoice with { Quotation = new QuotationReference { Id = "Other" } }, "Quotation");
         AssertError(invoice with { Lines = [invoice.Lines[0] with { Quotation = new LineQuotationReference { Id = "Other" } }] }, "Lines[0].Quotation");
+        AssertError(invoice with { Lines = [invoice.Lines[0] with { OmittedValues = OmittedLineValues.NetPrice }] }, "Lines[0].OmittedValues");
         var item = invoice.Lines[0].Item;
         AssertError(invoice with { Lines = [invoice.Lines[0] with { Item = item with { Instances = [new ItemInstance { SerialNumber = "1" }] } }] }, "Lines[0].Item.Instances");
         AssertError(invoice with { Lines = [invoice.Lines[0] with { Item = item with { Components = [new ItemComponent { Name = "Other" }] } }] }, "Lines[0].Item.Components");

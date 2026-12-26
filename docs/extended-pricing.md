@@ -156,8 +156,8 @@ describes the limitation for Germany.
 
 ## Boundaries and references
 
-- The line model needs a quantity, one applied net price, one line net amount and one VAT assignment.
-  Some valid GROUP and INFORMATION lines omit these. Multiple line VAT assignments and unequal applied
+- A detail line needs a quantity, one applied net price, one line net amount and one VAT assignment.
+  GROUP and INFORMATION lines can [leave them out](invoice-fidelity.md#keep-group-lines-that-leave-out-values). Multiple line VAT assignments and unequal applied
   gross and net bases cannot be represented. Keep `InvoiceDocument.Xml` for such inputs.
 - Calculation requires a positive price basis, one VAT assignment per logistics fee and an unambiguous
   breakdown. The inclusive verifier reports missing or ambiguous inputs. The ordinary calculator rejects

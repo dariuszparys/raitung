@@ -23,7 +23,7 @@ public sealed class FacturX110Tests
     private static readonly InvoiceValidator Validator = new();
     private static readonly InvoiceValidator Validator110 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
-    /// <summary>The profile, baseline verdict and any model limitation for each incoming invoice.</summary>
+    /// <summary>The profile and baseline verdict for each incoming invoice.</summary>
     private static readonly Dictionary<string, Case> Expected = new(StringComparer.Ordinal)
     {
         ["minimum-with-delivery.xml"] = new(Minimum, "MINIMUM", ValidWith1092: true),
@@ -40,10 +40,7 @@ public sealed class FacturX110Tests
         ["extended-price-variations.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
         ["extended-vat-inclusive.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
         ["extended-effective-net-price.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
-        ["extended-group-line.xml"] = new(Extended, "EXTENDED", ValidWith1092: false)
-        {
-            ReadError = "SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.",
-        },
+        ["extended-group-line.xml"] = new(Extended, "EXTENDED", ValidWith1092: false),
     };
 
     public static TheoryData<string> Files => new(Expected.Keys);
@@ -87,38 +84,21 @@ public sealed class FacturX110Tests
 
     [Theory]
     [MemberData(nameof(Files))]
-    public void The_model_is_read_and_a_failure_leaves_the_XML_available(string file)
+    public void The_model_is_read_from_standalone_XML_and_from_a_hybrid(string file)
     {
         var xml = Read(file);
         foreach (var document in new[] { InvoiceReader.Open(xml), InvoiceReader.Open(Hybrid(xml)) })
         {
-            if (Expected[file].ReadError is { } message)
-            {
-                var exception = Assert.Throws<InvoiceReadException>(document.ReadInvoice);
-                Assert.EndsWith(message, exception.Message, StringComparison.Ordinal);
-                Assert.Equal(xml, document.Xml.ToArray());
-            }
-            else
-            {
-                Assert.Equal(CiiReader.Read(xml), document.ReadInvoice());
-            }
+            Assert.Equal(CiiReader.Read(xml), document.ReadInvoice());
         }
     }
 
     [Theory]
     [MemberData(nameof(Files))]
-    public void The_1_10_writer_keeps_every_supplied_value_in_a_readable_fixture(string file)
+    public void The_1_10_writer_keeps_every_supplied_value(string file)
     {
         var xml = Read(file);
         var document = InvoiceReader.Open(xml);
-        if (Expected[file].ReadError is { } message)
-        {
-            var exception = Assert.Throws<InvoiceReadException>(document.ReadInvoice);
-            Assert.EndsWith(message, exception.Message, StringComparison.Ordinal);
-            Assert.Equal(xml, document.Xml.ToArray());
-            return;
-        }
-
         var invoice = document.ReadInvoice();
         var output = CiiWriter.ToBytes(invoice, FacturXRelease.V110);
         var written = XmlCanonical.Lines(output).ToList();
@@ -195,8 +175,5 @@ public sealed class FacturX110Tests
 
     private static byte[] Hybrid(byte[] xml) => HybridPdf.Create(Fixtures.Read("carrier.pdf"), xml);
 
-    private sealed record Case(string Identifier, string Profile, bool ValidWith1092)
-    {
-        public string? ReadError { get; init; }
-    }
+    private sealed record Case(string Identifier, string Profile, bool ValidWith1092);
 }

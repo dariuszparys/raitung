@@ -449,6 +449,11 @@ public static partial class UblWriter
                 Extended(detail.Quotation, path + ".Quotation", "BG-X-47");
                 Extended(detail.ParentLineId, path + ".ParentLineId", "BT-X-304");
                 Extended(detail.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
+                if (detail.OmittedValues != OmittedLineValues.None)
+                {
+                    Reject(path + ".OmittedValues", "BT-X-8", "Every line of the UBL binding needs a quantity, a price, a net amount and a VAT category.");
+                }
+
                 Extended(detail.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
                 LineExemption(detail.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
                 LineExemption(detail.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");

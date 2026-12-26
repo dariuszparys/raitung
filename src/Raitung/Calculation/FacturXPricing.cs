@@ -12,14 +12,14 @@ public static class FacturXPricing
     /// <summary>Calculates BT-X-623 from the stored line net amount BT-131 and quantity BT-129 (BR-FXEXT-16).</summary>
     /// <param name="line">The invoice line. The price basis is BT-X-624 if supplied, otherwise BT-149 or one.</param>
     /// <returns>The effective net price at decimal precision, without rounding it to cents.</returns>
-    /// <exception cref="ArgumentException">The quantity is zero or the price basis is not positive.</exception>
+    /// <exception cref="ArgumentException">The net amount is left out, the quantity is zero or the price basis is not positive.</exception>
     public static decimal CalculateEffectiveNetPrice(InvoiceLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
         var basis = line.Price.EffectiveNetPrice?.BaseQuantity ?? line.Price.BaseQuantity ?? 1m;
-        if (line.Quantity == 0m || basis <= 0m)
+        if (line.Quantity == 0m || basis <= 0m || line.Omits(OmittedLineValues.NetAmount))
         {
-            throw new ArgumentException($"Line '{line.Id}' needs nonzero BT-129 and a positive price basis (BT-X-624) for BT-X-623.", nameof(line));
+            throw new ArgumentException($"Line '{line.Id}' needs BT-131, nonzero BT-129 and a positive price basis (BT-X-624) for BT-X-623.", nameof(line));
         }
 
         return PriceMath.Product(line.NetAmount, basis, line.Quantity, digits: null);
@@ -34,13 +34,13 @@ public static class FacturXPricing
     {
         ArgumentNullException.ThrowIfNull(line);
         return LineIncludingVat(line)?.ToDecimal() ?? throw new ArgumentException(
-            $"Line '{line.Id}' needs a positive price basis (BT-149), BT-X-619 and all applicable BT-X-625 / BT-X-626 amounts.", nameof(line));
+            $"Line '{line.Id}' needs BT-129, a positive price basis (BT-149), BT-X-619 and all applicable BT-X-625 / BT-X-626 amounts.", nameof(line));
     }
 
     private static AmountSum? LineIncludingVat(InvoiceLine line)
     {
         var basis = line.Price.BaseQuantity ?? 1m;
-        if (basis <= 0m || line.Price.NetPriceVat?.PriceIncludingVat is not { } price)
+        if (basis <= 0m || line.Omits(OmittedLineValues.Quantity) || line.Price.NetPriceVat?.PriceIncludingVat is not { } price)
         {
             return null;
         }
@@ -122,30 +122,33 @@ public static class FacturXPricing
         {
             var price = line.Price;
             var id = line.Id;
+            var omitsNet = line.Omits(OmittedLineValues.NetPrice);
             Basis(price.BaseQuantity, price.BaseQuantityUnitCode, "BT-149");
             if (price.EffectiveNetPrice is { } effective)
             {
                 Basis(effective.BaseQuantity, effective.BaseQuantityUnitCode, "BT-X-624");
-                if (effective.BaseQuantity != price.BaseQuantity)
+                if ((!omitsNet || price.GrossPrice.HasValue) && effective.BaseQuantity != price.BaseQuantity)
                 {
                     Report("BR-FX-01", $"Line '{id}' has different applied and effective price bases (BT-149 / BT-X-624).");
                 }
 
                 // Check both directions. Reconstructing cents alone can hide a large error on a small quantity.
                 var basis = effective.BaseQuantity ?? price.BaseQuantity ?? 1m;
-                if (basis <= 0m || line.Quantity == 0m
+                if (!line.Omits(OmittedLineValues.NetAmount | OmittedLineValues.Quantity) && (basis <= 0m || line.Quantity == 0m
                     || !PriceMath.Matches(line.NetAmount, effective.Amount, line.Quantity, new AmountSum(basis), 2)
-                    || !PriceMath.Matches(effective.Amount, line.NetAmount, basis, new AmountSum(line.Quantity), Precision(effective.Amount)))
+                    || !PriceMath.Matches(effective.Amount, line.NetAmount, basis, new AmountSum(line.Quantity), Precision(effective.Amount))))
                 {
                     Report("BR-FXEXT-16", $"Line '{id}' cannot reproduce BT-131 from its effective price (BT-X-623) and quantity.");
                 }
             }
 
-            var rate = ConversionRate(line.VatCategoryCode, line.VatRate);
+            // A heading can leave out its VAT category. The VAT of the price and the rate of the line are then all there is.
+            var lineCategory = line.Omits(OmittedLineValues.VatCategory) ? null : line.VatCategoryCode;
+            var rate = lineCategory is null ? VariationRate(price.NetPriceVat) : ConversionRate(lineCategory, line.VatRate);
             Net(price.NetPrice, price.NetPriceVat, applied: true);
             if (price.GrossPrice is { } gross)
             {
-                Gross(gross, price.GrossPriceIncludingVat, price.Adjustments, rate);
+                Gross(gross, price.GrossPriceIncludingVat, price.Adjustments, rate, HasVat(price.NetPriceVat));
                 // When every amount has an inclusive counterpart, those are the exact inputs.
                 // The separately converted net prices may differ in their last decimal place.
                 if (price.GrossPriceIncludingVat is { } inclusive && price.NetPriceVat?.PriceIncludingVat is { } net
@@ -156,7 +159,7 @@ public static class FacturXPricing
                         Report("BR-FXEXT-26", $"Line '{id}' has inconsistent gross, adjustment and net prices including VAT (BT-X-619 to BT-X-622).");
                     }
                 }
-                else if (!Adjusted(gross, price.NetPrice, includingVat: false))
+                else if (!omitsNet && !Adjusted(gross, price.NetPrice, includingVat: false))
                 {
                     Report(null, $"Line '{id}' has a net price (BT-146) different from gross less discounts plus charges.");
                 }
@@ -168,7 +171,7 @@ public static class FacturXPricing
                 var matching = price.NetPriceVariations.Where(p => p.TypeCode == variation.TypeCode
                     && p.BaseQuantity == variation.BaseQuantity && p.BaseQuantityUnitCode == variation.BaseQuantityUnitCode).ToArray();
                 var ownRate = matching is [var corresponding] ? VariationRate(corresponding.Vat) : matching.Length == 0 ? rate : null;
-                Gross(variation.Amount, variation.PriceIncludingVat, variation.Adjustments, ownRate);
+                Gross(variation.Amount, variation.PriceIncludingVat, variation.Adjustments, ownRate, HasVat(price.NetPriceVat) || matching.Any(p => HasVat(p.Vat)));
             }
 
             foreach (var variation in price.NetPriceVariations)
@@ -177,7 +180,7 @@ public static class FacturXPricing
                 Net(variation.Amount, variation.Vat, applied: false);
             }
 
-            if (price.NetPriceVariations is [var first, var second])
+            if (!omitsNet && price.NetPriceVariations is [var first, var second])
             {
                 Difference(first.TypeCode, first.Amount, first.BaseQuantity, first.BaseQuantityUnitCode,
                     second.TypeCode, second.Amount, second.BaseQuantity, second.BaseQuantityUnitCode, price.NetPrice, "BT-146");
@@ -208,7 +211,7 @@ public static class FacturXPricing
                     Report("BR-FX-07", $"Line '{id}' needs a positive price basis ({term}).");
                 }
 
-                if (quantity is not null && (string.IsNullOrWhiteSpace(unit) || unit != line.UnitCode))
+                if (quantity is not null && !line.Omits(OmittedLineValues.Quantity) && (string.IsNullOrWhiteSpace(unit) || unit != line.UnitCode))
                 {
                     Report("BR-FX-02", $"Line '{id}' needs the invoiced unit (BT-130) on the price basis ({term}).");
                 }
@@ -232,10 +235,10 @@ public static class FacturXPricing
 
             void Net(decimal amount, PriceVat? vat, bool applied)
             {
-                if (vat?.PriceIncludingVat is { } inclusive)
+                if (vat?.PriceIncludingVat is { } inclusive && HasVat(vat))
                 {
-                    if (applied && ((vat.CategoryCode is not null && vat.CategoryCode != line.VatCategoryCode)
-                        || (vat.Rate is not null && VatKey.GroupRate(line.VatCategoryCode, vat.Rate) != VatKey.GroupRate(line.VatCategoryCode, line.VatRate))))
+                    if (applied && ((vat.CategoryCode is not null && lineCategory is not null && vat.CategoryCode != lineCategory)
+                        || (vat.Rate is not null && (lineCategory is not null || line.VatRate is not null) && VatKey.GroupRate(line.VatCategoryCode, vat.Rate) != VatKey.GroupRate(line.VatCategoryCode, line.VatRate))))
                     {
                         Report("BR-FXEXT-26", $"Line '{id}' has conflicting price and line VAT treatment (BG-X-4 / BG-30).");
                     }
@@ -245,10 +248,22 @@ public static class FacturXPricing
                 }
             }
 
-            decimal? VariationRate(PriceVat? vat) => ConversionRate(vat?.CategoryCode ?? line.VatCategoryCode, vat?.Rate ?? line.VatRate);
-
-            void Gross(decimal amount, decimal? inclusive, ValueList<PriceAdjustment> adjustments, decimal? percent)
+            decimal? VariationRate(PriceVat? vat)
             {
+                var percent = vat?.Rate ?? line.VatRate;
+                return (vat?.CategoryCode ?? lineCategory) is { } category ? ConversionRate(category, percent) : percent >= 0m ? percent : null;
+            }
+
+            // Without any VAT there is nothing to check a price including VAT against. That is no fault of a heading.
+            bool HasVat(PriceVat? vat) => (lineCategory ?? vat?.CategoryCode) is not null || (vat?.Rate ?? line.VatRate) is not null;
+
+            void Gross(decimal amount, decimal? inclusive, ValueList<PriceAdjustment> adjustments, decimal? percent, bool hasVat)
+            {
+                if (!hasVat)
+                {
+                    return;
+                }
+
                 Pair(amount, inclusive, percent, "BT-148 / BT-X-621");
                 foreach (var adjustment in adjustments)
                 {

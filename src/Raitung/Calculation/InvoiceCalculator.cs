@@ -33,6 +33,9 @@ public static class InvoiceCalculator
     /// The completed invoice. Factur-X MINIMUM and BASIC WL invoices are returned unchanged because
     /// these profiles omit the lines needed to derive totals.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    /// The invoice cannot be calculated, for example because a sales line leaves out its quantity, net price or VAT category.
+    /// </exception>
     /// <exception cref="OverflowException">A calculated amount cannot be represented exactly as a decimal.</exception>
     public static Invoice Calculate(Invoice invoice) => CalculateCore(invoice, null);
 
@@ -137,6 +140,11 @@ public static class InvoiceCalculator
     private static decimal LineNetAmount(InvoiceLine line, int index, CalculationRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(line);
+        if (line.Omits(OmittedLineValues.Quantity | OmittedLineValues.NetPrice))
+        {
+            throw new ArgumentException($"Line '{line.Id}' leaves out the quantity (BT-129) or the net price (BT-146).", nameof(line));
+        }
+
         var baseQuantity = line.Price.BaseQuantity ?? 1m;
         if (baseQuantity <= 0m)
         {
@@ -160,12 +168,21 @@ public static class InvoiceCalculator
 
     private static InvoiceLine CalculateLine(InvoiceLine line, int index, CalculationRecorder? trace)
     {
+        if (line.Omits(OmittedLineValues.VatCategory))
+        {
+            throw new ArgumentException($"Line '{line.Id}' leaves out the VAT category (BT-151).", nameof(line));
+        }
+
         var completed = line with
         {
             Allowances = line.Allowances.Select(CalculateAllowanceCharge).ToValueList(),
             Charges = line.Charges.Select(CalculateAllowanceCharge).ToValueList(),
         };
-        return completed with { NetAmount = LineNetAmount(completed, index, trace) };
+        return completed with
+        {
+            NetAmount = LineNetAmount(completed, index, trace),
+            OmittedValues = completed.OmittedValues & ~OmittedLineValues.NetAmount,
+        };
     }
 
     internal static bool Contributes(InvoiceLine line) => line.SubtypeCode switch

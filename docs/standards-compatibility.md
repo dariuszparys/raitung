@@ -79,11 +79,10 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
   different applied gross and net bases, or multiple line VAT assignments cause a read error in EXTENDED.
 - `CiiReader` reads the price group without a `TypeCode` as the applied price. Raitung 1.6.0 and earlier take the
   last net price group instead, so a variation that follows the applied price replaces BT-146.
-- If a line has no VAT category (BG-30), `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
-  available for validation and storage. This affects a `GROUP` line (BT-X-8) that omits `ApplicableTradeTax`,
-  which 1.09.2 also allows, and a line that omits `SpecifiedLineTradeSettlement`, which only 1.10 allows.
-- If a line's `ApplicableTradeTax` has no category code, `ReadInvoice` also throws `InvoiceReadException`. The
-  EXTENDED profile allows this in 1.09.2 and in 1.10; two French sub-line examples contain only a `DueDateTypeCode`.
+- A `GROUP` or `INFORMATION` line (BT-X-8) can leave out its quantity, net price, net amount and VAT category.
+  [`InvoiceLine.OmittedValues`](invoice-fidelity.md#keep-group-lines-that-leave-out-values) marks them.
+- If any other line lacks one of these, `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
+  available for validation and storage. The schema allows this, but the rules of both releases don't.
 - A negative unit price is read as supplied.
 
 ### Limits when you validate
@@ -173,9 +172,12 @@ EN 16931 profiles and 26 in EXTENDED. [Recorded result for each file][fx110-fr-e
   between 1 and 12. Five examples with sub-lines can't be read. Three have a line without a VAT category
   (BG-30), and two have a line whose `ApplicableTradeTax` holds no category code.
 
+The tables and counts of both packages were recorded before `CiiReader` kept `GROUP` and `INFORMATION` lines that
+leave out values. The new behavior is tested with synthetic invoices only.
+
 The example tables compare element values after reading and rewriting with the default writer.
 For these readable examples the 1.10 writer produces the same elements apart from omitted empty
-delivery groups. This comparison does not imply byte-exact reconstruction of a sender's XML.
+delivery groups and line settlement groups. This comparison does not imply byte-exact reconstruction of a sender's XML.
 
 The packages aren't in this repository, and FeRD asks for a registration before the download. To repeat the check:
 

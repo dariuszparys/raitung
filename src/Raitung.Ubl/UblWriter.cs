@@ -667,7 +667,7 @@ public static partial class UblWriter
 
         private void Line(string element, InvoiceLineBase line, decimal? quantity, PriceDetails? price)
         {
-            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null))
+            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null || detail.OmittedValues != OmittedLineValues.None))
             {
                 throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED terms (BT-X-330 / BT-X-304 / BT-X-8) outside the UBL binding.");
             }

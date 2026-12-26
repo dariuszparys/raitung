@@ -81,6 +81,16 @@ internal sealed class CalculationRecorder
             var line = _invoice.Lines[i];
             if (InvoiceCalculator.Contributes(line))
             {
+                if (line.Omits(OmittedLineValues.Quantity))
+                {
+                    missing.Add(new(At("Lines", i) + ".Quantity", "BT-129"));
+                }
+
+                if (line.Omits(OmittedLineValues.NetPrice))
+                {
+                    missing.Add(new(At("Lines", i) + ".Price.NetPrice", "BT-146"));
+                }
+
                 CheckVat(line.VatCategoryCode, line.VatRate, At("Lines", i), "BT-151", "BT-152");
             }
         }
