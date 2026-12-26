@@ -342,6 +342,24 @@ public sealed class XRechnungInvoiceTests
         Assert.Empty(RuleIds(invoice with { SupportingDocuments = [.. nameless] }));
     }
 
+    [Fact]
+    public void Attachment_file_names_that_differ_only_in_case_are_warned_about()
+    {
+        SupportingDocument Document(string name) => new()
+        {
+            Reference = name,
+            Attachment = new Attachment { MimeCode = "application/pdf", FileName = name, Content = new byte[] { 1 } },
+        };
+
+        var invoice = XRechnungInvoices.Simple() with { SupportingDocuments = [Document("bill.pdf"), Document("BILL.PDF")] };
+
+        var issue = Assert.Single(XRechnungInvoice.Check(invoice));
+        Assert.Null(issue.RuleId);
+        Assert.Equal(IssueSeverity.Warning, issue.Severity);
+        Assert.Contains("BT-125", issue.Message, StringComparison.Ordinal);
+        Assert.Empty(XRechnungInvoice.Check(invoice with { SupportingDocuments = [Document("bill.pdf"), Document("plan.pdf")] }));
+    }
+
     [Theory]
     [InlineData("https://muster.example/specifications/1", true)]
     [InlineData("ftp://muster.example/a.pdf", true)]

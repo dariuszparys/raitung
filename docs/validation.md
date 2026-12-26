@@ -53,9 +53,16 @@ identifier that starts with `RAITUNG-`. It is never an error, so `Status` stays 
 | Rule identifier | Severity | What it means |
 | --- | --- | --- |
 | `RAITUNG-PAYMENT-TERMS-MISSING` | Warning | The amount due (BT-115) is positive, but the invoice has neither a due date (BT-9) nor payment terms (BT-20). A blank value counts as missing. EN 16931 requires one of them in rule BR-CO-25. The CEN and XRechnung rules don't contain that rule, and Factur-X 1.09.2 has it only in EXTENDED. If a rule set reports BR-CO-25 itself, Raitung adds nothing. MINIMUM has neither field and isn't checked. |
+| `RAITUNG-ATTACHMENT-NAME-CASE` | Warning | XRechnung: the file name of an attachment (BT-125) differs from an earlier one only in upper and lower case, such as `bill.pdf` and `BILL.PDF`. BR-DE-22 requires names that are unique regardless of case. The published rule rejects only exact duplicates. |
+| `RAITUNG-ATTACHMENT-XML-MALFORMED` | Warning | XRechnung extension: an attachment is declared as `application/xml` but isn't well-formed XML or uses an undeclared namespace prefix. The published BR-DEX-01 checks only the declared type. |
+| `RAITUNG-ATTACHMENT-XML-NESTED` | Warning | XRechnung extension: the text of an element in an XML attachment is an XML document of its own, in a CDATA section or escaped. The specification rules this out in its note on BR-DEX-01. A complete markup fragment such as `<b>text</b>` counts as a document too. |
+| `RAITUNG-ATTACHMENT-XML-WELL-FORMED` | Information | XRechnung extension: an XML attachment is well-formed and neither of the two warnings above applies. Whether the recipient accepts this kind of XML, or whether encoded data such as Base64 hides a document, cannot be established. |
+| `RAITUNG-ATTACHMENT-XML-NOT-CHECKED` | Information | XRechnung extension: an XML attachment wasn't fully checked. It has more than 16 MiB, a document type declaration, or an encoding or XML version that .NET doesn't support, or a nested document can't be read for such a reason. The same applies once 1,000 XML attachments and texts of the invoice that look like XML failed to parse. |
 
-The checks run for every scenario once the document passed the format check. `RuleSets` doesn't list them. To show
-only what the published rules report, filter by source:
+The checks run once the document passed the format check. They work offline, leave the document unchanged and don't
+put the content of an attachment or its file name into a message. Outside the XRechnung extension the published rules
+reject `application/xml`, so Raitung doesn't read such an attachment there. `RuleSets` doesn't list Raitung's own
+checks. To show only what the published rules report, filter by source:
 
 ```csharp
 var published = result.Findings.Where(finding => finding.Source != AdditionalChecks.Source);

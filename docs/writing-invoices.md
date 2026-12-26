@@ -166,7 +166,8 @@ byte[] cii = CiiWriter.ToBytes(xrechnung);                      // the same XRec
 
 `XRechnungInvoice.Check` reports additional requirements such as the buyer reference,
 seller contact, payment means that match the payment data, and cash discount lines.
-It warns when a buyer reference resembles a Leitweg-ID but has incorrect check digits.
+It warns when a buyer reference resembles a Leitweg-ID but has incorrect check digits, and
+when the file names of two attachments differ only in upper and lower case.
 `LeitwegId.IsValid` and `LeitwegId.Check` test a Leitweg-ID on its own.
 Use [the validator with CEN rules](validation.md#cen-rules) for the XRechnung verdict.
 

@@ -126,7 +126,7 @@ public sealed class InvoiceValidator
             ruleSets.Add(new RuleSetResult(source.Name, version, result.HasErrors ? RuleSetState.CompletedWithErrors : RuleSetState.Completed));
         }
 
-        // Only warnings, so they leave the verdict below to the rule sets.
+        // Only warnings and information, so they leave the verdict below to the rule sets.
         findings.AddRange(AdditionalCheckRunner.Run(document, syntax, scenario, findings));
 
         if (findings.Any(f => f.Outcome == FindingOutcome.Error))

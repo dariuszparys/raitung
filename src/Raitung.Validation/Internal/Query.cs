@@ -64,10 +64,19 @@ internal static class Query
     }
 
     /// <summary>The first node that an expression selects, or <see langword="null"/> when it selects none.</summary>
-    public static XdmNode? FirstNode(Expr expression, XdmDocument document)
+    public static XdmNode? FirstNode(Expr expression, XdmDocument document) => Nodes(expression, document) is [var first, ..] ? first : null;
+
+    /// <summary>The nodes that an expression selects, in document order for a path.</summary>
+    public static List<XdmNode> Nodes(Expr expression, XdmDocument document)
     {
         var focus = Focus.Of(document.Root);
         var result = expression.Evaluate(focus, new Frame(0, focus), new DynamicContext(document, null, null, saxonCompatible: true));
-        return result.IsEmpty ? null : (XdmNode)result[0];
+        var nodes = new List<XdmNode>(result.Count);
+        for (var i = 0; i < result.Count; i++)
+        {
+            nodes.Add((XdmNode)result[i]);
+        }
+
+        return nodes;
     }
 }
