@@ -89,7 +89,7 @@ public sealed class InvoicePdfRendererTests
         AssertError(invoice with { ThirdPartyPayments = [new ThirdPartyPayment { Amount = 2m }] }, "ThirdPartyPayments");
         AssertError(invoice with { Invoicee = new TradeParty { Name = "Other" } }, "Invoicee");
         AssertError(invoice with { Payer = new TradeParty { Name = "Other" } }, "Payer");
-        AssertError(invoice with { CurrencyExchange = new CurrencyExchange { Rate = 1.1m } }, "CurrencyExchange");
+        AssertError(invoice with { CurrencyExchange = new CurrencyExchange { SourceCurrencyCode = "EUR", TargetCurrencyCode = "USD", Rate = 1.1m } }, "CurrencyExchange");
         AssertError(invoice with { InvoiceIssuerReference = "Other" }, "InvoiceIssuerReference");
         AssertError(invoice with { Payee = new Payee { Name = "Other", Details = new PayeeDetails { RoleCode = "PE" } } }, "Payee.Details");
         AssertError(invoice with { Delivery = new Delivery { Name = "Other", Details = new DeliveryPartyDetails { RoleCode = "ST" } } }, "Delivery.Details");

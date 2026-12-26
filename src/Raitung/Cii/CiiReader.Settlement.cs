@@ -100,31 +100,42 @@ public static partial class CiiReader
             return invoice;
         }
 
+        // Both currencies and the rate are mandatory. A record without one of them would be invalid when written, and a rate for
+        // 100 units, which only D16B can express, would be wrong. The import report names each value of a dropped record.
         private CurrencyExchange? CurrencyExchangeValue()
         {
-            var exchange = new CurrencyExchange();
+            string? source = null;
+            string? target = null;
+            decimal? rate = null;
+            DateOnly? date = null;
+            var perUnit = true;
             Children(Ram, name =>
             {
                 switch (name)
                 {
                     case "SourceCurrencyCode":
-                        exchange = exchange with { SourceCurrencyCode = OptionalText()?.Trim() };
+                        source = OptionalText()?.Trim();
                         break;
                     case "TargetCurrencyCode":
-                        exchange = exchange with { TargetCurrencyCode = OptionalText()?.Trim() };
+                        target = OptionalText()?.Trim();
+                        break;
+                    case "SourceUnitBasisNumeric" or "TargetUnitBaseNumeric":
+                        perUnit &= OptionalDecimal() == 1m;
                         break;
                     case "ConversionRate":
-                        exchange = exchange with { Rate = OptionalDecimal() };
+                        rate = OptionalDecimal();
                         break;
                     case "ConversionRateDateTime":
-                        exchange = exchange with { Date = OptionalDate(Udt, "DateTimeString") };
+                        date = OptionalDate(Udt, "DateTimeString");
                         break;
                     default:
                         r.Skip();
                         break;
                 }
             });
-            return exchange == new CurrencyExchange() ? null : exchange;
+            return source is not null && target is not null && rate is { } value && perUnit
+                ? new CurrencyExchange { SourceCurrencyCode = source, TargetCurrencyCode = target, Rate = value, Date = date }
+                : null;
         }
 
         /// <summary>

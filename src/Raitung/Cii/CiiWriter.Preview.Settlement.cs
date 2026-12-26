@@ -159,14 +159,20 @@ public static partial class CiiWriter
             }
 
             Extended(exchange, path, "BG-X-41");
-            if (exchange is { Rate: null, Date: null } && !Populated(exchange.SourceCurrencyCode) && !Populated(exchange.TargetCurrencyCode))
-            {
-                Omit(path, "BG-X-41", "An empty exchange record is omitted.");
-                return;
-            }
+            Currency(exchange.SourceCurrencyCode, ".SourceCurrencyCode", "BT-X-258");
+            Currency(exchange.TargetCurrencyCode, ".TargetCurrencyCode", "BT-X-259");
 
-            Trimmed(exchange.SourceCurrencyCode, path, path, ".SourceCurrencyCode", "BT-X-258");
-            Trimmed(exchange.TargetCurrencyCode, path, path, ".TargetCurrencyCode", "BT-X-259");
+            void Currency(string code, string property, string term)
+            {
+                if (Populated(code))
+                {
+                    Trimmed(code, path, path, property, term);
+                }
+                else
+                {
+                    Invalid(path + property, term, "The exchange record needs both currencies.");
+                }
+            }
         }
 
         private void Advances()

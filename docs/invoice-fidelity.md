@@ -142,10 +142,10 @@ subtype (BT-X-8), which EXTENDED keeps. Other product details that the reader sk
 `Invoice.CurrencyExchange` keeps the tax exchange record (`TaxApplicableTradeCurrencyExchange`, BG-X-41) of Factur-X EXTENDED: both
 currencies, the rate with all its digits and its date. `CiiWriter` writes it back. It changes no total. Other CII profiles
 and UBL have no place for it, so `Preview` names it and the writer refuses the invoice until the property is null.
-In other CII profiles each value of that record, or
-of the invoice and payment exchange records that D16B adds (`InvoiceApplicableTradeCurrencyExchange`,
+A record without both currencies or a readable rate, or with a rate for more than one unit, is dropped as a whole.
+In CII each value of a dropped record, and in every profile of the invoice and payment exchange records that D16B adds (`InvoiceApplicableTradeCurrencyExchange`,
 `PaymentApplicableTradeCurrencyExchange`), is reported on its own,
-including the rate, its date and the date's format. These findings have no field. The invoice currency (BT-5), the VAT
+including the rate, its date and the date's format. These findings have no field. Those of a kept record name `CurrencyExchange`. The invoice currency (BT-5), the VAT
 accounting currency (BT-6) and a VAT total in that currency (BT-111) can all be kept while the record is lost, and the
 report does not derive a rate from them. A UBL exchange rate (`TaxExchangeRate`) stays one unassessed group.
 

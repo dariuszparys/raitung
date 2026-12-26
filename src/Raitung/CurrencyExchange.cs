@@ -7,13 +7,13 @@ namespace Raitung;
 public sealed record CurrencyExchange
 {
     /// <summary>BT-X-258 Currency to convert from (ISO 4217).</summary>
-    public string? SourceCurrencyCode { get; init; }
+    public required string SourceCurrencyCode { get; init; }
 
     /// <summary>BT-X-259 Currency to convert to (ISO 4217).</summary>
-    public string? TargetCurrencyCode { get; init; }
+    public required string TargetCurrencyCode { get; init; }
 
-    /// <summary>BT-X-260 Rate as supplied, with all its digits. Null if a document that was read has no number that fits.</summary>
-    public decimal? Rate { get; init; }
+    /// <summary>BT-X-260 Rate as supplied, with all its digits: units of the target currency for one unit of the source currency.</summary>
+    public required decimal Rate { get; init; }
 
     /// <summary>BT-X-261 Date of the rate.</summary>
     public DateOnly? Date { get; init; }

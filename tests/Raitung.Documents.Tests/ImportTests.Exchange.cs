@@ -32,7 +32,7 @@ public sealed partial class ImportTests
             Assert.Empty(report.Findings);
             var exchange = report.Invoice.CurrencyExchange!;
             Assert.Equal(("EUR", "USD", date is null ? null : new DateOnly(2026, 1, 15)), (exchange.SourceCurrencyCode, exchange.TargetCurrencyCode, exchange.Date));
-            Assert.Equal(rate, exchange.Rate!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(rate, exchange.Rate.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             // Nothing else in the invoice depends on the record.
             Assert.Equal(control, report.Invoice with { CurrencyExchange = null });
@@ -51,20 +51,32 @@ public sealed partial class ImportTests
     [Fact]
     public void A_repeated_or_unreadable_exchange_record_is_reported()
     {
-        var odd = Exchange("0.91954022988505747126436781609195402");
-        odd.Element(s_ram + "SourceCurrencyCode")!.AddAfterSelf(new XElement(s_ram + "SourceUnitBasisNumeric", "100"));
-        odd.Descendants((XNamespace)CiiNamespaces.Udt + "DateTimeString").Single().SetAttributeValue("format", "205");
+        XNamespace udt = CiiNamespaces.Udt;
+        var odd = Exchange("1.0875");
+        odd.Element(s_ram + "SourceCurrencyCode")!.AddAfterSelf(new XElement(s_ram + "SourceUnitBasisNumeric", "1"));
+        odd.Descendants(udt + "DateTimeString").Single().SetAttributeValue("format", "205");
         var report = ReadBoth(Bytes(WithExchange(Exchange("1.5"), odd)));
-        Assert.Equal(new CurrencyExchange { SourceCurrencyCode = "EUR", TargetCurrencyCode = "USD" }, report.Invoice.CurrencyExchange);
+        Assert.Equal(new CurrencyExchange { SourceCurrencyCode = "EUR", TargetCurrencyCode = "USD", Rate = 1.0875m }, report.Invoice.CurrencyExchange);
         Assert.Equal(
             [
                 (ImportEffect.Collapsed, "CurrencyExchange", ExchangePath + "[1]"),
                 (ImportEffect.Omitted, "CurrencyExchange", ExchangePath + "[2]/SourceUnitBasisNumeric[1]"),
-                (ImportEffect.Omitted, "CurrencyExchange.Rate", ExchangePath + "[2]/ConversionRate[1]"),
                 (ImportEffect.Omitted, "CurrencyExchange.Date", ExchangePath + "[2]/ConversionRateDateTime[1]/DateTimeString[1]"),
             ],
             report.Findings.Select(f => (f.Effect, f.Field?.Path, f.SourcePath)));
-        Assert.Null(ReadBoth(Bytes(WithExchange(new XElement(s_ram + "TaxApplicableTradeCurrencyExchange", new XElement(s_ram + "SourceCurrencyCode"))))).Invoice.CurrencyExchange);
+
+        // Too many digits, a missing currency or a rate for 100 units: no partial record that would be wrong when written.
+        var hundred = Exchange("0.62");
+        hundred.AddFirst(new XElement(s_ram + "SourceUnitBasisNumeric", "100"));
+        var incomplete = Exchange("1.5");
+        incomplete.Element(s_ram + "TargetCurrencyCode")!.Remove();
+        foreach (var record in new[] { Exchange("0.91954022988505747126436781609195402"), hundred, incomplete })
+        {
+            report = ReadBoth(Bytes(WithExchange(record)));
+            Assert.Null(report.Invoice.CurrencyExchange);
+            Assert.Contains(ExchangePath + "[1]/ConversionRate[1]", report.Findings.Select(f => f.SourcePath));
+            Assert.All(report.Findings, f => Assert.Equal((ImportEffect.Omitted, null), (f.Effect, f.Field)));
+        }
     }
 
     [Fact]
@@ -87,7 +99,8 @@ public sealed partial class ImportTests
         }
 
         Assert.Equal(ConversionStatus.Blocked, InvoiceReader.Open(CiiWriter.ToBytes(invoice)).AssessConversion().Status);
-        Assert.Equal([(ExportEffect.Omitted, "CurrencyExchange")], CiiWriter.Preview(invoice with { CurrencyExchange = new() }).Findings.Select(f => (f.Effect, f.Field.Path)));
+        var odd = invoice with { CurrencyExchange = invoice.CurrencyExchange with { SourceCurrencyCode = "", TargetCurrencyCode = "USD " } };
+        Assert.Equal([(ExportEffect.InvalidInput, "BT-X-258"), (ExportEffect.Normalized, "BT-X-259")], CiiWriter.Preview(odd).Findings.Select(f => (f.Effect, f.Field.Term)));
     }
 
     [Theory]
