@@ -171,7 +171,8 @@ just totals-reference
 
 A failure names the seed, the invoice and the first business term that differs. Repeat it with
 `just totals-reference <seed>`. After you change the model, run `just update-totals-reference`.
-The [design decisions](docs/decisions.md#checking-the-totals-against-a-model) explain what this check does not cover.
+[What is proved, tested and assumed](docs/totals-evidence.md) lists what this check covers and what it doesn't. Update
+that page when you change the model.
 
 ## Check compatibility and prepare a release
 
