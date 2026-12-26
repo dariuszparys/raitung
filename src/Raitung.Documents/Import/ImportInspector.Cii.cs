@@ -105,7 +105,7 @@ internal sealed partial class ImportInspector
     {
         Value(settlement, s_ram + "InvoiceCurrencyCode", invoice.CurrencyCode, "CurrencyCode", "BT-5");
         Value(settlement, s_ram + "TaxCurrencyCode", invoice.VatAccountingCurrencyCode, "VatAccountingCurrencyCode", "BT-6");
-        Omitted(settlement, s_ram + "SpecifiedAdvancePayment");
+        AdvancePayments(settlement);
         Discarded([.. settlement?.Elements(s_ram + "InvoiceIssuerReference") ?? []], null, null);
         CiiPayee(settlement);
         LostParts(settlement, ["TaxApplicableTradeCurrencyExchange", "InvoiceApplicableTradeCurrencyExchange", "PaymentApplicableTradeCurrencyExchange"], null);

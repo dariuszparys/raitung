@@ -99,6 +99,11 @@ public static partial class CiiWriter
             Adjustments(invoice.Allowances, charge: false);
             Adjustments(invoice.Charges, charge: true);
             Logistics();
+            for (var i = 0; i < invoice.AdvancePayments.Count; i++)
+            {
+                Extended(invoice.AdvancePayments[i], At("AdvancePayments", i), "BG-X-45");
+            }
+
             for (var i = 0; i < invoice.Lines.Count; i++)
             {
                 Line(invoice.Lines[i], At("Lines", i));

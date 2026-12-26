@@ -262,6 +262,20 @@ and `VatExemptionReasonCode`, and `CiiWriter` writes it back on the same line.
 - `Preview` names each line reason that a target refuses. Before converting such an XRechnung to UBL, set both
   properties to `null` if the invoice may lose the explanation.
 
+## Keep the details of advance payments
+
+In Factur-X EXTENDED a supplier can list the payments received before the invoice (BG-X-45). `Invoice.AdvancePayments` keeps
+each one in order: the amount, the date, its taxes and the invoice that requested it. `CiiWriter` writes them back for 1.09.2
+and 1.10.
+
+- They are evidence for the paid amount (BT-113) and change no total. Raitung doesn't check that they add up to it, and
+  `InvoiceCalculator` leaves both as they are. They are not payment terms.
+- Other CII profiles and UBL have no place for them. `Preview` names each one and the writer refuses the invoice. The
+  import report names each `SpecifiedAdvancePayment` that another CII profile supplied as `Omitted`.
+- A date with a time (format 205) is reported as `Omitted`, because the model holds the day only. A payment without a
+  readable amount is not kept.
+- The writer doesn't check that a payment has a tax, although the Factur-X rules require one. Validate the output.
+
 ## Tell the net due date from a discount deadline
 
 A Factur-X EXTENDED invoice can offer 2% off until 13 December and ask for the full amount by
