@@ -1,6 +1,6 @@
 # Write and check Factur-X 1.10 EXTENDED prices
 
-Install `Raitung` 1.8.1 for these CII examples. Add `Raitung.Validation` for the published rules.
+Install `Raitung` 1.9.0 for these CII examples. Add `Raitung.Validation` for the published rules.
 The reader keeps supplied values. Writing never calls the calculator, replaces a price, or chooses a release
 from the specification identifier (BT-24). Keep the original XML if you need all of a sender's data.
 The model covers [a subset of EXTENDED](standards-compatibility.md#limits-when-you-read-the-model).
