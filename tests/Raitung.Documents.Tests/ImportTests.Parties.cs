@@ -45,7 +45,6 @@ public sealed partial class ImportTests
     [InlineData("ApplicableHeaderTradeDelivery", "UltimateShipToTradeParty")]
     [InlineData("ApplicableHeaderTradeDelivery", "ShipFromTradeParty")]
     [InlineData("ApplicableHeaderTradeSettlement", "InvoicerTradeParty")]
-    [InlineData("ApplicableHeaderTradeSettlement", "PayerTradeParty")]
     public void Every_part_of_a_party_without_a_model_property_is_omitted(string section, string name)
     {
         var xml = WithParties(cii: true, "380");
@@ -70,7 +69,7 @@ public sealed partial class ImportTests
                 Part("SpecifiedNote", Part("Content", "hidden"))),
             Part("EndPointURIUniversalCommunication", Part("URIID", "hidden")));
         xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(
-            Part("PayerTradeParty", Part("PostalTradeAddress", Part("StreetName", "hidden"), Part("BuildingNumber", "hidden"))));
+            Part("InvoicerTradeParty", Part("PostalTradeAddress", Part("StreetName", "hidden"), Part("BuildingNumber", "hidden"))));
 
         Assert.Equal(
             [
@@ -86,7 +85,7 @@ public sealed partial class ImportTests
         var xml = WithParties(cii: true, "380");
         XNamespace foreign = "urn:example:notes";
         XAttribute[] Unknown() => [new(foreign + "note", "hidden"), new("custom", "hidden"), new("uri", "hidden")];
-        xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(new XElement(s_ram + "PayerTradeParty",
+        xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(new XElement(s_ram + "InvoicerTradeParty",
             new XElement(s_ram + "GlobalID", new XAttribute("schemeID", "0088"), new XAttribute("schemeAgencyID", "9"), Unknown(), "hidden"),
             new XElement(s_ram + "Name", new XAttribute("languageID", "de"), Unknown(), "hidden"),
             new XElement(s_ram + "RoleCode", new XAttribute("listID", "3035"), "hidden")));
@@ -134,7 +133,7 @@ public sealed partial class ImportTests
         Assert.Contains(ReadBoth(Bytes(xml)).Findings, f => f.Effect == ImportEffect.Unassessed && f.SourcePath.EndsWith("/PaymentDueDate[1]/@languageID", StringComparison.Ordinal));
 
         var cii = WithParties(cii: true, "380");
-        cii.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(new XElement(s_ram + "PayerTradeParty",
+        cii.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(new XElement(s_ram + "InvoicerTradeParty",
             new XElement(s_ram + "RoleCode", new XAttribute("name", "hidden"), new XAttribute("listID", "3035"))));
         var finding = Assert.Single(ReadBoth(Bytes(cii)).Findings);
         Assert.Equal((ImportEffect.Omitted, "@name"), (finding.Effect, finding.SourcePath.Split('/')[^1]));
@@ -145,9 +144,9 @@ public sealed partial class ImportTests
     {
         var xml = WithParties(cii: true, "380");
         xml.Descendants(s_ram + "ApplicableHeaderTradeSettlement").Single().Add(
-            new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "GlobalID", new XAttribute("schemeID", ""))));
+            new XElement(s_ram + "InvoicerTradeParty", new XElement(s_ram + "GlobalID", new XAttribute("schemeID", ""))));
         Assert.Empty(ReadBoth(Bytes(xml)).Findings);
-        var id = xml.Descendants(s_ram + "PayerTradeParty").Single().Element(s_ram + "GlobalID")!;
+        var id = xml.Descendants(s_ram + "InvoicerTradeParty").Single().Element(s_ram + "GlobalID")!;
         id.Add(new XAttribute("schemeAgencyID", "9"), new XAttribute(XNamespace.Xml + "space", "preserve"));
         id.AddAfterSelf(new XElement(s_ram + "Description", new XAttribute("languageID", "de")));
         Assert.Empty(ReadBoth(Bytes(xml)).Findings);
@@ -168,7 +167,7 @@ public sealed partial class ImportTests
     [Fact]
     public void A_kept_payee_name_and_id_do_not_hide_its_lost_details()
     {
-        var xml = WithParties(cii: true, "380");
+        var xml = Downgraded(WithParties(cii: true, "380"));
         xml.Descendants(s_ram + "PayeeTradeParty").Single().ReplaceWith(FullParty("PayeeTradeParty"));
         var bytes = Bytes(xml);
         var report = ReadBoth(bytes);
@@ -183,7 +182,7 @@ public sealed partial class ImportTests
         Assert.Equal((ImportEffect.Omitted, new InvoiceField("Payee.Identifier.SchemeId", "BT-60")), (scheme.Effect, scheme.Field));
         Assert.All(report.Findings.Where(f => f != global && f != scheme), f => Assert.Equal((ImportEffect.Omitted, new InvoiceField("Payee", "BG-10")), (f.Effect, f.Field)));
 
-        // Both models agree, so only the import shows the loss. The EXTENDED profile itself keeps a UBL export from being complete.
+        // Both models agree, so only the import shows the loss.
         var conversion = InvoiceReader.Open(bytes).AssessConversion();
         Assert.True(conversion.HasChanges);
         Assert.Equal(report.Findings, conversion.Import!.Findings);
@@ -193,7 +192,7 @@ public sealed partial class ImportTests
     [Fact]
     public void Ship_to_and_tax_representative_report_only_what_the_model_drops()
     {
-        var xml = WithParties(cii: true, "380");
+        var xml = Downgraded(WithParties(cii: true, "380"));
         xml.Descendants(s_ram + "ShipToTradeParty").Single().ReplaceWith(FullParty("ShipToTradeParty"));
         xml.Descendants(s_ram + "SellerTaxRepresentativeTradeParty").Single().ReplaceWith(FullParty("SellerTaxRepresentativeTradeParty"));
         var report = ReadBoth(Bytes(xml));
@@ -213,6 +212,13 @@ public sealed partial class ImportTests
             tax.Select(f => f.SourcePath.Split("/SellerTaxRepresentativeTradeParty[1]")[1]));
         Assert.All(tax, f => Assert.Equal((ImportEffect.Omitted, new InvoiceField("TaxRepresentative", "BG-11")), (f.Effect, f.Field)));
         Assert.Equal(report.Findings.Count, ship.Length + tax.Length);
+
+        // EXTENDED keeps everything but the description.
+        xml.Descendants(s_ram + "GuidelineSpecifiedDocumentContextParameter").Single().Element(s_ram + "ID")!.Value = InvoiceProfiles.Extended.SpecificationIdentifier;
+        xml.Descendants(s_ram + "SellerTaxRepresentativeTradeParty").Remove();
+        xml.Descendants(s_ram + "PayeeTradeParty").Single().ReplaceWith(FullParty("PayeeTradeParty"));
+        Assert.Equal(["ShipToTradeParty[1]/Description[1]", "PayeeTradeParty[1]/Description[1]"],
+            ReadBoth(Bytes(xml)).Findings.Select(f => string.Join('/', f.SourcePath.Split('/')[^2..])));
     }
 
     [Fact]
@@ -228,6 +234,12 @@ public sealed partial class ImportTests
         var report = ReadBoth(Bytes(xml));
         Assert.Equal("REMITTANCE", report.Invoice.PaymentInstructions!.RemittanceInformation);
         Assert.Equal("DE02120300000000202051", report.Invoice.PaymentInstructions.DirectDebit!.DebitedAccountIdentifier);
+        Assert.Equal(("hidden", "Common name"), (report.Invoice.InvoiceIssuerReference, report.Invoice.Payer!.Name));
+        Assert.DoesNotContain(report.Findings, f => !f.SourcePath.Contains("PaymentMeans", StringComparison.Ordinal));
+
+        report = ReadBoth(Bytes(Downgraded(xml)));
+        Assert.Null(report.Invoice.InvoiceIssuerReference);
+        Assert.Null(report.Invoice.Payer);
         Assert.Equal(
             [(ImportEffect.Omitted, null, "InvoiceIssuerReference[1]"), (ImportEffect.Omitted, null, "Name[1]")],
             report.Findings.Where(f => !f.SourcePath.Contains("PaymentMeans", StringComparison.Ordinal)).Select(f => (f.Effect, f.Field, f.SourcePath.Split('/')[^1])));
@@ -241,8 +253,8 @@ public sealed partial class ImportTests
         var payee = xml.Descendants(s_ram + "PayeeTradeParty").Single();
         payee.AddBeforeSelf(new XElement(s_ram + "PayeeTradeParty", new XElement(s_ram + "Name", "Common name")));
         payee.AddAfterSelf(
-            new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "ID", "A"), new XElement(s_ram + "Description", " "), new XElement(s_ram + "Unknown", "hidden")),
-            new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "ID", "A"),
+            new XElement(s_ram + "InvoicerTradeParty", new XElement(s_ram + "ID", "A"), new XElement(s_ram + "Description", " "), new XElement(s_ram + "Unknown", "hidden")),
+            new XElement(s_ram + "InvoicerTradeParty", new XElement(s_ram + "ID", "A"),
                 new XElement(s_ram + "PostalTradeAddress", new XElement(s_ram + "CityName", "hidden"), new XElement(s_ram + "Unknown", "hidden"))));
 
         var report = ReadBoth(Bytes(xml));
@@ -251,11 +263,11 @@ public sealed partial class ImportTests
         Assert.Equal(
             [
                 (ImportEffect.Collapsed, "Payee", settlement + "/PayeeTradeParty[1]"),
-                (ImportEffect.Omitted, null, settlement + "/PayerTradeParty[1]/ID[1]"),
-                (ImportEffect.Unassessed, null, settlement + "/PayerTradeParty[1]/Unknown[1]"),
-                (ImportEffect.Omitted, null, settlement + "/PayerTradeParty[2]/ID[1]"),
-                (ImportEffect.Omitted, null, settlement + "/PayerTradeParty[2]/PostalTradeAddress[1]/CityName[1]"),
-                (ImportEffect.Unassessed, null, settlement + "/PayerTradeParty[2]/PostalTradeAddress[1]/Unknown[1]"),
+                (ImportEffect.Omitted, null, settlement + "/InvoicerTradeParty[1]/ID[1]"),
+                (ImportEffect.Unassessed, null, settlement + "/InvoicerTradeParty[1]/Unknown[1]"),
+                (ImportEffect.Omitted, null, settlement + "/InvoicerTradeParty[2]/ID[1]"),
+                (ImportEffect.Omitted, null, settlement + "/InvoicerTradeParty[2]/PostalTradeAddress[1]/CityName[1]"),
+                (ImportEffect.Unassessed, null, settlement + "/InvoicerTradeParty[2]/PostalTradeAddress[1]/Unknown[1]"),
             ],
             report.Findings.Select(f => (f.Effect, f.Field?.Path, f.SourcePath)));
         Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
@@ -311,7 +323,7 @@ public sealed partial class ImportTests
     [Fact]
     public void A_blank_id_does_not_stand_for_the_global_id_it_displaces()
     {
-        var xml = WithParties(cii: true, "380");
+        var xml = Downgraded(WithParties(cii: true, "380"));
         var payee = xml.Descendants(s_ram + "PayeeTradeParty").Single();
         payee.Elements(s_ram + "GlobalID").Single().AddBeforeSelf(new XElement(s_ram + "ID", " "));
         var ship = xml.Descendants(s_ram + "ShipToTradeParty").Single().Elements(s_ram + "GlobalID").Single();
@@ -368,6 +380,13 @@ public sealed partial class ImportTests
                 (ImportEffect.Omitted, new InvoiceField("Payee.LegalRegistrationIdentifier.SchemeId", "BT-61")),
             ],
             report.Findings.Select(f => (f.Effect, f.Field!)));
+    }
+
+    // The same invoice in a profile that has no place for the EXTENDED details.
+    private static XElement Downgraded(XElement cii)
+    {
+        cii.Descendants(s_ram + "GuidelineSpecifiedDocumentContextParameter").Single().Element(s_ram + "ID")!.Value = InvoiceProfiles.En16931.SpecificationIdentifier;
+        return cii;
     }
 
     private static XElement FullParty(string name) => new(s_ram + name,

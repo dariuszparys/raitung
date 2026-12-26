@@ -6,24 +6,75 @@ public static partial class CiiWriter
     {
         private void Parties()
         {
-            if (invoice.Invoicee is { } invoicee)
+            Party(invoice.Invoicee, "Invoicee", TradePartyTerms.Invoicee);
+            Party(invoice.Payer, "Payer", TradePartyTerms.Payer);
+            Extended(invoice.InvoiceIssuerReference, "InvoiceIssuerReference", "BT-X-204");
+            Blank(invoice.InvoiceIssuerReference, "InvoiceIssuerReference", "BT-X-204");
+            if (invoice.Payee is { Details: { } payee })
             {
-                Extended(invoicee, "Invoicee", "BG-X-36");
-                if (!Populated(invoicee))
-                {
-                    Omit("Invoicee", "BG-X-36", "An empty party is omitted.");
-                }
-                else
-                {
-                    TradeParty(invoicee, "Invoicee", TradePartyTerms.Invoicee);
-                }
+                Extended(payee, "Payee.Details", "BG-10");
+                Details(payee.ToTradeParty(), "Payee", ".Identifier", invoice.Payee.Identifier, "BT-60", TradePartyTerms.Payee);
+            }
+
+            if (invoice.Delivery is { Details: { } delivery })
+            {
+                Extended(delivery, "Delivery.Details", "BG-13");
+                Details(delivery.ToTradeParty(), "Delivery", ".LocationIdentifier", invoice.Delivery.LocationIdentifier, "BT-71", TradePartyTerms.Delivery);
             }
         }
 
-        private void TradeParty(TradeParty party, string path, TradePartyTerms terms)
+        private void Party(TradeParty? party, string path, TradePartyTerms terms)
         {
+            if (party is null)
+            {
+                return;
+            }
+
+            Extended(party, path, terms.Group);
+            if (!Populated(party))
+            {
+                Omit(path, terms.Group, "An empty party is omitted.");
+                return;
+            }
+
             Identifiers(party.Identifiers, path + ".Identifiers", terms.Identifier);
             Blank(party.Name, path + ".Name", TradePartyTerms.Term(terms.Name));
+            Details(party, path, terms);
+        }
+
+        private void Details(TradeParty details, string path, string first, Identifier? identifier, string term, TradePartyTerms terms)
+        {
+            if (!Populated(details))
+            {
+                Omit(path + ".Details", terms.Group, "Empty details are omitted.");
+                return;
+            }
+
+            // The first identifier that is written is the one of EN 16931. CII writes those without a scheme first.
+            var main = path + first;
+            var additional = path + ".Details.AdditionalIdentifiers";
+            var sources = new[] { (Id: identifier, Path: main) }.Concat(details.Identifiers.Select((id, i) => (Id: (Identifier?)id, Path: At(additional, i)))).ToArray();
+            var written = sources.Where(s => Populated(s.Id)).OrderBy(s => s.Id!.SchemeId is not null).Select(s => s.Path).ToList();
+            foreach (var (id, source) in sources)
+            {
+                var position = written.IndexOf(source);
+                var target = position <= 0 ? main : At(additional, position - 1);
+                if (source != main)
+                {
+                    Trimmed(id, source, target, term);
+                }
+
+                if (position >= 0 && target != source)
+                {
+                    Normalize(source, term, target, "CII writes local identifiers before global identifiers and leaves out empty ones.");
+                }
+            }
+
+            Details(details, path + ".Details", terms);
+        }
+
+        private void Details(TradeParty party, string path, TradePartyTerms terms)
+        {
             Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
             Address(party.Address, path + ".Address", terms.Group, terms.Address);
             Blank(party.TradingName, path + ".TradingName", TradePartyTerms.Term(terms.TradingName));

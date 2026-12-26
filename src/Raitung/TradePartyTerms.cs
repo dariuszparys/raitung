@@ -20,10 +20,24 @@ internal sealed record TradePartyTerms(string Group, int Role, int TradingName, 
         Id = 224, GlobalId = 225, Name = 226, LegalId = 227,
     };
 
+    public static TradePartyTerms Payer { get; } = new("BG-X-73", 483, 477, 497, 484, 486, 490, 482, 481)
+    {
+        Id = 478, GlobalId = 479, Name = 476, LegalId = 480,
+    };
+
+    /// <summary>The terms beyond BG-10. BT-59 to BT-61 are not among them.</summary>
+    public static TradePartyTerms Payee { get; } = new("BG-10", 468, 243, 469, 244, 326, 249, 256, 257);
+
+    /// <summary>The terms beyond BG-13. BT-70, BT-71 and the address (BG-15) are not among them.</summary>
+    public static TradePartyTerms Delivery { get; } = new("BG-13", 550, 154, 433, 155, 321, 0, 160, 161) { LegalId = 153 };
+
     public string Identifier(Identifier? id) => Term(id?.SchemeId is null ? Id : GlobalId);
 
-    /// <summary>The terms of a contact are numbered in the order person, department, telephone, fax, email.</summary>
-    public string Contact(int offset) => Term(ContactName + offset);
+    /// <summary>
+    /// The terms of a contact are numbered in the order person, department, telephone, fax, email. The payer has the type
+    /// after the department.
+    /// </summary>
+    public string Contact(int offset) => Term(ContactName + offset + (offset >= 2 && ContactType == ContactName + 2 ? 1 : 0));
 
     public static string Term(int number) => FormattableString.Invariant($"BT-X-{number}");
 

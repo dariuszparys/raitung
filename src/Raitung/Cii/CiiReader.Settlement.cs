@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using System.Xml.Linq;
 
 namespace Raitung.Cii;
 
@@ -97,6 +98,44 @@ public static partial class CiiReader
                 }
             });
             return invoice;
+        }
+
+        /// <summary>
+        /// Reads a party of EN 16931 and, in EXTENDED, everything else that it holds. The first reading is as strict as in every
+        /// profile, the second one never fails.
+        /// </summary>
+        private (Party Party, TradeParty? Details) PartyWithDetails()
+        {
+            if (!_extended)
+            {
+                return (PartyValue(), null);
+            }
+
+            XElement element;
+            using (var subtree = r.ReadSubtree())
+            {
+                element = XElement.Load(subtree, LoadOptions.SetLineInfo);
+            }
+
+            var document = r;
+            var result = (Replay(PartyValue), Replay(TradePartyValue));
+            r.Read();
+            return result;
+
+            T Replay<T>(Func<T> read)
+            {
+                using var reader = element.CreateReader();
+                r = reader;
+                r.MoveToContent();
+                try
+                {
+                    return read();
+                }
+                finally
+                {
+                    r = document;
+                }
+            }
         }
 
         private TradeParty? TradePartyValue()

@@ -93,6 +93,9 @@ public sealed record Payee
 
     /// <summary>BT-61 Payee legal registration identifier.</summary>
     public Identifier? LegalRegistrationIdentifier { get; init; }
+
+    /// <summary>Address, role, contacts and further data of the payee in Factur-X EXTENDED.</summary>
+    public PayeeDetails? Details { get; init; }
 }
 
 /// <summary>BG-11 Seller tax representative party.</summary>
@@ -122,4 +125,7 @@ public sealed record Delivery
 
     /// <summary>BG-15 Deliver to address.</summary>
     public PostalAddress? Address { get; init; }
+
+    /// <summary>Tax registrations, electronic address and further data of the delivery party in Factur-X EXTENDED.</summary>
+    public DeliveryPartyDetails? Details { get; init; }
 }

@@ -6,6 +6,17 @@ public static partial class InvoiceComparer
     {
         s.Value("Name", TradePartyTerms.Term(terms.Name), a?.Name, b?.Name);
         s.Ordered("Identifiers", a?.Identifiers, b?.Identifiers, (s, x, y) => IdentifierFields(s, x, y, terms.Identifier(x ?? y)));
+        PartyDetails(s, a, b, terms);
+    }
+
+    private static void PartyDetails(Scope s, TradeParty a, TradeParty b, TradePartyTerms terms, string identifier)
+    {
+        s.Ordered("AdditionalIdentifiers", a.Identifiers, b.Identifiers, (s, x, y) => IdentifierFields(s, x, y, identifier));
+        PartyDetails(s, a, b, terms);
+    }
+
+    private static void PartyDetails(Scope s, TradeParty? a, TradeParty? b, TradePartyTerms terms)
+    {
         IdentifierFields(s.Child("LegalRegistrationIdentifier"), a?.LegalRegistrationIdentifier, b?.LegalRegistrationIdentifier, TradePartyTerms.Term(terms.LegalId));
         ExtendedAddress(s.Child("Address"), a?.Address, b?.Address, terms.Address);
         s.Value("TradingName", TradePartyTerms.Term(terms.TradingName), a?.TradingName, b?.TradingName);

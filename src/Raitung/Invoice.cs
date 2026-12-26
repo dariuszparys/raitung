@@ -92,6 +92,14 @@ public sealed record Invoice
     /// <summary>BG-X-36 Invoicee in Factur-X EXTENDED: the party that receives the invoice, when it is not the buyer.</summary>
     public TradeParty? Invoicee { get; init; }
 
+    /// <summary>BG-X-73 Payer in Factur-X EXTENDED: the party that pays, when it is not the buyer.</summary>
+    /// <remarks>The account to debit (BT-91) is part of <see cref="PaymentInstructions"/>.</remarks>
+    public TradeParty? Payer { get; init; }
+
+    /// <summary>BT-X-204 Reference that the issuer of the invoice gave it, in Factur-X EXTENDED.</summary>
+    /// <remarks>The remittance information that the buyer states with the payment is BT-83.</remarks>
+    public string? InvoiceIssuerReference { get; init; }
+
     /// <summary>BG-10 Payee, when different from the seller.</summary>
     public Payee? Payee { get; init; }
 

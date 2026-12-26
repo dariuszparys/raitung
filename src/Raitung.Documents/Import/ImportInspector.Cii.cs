@@ -106,11 +106,20 @@ internal sealed partial class ImportInspector
         Value(settlement, s_ram + "InvoiceCurrencyCode", invoice.CurrencyCode, "CurrencyCode", "BT-5");
         Value(settlement, s_ram + "TaxCurrencyCode", invoice.VatAccountingCurrencyCode, "VatAccountingCurrencyCode", "BT-6");
         AdvancePayments(settlement);
-        Discarded([.. settlement?.Elements(s_ram + "InvoiceIssuerReference") ?? []], null, null);
+        if (invoice.InvoiceIssuerReference is { } reference)
+        {
+            Value(settlement, s_ram + "InvoiceIssuerReference", reference, "InvoiceIssuerReference", "BT-X-204");
+        }
+        else
+        {
+            Discarded([.. settlement?.Elements(s_ram + "InvoiceIssuerReference") ?? []], null, null);
+        }
+
         CiiPayee(settlement);
         LostParts(settlement, ["TaxApplicableTradeCurrencyExchange", "InvoiceApplicableTradeCurrencyExchange", "PaymentApplicableTradeCurrencyExchange"], null);
         CiiTradeParty(settlement, "InvoiceeTradeParty", invoice.Invoicee, "Invoicee", TradePartyTerms.Invoicee);
-        LostParties(settlement, "PayerTradeParty", "InvoicerTradeParty", "UltimatePayeeTradeParty");
+        CiiTradeParty(settlement, "PayerTradeParty", invoice.Payer, "Payer", TradePartyTerms.Payer);
+        LostParties(settlement, "InvoicerTradeParty", "UltimatePayeeTradeParty");
         Adjustments(settlement);
         PeriodFields(One(settlement, s_ram + "BillingSpecifiedPeriod"), invoice.InvoicingPeriod);
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", invoice.BuyerAccountingReference, "BuyerAccountingReference", "BT-19");

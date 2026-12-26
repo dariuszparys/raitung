@@ -18,9 +18,14 @@ internal sealed partial class ImportInspector
     {
         var payee = One(settlement, s_ram + "PayeeTradeParty", s_payee);
         Value(payee, s_ram + "Name", invoice.Payee?.Name, "Payee.Name", "BT-59");
-        FirstIdentifier(Identifiers(payee), invoice.Payee?.Identifier, "Payee.Identifier", "BT-60");
+        CiiIdentifiers(payee, invoice.Payee?.Identifier, "Payee.Identifier", "BT-60", invoice.Payee?.Details?.AdditionalIdentifiers, "Payee.Details");
         IdentifierValue(One(payee, s_ram + "SpecifiedLegalOrganization"), s_ram + "ID", invoice.Payee?.LegalRegistrationIdentifier,
             "Payee.LegalRegistrationIdentifier", "BT-61");
+        if (invoice.Payee?.Details is { } details)
+        {
+            CiiPartyDetails(payee, details.ToTradeParty(), "Payee.Details", TradePartyTerms.Payee);
+        }
+
         LostParts(payee, s_partyParts, s_payee);
     }
 
@@ -39,9 +44,36 @@ internal sealed partial class ImportInspector
         Value(element, s_ram + "Name", party.Name, path + ".Name", T(terms.Name));
         Repeated(Identifiers(element), party.Identifiers, path + ".Identifiers", terms.Group, (source, id, prefix) =>
             IdentifierElement(source, id, prefix, terms.Identifier(id)));
+        CiiPartyDetails(element, party, path, terms);
+        LostParts(element, s_partyParts, group);
+    }
+
+    // EN 16931 has one identifier. EXTENDED keeps the others as details.
+    private void CiiIdentifiers(XElement? party, Identifier? first, string path, string term, ValueList<Identifier>? additional, string details)
+    {
+        var ids = Identifiers(party).ToArray();
+        FirstIdentifier(additional is null ? ids : ids.Take(1), first, path, term);
+        if (additional is not null)
+        {
+            Repeated(ids.Skip(1), additional, details + ".AdditionalIdentifiers", term, (source, id, prefix) => IdentifierElement(source, id, prefix, term));
+        }
+    }
+
+    // A term of zero belongs to EN 16931 and is checked with its own group.
+    private void CiiPartyDetails(XElement? element, TradeParty party, string path, TradePartyTerms terms)
+    {
+        string T(int number) => TradePartyTerms.Term(number);
         var organization = One(element, s_ram + "SpecifiedLegalOrganization");
-        IdentifierValue(organization, s_ram + "ID", party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", T(terms.LegalId));
-        ExtendedAddress(element, party.Address, path + ".Address", terms.Address);
+        if (terms.LegalId != 0)
+        {
+            IdentifierValue(organization, s_ram + "ID", party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", T(terms.LegalId));
+        }
+
+        if (terms.Address != 0)
+        {
+            ExtendedAddress(element, party.Address, path + ".Address", terms.Address);
+        }
+
         Value(organization, s_ram + "TradingBusinessName", party.TradingName, path + ".TradingName", T(terms.TradingName));
         Value(element, s_ram + "RoleCode", party.RoleCode, path + ".RoleCode", T(terms.Role));
         ExtendedAddress(organization, party.LegalAddress, path + ".LegalAddress", terms.LegalAddress);
@@ -64,7 +96,6 @@ internal sealed partial class ImportInspector
             var email = Value(One(source, s_ram + "EmailURIUniversalCommunication"), s_ram + "URIID", contact.Email, prefix + ".Email", terms.Contact(4));
             Attribute(email, "schemeID", null, new(prefix + ".Email", terms.Contact(4)));
         });
-        LostParts(element, s_partyParts, group);
     }
 
     private void IdentifierElement(XElement source, Identifier id, string path, string term) =>
@@ -97,8 +128,13 @@ internal sealed partial class ImportInspector
     {
         var party = One(delivery, s_ram + "ShipToTradeParty", s_delivery);
         Value(party, s_ram + "Name", invoice.Delivery?.Name, "Delivery.Name", "BT-70");
-        FirstIdentifier(Identifiers(party), invoice.Delivery?.LocationIdentifier, "Delivery.LocationIdentifier", "BT-71");
+        CiiIdentifiers(party, invoice.Delivery?.LocationIdentifier, "Delivery.LocationIdentifier", "BT-71", invoice.Delivery?.Details?.AdditionalIdentifiers, "Delivery.Details");
         Address(One(party, s_ram + "PostalTradeAddress"), invoice.Delivery?.Address, "Delivery.Address", 75, "BT-165");
+        if (invoice.Delivery?.Details is { } details)
+        {
+            CiiPartyDetails(party, details.ToTradeParty(), "Delivery.Details", TradePartyTerms.Delivery);
+        }
+
         LostParts(party, s_partyParts, s_delivery);
     }
 

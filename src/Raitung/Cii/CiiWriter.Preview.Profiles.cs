@@ -32,9 +32,10 @@ public static partial class CiiWriter
             Contact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.Telephone) || Populated(c.Email),
             PostalAddress a => Populated(a.Line1) || Populated(a.Line2) || Populated(a.Line3) || Populated(a.City)
                 || Populated(a.PostCode) || Populated(a.CountrySubdivision) || Populated(a.CountryCode),
-            Delivery d => d.ActualDeliveryDate.HasValue || Populated(d.Name) || Populated(d.LocationIdentifier) || Populated(d.Address),
+            Delivery d => d.ActualDeliveryDate.HasValue || Populated(d.Name) || Populated(d.LocationIdentifier) || Populated(d.Address)
+                || Populated(d.Details.ToTradeParty()),
             Period p => p.Start.HasValue || p.End.HasValue,
-            Payee p => Populated(p.Name) || Populated(p.Identifier) || Populated(p.LegalRegistrationIdentifier),
+            Payee p => Populated(p.Name) || Populated(p.Identifier) || Populated(p.LegalRegistrationIdentifier) || Populated(p.Details.ToTradeParty()),
             TaxRepresentative t => Populated(t.Name) || Populated(t.VatIdentifier) || Populated(t.Address),
             DirectDebit d => Populated(d.MandateReference) || Populated(d.CreditorIdentifier) || Populated(d.DebitedAccountIdentifier),
             PaymentCard c => Populated(c.PrimaryAccountNumber) || Populated(c.HolderName),

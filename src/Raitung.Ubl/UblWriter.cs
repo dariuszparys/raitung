@@ -123,6 +123,16 @@ public static partial class UblWriter
                 throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED invoicee (BG-X-36).");
             }
 
+            if (invoice.Payer is not null || invoice.InvoiceIssuerReference is not null)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED payer (BG-X-73) or the reference of the issuer (BT-X-204).");
+            }
+
+            if (invoice.Payee?.Details is not null || invoice.Delivery?.Details is not null)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED details of the payee (BG-10) or the delivery party (BG-13).");
+            }
+
             if (invoice.AdvancePayments.Count != 0)
             {
                 throw new InvalidOperationException("The UBL binding cannot carry EXTENDED advance payments (BG-X-45). Only the paid amount (BT-113) has a place.");
