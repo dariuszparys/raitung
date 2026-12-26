@@ -355,6 +355,23 @@ pieces (BG-X-84). `Item.Components` and `Item.Instances` keep them in document o
   Factur-X requires them.
 - `InvoicePdfRenderer` refuses an invoice with either of them.
 
+## Keep GROUP lines that leave out values
+
+In Factur-X EXTENDED a line can be a heading for the lines below it (`GROUP`) or a remark (`INFORMATION`). Such a line can
+leave out its quantity, net price, net amount and VAT category. `CiiReader` keeps the line in its place and says in
+`InvoiceLine.OmittedValues` what the supplier left out. `CiiWriter` leaves out the same values, for 1.09.2 and 1.10.
+
+- **The property of an omitted value says nothing.** `Quantity`, `NetAmount` and `Price.NetPrice` are 0 and
+  `VatCategoryCode` is empty, because the model can't hold null there. Check `OmittedValues` before you show or add up
+  such a line. The comparison treats an omitted value as absent, not as zero.
+- **These lines are no sales.** `InvoiceCalculator` neither changes nor counts them.
+- **To supply a value, set it and clear its mark.** The writer refuses a line with both, and `Preview` names the property.
+- **A detail line still needs all four.** Without them the read fails, and `InvoiceDocument.Xml` stays available.
+- UBL and other profiles have no such lines. `Preview` says so, and the writers refuse the invoice. So does `InvoicePdfRenderer`.
+
+A line VAT group without a category code keeps its rate and exemption reason. If it holds only a tax type or a
+`DueDateTypeCode`, the report lists these as omitted.
+
 ## Tell the net due date from a discount deadline
 
 A Factur-X EXTENDED invoice can offer 2% off until 13 December and ask for the full amount by

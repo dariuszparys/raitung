@@ -22,7 +22,8 @@ public static partial class CiiWriter
         private void Prices(InvoiceLine line)
         {
             var price = line.Price;
-            if (price.GrossPriceVariations.Count > (price.GrossPrice.HasValue ? 2 : 3) || price.NetPriceVariations.Count > 2)
+            var omitted = line.Omits(OmittedLineValues.NetPrice);
+            if (price.GrossPriceVariations.Count > (price.GrossPrice.HasValue ? 2 : 3) || price.NetPriceVariations.Count > (omitted ? 3 : 2))
             {
                 throw new InvalidOperationException($"Line '{line.Id}' exceeds three gross or three net prices (BT-X-617 / BT-X-618).");
             }
@@ -51,7 +52,11 @@ public static partial class CiiWriter
                     null, variation.Adjustments, variation.PriceIncludingVat);
             }
 
-            NetPrice(null, price.NetPrice, price.BaseQuantity, price.BaseQuantityUnitCode, price.NetPriceVat);
+            if (!omitted)
+            {
+                NetPrice(null, price.NetPrice, price.BaseQuantity, price.BaseQuantityUnitCode, price.NetPriceVat);
+            }
+
             foreach (var variation in price.NetPriceVariations)
             {
                 var type = PriceType(variation.TypeCode, "BT-X-618");

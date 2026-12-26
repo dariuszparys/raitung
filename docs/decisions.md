@@ -1075,6 +1075,11 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Keep the components (BG-X-1), batches and serial numbers (BG-X-84) of an item under the item, not as lines or text.**
   Components have no price or VAT. As lines they would
   enter the totals, and as text in the description they would lose their identifiers.
+- **Mark what a GROUP or INFORMATION line leaves out in `OmittedValues` beside the required properties.** Making `Quantity`,
+  `NetAmount`, `Price` or `VatCategoryCode` nullable would break every caller for the sake of headings. The mark keeps zero and
+  absence apart, and the writer refuses a value that contradicts it, so an edit can't vanish.
+- **Let INFORMATION lines leave out the same values as GROUP lines.** The FeRD rules require them only on a detail line.
+- **Refuse to calculate a line without a quantity or a net price.** The placeholder zero would turn a missing value into a free item.
 - **Keep the exchange record of EXTENDED (BG-X-41) as evidence and never calculate with it.** The supplier's rate can't be
   recovered from two rounded VAT totals, and a total that differs from it is for the supplier to explain. A record without
   its mandatory values is dropped as a whole, because writing the rest would make the invoice invalid.

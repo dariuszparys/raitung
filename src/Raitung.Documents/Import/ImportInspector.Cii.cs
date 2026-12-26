@@ -267,6 +267,12 @@ internal sealed partial class ImportInspector
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", line.BuyerAccountingReference, path + ".BuyerAccountingReference", "BT-133");
         var tax = One(settlement, s_ram + "ApplicableTradeTax", new(path, "BG-30"));
         Tax(tax, line.VatCategoryCode, line.VatRate, path, line: true);
+        if ((line.OmittedValues & OmittedLineValues.VatCategory) != 0 && line is { VatRate: null, VatExemptionReason: null, VatExemptionReasonCode: null })
+        {
+            // The line keeps nothing of this group, so the writer leaves its tax type out too.
+            Values(tax?.Elements(s_ram + "TypeCode") ?? [], null, new(path, "BG-30"));
+        }
+
         // The reader takes a line's exemption reason in EXTENDED and XRechnung (BT-X-96, BT-X-97). Other profiles don't use
         // it, so the finding names the line VAT information. The reason of the VAT breakdown (BT-120) is a separate value.
         InvoiceField Exemption(string property, string term) => Extended || XRechnungInvoice.IsXRechnung(invoice.SpecificationIdentifier) ? new(path + "." + property, term) : new(path, "BG-30");

@@ -79,11 +79,10 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
   different applied gross and net bases, or multiple line VAT assignments cause a read error in EXTENDED.
 - `CiiReader` reads the price group without a `TypeCode` as the applied price. Raitung 1.6.0 and earlier take the
   last net price group instead, so a variation that follows the applied price replaces BT-146.
-- If a line has no VAT category (BG-30), `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
-  available for validation and storage. This affects a `GROUP` line (BT-X-8) that omits `ApplicableTradeTax`,
-  which 1.09.2 also allows, and a line that omits `SpecifiedLineTradeSettlement`, which only 1.10 allows.
-- If a line's `ApplicableTradeTax` has no category code, `ReadInvoice` also throws `InvoiceReadException`. The
-  EXTENDED profile allows this in 1.09.2 and in 1.10; two French sub-line examples contain only a `DueDateTypeCode`.
+- A `GROUP` or `INFORMATION` line (BT-X-8) can leave out its quantity, net price, net amount and VAT category.
+  [`InvoiceLine.OmittedValues`](invoice-fidelity.md#keep-group-lines-that-leave-out-values) marks them.
+- If any other line lacks one of these, `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
+  available for validation and storage. The schema allows this, but the rules of both releases don't.
 - A negative unit price is read as supplied.
 
 ### Limits when you validate

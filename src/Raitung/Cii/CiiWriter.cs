@@ -226,6 +226,11 @@ public static partial class CiiWriter
 
         private void WriteLine(InvoiceLine line, bool carriesExemption)
         {
+            foreach (var problem in LineOmissions.Problems(line))
+            {
+                throw new InvalidOperationException($"Line '{line.Id}', {problem.Path} ({problem.Term}): {problem.Reason}");
+            }
+
             Start("IncludedSupplyChainTradeLineItem");
 
             Start("AssociatedDocumentLineDocument");
@@ -314,30 +319,20 @@ public static partial class CiiWriter
             End();
 
             Start("SpecifiedLineTradeDelivery");
-            Quantity("BilledQuantity", line.Quantity, line.UnitCode);
-            End();
-
-            Start("SpecifiedLineTradeSettlement");
-            Start("ApplicableTradeTax");
-            Text("TypeCode", "VAT");
-            if (line.VatExemptionReason is not null || line.VatExemptionReasonCode is not null)
+            if (!line.Omits(OmittedLineValues.Quantity))
             {
-                if (!carriesExemption)
-                {
-                    throw new InvalidOperationException("BT-X-96 / BT-X-97 requires the Factur-X EXTENDED profile or XRechnung 3.0 (BT-24).");
-                }
-
-                Text("ExemptionReason", line.VatExemptionReason);
+                Quantity("BilledQuantity", line.Quantity, line.UnitCode);
             }
 
-            Text("CategoryCode", line.VatCategoryCode);
-            if (line.VatExemptionReasonCode is not null)
+            End();
+
+            // 1.09.2 requires the element even if a GROUP line leaves out all that it holds.
+            Start("ram", "SpecifiedLineTradeSettlement", Ram, required: release != FacturXRelease.V110);
+            if (line.HasVat())
             {
-                Text("ExemptionReasonCode", line.VatExemptionReasonCode);
+                LineTax(line, carriesExemption);
             }
 
-            Decimal("RateApplicablePercent", line.VatRate);
-            End();
             Period("BillingSpecifiedPeriod", line.Period);
             foreach (var allowance in line.Allowances)
             {
@@ -350,7 +345,7 @@ public static partial class CiiWriter
             }
 
             Start("SpecifiedTradeSettlementLineMonetarySummation");
-            Amount("LineTotalAmount", line.NetAmount);
+            Amount("LineTotalAmount", line.Omits(OmittedLineValues.NetAmount) ? null : line.NetAmount);
             if (line.AmountIncludingVat is { } total)
             {
                 RequireExtended("BT-X-330");
@@ -375,6 +370,34 @@ public static partial class CiiWriter
             AccountingAccount(line.BuyerAccountingReference);
             End();
 
+            End();
+        }
+
+        private void LineTax(InvoiceLine line, bool carriesExemption)
+        {
+            Start("ApplicableTradeTax");
+            Text("TypeCode", "VAT");
+            if (line.VatExemptionReason is not null || line.VatExemptionReasonCode is not null)
+            {
+                if (!carriesExemption)
+                {
+                    throw new InvalidOperationException("BT-X-96 / BT-X-97 requires the Factur-X EXTENDED profile or XRechnung 3.0 (BT-24).");
+                }
+
+                Text("ExemptionReason", line.VatExemptionReason);
+            }
+
+            if (!line.Omits(OmittedLineValues.VatCategory))
+            {
+                Text("CategoryCode", line.VatCategoryCode);
+            }
+
+            if (line.VatExemptionReasonCode is not null)
+            {
+                Text("ExemptionReasonCode", line.VatExemptionReasonCode);
+            }
+
+            Decimal("RateApplicablePercent", line.VatRate);
             End();
         }
 

@@ -137,6 +137,11 @@ public static class InvoiceCalculator
     private static decimal LineNetAmount(InvoiceLine line, int index, CalculationRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(line);
+        if (line.Omits(OmittedLineValues.Quantity | OmittedLineValues.NetPrice))
+        {
+            throw new ArgumentException($"Line '{line.Id}' leaves out the quantity (BT-129) or the net price (BT-146).", nameof(line));
+        }
+
         var baseQuantity = line.Price.BaseQuantity ?? 1m;
         if (baseQuantity <= 0m)
         {
@@ -165,7 +170,11 @@ public static class InvoiceCalculator
             Allowances = line.Allowances.Select(CalculateAllowanceCharge).ToValueList(),
             Charges = line.Charges.Select(CalculateAllowanceCharge).ToValueList(),
         };
-        return completed with { NetAmount = LineNetAmount(completed, index, trace) };
+        return completed with
+        {
+            NetAmount = LineNetAmount(completed, index, trace),
+            OmittedValues = completed.OmittedValues & ~OmittedLineValues.NetAmount,
+        };
     }
 
     internal static bool Contributes(InvoiceLine line) => line.SubtypeCode switch

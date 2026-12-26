@@ -67,6 +67,11 @@ internal static partial class InvoiceDisplayMapper
             row.Unsupported("Quotation");
         }
 
+        if (line.OmittedValues != OmittedLineValues.None)
+        {
+            row.Unsupported("OmittedValues");
+        }
+
         row.Text("PurchaseOrderLineReference", "Bestellposition", "Purchase order line", line.PurchaseOrderLineReference);
         row.Text("BuyerAccountingReference", "Buchungsreferenz", "Buyer accounting reference", line.BuyerAccountingReference);
         if (line.Period is { } period)

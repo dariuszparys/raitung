@@ -11,6 +11,16 @@ public sealed record InvoiceLine : InvoiceLineBase
     /// <summary>BT-X-8 line subtype in Factur-X EXTENDED. See <see cref="CodeLists.LineSubtypeCodes"/>.</summary>
     public string? SubtypeCode { get; init; }
 
+    /// <summary>
+    /// The values that the line leaves out. Only a <c>GROUP</c> or <c>INFORMATION</c> line (<see cref="SubtypeCode"/>) can.
+    /// </summary>
+    /// <remarks>
+    /// The property of a value that is marked here says nothing: a number is 0 and <see cref="InvoiceLineBase.VatCategoryCode"/>
+    /// is empty. Check the mark before you show or add up such a line. To supply the value, set it and clear its mark.
+    /// The CII writer refuses a line that has both.
+    /// </remarks>
+    public OmittedLineValues OmittedValues { get; init; }
+
     /// <summary>BT-129 Invoiced quantity.</summary>
     public required decimal Quantity { get; init; }
 

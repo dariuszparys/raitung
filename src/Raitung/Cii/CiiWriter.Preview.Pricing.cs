@@ -38,11 +38,16 @@ public static partial class CiiWriter
             Extended(line.ParentLineId, path + ".ParentLineId", "BT-X-304");
             Extended(line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
             Extended(line.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
+            foreach (var problem in LineOmissions.Problems(line))
+            {
+                Invalid($"{path}.{problem.Path}", problem.Term, problem.Reason);
+            }
+
             LineExemption(line.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
             LineExemption(line.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
             LineAdjustments(line.Allowances, path + ".Allowances", charge: false);
             LineAdjustments(line.Charges, path + ".Charges", charge: true);
-            Price(line.Price, path + ".Price");
+            Price(line.Price, path + ".Price", line.Omits(OmittedLineValues.NetPrice) ? 3 : 2);
         }
 
         private void LineExemption(string? value, string path, string term)
@@ -53,7 +58,7 @@ public static partial class CiiWriter
             }
         }
 
-        private void Price(PriceDetails price, string path)
+        private void Price(PriceDetails price, string path, int netVariations)
         {
             Basis(price.BaseQuantity, price.BaseQuantityUnitCode, path, "BT-150");
             if (price.GrossPrice is null)
@@ -107,7 +112,7 @@ public static partial class CiiWriter
             {
                 var variation = price.NetPriceVariations[i];
                 var field = At(path + ".NetPriceVariations", i);
-                Variation(variation.TypeCode, field, "BT-X-618", i >= 2);
+                Variation(variation.TypeCode, field, "BT-X-618", i >= netVariations);
                 Basis(variation.BaseQuantity, variation.BaseQuantityUnitCode, field, "BT-150");
                 PriceTax(variation.Vat, field + ".Vat");
             }
