@@ -176,6 +176,7 @@ internal sealed partial class ImportInspector
         List<XElement> projects = [];
         List<XElement> objects = [];
         List<XElement> supporting = [];
+        var kept = 0;
         foreach (var reference in root.Elements())
         {
             if (reference.Name == s_cac + "ProjectReference")
@@ -197,9 +198,9 @@ internal sealed partial class ImportInspector
                 else if (type == ReferencedDocumentTypeCodes.InvoicedObject)
                 {
                     // Without an ID it says nothing new, and the first with one is the single object.
-                    var earlier = objects.Count(o => !string.IsNullOrWhiteSpace(o.Value));
-                    var further = earlier > 0 && !string.IsNullOrWhiteSpace(id?.Value);
-                    var field = new InvoiceField(further ? At("AdditionalInvoicedObjectIdentifiers", earlier - 1) : "InvoicedObjectIdentifier", "BT-18");
+                    var filled = !string.IsNullOrWhiteSpace(id?.Value);
+                    var field = new InvoiceField(filled && kept > 0 ? At("AdditionalInvoicedObjectIdentifiers", kept - 1) : "InvoicedObjectIdentifier", "BT-18");
+                    kept += filled ? 1 : 0;
                     Role(reference, s_cbc + "DocumentTypeCode", type, field);
                     UblWithoutDocument(reference, field);
                     objects.AddRange(id is null ? [] : [id]);
