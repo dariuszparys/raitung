@@ -316,6 +316,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   Mustang (and stays valid). Inventing delivery data is not an option.
 - **The `multi-rate` and `credit-note` samples now have an actual delivery date (BT-72)**, so that all M1 samples
   pass Mustang without any warning; `CiiEmptyElementTests` covers the case without delivery data.
+- **`ram:SpecifiedLineTradeSettlement` stays empty in 1.09.2 on a GROUP or INFORMATION line that leaves out all it holds.**
+  That schema requires the element, and 1.10 doesn't.
 
 ## M3: Schematron engine (`Raitung.Schematron`) and validation (`Raitung.Validation`)
 

@@ -172,6 +172,9 @@ EN 16931 profiles and 26 in EXTENDED. [Recorded result for each file][fx110-fr-e
   between 1 and 12. Five examples with sub-lines can't be read. Three have a line without a VAT category
   (BG-30), and two have a line whose `ApplicableTradeTax` holds no category code.
 
+The tables and counts of both packages were recorded before `CiiReader` kept `GROUP` and `INFORMATION` lines that
+leave out values. The new behavior is tested with synthetic invoices only.
+
 The example tables compare element values after reading and rewriting with the default writer.
 For these readable examples the 1.10 writer produces the same elements apart from omitted empty
 delivery groups. This comparison does not imply byte-exact reconstruction of a sender's XML.

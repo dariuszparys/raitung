@@ -165,6 +165,11 @@ public static class InvoiceCalculator
 
     private static InvoiceLine CalculateLine(InvoiceLine line, int index, CalculationRecorder? trace)
     {
+        if (line.Omits(OmittedLineValues.VatCategory))
+        {
+            throw new ArgumentException($"Line '{line.Id}' leaves out the VAT category (BT-151).", nameof(line));
+        }
+
         var completed = line with
         {
             Allowances = line.Allowances.Select(CalculateAllowanceCharge).ToValueList(),

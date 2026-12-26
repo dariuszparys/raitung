@@ -1081,7 +1081,7 @@ public static partial class CiiReader
 
             var optional = _extended && LineOmissions.Permitted(subtype);
             var omitted = OmittedLineValues.None;
-            if (tax is null || (optional && tax.CategoryCode is null))
+            if (tax is null || (optional && string.IsNullOrEmpty(tax.CategoryCode)))
             {
                 Omitted(OmittedLineValues.VatCategory, "SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30)");
             }

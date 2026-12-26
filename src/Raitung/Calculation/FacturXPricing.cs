@@ -127,7 +127,7 @@ public static class FacturXPricing
             if (price.EffectiveNetPrice is { } effective)
             {
                 Basis(effective.BaseQuantity, effective.BaseQuantityUnitCode, "BT-X-624");
-                if (effective.BaseQuantity != price.BaseQuantity)
+                if ((!omitsNet || price.GrossPrice.HasValue) && effective.BaseQuantity != price.BaseQuantity)
                 {
                     Report("BR-FX-01", $"Line '{id}' has different applied and effective price bases (BT-149 / BT-X-624).");
                 }
@@ -142,7 +142,9 @@ public static class FacturXPricing
                 }
             }
 
-            var rate = ConversionRate(line.VatCategoryCode, line.VatRate);
+            // A heading can leave out its VAT category. The price's own VAT is then all there is.
+            var omitsVat = line.Omits(OmittedLineValues.VatCategory);
+            var rate = omitsVat ? ConversionRate(price.NetPriceVat?.CategoryCode, price.NetPriceVat?.Rate) : ConversionRate(line.VatCategoryCode, line.VatRate);
             Net(price.NetPrice, price.NetPriceVat, applied: true);
             if (price.GrossPrice is { } gross)
             {
@@ -235,7 +237,7 @@ public static class FacturXPricing
             {
                 if (vat?.PriceIncludingVat is { } inclusive)
                 {
-                    if (applied && ((vat.CategoryCode is not null && vat.CategoryCode != line.VatCategoryCode)
+                    if (applied && !omitsVat && ((vat.CategoryCode is not null && vat.CategoryCode != line.VatCategoryCode)
                         || (vat.Rate is not null && VatKey.GroupRate(line.VatCategoryCode, vat.Rate) != VatKey.GroupRate(line.VatCategoryCode, line.VatRate))))
                     {
                         Report("BR-FXEXT-26", $"Line '{id}' has conflicting price and line VAT treatment (BG-X-4 / BG-30).");
@@ -260,6 +262,11 @@ public static class FacturXPricing
             void Pair(decimal amount, decimal? inclusive, decimal? percent, string terms)
             {
                 // Prices have no fixed scale. Compare at the supplied net precision, at least cents.
+                if (percent is null && omitsVat)
+                {
+                    return;
+                }
+
                 if (inclusive is { } value && (percent is null
                     || !PriceMath.Matches(amount, value, 100m, new AmountSum(100m) + percent.Value, Precision(amount))))
                 {

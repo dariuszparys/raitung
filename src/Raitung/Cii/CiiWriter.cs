@@ -15,9 +15,10 @@ namespace Raitung.Cii;
 /// mark, <c>\n</c> line ends, two spaces of indentation, fixed namespace prefixes, invariant number formatting.
 /// <para>
 /// The writer never writes an empty element: text that is empty or only white space counts as absent, and an
-/// optional group whose children are all absent is left out (EN 16931 rule PEPPOL-EN16931-R008). The one exception is
+/// optional group whose children are all absent is left out (EN 16931 rule PEPPOL-EN16931-R008). The exceptions are
 /// <c>ram:ApplicableHeaderTradeDelivery</c>, which the schema requires even when the invoice has no delivery
-/// information (BG-13, BT-16, BT-15). Factur-X 1.10 permits omitting this group.
+/// information (BG-13, BT-16, BT-15), and <c>ram:SpecifiedLineTradeSettlement</c> on a line whose
+/// <see cref="InvoiceLine.OmittedValues"/> leave nothing for it. Factur-X 1.10 permits omitting both groups.
 /// </para>
 /// <para>
 /// XRechnung uses the CII D16B schema, which has room for one preceding invoice (BG-3). The writer refuses an XRechnung

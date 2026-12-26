@@ -104,6 +104,10 @@ public sealed partial class ImportTests
         // A missing price is not a price of zero, so there is nothing to check it against.
         Assert.All(lines, l => Assert.DoesNotContain(FacturXPricing.VerifyPrices(l), i => i.RuleId is null));
 
+        var blank = Parse(Bytes(xml));
+        Line(blank, 0).Descendants(s_ram + "ApplicableTradeTax").Single().Element(s_ram + "TypeCode")!.AddAfterSelf(new XElement(s_ram + "CategoryCode"));
+        Assert.Equal(report.Invoice, ReadBoth(Bytes(blank)).Invoice);
+
         bare.Remove();
         Assert.Equal(XmlCanonical.Lines(Bytes(xml)), XmlCanonical.Lines(CiiWriter.ToBytes(report.Invoice)));
     }
@@ -150,9 +154,22 @@ public sealed partial class ImportTests
         var changed = invoice with { Lines = [sale, .. invoice.Lines.Skip(1)] };
         Assert.Throws<ArgumentException>(() => InvoiceCalculator.Calculate(changed));
         Assert.Equal(["Lines[0].Quantity", "Lines[0].Price.NetPrice", "Lines[0].VatCategoryCode"], InvoiceCalculator.Trace(changed).MissingInputs.Select(f => f.Path));
+        var unassigned = sale with { Quantity = 2m, Price = new() { NetPrice = 5m }, OmittedValues = OmittedLineValues.VatCategory };
+        Assert.Throws<ArgumentException>(() => InvoiceCalculator.Calculate(invoice with { Lines = [unassigned, .. invoice.Lines.Skip(1)] }));
         sale = sale with { Quantity = 2m, Price = new() { NetPrice = 5m }, VatCategoryCode = "S", VatRate = 19m, OmittedValues = OmittedLineValues.NetAmount };
         sale = InvoiceCalculator.Calculate(invoice with { Lines = [sale, .. invoice.Lines.Skip(1)] }).Lines[0];
         Assert.Equal((10m, OmittedLineValues.None), (sale.NetAmount, sale.OmittedValues));
+
+        // The checks use what a heading has and say nothing about the rest.
+        var heading = invoice.Lines[0] with
+        {
+            OmittedValues = AllOmitted & ~OmittedLineValues.NetPrice,
+            Price = new() { NetPrice = 100m, NetPriceVat = new() { CategoryCode = "S", Rate = 19m, PriceIncludingVat = 119m } },
+        };
+        Assert.Empty(FacturXPricing.VerifyPrices(heading));
+        Assert.Empty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPriceVat = new() { PriceIncludingVat = 119m } } }));
+        Assert.NotEmpty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPrice = 90m } }));
+        Assert.Empty(FacturXPricing.VerifyPrices(invoice.Lines[0] with { Price = new() { NetPrice = 0m, EffectiveNetPrice = new() { Amount = 98.40m, BaseQuantity = 2m } } }));
 
         var plain = TwoLineModel();
         var target = plain with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier, Lines = [plain.Lines[0] with { OmittedValues = OmittedLineValues.NetAmount, NetAmount = 0m }, plain.Lines[1]] };
