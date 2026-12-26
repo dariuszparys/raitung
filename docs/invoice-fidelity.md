@@ -128,8 +128,9 @@ The finding for a lost value covers the attributes that belong to its kind of va
 and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party or component ID,
 the unit of a lost component, price or allowance quantity and the format of a lost exchange or tax point date have their own
 finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
-no finding, but a name, scheme or unit that it carries is `Omitted`. An empty repetition of a value is no loss either, even
-if it states a language, format or currency.
+no finding, but a name, scheme or unit that it carries is `Omitted`. In a document reference,
+an empty repetition of a value is no loss either, even if it states a language, format or currency. For other values, such
+as a seller legal text (BT-33), the earlier occurrence is `Collapsed` even if it is empty.
 
 The model holds one item per line. In CII the report names each value of an included component
 (`IncludedReferencedProduct`) and each batch or serial number of a product instance (`IndividualTradeProductInstance`),
@@ -168,7 +169,8 @@ one CII method can't be matched and stay unassessed. Third-party payments (BG-DE
 extension invoice only. `PrepaidPayment` in any other UBL document stays unassessed and is not the paid amount (BT-113).
 
 The report covers the prices, allowances and charges of a CII invoice. The sequence number and the base quantity
-of an allowance, charge or price adjustment have no place in the model and are `Omitted` in every profile. In EXTENDED it matches applied prices, typed
+of an allowance, charge or price adjustment have no place in the model and are `Omitted` in every profile. If a whole
+price discount or charge is dropped, its one finding covers them. In EXTENDED it matches applied prices, typed
 price variations, the effective net price, price adjustments, included VAT, non-VAT tax codes and logistics charges
 with the model. Outside EXTENDED the reader keeps one discount of the applied price for each line, so its other
 discounts are `Collapsed` and its charges are `Omitted`. Typed prices beside another one are matched as variations in

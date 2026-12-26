@@ -95,7 +95,7 @@ public sealed partial class ImportTests
     }
 
     [Fact]
-    public void An_empty_repeated_value_with_a_scheme_or_unknown_part_stays_visible()
+    public void An_empty_repeated_value_with_a_scheme_stays_visible()
     {
         var xml = Parse(Fixtures.Read("cii/simple.xml"));
         var agreement = xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single();
