@@ -76,5 +76,6 @@ else
   echo "Comparing with $count cases from seed $seed"
   RAITUNG_TOTALS_REFERENCE="$work/cases.txt" \
     dotnet run --project tests/Raitung.Tests -- \
-    -method Raitung.Tests.TotalsReferenceTests.The_calculator_agrees_with_the_reference_to_the_cent
+    -method Raitung.Tests.TotalsReferenceTests.The_calculator_agrees_with_the_reference_to_the_cent \
+    -method Raitung.Tests.TotalsReferenceTests.The_trace_derives_every_reference_amount_from_the_right_operands
 fi

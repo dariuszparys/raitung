@@ -197,7 +197,9 @@ public sealed class InvoiceReconciliationTests
     public void One_wrong_stored_cent_is_the_only_difference_and_stays_on_the_invoice(string term, string path)
     {
         var sale = TestInvoices.MultiRate();
-        foreach (var right in new[] { sale, Reversed(sale) })
+        var credit = Reversed(sale);
+        Assert.Equal(-sale.Totals.AmountDue, credit.Totals.AmountDue);
+        foreach (var right in new[] { sale, credit })
         {
             var wrong = OneCentMore(right, term);
             var copy = OneCentMore(right, term);
@@ -226,13 +228,21 @@ public sealed class InvoiceReconciliationTests
 
     private static Invoice Reversed(Invoice sale) => InvoiceCalculator.Calculate(sale with
     {
-        Lines = sale.Lines.Select(line => line with { Quantity = -line.Quantity }).ToValueList(),
+        Lines = sale.Lines.Select(line => line with
+        {
+            Quantity = -line.Quantity,
+            Allowances = line.Allowances.Select(NegativeOnLine).ToValueList(),
+            Charges = line.Charges.Select(NegativeOnLine).ToValueList(),
+        }).ToValueList(),
         Allowances = sale.Allowances.Select(Negative).ToValueList(),
         Charges = sale.Charges.Select(Negative).ToValueList(),
         Totals = sale.Totals with { PrepaidAmount = -sale.Totals.PrepaidAmount, RoundingAmount = -sale.Totals.RoundingAmount },
     });
 
     private static DocumentAllowanceCharge Negative(DocumentAllowanceCharge item) =>
+        item with { Amount = -item.Amount, BaseAmount = -item.BaseAmount };
+
+    private static LineAllowanceCharge NegativeOnLine(LineAllowanceCharge item) =>
         item with { Amount = -item.Amount, BaseAmount = -item.BaseAmount };
 
     private static Invoice OneCentMore(Invoice invoice, string term)
