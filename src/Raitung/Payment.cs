@@ -83,9 +83,6 @@ public enum CreditorIdentifierParty
 
     /// <summary>The payee.</summary>
     Payee,
-
-    /// <summary>Both the seller and the payee, with the same identifier.</summary>
-    SellerAndPayee,
 }
 
 /// <summary>BG-DEX-09 Third party payment on a UBL XRechnung extension invoice.</summary>

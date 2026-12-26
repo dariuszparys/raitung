@@ -65,7 +65,7 @@ public sealed partial class ImportTests
     [Theory]
     [InlineData("SELLER", null, CreditorIdentifierParty.Seller)]
     [InlineData(null, "PAYEE", null)]
-    [InlineData("SAME", "SAME", CreditorIdentifierParty.SellerAndPayee)]
+    [InlineData("SAME", "SAME", null)]
     [InlineData("SELLER", "PAYEE", null)]
     [InlineData(null, null, null)]
     [InlineData("", "", null)]
@@ -82,7 +82,7 @@ public sealed partial class ImportTests
             var invoice = UblReader.Read(Bytes(xml));
             Assert.Equal(party, invoice.PaymentInstructions!.DirectDebit!.CreditorIdentifierParty);
             var edited = UblWriter.ToBytes(invoice with { BuyerReference = "Edited" });
-            Assert.Equal([seller == payee || payee is null ? NullIfEmpty(seller) : null, NullIfEmpty(payee)], Places(edited));
+            Assert.Equal([payee is null ? NullIfEmpty(seller) : null, NullIfEmpty(payee)], Places(edited));
             Assert.Equal(invoice.PaymentInstructions.DirectDebit.CreditorIdentifierParty, UblReader.Read(edited).PaymentInstructions!.DirectDebit!.CreditorIdentifierParty);
 
             // CII has one place for the identifier. The preview names the party and never calls the identifier lost.
@@ -108,8 +108,8 @@ public sealed partial class ImportTests
         Assert.Equal(["ID", null], Places(UblWriter.ToBytes(With(null, null))));
         Assert.Equal([null, "ID"], Places(UblWriter.ToBytes(With(payee, null))));
         Assert.Equal(["ID", null], Places(UblWriter.ToBytes(With(payee, CreditorIdentifierParty.Seller))));
-        Assert.Equal(["ID", "ID"], Places(UblWriter.ToBytes(With(payee, CreditorIdentifierParty.SellerAndPayee))));
         Assert.Empty(InvoiceComparer.Compare(With(payee, null), With(payee, CreditorIdentifierParty.Payee)));
+        Assert.DoesNotContain(InvoiceComparer.Compare(With(payee, CreditorIdentifierParty.Seller), With(null, null)), d => d.Before?.Term == "BT-90");
 
         var without = With(null, CreditorIdentifierParty.Payee);
         Assert.Contains(UblWriter.Preview(without).Findings, f => f is { Effect: ExportEffect.RejectedByWriter, Field.Term: "BT-90" });

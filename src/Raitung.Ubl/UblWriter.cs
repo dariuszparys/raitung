@@ -203,7 +203,7 @@ public static partial class UblWriter
             var creditor = payment?.DirectDebit?.CreditorIdentifier;
             var creditorParty = payment?.DirectDebit?.CreditorIdentifierParty
                 ?? (invoice.Payee is null ? CreditorIdentifierParty.Seller : CreditorIdentifierParty.Payee);
-            if (invoice.Payee is null && creditorParty != CreditorIdentifierParty.Seller && !string.IsNullOrWhiteSpace(creditor))
+            if (invoice.Payee is null && creditorParty == CreditorIdentifierParty.Payee && !string.IsNullOrWhiteSpace(creditor))
             {
                 throw new InvalidOperationException("The creditor identifier (BT-90) belongs to the payee, but the invoice has no payee (BG-10).");
             }

@@ -120,7 +120,7 @@ internal sealed partial class ImportInspector
         }
 
         // The creditor is the first SEPA identifier of the payee or else of the seller. The model keeps the
-        // party, too, unless the two have different ones. The reader drops a SEPA identifier of the buyer.
+        // party, too, unless both have one. The reader drops a SEPA identifier of the buyer.
         IEnumerable<XElement> Sepa(XElement? party) => (party?.Elements(s_cac + "PartyIdentification") ?? []).Elements(s_cbc + "ID").Where(IsSepa);
         var seller = root.Elements(s_cac + "AccountingSupplierParty").LastOrDefault()?.Elements(s_cac + "Party").LastOrDefault();
         var buyer = root.Elements(s_cac + "AccountingCustomerParty").LastOrDefault()?.Elements(s_cac + "Party").LastOrDefault();

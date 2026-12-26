@@ -150,7 +150,7 @@ public static partial class UblWriter
                 Reject(At("LogisticsServiceCharges", i), "BG-X-42", "UBL cannot carry EXTENDED logistics charges.");
             }
 
-            if (invoice.Payee is null && invoice.PaymentInstructions?.DirectDebit is { CreditorIdentifierParty: CreditorIdentifierParty.Payee or CreditorIdentifierParty.SellerAndPayee } debit
+            if (invoice.Payee is null && invoice.PaymentInstructions?.DirectDebit is { CreditorIdentifierParty: CreditorIdentifierParty.Payee } debit
                 && !string.IsNullOrWhiteSpace(debit.CreditorIdentifier))
             {
                 Reject("PaymentInstructions.DirectDebit.CreditorIdentifierParty", "BT-90", "The creditor identifier belongs to the payee, but the invoice has no payee.");

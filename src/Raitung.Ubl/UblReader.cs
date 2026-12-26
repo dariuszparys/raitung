@@ -345,13 +345,9 @@ public static class UblReader
             };
         }
 
-        // Set only if the writer would choose another place. Two different identifiers count for the payee alone.
-        private CreditorIdentifierParty? CreditorParty() => (_seller?.SepaCreditor, _payee?.SepaCreditor) switch
-        {
-            ({ } seller, { } payee) when seller == payee && !string.IsNullOrWhiteSpace(seller) => CreditorIdentifierParty.SellerAndPayee,
-            ({ } seller, null) when _payee is not null && !string.IsNullOrWhiteSpace(seller) => CreditorIdentifierParty.Seller,
-            _ => null,
-        };
+        // Set only if the writer would choose another place. UBL-SR-29 allows one identifier, so the payee's counts if both have one.
+        private CreditorIdentifierParty? CreditorParty() =>
+            _payee is { SepaCreditor: null } && !string.IsNullOrWhiteSpace(_seller?.SepaCreditor) ? CreditorIdentifierParty.Seller : null;
 
         private PaymentInstructions? BuildPaymentInstructions()
         {
