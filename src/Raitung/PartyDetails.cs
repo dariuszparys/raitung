@@ -21,7 +21,7 @@ public sealed record PayeeDetails
     /// <summary>BG-X-72 Address in the legal registration, when it differs from the postal address.</summary>
     public PostalAddress? LegalAddress { get; init; }
 
-    /// <summary>BG-X-40 Postal address. The country code is empty if the document that was read has none.</summary>
+    /// <summary>BG-X-40 Postal address.</summary>
     public PostalAddress? Address { get; init; }
 
     /// <summary>BT-X-256 Electronic address, with its EAS scheme.</summary>

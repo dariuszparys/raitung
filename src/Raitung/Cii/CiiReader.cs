@@ -305,7 +305,7 @@ public static partial class CiiReader
             // D16B uses some of the same element names with different meanings. In a document out
             // of schema order only, defer these children until BT-24 is known. Supporting documents
             // in the header agreement still stream through the reader.
-            if (_specificationIdentifier is null && name is "IncludedSupplyChainTradeLineItem" or "ApplicableHeaderTradeSettlement")
+            if (_specificationIdentifier is null && name is "IncludedSupplyChainTradeLineItem" or "ApplicableHeaderTradeDelivery" or "ApplicableHeaderTradeSettlement")
             {
                 using (var subtree = r.ReadSubtree())
                 {

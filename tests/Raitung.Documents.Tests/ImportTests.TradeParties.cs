@@ -172,6 +172,30 @@ public sealed partial class ImportTests
     }
 
     [Fact]
+    public void Details_are_kept_when_the_profile_comes_last_and_empty_elements_add_none()
+    {
+        var invoice = WithSettlementParties();
+        var xml = Parse(CiiWriter.ToBytes(invoice));
+        var context = xml.Elements().First();
+        Assert.Equal("ExchangedDocumentContext", context.Name.LocalName);
+        context.Remove();
+        xml.Add(context);
+        var late = ReadBoth(Bytes(xml));
+        Assert.Empty(late.Findings);
+        Assert.Equal((invoice.Payer, invoice.Payee, invoice.Delivery), (late.Invoice.Payer, late.Invoice.Payee, late.Invoice.Delivery));
+
+        XElement[] Empty() => [new(s_ram + "ID"), new(s_ram + "GlobalID"), new(s_ram + "RoleCode"), new(s_ram + "DefinedTradeContact", new XElement(s_ram + "PersonName")),
+            new(s_ram + "SpecifiedTaxRegistration", new XElement(s_ram + "ID"))];
+        xml.Descendants(s_ram + "PayerTradeParty").Single().ReplaceNodes(Empty());
+        xml.Descendants(s_ram + "PayeeTradeParty").Single().ReplaceNodes(new XElement(s_ram + "Name", "Payee"), Empty());
+        xml.Descendants(s_ram + "ShipToTradeParty").Single().ReplaceNodes(new XElement(s_ram + "Name", "Site"), Empty());
+        xml.Descendants(s_ram + "InvoiceIssuerReference").Single().Value = " ";
+        var empty = ReadBoth(Bytes(xml));
+        Assert.Empty(empty.Findings);
+        Assert.Equal((null, null, null, null), (empty.Invoice.Payer, empty.Invoice.InvoiceIssuerReference, empty.Invoice.Payee!.Details, empty.Invoice.Delivery!.Details));
+    }
+
+    [Fact]
     public void Party_details_block_a_target_that_has_no_place_for_them_until_they_are_removed()
     {
         var invoice = WithSettlementParties();

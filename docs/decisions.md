@@ -1100,6 +1100,12 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Give the parties that only EXTENDED knows their own type, `TradeParty`, starting with the invoicee (BG-X-36).** They
   carry a role, a second address and several contacts, which `Party` would show on every seller and buyer although no writer
   could use them. Reading is lenient, so that an incomplete party never makes an invoice unreadable that opened before.
+- **Put what EXTENDED adds to the payee and the delivery party into one `Details` property each.** The existing properties
+  keep their meaning, and one assignment removes everything that another format can't carry.
+- **Read those two parties twice in EXTENDED, first as strictly as before and then leniently for the details.** An invoice
+  that was refused or accepted before gets the same answer now.
+- **Refuse to write EXTENDED parties and references in a format without a place for them.** An error is safer than the
+  silent loss that a conversion had before.
 - **Drop a scheme on the plain `ID` of a `TradeParty`, with an import finding.** The rules only warn about it there. Kept, it
   would be written as a `GlobalID`, where a scheme outside the code list makes the invoice invalid.
 - **Read a detail that older versions skipped leniently.** An unsupported date or number in such a detail becomes `null` with
