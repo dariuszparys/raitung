@@ -102,41 +102,22 @@ Dafny 4.11.0 into `.tools/dafny-4.11.0`.
 
 ## Where the checks disagree
 
-A balanced invoice can hold a wrong VAT amount, and a correct one can fail a published rule. The table shows what each check
-says about the same invoice. Each invoice has one line in category S.
+A balanced invoice can hold a wrong VAT amount, and a correct one can fail a published rule. [This table](../tests/reference/vat-check-outcomes.md)
+shows what the exact equation, `InvoiceCalculator`, `TotalsVerifier`, `VatConsistency` and the published CEN, XRechnung and
+Factur-X rules say about 14 small invoices.
 
-- **Exact tax** is BT-116 × BT-119 ÷ 100, rounded to cents. `InvoiceCalculator` gives the same amount.
-- **CEN** is release 1.3.16 for the EN 16931 identifier. XRechnung 3.0.2 gives the same findings in both syntaxes.
-- **Factur-X** is CII with release 1.09.2, in the profiles EN 16931 and EXTENDED. Release 1.10 gives the same findings.
-- Every published finding in the table has the severity error and makes the invoice invalid.
-
-| Invoice | Net and rate | Stored tax | Stored total with VAT | Exact tax | `TotalsVerifier` | `VatConsistency` | CEN CII | CEN UBL | Factur-X EN 16931 | Factur-X EXTENDED |
-| --- | --- | ---: | ---: | ---: | --- | --- | --- | --- | --- | --- |
-| Correct invoice | 100.00 at 19 % | 19.00 | 119.00 | 19.00 | nothing | nothing | valid | valid | valid | valid |
-| Correct credit | -100.00 at 19 % | -19.00 | -119.00 | -19.00 | nothing | nothing | valid | valid | valid | valid |
-| Total without the VAT | 100.00 at 19 % | 19.00 | 100.00 | 19.00 | nothing | `VatOmittedFromGross` | valid | `BR-CO-15` | valid | `BR-FXEXT-CO-15` |
-| Reversed tax sign | 100.00 at 19 % | -19.00 | 81.00 | 19.00 | nothing | `OppositeTaxSign` | valid | valid | valid | `BR-FXEXT-S-09b` |
-| Reversed tax sign on a credit | -100.00 at 19 % | 19.00 | -81.00 | -19.00 | nothing | `OppositeTaxSign` | valid | valid | valid | `BR-FXEXT-S-09b` |
-| Tax 0.99 too high | 100.00 at 19 % | 19.99 | 119.99 | 19.00 | nothing | nothing | valid | valid | valid | `BR-FXEXT-S-09b` |
-| Tax 1.00 too high | 100.00 at 19 % | 20.00 | 120.00 | 19.00 | nothing | nothing | `BR-S-09` | `BR-CO-17`, `BR-S-09` | `BR-S-09` | `BR-FXEXT-S-09b` |
-| Tax 1.01 too high | 100.00 at 19 % | 20.01 | 120.01 | 19.00 | `BR-CO-17` | nothing | `BR-CO-17`, `BR-S-09` | `BR-CO-17`, `BR-S-09` | `BR-CO-17`, `BR-S-09` | `BR-FXEXT-S-09b` |
-| Correct tax at 0.5 % | 1000.00 at 0.5 % | 5.00 | 1005.00 | 5.00 | nothing | nothing | valid | valid | valid | valid |
-| Correct tax at 0.4 % | 1000.00 at 0.4 % | 4.00 | 1004.00 | 4.00 | `BR-CO-17` | nothing | `BR-CO-17` | `BR-CO-17` | `BR-CO-17` | valid |
-| No tax at 0.4 % | 1000.00 at 0.4 % | 0.00 | 1000.00 | 4.00 | nothing | nothing | `BR-S-09` | `BR-S-09` | `BR-S-09` | `BR-FXEXT-S-09b` |
-| Correct tax of 0.49 at 0.4 % | 122.50 at 0.4 % | 0.49 | 122.99 | 0.49 | nothing | nothing | valid | valid | valid | valid |
-| Correct tax of 0.50 at 0.4 % | 125.00 at 0.4 % | 0.50 | 125.50 | 0.50 | `BR-CO-17` | nothing | `BR-CO-17` | `BR-CO-17` | `BR-CO-17` | valid |
-| Correct credit of 0.50 at 0.4 % | -125.00 at 0.4 % | -0.50 | -125.50 | -0.50 | nothing | nothing | valid | valid | valid | valid |
-
-None of these rows shows a defect in Raitung:
+None of its rows shows a defect in Raitung:
 
 - **Alternative in a published rule:** BR-CO-15 for CII accepts a total equal to the net amount. UBL and EXTENDED don't.
-- **No sign check in the published rules:** BR-CO-17 and BR-S-09 compare amounts without their signs. EXTENDED
-  compares them with their signs. `VatConsistency` finds the reversed sign in every profile.
-- **Tolerance:** the rules accept a deviation below 1.00. At exactly 1.00, `TotalsVerifier` follows BR-CO-17 for CII and
+- **No sign check in the published rules:** at 19 %, BR-CO-17 and BR-S-09 compare amounts without their signs, so −19.00
+  passes for a tax of 19.00. EXTENDED compares them with their signs. `VatConsistency` finds the reversed sign in every profile.
+- **Tolerance:** the rules accept 19.99 for a tax of 19.00. For 20.00, `TotalsVerifier` follows BR-CO-17 for CII and
   accepts it. BR-S-09, which the verifier doesn't check, still rejects the invoice. EXTENDED has a tolerance in cents.
 - **Published rules that contradict each other:** a rate below 0.5 % rounds to 0 %, so BR-CO-17 demands a tax
-  that rounds to 0. BR-S-09 demands the tax at the real rate. If that is 1.50 or more, no amount passes both.
-- **Rounding of halves:** XPath rounds 0.50 to 1 and -0.50 to 0, so an invoice fails where its credit passes.
+  that rounds to 0. BR-S-09 demands the tax at the real rate. For 1,000.00 at 0.4 %, neither
+  4.00 nor 0.00 passes, and if the exact tax is 1.50 or more, no amount does.
+- **Rounding of halves:** for such a rate BR-CO-17 rounds the tax with its sign. XPath rounds 0.50 to 1 and −0.50 to 0,
+  so an invoice over 125.00 at 0.4 % fails where its credit passes.
 
 The outcomes come from Raitung's rule engine. In December 2026, Mustang-CLI 2.27.0 gave the same verdicts and rules for both
 Factur-X columns with release 1.10. The KoSIT validator didn't check these invoices, but the engine
@@ -145,7 +126,7 @@ Factur-X columns with release 1.10. The KoSIT validator didn't check these invoi
 "Nothing" from `VatConsistency` isn't a confirmation. It looks for two contradictions only.
 
 [`ArithmeticCounterexampleTests`](../tests/Raitung.Ubl.Tests/ArithmeticCounterexampleTests.cs) builds every invoice and compares the outcomes
-with this table. Run it after `just fetch-test-inputs`:
+with the table. Run it after `just fetch-test-inputs`:
 
 ```sh
 dotnet run --project tests/Raitung.Ubl.Tests -- -class Raitung.Ubl.Tests.ArithmeticCounterexampleTests
