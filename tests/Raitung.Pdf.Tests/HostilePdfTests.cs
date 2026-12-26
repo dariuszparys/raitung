@@ -20,6 +20,8 @@ public sealed class HostilePdfTests
     private const int StackBytes = 1 << 20;
     // Above the cost of page contents that grow to their documented limit, below the 0.9 to 3 GB of a reader without limits.
     private const long AllocationLimit = 512L << 20;
+    // Nothing may be decoded behind an invalid zlib header. The bomb itself would stay below the general limit.
+    private const long BombAllocationLimit = 16L << 20;
     private const string Catalog = "<< /Type /Catalog /Pages 2 0 R >>";
     private const string Pages = "<< /Type /Pages /Count 1 /Kids [3 0 R] >>";
     private const string Page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>";
@@ -53,15 +55,20 @@ public sealed class HostilePdfTests
     {
         AssertHarmlessTwinPasses(pattern);
 
-        var outcomes = RunAll(Pdf(pattern, hostile: true));
+        var outcomes = RunAll(Pdf(pattern, hostile: true),
+            pattern.StartsWith("decompression bomb", StringComparison.Ordinal) ? BombAllocationLimit : AllocationLimit);
 
-        foreach (var operation in new[] { "Extract", "ExtractWithXmp", "CheckConsistency" })
+        foreach (var operation in new[] { "Extract", "ExtractWithXmp", "CheckConsistency", "CheckConsistencyWithXmp" })
         {
             AssertRefused(outcomes[operation], refusal);
         }
 
         // Create reports an unusable last cross-reference section as Damaged and gives its own reason.
-        if (outcomes["Create"] is not { Problems: [{ Kind: PdfProblemKind.Damaged }] })
+        if (pattern is "decompression bomb with an invalid zlib header" or "empty cross-reference records")
+        {
+            Assert.Equal(PdfProblemKind.Damaged, Assert.Single(Assert.IsType<HybridPdfException>(outcomes["Create"]).Problems).Kind);
+        }
+        else
         {
             AssertRefused(outcomes["Create"], refusal);
         }
@@ -87,6 +94,7 @@ public sealed class HostilePdfTests
         Assert.Null(outcomes["Extract"]);
         Assert.Null(outcomes["ExtractWithXmp"]);
         Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
+        Assert.Equal(outcomes["CheckConsistency"]?.Problems, outcomes["CheckConsistencyWithXmp"]?.Problems);
         if (outcomes["CheckConsistency"] is { } error)
         {
             AssertRefused(error, refusal);
@@ -95,7 +103,7 @@ public sealed class HostilePdfTests
         else
         {
             // One unreadable page does not fail the call, but its text must not count as checked.
-            Assert.Equal(PdfConsistencyStatus.NotCheckable, HybridPdf.CheckConsistency(pdf).Status);
+            Assert.Equal(PdfConsistencyNotCheckableReason.PageNotReadable, HybridPdf.CheckConsistency(pdf).NotCheckableReason);
         }
     }
 
@@ -111,7 +119,7 @@ public sealed class HostilePdfTests
     }
 
     // Runs every call within the stack, time and allocation limits. Only a HybridPdfException is a valid failure.
-    private static Dictionary<string, HybridPdfException?> RunAll(byte[] pdf)
+    private static Dictionary<string, HybridPdfException?> RunAll(byte[] pdf, long allocationLimit = AllocationLimit)
     {
         var outcomes = new Dictionary<string, HybridPdfException?>();
         Exception? failure = null;
@@ -122,6 +130,7 @@ public sealed class HostilePdfTests
                 Measure("Extract", () => HybridPdf.Extract(pdf));
                 Measure("ExtractWithXmp", () => HybridPdf.ExtractWithXmp(pdf));
                 Measure("CheckConsistency", () => HybridPdf.CheckConsistency(pdf));
+                Measure("CheckConsistencyWithXmp", () => HybridPdf.CheckConsistencyWithXmp(pdf));
                 Measure("Create", () => HybridPdf.Create(pdf, s_xml));
             }
             catch (Exception exception)
@@ -148,7 +157,7 @@ public sealed class HostilePdfTests
                 refusal = exception;
             }
 
-            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, AllocationLimit);
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, allocationLimit);
             outcomes.Add(name, refusal);
         }
     }
@@ -209,7 +218,7 @@ public sealed class HostilePdfTests
         }
     }
 
-    // Each stream's /Length reaches the last endstream, so the streams add up to about 4 GB in a file of 800 KB.
+    // Each stream's /Length reaches the last endstream, so the streams add up to about 2.4 GB in a file of 800 KB.
     private static string[] OverlappingStreams(int count)
     {
         static string Header(int length) => string.Create(CultureInfo.InvariantCulture, $"<< /Length {length:D8} >>\nstream\n");
