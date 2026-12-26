@@ -1,5 +1,5 @@
 # Written by eng/totals-reference.sh. Amounts are in cents, rates in units of 0.0001 %, and - means absent.
-# SHA-256 of InvoiceTotals.dfy: 906b3645e79fb16016f5cdb38aca5014f0877c0f228bb94ee2eb34bf1cb3465b
+# SHA-256 of InvoiceTotals.dfy: 8bdf6847491a318d0caa0909ae48453b71460aef0493bb677e44de70203d7c2c
 # SHA-256 of the cases: 3d72185db78c5fa1a0fc66d4ab1cc754e4ce34b797233c54aa03576eab4fd6cb
 # seed 20261226, 500 generated cases after four worked by hand
 line S 190000 10000 line S 70000 2000 line S 190000 5050 allowance S 190000 1000 charge S 70000 500 BT-113 5000 BT-114 5 = BT-106 17050 BT-107 1000 BT-108 500 BT-109 16550 BT-110 2845 BT-112 19395 BT-115 14400 group S 190000 14050 2670 group S 70000 2500 175

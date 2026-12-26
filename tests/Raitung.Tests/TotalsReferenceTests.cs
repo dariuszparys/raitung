@@ -31,7 +31,7 @@ public sealed class TotalsReferenceTests
         /// <summary>The same invoice with all three lists reversed.</summary>
         Reversed,
 
-        /// <summary>An EXTENDED invoice with every charge as a logistics fee, and with lines that must not count.</summary>
+        /// <summary>An EXTENDED invoice with every second charge as a logistics fee, and with lines that must not count.</summary>
         Extended,
     }
 
@@ -258,13 +258,13 @@ public sealed class TotalsReferenceTests
                 {
                     SpecificationIdentifier = TestInvoices.Extended().SpecificationIdentifier,
                     Lines = [NotCounted(LineSubtypeCodes.Group), .. draft.Lines, NotCounted(LineSubtypeCodes.Information)],
-                    Charges = [],
+                    Charges = draft.Charges.Where((_, i) => i % 2 == 1).ToValueList(),
                     LogisticsServiceCharges = Of("charge", item => new LogisticsServiceCharge
                     {
                         Description = "Delivery",
                         Amount = Euro(item.Cents),
                         Taxes = [new() { CategoryCode = item.Category, Rate = item.Rate }],
-                    }),
+                    }).Where((_, i) => i % 2 == 0).ToValueList(),
                 },
                 _ => draft,
             };
@@ -273,7 +273,7 @@ public sealed class TotalsReferenceTests
             static InvoiceLine NotCounted(string subtype) => TestInvoices.Simple().Lines[0] with { SubtypeCode = subtype, VatRate = 12m, NetAmount = 999m };
         }
 
-        /// <summary>Follows the order of the calculation, so that the first difference is the cause of the later ones.</summary>
+        /// <summary>Follows the order of the calculation, so that the first difference is the cause of the later ones. Finds a group by its key, not its place.</summary>
         public string? FirstDifference(Invoice actual)
         {
             var totals = actual.Totals;

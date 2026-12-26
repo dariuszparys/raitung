@@ -1005,14 +1005,15 @@ questions of its implementation plan (issue #13).
   A proof would have to trust a model of those and follow every refactoring, while a comparison of results only
   depends on the public API. The IL translators of the earlier experiment are retired without a replay.
 - **The proofs cover the model and the comparison covers samples.** The proofs show that `Calculate` follows the
-  eight rules and that the rules allow no other result, for any number of lines, groups and amounts. Agreement with the C#
+  eight rules and those of the VAT breakdown and that the rules allow no other result, for any number of lines, groups and amounts. Agreement with the C#
   code is only shown for the cases that ran.
 - **The model sorts lines, allowances and charges into VAT groups itself.** Correct totals don't show that an amount is
   in the right group: two lines can change places without changing the net total, or any total if their rates are equal.
-  The proofs show that every amount counts in exactly one group and that the order doesn't matter.
+  The proofs show that every amount counts in exactly one group and that the taxable amount of a
+  group doesn't depend on the order of the amounts. The order of the groups themselves is not compared.
 - **The model takes rounded line amounts and their category and rate as given.** It doesn't check how BT-131 is
   calculated, whether a profile permits a rate, or third-party payments.
-- **Test the EXTENDED profile with the same expected results.** A charge as a logistics fee must give the same totals,
+- **Test the EXTENDED profile with the same expected results.** A charge that becomes a logistics fee must give the same totals,
   and a subtotal or information line must not change any.
 - **The model rounds halves away from zero and has no tolerance.** BR-CO-17 accepts a deviation of up to one currency
   unit, so passing the published rule does not show that a tax amount is right to the cent.

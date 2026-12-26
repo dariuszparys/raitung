@@ -11,7 +11,8 @@
 //   - `RulesLeaveNoChoice`: no other totals do. It fails if a rule is dropped or weakened.
 //   - `GroupsAreDistinct`, `GroupsAddUp`: every amount is in exactly one VAT group, and nothing is lost between them
 //   - `OrderDoesNotMatter`: the taxable amount of a group doesn't depend on the order of lines, allowances and charges
-// None of them says anything about the C# code. TotalsReferenceTests.cs compares that with the cases printed by `Main`.
+// The order of the groups is only fixed so that there is one result. EN 16931 doesn't prescribe it.
+// None of the proofs says anything about the C# code. TotalsReferenceTests.cs compares that with the cases printed by `Main`.
 
 datatype Option = None | Some(value: int)
 
