@@ -9,12 +9,14 @@ public static partial class CiiWriter
             if (invoice.Invoicee is { } invoicee)
             {
                 Extended(invoicee, "Invoicee", "BG-X-36");
-                if (invoicee == new TradeParty())
+                if (!Populated(invoicee))
                 {
                     Omit("Invoicee", "BG-X-36", "An empty party is omitted.");
                 }
-
-                TradeParty(invoicee, "Invoicee", TradePartyTerms.Invoicee);
+                else
+                {
+                    TradeParty(invoicee, "Invoicee", TradePartyTerms.Invoicee);
+                }
             }
         }
 
@@ -22,23 +24,22 @@ public static partial class CiiWriter
         {
             Identifiers(party.Identifiers, path + ".Identifiers", terms.Identifier);
             Blank(party.Name, path + ".Name", TradePartyTerms.Term(terms.Name));
-            Blank(party.LegalRegistrationIdentifier?.Value, path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
+            Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
             Blank(party.Address, path + ".Address", terms.Address);
             Blank(party.TradingName, path + ".TradingName", TradePartyTerms.Term(terms.TradingName));
-            Blank(party.RoleCode, path + ".RoleCode", TradePartyTerms.Term(terms.Role));
+            Trimmed(party.RoleCode, path + ".RoleCode", TradePartyTerms.Term(terms.Role));
             Blank(party.LegalAddress, path + ".LegalAddress", terms.LegalAddress);
-            Blank(party.ElectronicAddress?.Value, path + ".ElectronicAddress", TradePartyTerms.Term(terms.ElectronicAddress));
+            Trimmed(party.ElectronicAddress, path + ".ElectronicAddress", TradePartyTerms.Term(terms.ElectronicAddress));
             for (var i = 0; i < party.TaxRegistrations.Count; i++)
             {
-                Blank(party.TaxRegistrations[i].Value, At(path + ".TaxRegistrations", i), TradePartyTerms.Term(terms.TaxRegistration));
+                Trimmed(party.TaxRegistrations[i], At(path + ".TaxRegistrations", i), TradePartyTerms.Term(terms.TaxRegistration));
             }
 
             for (var i = 0; i < party.Contacts.Count; i++)
             {
                 var contact = party.Contacts[i];
                 var prefix = At(path + ".Contacts", i);
-                if (!Populated(contact.Name) && !Populated(contact.DepartmentName) && !Populated(contact.TypeCode)
-                    && !Populated(contact.Telephone) && !Populated(contact.Fax) && !Populated(contact.Email))
+                if (!Populated(contact))
                 {
                     Omit(prefix, terms.Group, "An empty contact is omitted. The contacts after it move up.");
                     continue;
@@ -46,23 +47,59 @@ public static partial class CiiWriter
 
                 Blank(contact.Name, prefix + ".Name", terms.Contact(0));
                 Blank(contact.DepartmentName, prefix + ".DepartmentName", terms.Contact(1));
-                Blank(contact.TypeCode, prefix + ".TypeCode", TradePartyTerms.Term(terms.ContactType));
+                Trimmed(contact.TypeCode, prefix + ".TypeCode", TradePartyTerms.Term(terms.ContactType));
                 Blank(contact.Telephone, prefix + ".Telephone", terms.Contact(2));
                 Blank(contact.Fax, prefix + ".Fax", terms.Contact(3));
-                Blank(contact.Email, prefix + ".Email", terms.Contact(4));
+                Trimmed(contact.Email, prefix + ".Email", terms.Contact(4));
             }
         }
 
         private void Blank(PostalAddress? address, string path, int first)
         {
+            if (address is not null && !Populated(address))
+            {
+                Omit(path, TradePartyTerms.Term(first), "An empty address is omitted.");
+                return;
+            }
+
             foreach (var (property, term, value) in TradePartyTerms.AddressParts(address, first))
             {
-                // Reading an address without a country gives an empty code.
-                if (property != "CountryCode")
+                if (property is "PostCode" or "CountryCode")
+                {
+                    // Reading an address without a country gives an empty code.
+                    Trimmed(value?.Length == 0 && property == "CountryCode" ? null : value, path + "." + property, term);
+                }
+                else
                 {
                     Blank(value, path + "." + property, term);
                 }
             }
+        }
+
+        private void Trimmed(string? value, string path, string term)
+        {
+            Blank(value, path, term);
+            if (Populated(value) && value != value!.Trim())
+            {
+                Normalize(path, term, path, "Reading trims the value.");
+            }
+        }
+
+        private void Trimmed(Identifier? id, string path, string term)
+        {
+            if (id is null)
+            {
+                return;
+            }
+
+            if (!Populated(id))
+            {
+                Omit(path, term, "An identifier without content is omitted with its scheme.");
+                return;
+            }
+
+            Trimmed(id.Value, path + ".Value", term);
+            Trimmed(id.SchemeId, path + ".SchemeId", term);
         }
 
         private void Advances()

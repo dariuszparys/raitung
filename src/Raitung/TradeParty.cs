@@ -25,7 +25,7 @@ public sealed record TradeParty
     /// <summary>Address in the legal registration, when it differs from the postal address.</summary>
     public PostalAddress? LegalAddress { get; init; }
 
-    /// <summary>Tax registrations. The scheme is VA for a VAT identifier or FC for a local tax number.</summary>
+    /// <summary>Tax registrations. The scheme is VA for a VAT identifier or FC for a local tax number. Factur-X allows one of them.</summary>
     public ValueList<Identifier> TaxRegistrations { get; init; } = [];
 
     /// <summary>Electronic address, with its EAS scheme.</summary>

@@ -86,11 +86,16 @@ public sealed partial class ImportTests
         party.ReplaceWith(FullParty("InvoiceeTradeParty"));
         party = xml.Descendants(s_ram + "InvoiceeTradeParty").Single();
         party.Element(s_ram + "PostalTradeAddress")!.Element(s_ram + "CountryID")!.Remove();
+        party.Element(s_ram + "ID")!.SetAttributeValue("schemeID", "CUSTOMER");
+        party.Descendants(s_ram + "EmailURIUniversalCommunication").Elements(s_ram + "URIID").Single().SetAttributeValue("schemeID", "SMTP");
         party.Element(s_ram + "RoleCode")!.Add(new XElement(s_ram + "Name", "hidden"));
         var report = ReadBoth(Bytes(xml));
         Assert.Equal(["hidden-id"], report.Invoice.Invoicee!.Identifiers.Where(i => i.SchemeId is null).Select(i => i.Value));
         Assert.Equal(string.Empty, report.Invoice.Invoicee.Address!.CountryCode);
-        Assert.Equal(["Description[1]", "RoleCode[1]"], report.Findings.Select(f => f.SourcePath.Split('/')).Select(p => p[Array.IndexOf(p, "InvoiceeTradeParty[1]") + 1]).Distinct().Order());
+        Assert.Equal(
+            ["/DefinedTradeContact[1]/EmailURIUniversalCommunication[1]/URIID[1]/@schemeID", "/Description[1]", "/ID[1]/@schemeID", "/RoleCode[1]"],
+            report.Findings.Select(f => f.SourcePath.Split("/InvoiceeTradeParty[1]")[1]).Order(StringComparer.Ordinal));
+        Assert.All(report.Findings, f => Assert.Equal(ImportEffect.Omitted, f.Effect));
         Assert.DoesNotContain("hidden", report.Findings.ToString(), StringComparison.Ordinal);
     }
 
@@ -108,8 +113,15 @@ public sealed partial class ImportTests
         var findings = CiiWriter.Preview(invoice).Findings;
         Assert.All(findings, f => Assert.Equal(ExportEffect.Omitted, f.Effect));
         Assert.Equal(["BG-X-36", "BT-X-225", "BT-X-228", "BT-X-232", "BT-X-237", "BT-X-242", "BT-X-554"], findings.Select(f => f.Field.Term).Order(StringComparer.Ordinal));
-        Assert.Equal("Invoicee", Assert.Single(CiiWriter.Preview(invoice with { Invoicee = new() }).Findings).Field.Path);
-        Assert.Null(CiiReader.Read(CiiWriter.ToBytes(invoice with { Invoicee = new() })).Invoicee);
+        foreach (var empty in new[] { new TradeParty(), new() { Address = new() { CountryCode = "" }, Contacts = [new()] } })
+        {
+            Assert.Equal("Invoicee", Assert.Single(CiiWriter.Preview(invoice with { Invoicee = empty }).Findings).Field.Path);
+            Assert.Null(CiiReader.Read(CiiWriter.ToBytes(invoice with { Invoicee = empty })).Invoicee);
+        }
+
+        var padded = CiiWriter.Preview(invoice with { Invoicee = new() { Name = "Kept", RoleCode = " IV ", TaxRegistrations = [new("DE111111125", " ")], LegalAddress = new() { CountryCode = "" } } });
+        Assert.Equal([(ExportEffect.Normalized, "Invoicee.RoleCode"), (ExportEffect.Omitted, "Invoicee.LegalAddress"), (ExportEffect.Omitted, "Invoicee.TaxRegistrations[0].SchemeId")],
+            padded.Findings.Select(f => (f.Effect, f.Field.Path)));
     }
 
     [Fact]

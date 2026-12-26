@@ -61,7 +61,8 @@ internal sealed partial class ImportInspector
             Value(source, s_ram + "TypeCode", contact.TypeCode, prefix + ".TypeCode", T(terms.ContactType));
             Value(One(source, s_ram + "TelephoneUniversalCommunication"), s_ram + "CompleteNumber", contact.Telephone, prefix + ".Telephone", terms.Contact(2));
             Value(One(source, s_ram + "FaxUniversalCommunication"), s_ram + "CompleteNumber", contact.Fax, prefix + ".Fax", terms.Contact(3));
-            Value(One(source, s_ram + "EmailURIUniversalCommunication"), s_ram + "URIID", contact.Email, prefix + ".Email", terms.Contact(4));
+            var email = Value(One(source, s_ram + "EmailURIUniversalCommunication"), s_ram + "URIID", contact.Email, prefix + ".Email", terms.Contact(4));
+            Attribute(email, "schemeID", null, new(prefix + ".Email", terms.Contact(4)));
         });
         LostParts(element, s_partyParts, group);
     }

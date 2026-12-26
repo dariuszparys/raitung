@@ -464,7 +464,7 @@ public static partial class CiiReader
                     _currency = Token();
                     break;
                 case "InvoiceeTradeParty" when _extended:
-                    _invoicee = TradePartyValue() ?? _invoicee;
+                    _invoicee = TradePartyValue();
                     break;
                 case "PayeeTradeParty":
                     var party = PartyValue();

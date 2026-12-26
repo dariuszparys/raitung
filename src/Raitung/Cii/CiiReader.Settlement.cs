@@ -111,7 +111,8 @@ public static partial class CiiReader
                 switch (name)
                 {
                     case "ID":
-                        ids.Add(OptionalId());
+                        // Factur-X has no scheme here. Keeping one would write the value as a GlobalID with an unknown scheme.
+                        ids.Add(OptionalId() with { SchemeId = null });
                         break;
                     case "GlobalID":
                         globalIds.Add(OptionalId());

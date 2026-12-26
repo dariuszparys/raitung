@@ -24,6 +24,11 @@ public static partial class CiiWriter
             null => false,
             string text => !string.IsNullOrWhiteSpace(text),
             Identifier id => Populated(id.Value),
+            TradeParty p => Populated(p.Name) || Populated(p.TradingName) || Populated(p.RoleCode) || p.Identifiers.Any(id => Populated(id))
+                || Populated(p.LegalRegistrationIdentifier) || Populated(p.LegalAddress) || Populated(p.Address) || Populated(p.ElectronicAddress)
+                || p.TaxRegistrations.Any(id => Populated(id)) || p.Contacts.Any(c => Populated(c)),
+            TradeContact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.TypeCode) || Populated(c.Telephone)
+                || Populated(c.Fax) || Populated(c.Email),
             Contact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.Telephone) || Populated(c.Email),
             PostalAddress a => Populated(a.Line1) || Populated(a.Line2) || Populated(a.Line3) || Populated(a.City)
                 || Populated(a.PostCode) || Populated(a.CountrySubdivision) || Populated(a.CountryCode),
