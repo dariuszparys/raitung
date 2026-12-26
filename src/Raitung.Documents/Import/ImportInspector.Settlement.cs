@@ -44,6 +44,26 @@ internal sealed partial class ImportInspector
         });
     }
 
+    // The reader takes the record in EXTENDED only. Any other profile loses it.
+    private void Exchange(XElement? settlement)
+    {
+        const string name = "TaxApplicableTradeCurrencyExchange";
+        if (invoice.CurrencyExchange is not { } exchange)
+        {
+            LostParts(settlement, [name], null);
+            return;
+        }
+
+        const string path = "CurrencyExchange";
+        var group = new InvoiceField(path, "BG-X-41");
+        var element = One(settlement, s_ram + name, group);
+        Value(element, s_ram + "SourceCurrencyCode", exchange.SourceCurrencyCode, path + ".SourceCurrencyCode", "BT-X-258");
+        Value(element, s_ram + "TargetCurrencyCode", exchange.TargetCurrencyCode, path + ".TargetCurrencyCode", "BT-X-259");
+        Value(element, s_ram + "ConversionRate", exchange.Rate, path + ".Rate", "BT-X-260");
+        Value(One(element, s_ram + "ConversionRateDateTime", new(path + ".Date", "BT-X-261")), s_udt + "DateTimeString", exchange.Date, path + ".Date", "BT-X-261");
+        LostParts(element, s_exchangeParts, group);
+    }
+
     private void FormattedDate(XElement? parent, string name, DateOnly? date, string path, string term) =>
         Value(One(parent, s_ram + name, new(path, term)), s_qdt + "DateTimeString", date, path, term);
 }

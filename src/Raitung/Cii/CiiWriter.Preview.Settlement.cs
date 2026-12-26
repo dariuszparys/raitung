@@ -150,6 +150,31 @@ public static partial class CiiWriter
             Trimmed(id.SchemeId, path, target, ".SchemeId", term);
         }
 
+        private void Exchange()
+        {
+            const string path = "CurrencyExchange";
+            if (invoice.CurrencyExchange is not { } exchange)
+            {
+                return;
+            }
+
+            Extended(exchange, path, "BG-X-41");
+            Currency(exchange.SourceCurrencyCode, ".SourceCurrencyCode", "BT-X-258");
+            Currency(exchange.TargetCurrencyCode, ".TargetCurrencyCode", "BT-X-259");
+
+            void Currency(string code, string property, string term)
+            {
+                if (Populated(code))
+                {
+                    Trimmed(code, path, path, property, term);
+                }
+                else
+                {
+                    Invalid(path + property, term, "The exchange record needs both currencies.");
+                }
+            }
+        }
+
         private void Advances()
         {
             for (var i = 0; i < invoice.AdvancePayments.Count; i++)

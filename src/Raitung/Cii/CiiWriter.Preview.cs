@@ -99,6 +99,7 @@ public static partial class CiiWriter
             Adjustments(invoice.Allowances, charge: false);
             Adjustments(invoice.Charges, charge: true);
             Logistics();
+            Exchange();
             Advances();
             Parties();
 

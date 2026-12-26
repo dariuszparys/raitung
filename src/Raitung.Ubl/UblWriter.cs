@@ -123,6 +123,11 @@ public static partial class UblWriter
                 throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED invoicee (BG-X-36).");
             }
 
+            if (invoice.CurrencyExchange is not null)
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED exchange rate (BG-X-41).");
+            }
+
             if (invoice.Payer is not null || invoice.InvoiceIssuerReference is not null)
             {
                 throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED payer (BG-X-73) or the reference of the issuer (BT-X-204).");

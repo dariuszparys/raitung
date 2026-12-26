@@ -100,6 +100,44 @@ public static partial class CiiReader
             return invoice;
         }
 
+        // Both currencies and the rate are mandatory. A record without one of them would be invalid when written, and a rate for
+        // 100 units, which only D16B can express, would be wrong. The import report names each value of a dropped record.
+        private CurrencyExchange? CurrencyExchangeValue()
+        {
+            string? source = null;
+            string? target = null;
+            decimal? rate = null;
+            DateOnly? date = null;
+            var perUnit = true;
+            Children(Ram, name =>
+            {
+                switch (name)
+                {
+                    case "SourceCurrencyCode":
+                        source = OptionalText()?.Trim();
+                        break;
+                    case "TargetCurrencyCode":
+                        target = OptionalText()?.Trim();
+                        break;
+                    case "SourceUnitBasisNumeric" or "TargetUnitBaseNumeric":
+                        perUnit &= OptionalDecimal() == 1m;
+                        break;
+                    case "ConversionRate":
+                        rate = OptionalDecimal();
+                        break;
+                    case "ConversionRateDateTime":
+                        date = OptionalDate(Udt, "DateTimeString");
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            return source is not null && target is not null && rate is { } value && perUnit
+                ? new CurrencyExchange { SourceCurrencyCode = source, TargetCurrencyCode = target, Rate = value, Date = date }
+                : null;
+        }
+
         /// <summary>
         /// Reads a party of EN 16931 and, in EXTENDED, everything else that it holds. The first reading is as strict as in every
         /// profile, the second one never fails.

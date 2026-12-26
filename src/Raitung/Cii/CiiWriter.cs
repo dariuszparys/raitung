@@ -498,6 +498,21 @@ public static partial class CiiWriter
                 TradeParty("PayerTradeParty", payer);
             }
 
+            if (invoice.CurrencyExchange is { } exchange)
+            {
+                RequireExtended("BG-X-41");
+                Start("TaxApplicableTradeCurrencyExchange");
+                Text("SourceCurrencyCode", exchange.SourceCurrencyCode);
+                Text("TargetCurrencyCode", exchange.TargetCurrencyCode);
+                Decimal("ConversionRate", exchange.Rate);
+                if (exchange.Date is { } date)
+                {
+                    DateTime("ConversionRateDateTime", date);
+                }
+
+                End();
+            }
+
             if (payment is not null)
             {
                 PaymentMeans(payment);
