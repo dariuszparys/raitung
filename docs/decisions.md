@@ -1065,13 +1065,16 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   still has its own finding, and an unknown one stays unassessed. The end of the element name (`Amount`, `Code`, `ID`)
   tells which attributes count, because the inspector has no schema types. The `name` of an empty code is reported,
   because no other finding would show that text.
-- **Report lost components and serial numbers on the item of their line.** The model has no place for them, and the line
-  can agree in name, price and total while the goods can no longer be identified.
+- **Report lost components and serial numbers on the item of their line.** Only EXTENDED keeps them. In another
+  profile the line can agree in name, price and total while the goods can no longer be identified.
 - **Keep further object references in a list beside BT-18 and BT-128, and write them in every profile.** The single property
   stays what each reader always returned, the last object in CII and the first in UBL. Refusing to write them would make an
   invoice that reads fine impossible to edit; the preview and the validation name the excess.
 - **Give the line object a type code with 130 as its default.** EXTENDED permits other roles there. Writing them all as 130
   would turn another document into the invoiced object.
+- **Keep the components (BG-X-1), batches and serial numbers (BG-X-84) of an item under the item, not as lines or text.**
+  Components have no price or VAT. As lines they would
+  enter the totals, and as text in the description they would lose their identifiers.
 - **Keep the exchange record of EXTENDED (BG-X-41) as evidence and never calculate with it.** The supplier's rate can't be
   recovered from two rounded VAT totals, and a total that differs from it is for the supplier to explain. A record without
   its mandatory values is dropped as a whole, because writing the rest would make the invoice invalid.

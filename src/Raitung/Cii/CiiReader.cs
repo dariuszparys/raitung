@@ -1132,6 +1132,8 @@ public static partial class CiiReader
             string? description = null;
             var attributes = new List<ItemProperty>();
             var classifications = new List<ItemClassification>();
+            var instances = new List<ItemInstance>();
+            var components = new List<ItemComponent>();
             string? origin = null;
             Children(Ram, element =>
             {
@@ -1192,6 +1194,22 @@ public static partial class CiiReader
                         });
                         classifications.Add(classification);
                         break;
+                    case "IndividualTradeProductInstance" when _extended:
+                        var instance = InstanceValue();
+                        if (instance != new ItemInstance())
+                        {
+                            instances.Add(instance);
+                        }
+
+                        break;
+                    case "IncludedReferencedProduct" when _extended:
+                        var component = ComponentValue();
+                        if (component != new ItemComponent())
+                        {
+                            components.Add(component);
+                        }
+
+                        break;
                     case "OriginTradeCountry":
                         Children(Ram, child =>
                         {
@@ -1221,6 +1239,8 @@ public static partial class CiiReader
                 Classifications = classifications.ToValueList(),
                 OriginCountryCode = origin,
                 Properties = attributes.ToValueList(),
+                Instances = instances.ToValueList(),
+                Components = components.ToValueList(),
             };
         }
 

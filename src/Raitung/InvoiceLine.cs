@@ -225,6 +225,12 @@ public sealed record Item
 
     /// <summary>BG-32 Item attributes.</summary>
     public ValueList<ItemProperty> Properties { get; init; } = [];
+
+    /// <summary>BG-X-84 Batches and serial numbers of the delivered pieces, in Factur-X EXTENDED.</summary>
+    public ValueList<ItemInstance> Instances { get; init; } = [];
+
+    /// <summary>BG-X-1 Products that the item consists of, in Factur-X EXTENDED. They change no quantity, price or total.</summary>
+    public ValueList<ItemComponent> Components { get; init; } = [];
 }
 
 /// <summary>BT-158 Item classification identifier.</summary>

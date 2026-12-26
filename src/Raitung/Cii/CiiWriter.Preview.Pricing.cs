@@ -34,6 +34,7 @@ public static partial class CiiWriter
             Blank(line.Item.Description, path + ".Item.Description", "BT-154");
             Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
             Blank(line.Item.BuyerIdentifier, path + ".Item.BuyerIdentifier", "BT-156");
+            ItemParts(line.Item, path + ".Item");
             Extended(line.ParentLineId, path + ".ParentLineId", "BT-X-304");
             Extended(line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
             Extended(line.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");

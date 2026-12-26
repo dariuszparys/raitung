@@ -272,11 +272,26 @@ public static partial class CiiWriter
                 End();
             }
 
+            foreach (var instance in item.Instances)
+            {
+                RequireExtended("BG-X-84");
+                Start("IndividualTradeProductInstance");
+                Text("BatchID", instance.BatchId);
+                Text("SupplierAssignedSerialID", instance.SerialNumber);
+                End();
+            }
+
             if (item.OriginCountryCode is { } origin)
             {
                 Start("OriginTradeCountry");
                 Text("ID", origin);
                 End();
+            }
+
+            foreach (var component in item.Components)
+            {
+                RequireExtended("BG-X-1");
+                Component(component);
             }
 
             End();
