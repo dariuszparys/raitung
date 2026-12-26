@@ -55,7 +55,7 @@ public sealed class KositVerdictTests
 
             // Would the verdict differ if the custom levels did not exist?
             if (report.Status is ValidationStatus.Valid or ValidationStatus.Invalid && report.FormatFindings.Count == 0
-                && report.BusinessRuleFindings.Any(f => InvoiceValidator.Level(f.Flag, null) == IssueSeverity.Error) != (report.Status == ValidationStatus.Invalid))
+                && report.BusinessRuleFindings.Any(f => f.Source != AdditionalChecks.Source && InvoiceValidator.Level(f.Flag, null) == IssueSeverity.Error) != (report.Status == ValidationStatus.Invalid))
             {
                 decidedByCustomLevels.Add(row.File);
             }

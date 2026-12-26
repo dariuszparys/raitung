@@ -423,6 +423,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   unchanged, see "After the first prerelease" below.*
 - **The AOT sample validates its invoice and hybrid and fails on any warning or error finding**, so a regression in
   the writer, the engine or AOT compatibility breaks `just publish-sample`.
+- **Raitung's own checks are findings with the source "Raitung" and a `RAITUNG-` rule identifier, never errors**: callers
+  see them where they already look, can filter them out, and the verdict stays the one of the KoSIT validator and Mustang.
+- **The missing payment terms are reported once per document, and not at all when a rule set reported BR-CO-25**: a
+  second finding for the same gap would only repeat it.
 
 ### Peppol BIS Billing validation
 

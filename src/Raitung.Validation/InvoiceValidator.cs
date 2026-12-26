@@ -7,7 +7,8 @@ namespace Raitung.Validation;
 
 /// <summary>
 /// Validates e-invoices (CII and UBL): the format first (well-formedness and XSD; a format error ends the
-/// validation), then the Schematron rule sets of the selected scenario.
+/// validation), then the Schematron rule sets of the selected scenario, then Raitung's own
+/// <see cref="AdditionalChecks"/>, which never change the verdict.
 /// </summary>
 /// <remarks>
 /// The package Raitung.Validation.Pdf adds <c>ValidatePdf</c> for the invoice embedded in a hybrid PDF.
@@ -124,6 +125,9 @@ public sealed class InvoiceValidator
 
             ruleSets.Add(new RuleSetResult(source.Name, version, result.HasErrors ? RuleSetState.CompletedWithErrors : RuleSetState.Completed));
         }
+
+        // Only warnings, so they leave the verdict below to the rule sets.
+        findings.AddRange(AdditionalCheckRunner.Run(document, syntax, scenario, findings));
 
         if (findings.Any(f => f.Outcome == FindingOutcome.Error))
         {

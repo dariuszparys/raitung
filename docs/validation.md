@@ -44,6 +44,23 @@ By default the identifier `urn:cen.eu:en16931:2017` in CII selects the Factur-X 
 with the FeRD rules, as Mustang checks it. To check exactly as the KoSIT validator does (D16B schema
 and the CEN rules for that identifier too), pass `Scenarios = ValidationScenarios.KoSit`.
 
+## Checks beyond the published rules
+
+The published rule sets miss some requirements of the standards. Raitung checks these itself, after the rule sets,
+and adds what it finds to `Findings`. Such a finding has the source `AdditionalChecks.Source` (`"Raitung"`) and a rule
+identifier that starts with `RAITUNG-`. It is never an error, so `Status` stays the verdict of the published rules.
+
+| Rule identifier | Severity | What it means |
+| --- | --- | --- |
+| `RAITUNG-PAYMENT-TERMS-MISSING` | Warning | The amount due (BT-115) is positive, but the invoice has neither a due date (BT-9) nor payment terms (BT-20). A blank value counts as missing. EN 16931 requires one of them in rule BR-CO-25. The CEN and XRechnung rules don't contain that rule, and Factur-X 1.09.2 has it only in EXTENDED. If a rule set reports BR-CO-25 itself, Raitung adds nothing. MINIMUM has neither field and isn't checked. |
+
+The checks run for every scenario once the document passed the format check. `RuleSets` doesn't list them. To show
+only what the published rules report, filter by source:
+
+```csharp
+var published = result.Findings.Where(finding => finding.Source != AdditionalChecks.Source);
+```
+
 ## Explain a failed amount rule
 
 Call `ValidateWithExplanations` with the original XML bytes. The validator runs once.

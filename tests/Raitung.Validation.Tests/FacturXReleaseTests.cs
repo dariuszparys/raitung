@@ -38,10 +38,10 @@ public sealed class FacturXReleaseTests
         { "en16931-exemption-code-unknown.xml", "Invalid FX-SCH-A-000589", "Invalid FX-SCH-A-000589" },
         { "extended-line-status-code-unknown.xml", "Invalid FX-SCH-A-000334", "Invalid FX-SCH-A-000334" },
 
-        // BR-CO-25 is new in BASIC WL, BASIC and EN 16931, as a warning.
-        { "basic-wl-no-payment-terms.xml", "Valid", "Valid BR-CO-25" },
-        { "basic-no-payment-terms.xml", "Valid", "Valid BR-CO-25" },
-        { "en16931-no-payment-terms.xml", "Valid", "Valid BR-CO-25" },
+        // BR-CO-25 is new in BASIC WL, BASIC and EN 16931, as a warning. For 1.09.2 Raitung adds a warning of its own.
+        { "basic-wl-no-payment-terms.xml", "Valid RAITUNG-PAYMENT-TERMS-MISSING", "Valid BR-CO-25" },
+        { "basic-no-payment-terms.xml", "Valid RAITUNG-PAYMENT-TERMS-MISSING", "Valid BR-CO-25" },
+        { "en16931-no-payment-terms.xml", "Valid RAITUNG-PAYMENT-TERMS-MISSING", "Valid BR-CO-25" },
 
         // The IGIC rules are renamed from BR-AF to BR-IG.
         { "en16931-igic.xml", "Valid", "Valid" },

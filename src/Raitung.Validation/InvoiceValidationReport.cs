@@ -108,7 +108,7 @@ public sealed record ValidationFinding
     /// <summary>The <c>flag</c> the rule declares, if any.</summary>
     public string? Flag { get; init; }
 
-    /// <summary>The rule set or schema that produced the finding.</summary>
+    /// <summary>The rule set or schema that produced the finding, or <see cref="AdditionalChecks.Source"/>.</summary>
     public string? Source { get; init; }
 
     /// <summary>The location in the document as an XPath, when known.</summary>
@@ -173,7 +173,7 @@ public sealed record InvoiceValidationReport
     /// <summary>The file name of the XML attachment, when the document was extracted from a hybrid PDF.</summary>
     public string? AttachmentName { get; init; }
 
-    /// <summary>Every finding, format findings first, then the rule sets in scenario order.</summary>
+    /// <summary>Every finding, format findings first, then the rule sets in scenario order, then the <see cref="AdditionalChecks"/>.</summary>
     public ValueList<ValidationFinding> Findings { get; init; } = [];
 
     /// <summary>The rule sets of the scenario and how far each got.</summary>
