@@ -191,6 +191,7 @@ public sealed class AdjustmentAllocationTests
                 var exact = bases.Select(basis => Math.Abs(cents) * basis).ToArray();
                 var extra = shares.Select((share, i) => Math.Abs(share) - (exact[i] / total)).ToArray();
                 Assert.True(extra.All(cent => cent is 0 or 1), split);
+                Assert.Equal(extra.Select(cent => cent == 1), allocation.Shares.Select(s => s.ReceivedResidualCent));
                 for (var i = 0; i < extra.Length; i++)
                 {
                     for (var j = 0; j < extra.Length; j++)
