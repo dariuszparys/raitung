@@ -78,6 +78,11 @@ internal static partial class InvoiceDisplayMapper
             root.Unsupported(nameof(invoice.Payer));
         }
 
+        if (invoice.CurrencyExchange is not null)
+        {
+            root.Unsupported(nameof(invoice.CurrencyExchange));
+        }
+
         if (invoice.InvoiceIssuerReference is not null)
         {
             root.Unsupported(nameof(invoice.InvoiceIssuerReference));

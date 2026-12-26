@@ -41,6 +41,10 @@ public static partial class InvoiceComparer
         PartyFields(s.Child("Buyer"), a.Buyer, b.Buyer, seller: false);
         TradePartyFields(s.Child("Invoicee"), a.Invoicee, b.Invoicee, TradePartyTerms.Invoicee);
         TradePartyFields(s.Child("Payer"), a.Payer, b.Payer, TradePartyTerms.Payer);
+        s.Value("CurrencyExchange.SourceCurrencyCode", "BT-X-258", a.CurrencyExchange?.SourceCurrencyCode, b.CurrencyExchange?.SourceCurrencyCode);
+        s.Value("CurrencyExchange.TargetCurrencyCode", "BT-X-259", a.CurrencyExchange?.TargetCurrencyCode, b.CurrencyExchange?.TargetCurrencyCode);
+        s.Value("CurrencyExchange.Rate", "BT-X-260", a.CurrencyExchange?.Rate, b.CurrencyExchange?.Rate);
+        s.Value("CurrencyExchange.Date", "BT-X-261", a.CurrencyExchange?.Date, b.CurrencyExchange?.Date);
         s.Value("InvoiceIssuerReference", "BT-X-204", a.InvoiceIssuerReference, b.InvoiceIssuerReference);
         PartyDetails(s.Child("Payee.Details"), a.Payee?.Details.ToTradeParty() ?? new(), b.Payee?.Details.ToTradeParty() ?? new(), TradePartyTerms.Payee, "BT-60");
         PartyDetails(s.Child("Delivery.Details"), a.Delivery?.Details.ToTradeParty() ?? new(), b.Delivery?.Details.ToTradeParty() ?? new(), TradePartyTerms.Delivery, "BT-71");

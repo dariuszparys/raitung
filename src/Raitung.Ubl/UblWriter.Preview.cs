@@ -166,6 +166,11 @@ public static partial class UblWriter
                 Reject("Payer", "BG-X-73", "UBL has no payer of its own. The writer never puts one party in the place of another.");
             }
 
+            if (invoice.CurrencyExchange is not null)
+            {
+                Reject("CurrencyExchange", "BG-X-41", "The UBL binding of EN 16931 has no exchange rate.");
+            }
+
             if (invoice.InvoiceIssuerReference is not null)
             {
                 Reject("InvoiceIssuerReference", "BT-X-204", "UBL has no place for the reference of the issuer. It is not the remittance information (BT-83).");

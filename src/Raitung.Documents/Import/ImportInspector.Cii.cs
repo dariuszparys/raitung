@@ -116,7 +116,8 @@ internal sealed partial class ImportInspector
         }
 
         CiiPayee(settlement);
-        LostParts(settlement, ["TaxApplicableTradeCurrencyExchange", "InvoiceApplicableTradeCurrencyExchange", "PaymentApplicableTradeCurrencyExchange"], null);
+        Exchange(settlement);
+        LostParts(settlement, ["InvoiceApplicableTradeCurrencyExchange", "PaymentApplicableTradeCurrencyExchange"], null);
         CiiTradeParty(settlement, "InvoiceeTradeParty", invoice.Invoicee, "Invoicee", TradePartyTerms.Invoicee);
         CiiTradeParty(settlement, "PayerTradeParty", invoice.Payer, "Payer", TradePartyTerms.Payer);
         LostParties(settlement, "InvoicerTradeParty", "UltimatePayeeTradeParty");

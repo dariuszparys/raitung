@@ -139,7 +139,10 @@ with the scheme of an ID and the unit of a quantity. The field is the item of th
 source index tells equal components apart. The line status (`LineStatusCode`) is reported on the line. It is not the line
 subtype (BT-X-8), which EXTENDED keeps. Other product details that the reader skips, such as a brand name, stay unassessed.
 
-The model has no exchange rate. In CII each value of a tax exchange record (`TaxApplicableTradeCurrencyExchange`), or
+`Invoice.CurrencyExchange` keeps the tax exchange record (`TaxApplicableTradeCurrencyExchange`, BG-X-41) of Factur-X EXTENDED: both
+currencies, the rate with all its digits and its date. `CiiWriter` writes it back. It changes no total. Other CII profiles
+and UBL have no place for it, so `Preview` names it and the writer refuses the invoice until the property is null.
+In other CII profiles each value of that record, or
 of the invoice and payment exchange records that D16B adds (`InvoiceApplicableTradeCurrencyExchange`,
 `PaymentApplicableTradeCurrencyExchange`), is reported on its own,
 including the rate, its date and the date's format. These findings have no field. The invoice currency (BT-5), the VAT

@@ -1067,6 +1067,8 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   because no other finding would show that text.
 - **Report lost components and serial numbers on the item of their line.** The model has no place for them, and the line
   can agree in name, price and total while the goods can no longer be identified.
+- **Keep the exchange record of EXTENDED (BG-X-41) as evidence and never calculate with it.** The supplier's rate can't be
+  recovered from two rounded VAT totals, and a total that differs from it is for the supplier to explain.
 - **Report a lost tax exchange record without a field and never derive its rate.** Two VAT totals give a rounded quotient,
   not the rate and date that the supplier used, and BT-5 or BT-6 would look like the place where the rate went.
 - **Report a UBL tax scheme or card network that differs from the writer's placeholder as omitted.** `FC` and `NA` only

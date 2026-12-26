@@ -81,6 +81,7 @@ public static partial class CiiReader
         private readonly List<AdvancePayment> _advancePayments = [];
         private TradeParty? _invoicee;
         private TradeParty? _payer;
+        private CurrencyExchange? _exchange;
         private string? _issuerReference;
         private List<XElement>? _beforeProfile;
         private bool _extended;
@@ -220,6 +221,7 @@ public static partial class CiiReader
                 Buyer = _buyer ?? throw Error("BuyerTradeParty (BG-7) is missing.", root),
                 Invoicee = _invoicee,
                 Payer = _payer,
+                CurrencyExchange = _exchange,
                 InvoiceIssuerReference = _issuerReference,
                 Payee = _payee,
                 TaxRepresentative = _taxRepresentative,
@@ -484,6 +486,9 @@ public static partial class CiiReader
                     break;
                 case "PayerTradeParty" when _extended:
                     _payer = TradePartyValue();
+                    break;
+                case "TaxApplicableTradeCurrencyExchange" when _extended:
+                    _exchange = CurrencyExchangeValue();
                     break;
                 case "InvoiceIssuerReference" when _extended:
                     _issuerReference = OptionalText();

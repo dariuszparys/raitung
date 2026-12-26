@@ -100,6 +100,9 @@ public sealed record Invoice
     /// <remarks>The remittance information that the buyer states with the payment is BT-83.</remarks>
     public string? InvoiceIssuerReference { get; init; }
 
+    /// <summary>BG-X-41 Exchange rate for the VAT accounting currency in Factur-X EXTENDED. It changes no total.</summary>
+    public CurrencyExchange? CurrencyExchange { get; init; }
+
     /// <summary>BG-10 Payee, when different from the seller.</summary>
     public Payee? Payee { get; init; }
 

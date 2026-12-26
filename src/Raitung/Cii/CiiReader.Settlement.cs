@@ -100,6 +100,33 @@ public static partial class CiiReader
             return invoice;
         }
 
+        private CurrencyExchange? CurrencyExchangeValue()
+        {
+            var exchange = new CurrencyExchange();
+            Children(Ram, name =>
+            {
+                switch (name)
+                {
+                    case "SourceCurrencyCode":
+                        exchange = exchange with { SourceCurrencyCode = OptionalText()?.Trim() };
+                        break;
+                    case "TargetCurrencyCode":
+                        exchange = exchange with { TargetCurrencyCode = OptionalText()?.Trim() };
+                        break;
+                    case "ConversionRate":
+                        exchange = exchange with { Rate = OptionalDecimal() };
+                        break;
+                    case "ConversionRateDateTime":
+                        exchange = exchange with { Date = OptionalDate(Udt, "DateTimeString") };
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            return exchange == new CurrencyExchange() ? null : exchange;
+        }
+
         /// <summary>
         /// Reads a party of EN 16931 and, in EXTENDED, everything else that it holds. The first reading is as strict as in every
         /// profile, the second one never fails.
