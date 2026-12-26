@@ -123,10 +123,21 @@ public sealed class AttachmentCheckTests
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"<d>{string.Concat(Enumerable.Repeat("<a>&lt;x></a>", texts))}</d>"));
 
         var reader = new AttachedXml();
-        Assert.Equal(AttachedXmlState.WellFormed, reader.Inspect(Encode(AttachedXml.MaxFailedTexts)));
+        Assert.Equal(AttachedXmlState.WellFormed, reader.Inspect(Encode(AttachedXml.MaxFailures)));
         Assert.Equal(AttachedXmlState.NotChecked, reader.Inspect(Encode(1)));
-        Assert.Equal(AttachedXmlState.WellFormed, reader.Inspect(Encode(0)));
         Assert.Equal(AttachedXmlState.NotChecked, new AttachedXml().Inspect(Encode(1_000_000)));
+    }
+
+    [Fact]
+    public void Malformed_attachments_are_limited_per_invoice()
+    {
+        var reader = new AttachedXml();
+        for (var i = 0; i < AttachedXml.MaxFailures; i++)
+        {
+            Assert.Equal(AttachedXmlState.Malformed, reader.Inspect("eA=="));
+        }
+
+        Assert.Equal(AttachedXmlState.NotChecked, reader.Inspect("eA=="));
     }
 
     [Fact]

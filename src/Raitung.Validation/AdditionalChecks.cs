@@ -51,9 +51,9 @@ public static class AdditionalChecks
 
     /// <summary>
     /// Information for the XRechnung extension: an <c>application/xml</c> attachment was not fully checked, because it
-    /// has more than 16 MiB, a document type declaration (also in a nested document), or an encoding or XML version that
-    /// .NET doesn't support, or because the XML attachments of the invoice together have more than 1,000 texts that look
-    /// like XML documents without being one.
+    /// has more than 16 MiB, a document type declaration, or an encoding or XML version that .NET doesn't support, or
+    /// because a nested document can't be read for such a reason. It also applies once 1,000 XML attachments and texts of
+    /// the invoice that look like XML failed to parse.
     /// </summary>
     public const string AttachmentXmlNotChecked = "RAITUNG-ATTACHMENT-XML-NOT-CHECKED";
 }

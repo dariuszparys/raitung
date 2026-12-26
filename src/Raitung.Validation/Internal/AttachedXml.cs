@@ -30,12 +30,12 @@ internal sealed partial class AttachedXml
     internal const int MaxBytes = 16 * 1024 * 1024;
 
     /// <summary>
-    /// How many texts of one invoice may look like a document without being one. Each costs an exception, so a small
-    /// file with millions of them would keep the validator busy.
+    /// How many attachments and texts of one invoice may fail to parse. Each failure costs exceptions, so a small file
+    /// with millions of them would keep the validator busy.
     /// </summary>
-    internal const int MaxFailedTexts = 1000;
+    internal const int MaxFailures = 1000;
 
-    private int _failedTexts;
+    private int _failures;
 
     public AttachedXmlState Inspect(string base64)
     {
@@ -49,7 +49,7 @@ internal sealed partial class AttachedXml
             return AttachedXmlState.NotChecked;
         }
 
-        if (content.Length > MaxBytes)
+        if (content.Length > MaxBytes || _failures == MaxFailures)
         {
             return AttachedXmlState.NotChecked;
         }
@@ -61,6 +61,9 @@ internal sealed partial class AttachedXml
         }
         catch (XmlException exception)
         {
+            // InspectText may have used up the limit in the same attachment.
+            _failures = Math.Min(_failures + 1, MaxFailures);
+
             // The declaration is ASCII in every encoding that matters here; UTF-16 adds only zero bytes.
             var start = Encoding.Latin1.GetString(content, 0, Math.Min(content.Length, 200)).Replace("\0", string.Empty, StringComparison.Ordinal);
             return IsUnknownEncoding(exception) || IsUnsupported(start, Open) ? AttachedXmlState.NotChecked : AttachedXmlState.Malformed;
@@ -109,7 +112,7 @@ internal sealed partial class AttachedXml
             return AttachedXmlState.WellFormed;
         }
 
-        if (_failedTexts == MaxFailedTexts)
+        if (_failures == MaxFailures)
         {
             return AttachedXmlState.NotChecked;
         }
@@ -125,7 +128,7 @@ internal sealed partial class AttachedXml
         }
         catch (XmlException)
         {
-            _failedTexts++;
+            _failures++;
             return IsUnsupported(document, Open) ? AttachedXmlState.NotChecked : AttachedXmlState.WellFormed;
         }
 

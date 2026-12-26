@@ -57,12 +57,12 @@ identifier that starts with `RAITUNG-`. It is never an error, so `Status` stays 
 | `RAITUNG-ATTACHMENT-XML-MALFORMED` | Warning | XRechnung extension: an attachment is declared as `application/xml` but isn't well-formed XML or uses an undeclared namespace prefix. The published BR-DEX-01 checks only the declared type. |
 | `RAITUNG-ATTACHMENT-XML-NESTED` | Warning | XRechnung extension: the text of an element in an XML attachment is an XML document of its own, in a CDATA section or escaped. The specification rules this out in its note on BR-DEX-01. A complete markup fragment such as `<b>text</b>` counts as a document too. |
 | `RAITUNG-ATTACHMENT-XML-WELL-FORMED` | Information | XRechnung extension: an XML attachment is well-formed and neither of the two warnings above applies. Whether the recipient accepts this kind of XML, or whether encoded data such as Base64 hides a document, cannot be established. |
-| `RAITUNG-ATTACHMENT-XML-NOT-CHECKED` | Information | XRechnung extension: an XML attachment wasn't fully checked. It has more than 16 MiB, a document type declaration (also in a nested document), or an encoding or XML version that .NET doesn't support. The same applies when the XML attachments of the invoice together have more than 1,000 texts that look like XML without being it. |
+| `RAITUNG-ATTACHMENT-XML-NOT-CHECKED` | Information | XRechnung extension: an XML attachment wasn't fully checked. It has more than 16 MiB, a document type declaration, or an encoding or XML version that .NET doesn't support, or a nested document can't be read for such a reason. The same applies once 1,000 XML attachments and texts of the invoice that look like XML failed to parse. |
 
 The checks run once the document passed the format check. They work offline, leave the document unchanged and don't
 put the content of an attachment or its file name into a message. Outside the XRechnung extension the published rules
-reject `application/xml`, so Raitung doesn't read such an attachment there. `RuleSets` doesn't list them. To show
-only what the published rules report, filter by source:
+reject `application/xml`, so Raitung doesn't read such an attachment there. `RuleSets` doesn't list Raitung's own
+checks. To show only what the published rules report, filter by source:
 
 ```csharp
 var published = result.Findings.Where(finding => finding.Source != AdditionalChecks.Source);
