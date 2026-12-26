@@ -206,7 +206,8 @@ public static class InvoiceCalculator
             var line = lines[i];
             if (Contributes(line))
             {
-                var group = Find(VatKey.Of(line));
+                // Outside EXTENDED a reason on one line is not the reason of the whole group (BT-120).
+                var group = Find(extended ? VatKey.Of(line) : new VatKey(line.VatCategoryCode, line.VatRate, null, null));
                 group.Taxable += line.NetAmount;
                 trace?.Contribute(group.Index, trace.Lines[i], i);
             }
@@ -253,6 +254,13 @@ public static class InvoiceCalculator
             }
 
             var reason = earlier is null ? group.Key : VatKey.Of(earlier);
+            if (!extended && previous.Where(entry => entry.CategoryCode == group.Category && SameGroup(group, entry.Rate))
+                .Select(entry => VatKey.Of(entry).Group).Distinct().Skip(1).Any())
+            {
+                // An EXTENDED split by reason becomes one group here. No single reason explains all of it.
+                reason = new VatKey(group.Category, group.Rate, null, null);
+            }
+
             var breakdownRate = group.Supplied?.Rate ?? group.Rate;
             if (breakdownRate is null && isXRechnung && group.Category == VatCategoryCodes.OutsideScope)
             {

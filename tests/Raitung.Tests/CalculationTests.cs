@@ -258,6 +258,28 @@ public sealed class CalculationTests
     }
 
     [Fact]
+    public void A_line_exemption_reason_outside_extended_does_not_reach_the_breakdown()
+    {
+        var invoice = TestInvoices.ReverseCharge();
+        var line = invoice.Lines[0] with { VatExemptionReason = "Line reason", VatExemptionReasonCode = "VATEX-EU-IC" };
+        var lines = invoice with { Lines = [line, line with { Id = "2", VatExemptionReason = "Another reason" }] };
+
+        var kept = Assert.Single(InvoiceCalculator.Calculate(lines).VatBreakdown);
+        Assert.Equal(("Reverse charge", "VATEX-EU-AE", 2000.00m), (kept.ExemptionReason, kept.ExemptionReasonCode, kept.TaxableAmount));
+
+        var created = Assert.Single(InvoiceCalculator.Calculate(lines with { VatBreakdown = [] }).VatBreakdown);
+        Assert.Equal((null, null, 2000.00m), (created.ExemptionReason, created.ExemptionReasonCode, created.TaxableAmount));
+
+        // After a change from EXTENDED, entries split by reason become one. Neither reason explains all of it.
+        var entry = invoice.VatBreakdown[0];
+        var split = lines with { VatBreakdown = [entry, entry with { ExemptionReason = "Another reason" }] };
+        var merged = Assert.Single(InvoiceCalculator.Calculate(split).VatBreakdown);
+        Assert.Equal((null, null, 2000.00m), (merged.ExemptionReason, merged.ExemptionReasonCode, merged.TaxableAmount));
+        var equal = Assert.Single(InvoiceCalculator.Calculate(lines with { VatBreakdown = [entry, entry] }).VatBreakdown);
+        Assert.Equal("Reverse charge", equal.ExemptionReason);
+    }
+
+    [Fact]
     public void Categories_without_rate_split_have_one_breakdown_entry()
     {
         var invoice = InvoiceCalculator.Calculate(TestInvoices.Simple() with

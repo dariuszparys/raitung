@@ -80,6 +80,7 @@ public static partial class CiiReader
         private readonly List<InvoiceLine> _lines = [];
         private List<XElement>? _beforeProfile;
         private bool _extended;
+        private bool _lineExemption;
         private string? _buyerReference;
         private Party? _seller;
         private Party? _buyer;
@@ -137,6 +138,7 @@ public static partial class CiiReader
                                 case "GuidelineSpecifiedDocumentContextParameter":
                                     _specificationIdentifier = ContextParameter();
                                     _extended = InvoiceProfiles.Extended.Matches(_specificationIdentifier);
+                                    _lineExemption = CiiFormat.CarriesLineExemption(_specificationIdentifier);
                                     break;
                                 default:
                                     r.Skip();
@@ -1059,11 +1061,15 @@ public static partial class CiiReader
                     ?? throw Error("NetPriceProductTradePrice (BT-146) is missing.", position),
                 VatCategoryCode = category,
                 VatRate = lineTax.Rate,
-                VatExemptionReason = _extended ? lineTax.ExemptionReason : null,
-                VatExemptionReasonCode = _extended ? lineTax.ExemptionReasonCode : null,
+                VatExemptionReason = LineExemption(lineTax.ExemptionReason),
+                VatExemptionReasonCode = LineExemption(lineTax.ExemptionReasonCode),
                 Item = item ?? throw Error("SpecifiedTradeProduct (BG-31) is missing.", position),
             });
         }
+
+        // In XRechnung an empty element explains nothing. It must not block a conversion to UBL.
+        private string? LineExemption(string? value) =>
+            _extended || (_lineExemption && !string.IsNullOrWhiteSpace(value)) ? value : null;
 
         private Item ItemValue()
         {

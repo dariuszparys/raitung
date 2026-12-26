@@ -616,10 +616,15 @@ public static partial class UblWriter
 
         private void Line(string element, InvoiceLineBase line, decimal? quantity, PriceDetails? price)
         {
-            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null
-                || detail.VatExemptionReason is not null || detail.VatExemptionReasonCode is not null))
+            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null))
             {
-                throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED terms (BT-X-330 / BT-X-304 / BT-X-8 / BT-X-96 / BT-X-97) outside the UBL binding.");
+                throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED terms (BT-X-330 / BT-X-304 / BT-X-8) outside the UBL binding.");
+            }
+
+            if (line is InvoiceLine { VatExemptionReason: not null } or InvoiceLine { VatExemptionReasonCode: not null })
+            {
+                throw new InvalidOperationException(
+                    $"Line '{line.Id}' has a VAT exemption reason (BT-X-96 / BT-X-97). A UBL line has no place for it; only the VAT breakdown (BT-120, BT-121) does.");
             }
 
             Start(element);

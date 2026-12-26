@@ -1089,8 +1089,13 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Keep a sub-line currency or tax scheme only if it differs from BT-5 or VAT.** Existing models and their output stay the
   same, and a rewrite no longer relabels an amount that every rule set accepts. Prices share one code, because prices of
   one item in two currencies have no useful reading; these stay reported as changed, as on ordinary lines.
-- **Report a CII line exemption reason outside EXTENDED as omitted from BG-30.** BT-X-96 and BT-X-97 exist in EXTENDED
-  only, and an equal reason in the VAT breakdown (BT-120) does not show that the line kept its own.
+- **Report a CII line exemption reason outside EXTENDED and XRechnung as omitted from BG-30.** Those profiles don't use
+  BT-X-96 and BT-X-97, and an equal reason in the VAT breakdown (BT-120) does not show that the line kept its own.
+- **Keep the line exemption reason in XRechnung CII, and refuse it in UBL.** D16B and KoSIT accept it on a CII line, while
+  the CEN rules ask to leave it out of a UBL line. An error is safer than the silent loss that a conversion had before.
+- **Never copy a line exemption reason to BT-120 outside EXTENDED.** Lines are grouped by category and rate only, so the
+  reason of one line would claim to explain the others. For the same reason BT-120 stays empty when the earlier VAT
+  breakdown had several reasons for what is now one group, as after changing EXTENDED to XRechnung.
 - **Ignore only the two schema location hints of the XML Schema instance namespace.** They tell a processor where to
   find a schema, so they alone need no review. Every other unknown attribute except `xml:space` can carry information.
 - **Limit the inspection of sub-lines by path length times content.** Each checked field stores its full path, so a small

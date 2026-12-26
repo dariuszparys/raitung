@@ -15,10 +15,15 @@ public sealed record InvoiceLine : InvoiceLineBase
     /// <summary>BT-X-330 supplied line total including VAT in Factur-X EXTENDED.</summary>
     public decimal? AmountIncludingVat { get; init; }
 
-    /// <summary>BT-X-96 VAT exemption reason used to assign an EXTENDED line to a VAT breakdown.</summary>
+    /// <summary>BT-X-96 VAT exemption reason of the line, in Factur-X EXTENDED and XRechnung CII.</summary>
+    /// <remarks>
+    /// In EXTENDED it assigns the line to a VAT breakdown. In XRechnung it is only an explanation: the VAT breakdown
+    /// has its own reason (BT-120), and lines are grouped by category and rate.
+    /// </remarks>
     public string? VatExemptionReason { get; init; }
 
-    /// <summary>BT-X-97 VAT exemption reason code used to assign an EXTENDED line to a VAT breakdown.</summary>
+    /// <summary>BT-X-97 VAT exemption reason code of the line, in Factur-X EXTENDED and XRechnung CII.</summary>
+    /// <remarks>It is used like <see cref="VatExemptionReason"/>. The code of the VAT breakdown is BT-121.</remarks>
     public string? VatExemptionReasonCode { get; init; }
 
     /// <summary>BG-29 Price details.</summary>
