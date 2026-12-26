@@ -51,7 +51,10 @@ internal sealed partial class ImportInspector
         var order = One(root, s_cac + "OrderReference");
         Value(order, s_cbc + "SalesOrderID", invoice.SalesOrderReference, "SalesOrderReference", "BT-14");
         UblReferences(root);
-        Value(order, s_cbc + "ID", invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
+        // UBL requires an order number. Beside a sales order the reader takes the placeholder as "no purchase order".
+        var number = order?.Elements(s_cbc + "ID").LastOrDefault()?.Value;
+        var noOrder = invoice is { PurchaseOrderReference: null, SalesOrderReference: not null } && number?.Trim() == UblWriter.NoPurchaseOrder;
+        Value(order, s_cbc + "ID", noOrder ? number : invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
         Repeated(root.Elements(s_cac + "BillingReference"), invoice.PrecedingInvoices, "PrecedingInvoices", "BG-3", (element, preceding, path) =>
         {
             var reference = One(element, s_cac + "InvoiceDocumentReference");
@@ -306,7 +309,9 @@ internal sealed partial class ImportInspector
         var basis = Value(price, s_cbc + "BaseQuantity", prices?.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
         Attribute(basis, "unitCode", prices?.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
         var adjustment = One(price, s_cac + "AllowanceCharge");
-        Value(adjustment, s_cbc + "Amount", prices?.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
+        // UBL requires an amount beside a gross price. The reader takes a zero there as "no discount".
+        var noDiscount = prices is { PriceDiscount: null, GrossPrice: not null } && Same(adjustment?.Elements(s_cbc + "Amount").LastOrDefault()?.Value, 0m);
+        Value(adjustment, s_cbc + "Amount", noDiscount ? 0m : prices?.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
         Value(adjustment, s_cbc + "BaseAmount", prices?.GrossPrice, path + ".Price.GrossPrice", "BT-148");
         Value(adjustment, s_cbc + "ChargeIndicator", false, path + ".Price.PriceDiscount", "BT-147");
 

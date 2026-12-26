@@ -176,7 +176,7 @@ public sealed partial class ImportTests
     }
 
     [Fact]
-    public void A_covered_zero_discount_and_an_unknown_section_do_not_cancel_each_other()
+    public void A_changed_discount_currency_and_an_unknown_section_do_not_cancel_each_other()
     {
         var model = UblReader.Read(Fixtures.Read("ubl/simple.xml"));
         var line = model.Lines[0];
@@ -184,10 +184,11 @@ public sealed partial class ImportTests
         {
             Lines = [line with { Price = line.Price with { GrossPrice = 100m, PriceDiscount = 0m } }],
         }));
+        Discount(xml).SetAttributeValue("currencyID", "USD");
         xml.Add(new XElement(s_cac + "DeliveryTerms", new XElement(s_cbc + "ID", "test")));
         var report = ReadBoth(Bytes(xml));
         Assert.False(report.IsComplete);
-        Assert.Contains(report.Findings, f => f.Effect == ImportEffect.Omitted && f.Field == new InvoiceField("Lines[0].Price.PriceDiscount", "BT-147"));
+        Assert.Contains(report.Findings, f => f.Effect == ImportEffect.Changed && f.Field == new InvoiceField("Lines[0].Price.PriceDiscount", "BT-147"));
         Assert.Contains(report.Findings, f => f.Effect == ImportEffect.Unassessed && f.SourcePath.EndsWith("/DeliveryTerms[1]", StringComparison.Ordinal));
     }
 

@@ -178,7 +178,15 @@ public sealed class ConversionTests
         var simple = Simple();
         var line = simple.Lines[0] with { Price = new PriceDetails { NetPrice = 100m, GrossPrice = 100m, PriceDiscount = 0m } };
         var candidate = simple with { Lines = [line, line with { Id = "2" }] };
-        var report = Both(fromCii ? CiiWriter.ToBytes(candidate) : UblWriter.ToBytes(candidate));
+        var ubl = Parse(UblWriter.ToBytes(candidate));
+        XNamespace cac = UblNamespaces.Cac;
+        foreach (var discount in ubl.Descendants(cac + "Price").Elements(cac + "AllowanceCharge").Elements(XName.Get("Amount", UblNamespaces.Cbc)))
+        {
+            // The zero alone is a placeholder in UBL and no loss. Its currency is.
+            discount.SetAttributeValue("currencyID", "USD");
+        }
+
+        var report = Both(fromCii ? CiiWriter.ToBytes(candidate) : Bytes(ubl));
         Assert.Equal(ConversionStatus.ChangesDetected, report.Status);
         Assert.Equal(2, report.Groups.Count);
         for (var i = 0; i < 2; i++)
@@ -193,7 +201,7 @@ public sealed class ConversionTests
             }
             else
             {
-                Assert.Equal(ImportEffect.Omitted, Assert.Single(group.Imports).Effect);
+                Assert.Equal(ImportEffect.Changed, Assert.Single(group.Imports).Effect);
                 Assert.Empty(group.Predictions);
                 Assert.Empty(group.Observations);
             }
