@@ -8,6 +8,27 @@ It runs offline, supports Native AOT and needs no Java runtime.
 
 [Watch how Raitung reads, writes and validates e-invoices](https://www.youtube.com/watch?v=iXd2rqN41JE) (2:27, with English subtitles).
 
+## Is Raitung right for you?
+
+Raitung fits if your application runs on .NET 10 and works with CII, UBL, XRechnung or ZUGFeRD / Factur-X
+invoices. Everything runs inside your process, without a Java runtime or an online service. If a required rule
+is missing or can't be evaluated, Raitung never reports the invoice as valid.
+
+Choose something else, or plan for extra work, in these cases:
+
+- **Your project can't use .NET 10.** The packages target `net10.0` only. Projects on .NET Framework,
+  .NET Standard or earlier .NET versions can't reference them.
+- **You need XRechnung 4.0.** Raitung validates [XRechnung 3.0.2](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/standards-compatibility.md).
+- **You need another national XML format.** Raitung reads and writes CII and UBL only.
+- **You want to send invoices.** Raitung can validate Peppol BIS Billing documents, but it doesn't connect to
+  Peppol or any other network.
+- **You need every ZUGFeRD EXTENDED field in the object model.** The model covers
+  [part of that profile](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/standards-compatibility.md#what-is-tested-and-what-isnt).
+  You can still access the complete original XML.
+- **You want to embed invoices in signed or encrypted PDFs.** Raitung [rejects them](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/hybrid-pdf.md#use-an-existing-pdf).
+- **You need fixes for older versions.** Only the [latest version](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/versioning.md) receives them.
+- **You want a tool, not a library.** Raitung has no command line tool or user interface.
+
 ## Choose a package
 
 | I want to… | Install |
@@ -63,6 +84,25 @@ You can inspect `document.SupportingDocuments` even if `ReadInvoice()` fails.
 - **Work with PDFs** · [Render a PDF](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/hybrid-pdf.md#render-an-invoice) · [Embed existing XML](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/hybrid-pdf.md#embed-an-existing-invoice-xml-file) · [Repair a carrier](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/hybrid-pdf.md#repair-a-carrier-before-embedding-the-invoice)
 - **Validate invoices** · [Interpret findings](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/validation.md#validate-invoice-xml) · [Select Peppol BIS Billing rules](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/validation.md#validate-a-peppol-bis-billing-document) · [Compare PDF text with XML](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/hybrid-pdf.md#consistency-of-a-hybrid-pdf)
 - **Run a service** · [Share validators across requests](https://github.com/dariuszparys/raitung/blob/v1.9.0/benchmarks/README.md#thread-safety-and-throughput) · [Check throughput](https://github.com/dariuszparys/raitung/blob/v1.9.0/benchmarks/README.md#results)
+
+## Checked against the reference validators
+
+These are the results for Raitung 1.9.0. The test files include invalid invoices and PDFs, so the checks
+also cover rejections.
+
+| Reference | What was compared | Result |
+| --- | --- | --- |
+| KoSIT validator 1.6.3, XRechnung 3.0.2 configuration of 2026-08-31 | Verdicts on 461 CII and UBL invoices, 296 of which KoSIT rejects | [Same verdict](https://github.com/dariuszparys/raitung/blob/v1.9.0/tests/Raitung.Validation.Tests/KositVerdictTests.cs) on all 461 |
+| Mustang 2.26.0, Factur-X 1.09.2 | Verdicts on 37 CII invoices, 26 of which Mustang rejects | [Same verdict](https://github.com/dariuszparys/raitung/blob/v1.9.0/tests/Raitung.Validation.Tests/FacturXReleaseTests.cs) on all 37 |
+| Mustang 2.27.0, Factur-X 1.10 | Verdicts on the same 37 invoices, 7 of which Mustang rejects | [Same verdict](https://github.com/dariuszparys/raitung/blob/v1.9.0/tests/Raitung.Validation.Tests/FacturXReleaseTests.cs) on all 37 |
+| veraPDF 1.30.4 (PDF/A-3b) and Mustang 2.26.0 | 46 hybrid PDFs that must pass, 23 faulty PDFs that must fail | [All 69 as expected](https://github.com/dariuszparys/raitung/blob/v1.9.0/CONTRIBUTING.md#check-pdfa-conformance) |
+
+The KoSIT and Mustang verdicts on XML are [recorded in the repository](https://github.com/dariuszparys/raitung/blob/v1.9.0/tests/oracle/expected),
+and the tests compare Raitung with them. The KoSIT comparison uses `ValidationScenarios.KoSit` and the separately
+downloaded [CEN rules](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/validation.md#cen-rules). veraPDF and Mustang check the PDFs again
+[before each release](https://github.com/dariuszparys/raitung/actions/runs/51926461324).
+Matching verdicts on these files doesn't guarantee the same verdict on every invoice.
+The official KoSIT validator remains the reference for XRechnung.
 
 ## Validation and compatibility
 

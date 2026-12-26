@@ -35,5 +35,7 @@ compare it with the verified JAR and stop on a mismatch. Check symbols, archive 
 commits for all eight packages alongside eng/test_packages.py.
 Inspect the actual tag CI, Linux packages, Windows and Linux test jobs, offline document and hybrid
 consumers, three renderer hosts, cross-host byte comparison and conformance including the sample.
+Compare the version, file counts and validator versions under "Checked against the reference validators"
+in README.md with tests/oracle/expected/ and the conformance output of the candidate, and report differences.
 Distinguish local evidence from hosted and published-package evidence. Record skips, unknown rules,
 pending approvals or missing jobs. Do not tag, dispatch, merge, approve, push or publish.
