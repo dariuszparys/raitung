@@ -13,10 +13,14 @@ updates:
           - version-update:semver-patch
           - version-update:semver-minor
           - version-update:semver-major
+      # PdfPig is pinned to a nightly because the tests need PdfIncrementalUpdateBuilder. Nightlies sort below
+      # 0.1.17, so this skips them and still proposes the stable release. Remove it after moving to stable.
+      - dependency-name: PdfPig
+        versions: ['< 0.1.17']
     groups:
       nuget:
         patterns: ['*']
-        # Keep the exact PDF pins out of grouped updates. PdfPig still gets its own PRs.
+        # Keep the exact PDF pins out of grouped updates. A stable PdfPig gets its own PR.
         exclude-patterns: ['Blattkern', 'PdfPig']
 
   - package-ecosystem: github-actions

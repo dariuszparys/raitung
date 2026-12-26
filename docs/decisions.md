@@ -171,6 +171,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   checks it with veraPDF and Mustang, and `eng/test_packages.py` checks the packed range. The cost: consumers get a
   PdfPig fix only through a Raitung release. (user) *Superseded by the switch to Blattkern: the same exact pin now
   applies to Blattkern. PdfPig keeps its exact pin as test tooling.*
+- **Dependabot skips PdfPig nightlies and proposes the stable 0.1.17.** Nightlies have no release notes and only the
+  tests use PdfPig, so following them costs reviews without a benefit. (user)
 - **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add
   3 KB to every hybrid without a benefit for validation. Listed in THIRD-PARTY-NOTICES.
 
