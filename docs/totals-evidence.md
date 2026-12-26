@@ -99,3 +99,35 @@ assumption.
 
 To repeat one, edit a copy of `InvoiceTotals.dfy` and run `dafny verify` on it. `just totals-reference` downloads
 Dafny 4.11.0 into `.tools/dafny-4.11.0`.
+
+## Where the checks disagree
+
+A balanced invoice can hold a wrong VAT amount, and a correct one can fail a published rule. [This table](../tests/reference/vat-check-outcomes.md)
+shows what the exact equation, `InvoiceCalculator`, `TotalsVerifier`, `VatConsistency` and the published CEN, XRechnung and
+Factur-X rules say about 14 small invoices.
+
+None of its rows shows a defect in Raitung:
+
+- **Alternative in a published rule:** BR-CO-15 for CII accepts a total equal to the net amount. UBL and EXTENDED don't.
+- **No sign check in the published rules:** at 19 %, BR-CO-17 and BR-S-09 compare amounts without their signs, so −19.00
+  passes for a tax of 19.00. EXTENDED compares them with their signs. `VatConsistency` finds the reversed sign in every profile.
+- **Tolerance:** the rules accept 19.99 for a tax of 19.00. For 20.00, `TotalsVerifier` follows BR-CO-17 for CII and
+  accepts it. BR-S-09, which the verifier doesn't check, still rejects the invoice. EXTENDED has a tolerance in cents.
+- **Published rules that contradict each other:** a rate below 0.5 % rounds to 0 %, so BR-CO-17 demands a tax
+  that rounds to 0. BR-S-09 demands the tax at the real rate. For 1,000.00 at 0.4 %, neither
+  4.00 nor 0.00 passes, and if the exact tax is 1.50 or more, no amount does.
+- **Rounding of halves:** for such a rate BR-CO-17 rounds the tax with its sign. XPath rounds 0.50 to 1 and −0.50 to 0,
+  so an invoice over 125.00 at 0.4 % fails where its credit passes.
+
+The outcomes come from Raitung's rule engine. In December 2026, Mustang-CLI 2.27.0 gave the same verdicts and rules for both
+Factur-X columns with release 1.10. The KoSIT validator didn't check these invoices, but the engine
+[matches its verdicts](validation.md#schematron-engine) on the test corpora.
+
+"Nothing" from `VatConsistency` isn't a confirmation. It looks for two contradictions only.
+
+[`ArithmeticCounterexampleTests`](../tests/Raitung.Ubl.Tests/ArithmeticCounterexampleTests.cs) builds every invoice and compares the outcomes
+with the table. Run it after `just fetch-test-inputs`:
+
+```sh
+dotnet run --project tests/Raitung.Ubl.Tests -- -class Raitung.Ubl.Tests.ArithmeticCounterexampleTests
+```

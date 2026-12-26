@@ -21,7 +21,7 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 | `src/Raitung.Validation.Pdf` | Validation of the invoice embedded in a hybrid PDF; the only link between validation and PDF |
 | `tests/Raitung*.Tests` | One test project per package |
 | `tests/oracle` | Corpora and the reference validators' expected verdicts |
-| `tests/reference` | Dafny model of the invoice totals and the results that the calculator is compared with |
+| `tests/reference` | Dafny model of the invoice totals, the results that the calculator is compared with, and what each check says about 14 VAT examples |
 | `samples/Raitung.Samples.Aot` | Sample app published with Native AOT |
 | `eng/` | Scripts for downloads, the oracle, the conformance gate and package checks |
 | `spike/` | Throwaway feasibility spikes; not part of the solution, don't change them |

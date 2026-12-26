@@ -1019,6 +1019,9 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   and a subtotal or information line must not change any.
 - **The model rounds halves away from zero and has no tolerance.** BR-CO-17 accepts a deviation of up to one currency
   unit, so passing the published rule does not show that a tax amount is right to the cent.
+- **Keep arithmetic counterexamples apart from validation verdicts.** The published rules have alternatives and tolerances, so
+  an amount can be wrong and valid, or right and invalid. The [table](totals-evidence.md#where-the-checks-disagree) records both.
+  A counterexample from the model or a solver alone never changes an expected verdict or a claim about the standard.
 - **Commit the model's results and keep Dafny out of the build.** The tests read `invoice-totals.txt` and fail if it
   doesn't belong to the current model. Only `just totals-reference` and `just update-totals-reference` need Dafny.
 
