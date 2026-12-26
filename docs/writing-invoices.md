@@ -64,6 +64,7 @@ digit. A [trace](checkout.md#trace-the-calculation-to-the-amount-due) also needs
 price product before line adjustments. `TotalsVerifier.Verify` compares the supplied amounts with
 exact expectations and can report an expected total even when the model cannot store it.
 XML rules that sum in floating point can give a different verdict on extreme inputs.
+[What is proved, tested and assumed](totals-evidence.md) shows the evidence for each total.
 
 For a Factur-X MINIMUM invoice, supply its header data and stored totals directly. `Calculate`
 returns such an invoice unchanged. The profile excludes lines, their net total (BT-106) and the

@@ -1000,6 +1000,8 @@ questions of its implementation plan (issue #13).
 
 ### Checking the totals against a model
 
+The [evidence page](totals-evidence.md) lists what is proved, compared, tested and assumed.
+
 - **Compare the calculator with one executable Dafny model of BR-CO-10 to BR-CO-17 (`tests/reference/`), and don't prove
   the compiled code.** Its main methods hold about 2,500 bytes of IL, much of it calls into LINQ and `BigInteger`.
   A proof would have to trust a model of those and follow every refactoring, while a comparison of results only
