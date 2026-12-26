@@ -194,7 +194,12 @@ const Credit := Invoice(
   [Group("S", Some(190000), [-10000, -5050], [-1000], []), Group("S", Some(70000), [-2000], [], [-500])], Some(-5000), Some(-5))
 const CreditTotals := Totals(-17050, Some(-1000), Some(-500), -16550, -2845, -19395, -14400, [-14050, -2500], [-2670, -175])
 
-// Prints the two worked examples and then `count` generated cases. The same seed gives the same cases.
+// One cent between amounts that cancel. On the way the sum exceeds what a decimal can hold with two decimal places.
+const Huge := 40000000000000000000000000000
+const Cent := Invoice([Group("Z", Some(0), [Huge, Huge, 1, -Huge, -Huge], [], [])], None, None)
+const CentTotals := Totals(1, None, None, 1, 0, 1, 1, [1], [0])
+
+// Prints the three worked examples and then `count` generated cases. The same seed gives the same cases.
 method Main(args: seq<string>)
 {
   expect |args| == 3, "usage: InvoiceTotals.dfy <seed> <count>";
@@ -204,9 +209,12 @@ method Main(args: seq<string>)
   expect Calculate(Sale) == SaleTotals, "the sale differs from the result worked by hand";
   expect Calculate(Credit) == CreditTotals, "the credit note differs from the result worked by hand";
 
-  print "# seed ", seed, ", ", count, " generated cases after two worked by hand\n";
+  expect Calculate(Cent) == CentTotals, "the lost cent differs from the result worked by hand";
+
+  print "# seed ", seed, ", ", count, " generated cases after three worked by hand\n";
   PrintCase(Sale);
   PrintCase(Credit);
+  PrintCase(Cent);
   var state: nat := seed;
   for n := 0 to count {
     var i;
@@ -282,7 +290,7 @@ method Amount(state: nat, previous: int) returns (cents: int, next: nat)
     case 2 => previous
     case 3 => size * 50
     case 4 => size * 1000000000000000000000
-    case 5 => 40000000000000000000000000000 // two of these exceed what a decimal can hold with two decimal places
+    case 5 => Huge
     case _ => size;
   if sign == 0 || kind == 2 { cents := -cents; }
 }

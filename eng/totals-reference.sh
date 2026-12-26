@@ -34,7 +34,8 @@ esac
 
 tools=$root/.tools/dafny-4.11.0
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$tools.new"' EXIT
+trap 'exit 130' INT TERM
 if [ ! -x "$tools/dafny/dafny" ]; then
   echo "Downloading Dafny 4.11.0"
   curl -fsSL --retry 3 -o "$work/dafny.zip" \
@@ -44,10 +45,11 @@ if [ ! -x "$tools/dafny/dafny" ]; then
     echo "Dafny: SHA-256 mismatch: expected $sha256, got $actual" >&2
     exit 1
   fi
-  unzip -q "$work/dafny.zip" -d "$work/unpacked"
-  rm -rf "$tools"
-  mkdir -p "$root/.tools"
-  mv "$work/unpacked" "$tools"
+  # Rename last, so that an interrupted run leaves nothing that looks complete.
+  rm -rf "$tools" "$tools.new"
+  mkdir -p "$tools.new"
+  unzip -q "$work/dafny.zip" -d "$tools.new"
+  mv "$tools.new" "$tools"
 fi
 
 # Dafny writes a project next to the model, which must not pick up the settings of this repository.
@@ -56,10 +58,14 @@ cp "$model" "$work/InvoiceTotals.dfy"
 cd "$work"
 "$tools/dafny/dafny" verify InvoiceTotals.dfy
 "$tools/dafny/dafny" build --no-verify InvoiceTotals.dfy > build.log 2>&1 || { cat build.log >&2; exit 1; }
+# A failed check of the model prints its reason to standard output.
+dotnet InvoiceTotals.dll "$seed" "$count" > output.txt || { cat output.txt >&2; exit 1; }
+sed 1d output.txt > lines.txt
 {
   echo "# Written by eng/totals-reference.sh. Amounts are in cents, rates in units of 0.0001 %, and - means absent."
   echo "# SHA-256 of InvoiceTotals.dfy: $(sha256_of "$model")"
-  dotnet InvoiceTotals.dll "$seed" "$count"
+  echo "# SHA-256 of the cases: $(sha256_of lines.txt)"
+  cat output.txt
 } > cases.txt
 
 cd "$root"
@@ -69,5 +75,6 @@ if [ "$mode" = update ]; then
 else
   echo "Comparing with $count cases from seed $seed"
   RAITUNG_TOTALS_REFERENCE="$work/cases.txt" \
-    dotnet run --project tests/Raitung.Tests -- -class Raitung.Tests.TotalsReferenceTests
+    dotnet run --project tests/Raitung.Tests -- \
+    -method Raitung.Tests.TotalsReferenceTests.The_calculator_agrees_with_the_reference_to_the_cent
 fi

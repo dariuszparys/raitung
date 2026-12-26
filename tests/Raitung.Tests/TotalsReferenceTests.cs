@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Security.Cryptography;
+using System.Text;
 using Raitung.Calculation;
 
 namespace Raitung.Tests;
@@ -37,7 +38,7 @@ public sealed class TotalsReferenceTests
                 difference = s_cases[i].FitsDecimal ? exception.Message : null;
             }
 
-            Assert.True(difference is null, $"{difference}\nCase {i} of {s_file[2]}\n{s_cases[i].Text}");
+            Assert.True(difference is null, $"{difference}\nCase {i} of {s_file[3]}\n{s_cases[i].Text}");
         }
     }
 
@@ -47,6 +48,9 @@ public sealed class TotalsReferenceTests
         var digest = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(s_folder, "InvoiceTotals.dfy"))));
 
         Assert.True(s_file[1].EndsWith(digest, StringComparison.Ordinal), "Run: just update-totals-reference");
+        // Catches an edited result, not a forged file.
+        var cases = string.Concat(s_file.Where(line => !line.StartsWith('#')).Select(line => line + "\n"));
+        Assert.EndsWith(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(cases))), s_file[2], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -65,8 +69,7 @@ public sealed class TotalsReferenceTests
         }
 
         Assert.Contains(s_cases, c => !c.FitsDecimal);
-        // The lines cancel to an amount that fits, but a running decimal sum would lose cents on the way.
-        Assert.Contains(s_cases, c => c.FitsDecimal && c.Groups.SelectMany(g => g.Lines).Count(cents => BigInteger.Abs(cents) == 4 * BigInteger.Pow(10, 28)) > 2);
+        Assert.Contains(s_cases, c => c.FitsDecimal && c.RunningSumExceedsDecimal);
     }
 
     [Theory]
@@ -237,12 +240,24 @@ public sealed class TotalsReferenceTests
         }
 
         /// <summary>Tells whether a decimal can store every result. It can drop trailing zeros, but no cent.</summary>
-        public bool FitsDecimal => Amounts.Values.OfType<BigInteger>().Concat(Taxable).Concat(Tax).All(cents =>
-            BigInteger.Abs((cents % 100).IsZero ? cents / 100 : (cents % 10).IsZero ? cents / 10 : cents) <= new BigInteger(decimal.MaxValue));
+        public bool FitsDecimal => Amounts.Values.OfType<BigInteger>().Concat(Taxable).Concat(Tax).All(Fits);
+
+        /// <summary>Tells whether adding the lines in their order as decimals would lose a cent on the way.</summary>
+        public bool RunningSumExceedsDecimal
+        {
+            get
+            {
+                var sum = BigInteger.Zero;
+                return Mix(group => group.Lines, (_, cents) => cents).Any(cents => !Fits(sum += cents));
+            }
+        }
 
         /// <summary>Tells whether a tax amount lies exactly halfway between two cents, seen from the published result.</summary>
         public bool HasTie(int sign) => Groups.Where((group, i) => Tax[i].Sign == sign
             && 2 * BigInteger.Abs((Tax[i] * 1000000) - (Taxable[i] * new BigInteger((group.Rate ?? 0m) * 10000m))) == 1000000).Any();
+
+        private static bool Fits(BigInteger cents) =>
+            BigInteger.Abs((cents % 100).IsZero ? cents / 100 : (cents % 10).IsZero ? cents / 10 : cents) <= new BigInteger(decimal.MaxValue);
 
         private static string? Compare(string term, BigInteger? expected, decimal? actual) => Euro(expected) == actual
             ? null
