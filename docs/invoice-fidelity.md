@@ -100,7 +100,7 @@ can both disappear while the original and the rewritten XML both validate.
 payment, document and preceding invoice references, supporting documents, line items and applied prices, allowances and charges,
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details
-and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments) the [invoicee](#keep-the-party-that-receives-the-invoice) and the [other parties](#keep-the-payer-and-the-details-of-payee-and-delivery-party) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
+and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments), the [invoicee](#keep-the-party-that-receives-the-invoice) and the [other parties](#keep-the-payer-and-the-details-of-payee-and-delivery-party) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
 children. For a document reference in the table below and for a skipped header party, item component, product instance,
 exchange record, logistics charge, effective net price or tax group of a price or allowance it reports each supplied value instead, and a UBL attachment once with its file and location. A
 repeated XML value can be intentional, for example a payment code repeated for each
@@ -113,10 +113,10 @@ The D16B schema of XRechnung lets a CII file repeat values that EN 16931 allows 
 official rules warn at most. `CiiReader` keeps the last one. The report names each dropped note text,
 seller legal text (BT-33), mandate reference and document description. Ask the sender which one applies.
 
-In CII the report covers every party of the invoice header except the unread parts of seller and buyer. Outside EXTENDED a payee, a tax
+In CII the report covers every party of the invoice header except the unread parts of seller and buyer. A payee, a tax
 representative or a ship-to party can keep its name and ID and still lose its role, address, electronic address or tax
 registrations, so each lost value and each lost scheme has its own finding. The field names the group that the model
-has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. EXTENDED keeps these values, see
+has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. EXTENDED keeps these values for the payee and the ship-to party, but not for the tax representative, see
 [the parties of the settlement and the delivery](#keep-the-payer-and-the-details-of-payee-and-delivery-party). An invoicer, sales agent or another party without a model
 property has no field, and the source path shows the role. The issuer reference (`InvoiceIssuerReference`) is not the
 remittance information (BT-83), and the payer is not the debited account (BT-91). A ship-to party of a line is still one

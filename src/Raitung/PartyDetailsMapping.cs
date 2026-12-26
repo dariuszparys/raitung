@@ -53,7 +53,7 @@ internal static class PartyDetailsMapping
     {
         var details = party is null ? new() : new PayeeDetails
         {
-            AdditionalIdentifiers = party.Identifiers.Skip(1).ToValueList(),
+            AdditionalIdentifiers = Additional(party),
             TradingName = party.TradingName,
             RoleCode = party.RoleCode,
             LegalAddress = party.LegalAddress,
@@ -70,7 +70,7 @@ internal static class PartyDetailsMapping
     {
         var details = party is null ? new() : new DeliveryPartyDetails
         {
-            AdditionalIdentifiers = party.Identifiers.Skip(1).ToValueList(),
+            AdditionalIdentifiers = Additional(party),
             TradingName = party.TradingName,
             RoleCode = party.RoleCode,
             LegalRegistrationIdentifier = party.LegalRegistrationIdentifier,
@@ -81,6 +81,10 @@ internal static class PartyDetailsMapping
         };
         return details == new DeliveryPartyDetails() ? null : details;
     }
+
+    // Empty elements beside the first identifier are no details.
+    private static ValueList<Identifier> Additional(TradeParty party) =>
+        party.Identifiers.Skip(1).All(id => string.IsNullOrWhiteSpace(id.Value)) ? [] : party.Identifiers.Skip(1).ToValueList();
 
     private static ValueList<Identifier> All(Identifier? first, ValueList<Identifier>? others) =>
         (first is null ? [] : new[] { first }).Concat(others ?? []).ToValueList();

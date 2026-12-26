@@ -193,6 +193,11 @@ public sealed partial class ImportTests
         var empty = ReadBoth(Bytes(xml));
         Assert.Empty(empty.Findings);
         Assert.Equal((null, null, null, null), (empty.Invoice.Payer, empty.Invoice.InvoiceIssuerReference, empty.Invoice.Payee!.Details, empty.Invoice.Delivery!.Details));
+
+        xml.Descendants(s_ram + "PayeeTradeParty").Single().Element(s_ram + "ID")!.Value = "A";
+        empty = ReadBoth(Bytes(xml));
+        Assert.Empty(empty.Findings);
+        Assert.Equal((new Identifier("A"), null), (empty.Invoice.Payee!.Identifier, empty.Invoice.Payee.Details));
     }
 
     [Fact]

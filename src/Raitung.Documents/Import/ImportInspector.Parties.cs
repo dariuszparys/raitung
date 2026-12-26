@@ -52,8 +52,8 @@ internal sealed partial class ImportInspector
     private void CiiIdentifiers(XElement? party, Identifier? first, string path, string term, ValueList<Identifier>? additional, string details)
     {
         var ids = Identifiers(party).ToArray();
-        FirstIdentifier(additional is null ? ids : ids.Take(1), first, path, term);
-        if (additional is not null)
+        FirstIdentifier(additional is not { Count: > 0 } ? ids : ids.Take(1), first, path, term);
+        if (additional is { Count: > 0 })
         {
             Repeated(ids.Skip(1), additional, details + ".AdditionalIdentifiers", term, (source, id, prefix) => IdentifierElement(source, id, prefix, term));
         }

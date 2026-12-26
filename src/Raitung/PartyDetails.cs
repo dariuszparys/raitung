@@ -18,10 +18,10 @@ public sealed record PayeeDetails
     /// <summary>BT-X-468 Role code (UNTDID 3035).</summary>
     public string? RoleCode { get; init; }
 
-    /// <summary>BG-X-72 Address in the legal registration, when it differs from the postal address.</summary>
+    /// <summary>BG-X-72 Address in the legal registration, when it differs from the postal address. The country code is empty if the document that was read has none.</summary>
     public PostalAddress? LegalAddress { get; init; }
 
-    /// <summary>BG-X-40 Postal address.</summary>
+    /// <summary>BG-X-40 Postal address. The country code is empty if the element was.</summary>
     public PostalAddress? Address { get; init; }
 
     /// <summary>BT-X-256 Electronic address, with its EAS scheme.</summary>
@@ -55,7 +55,7 @@ public sealed record DeliveryPartyDetails
     /// <summary>BT-X-153 Legal registration identifier.</summary>
     public Identifier? LegalRegistrationIdentifier { get; init; }
 
-    /// <summary>BG-X-67 Address in the legal registration, when it differs from the delivery address.</summary>
+    /// <summary>BG-X-67 Address in the legal registration, when it differs from the delivery address. The country code is empty if the document that was read has none.</summary>
     public PostalAddress? LegalAddress { get; init; }
 
     /// <summary>BT-X-160 Electronic address, with its EAS scheme.</summary>
