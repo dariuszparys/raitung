@@ -149,6 +149,12 @@ code is no finding. For VAT identifiers (BT-31, BT-48 and BT-63) the scheme `VAT
 date code (BT-8) has other codes in UBL than in the model. A mapped code is not a change, but a model code (5, 29 or 72)
 that stands in UBL is, because it gets a meaning that the supplier did not state.
 
+UBL requires an order number and, beside a gross price, a discount amount even if there is none. The order number `NA`
+beside a sales order (BT-14) means that there is no purchase order (BT-13), and a discount of zero beside a gross price
+(BT-148) means that there is no discount (BT-147). Neither value is a finding, although the model does not hold it. Their
+attributes are still checked, so a zero in another currency is `Changed`. `NA` without a sales order is kept as the
+order number, and any other filler counts as an order number too.
+
 The model keeps one payment card (BG-18), one mandate (BT-89), one creditor ID (BT-90) and one debited account (BT-91).
 The card and the CII debited account come from the first payment method that has one. CII takes the last mandate of the
 payment terms and the creditor ID of the settlement. UBL takes the mandate and the account from the first mandate group,
