@@ -1183,6 +1183,7 @@ public static partial class CiiReader
                         var characteristicPosition = Position();
                         string? attributeName = null;
                         string? attributeValue = null;
+                        var extension = new ItemProperty("", "");
                         Children(Ram, child =>
                         {
                             switch (child)
@@ -1193,14 +1194,21 @@ public static partial class CiiReader
                                 case "Value":
                                     attributeValue = TextValue();
                                     break;
+                                case "TypeCode" or "ValueMeasure" when _extended:
+                                    extension = CodedProperty(extension, child);
+                                    break;
                                 default:
                                     r.Skip();
                                     break;
                             }
                         });
-                        attributes.Add(new ItemProperty(
-                            attributeName ?? throw Error("ApplicableProductCharacteristic/Description (BT-160) is missing.", characteristicPosition),
-                            attributeValue ?? throw Error("ApplicableProductCharacteristic/Value (BT-161) is missing.", characteristicPosition)));
+                        attributes.Add(extension with
+                        {
+                            Name = attributeName ?? (extension.TypeCode is not null ? ""
+                                : throw Error("ApplicableProductCharacteristic/Description (BT-160) is missing.", characteristicPosition)),
+                            Value = attributeValue ?? (extension.Measure is not null ? ""
+                                : throw Error("ApplicableProductCharacteristic/Value (BT-161) is missing.", characteristicPosition)),
+                        });
                         break;
                     case "DesignatedProductClassification":
                         var classification = new ItemClassification();

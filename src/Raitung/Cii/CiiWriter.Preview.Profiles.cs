@@ -43,7 +43,7 @@ public static partial class CiiWriter
             ProjectReference p => Populated(p.Id) || Populated(p.Name),
             Note n => Populated(n.Text) || Populated(n.SubjectCode),
             ItemClassification c => Populated(c.Code),
-            ItemProperty p => Populated(p.Name) || Populated(p.Value),
+            ItemProperty p => Populated(p.Name) || Populated(p.Value) || Populated(p.TypeCode) || p.Measure.HasValue,
             _ => true,
         };
 

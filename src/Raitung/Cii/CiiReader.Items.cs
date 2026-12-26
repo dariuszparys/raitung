@@ -4,6 +4,20 @@ public static partial class CiiReader
 {
     internal sealed partial class Reader
     {
+        private ItemProperty CodedProperty(ItemProperty property, string element)
+        {
+            if (element == "TypeCode")
+            {
+                var list = r.GetAttribute("listID")?.Trim();
+                var code = OptionalText()?.Trim();
+                return property with { TypeCode = code, TypeCodeListId = code is null || string.IsNullOrEmpty(list) ? null : list };
+            }
+
+            var unit = r.GetAttribute("unitCode")?.Trim();
+            var measure = OptionalDecimal();
+            return property with { Measure = measure, MeasureUnitCode = measure is null || string.IsNullOrEmpty(unit) ? null : unit };
+        }
+
         private ItemInstance InstanceValue()
         {
             var instance = new ItemInstance();

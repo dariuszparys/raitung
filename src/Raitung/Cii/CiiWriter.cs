@@ -262,7 +262,14 @@ public static partial class CiiWriter
             foreach (var attribute in item.Properties)
             {
                 Start("ApplicableProductCharacteristic");
+                CharacteristicCode(attribute);
                 Text("Description", attribute.Name);
+                if (attribute.Measure is { } measure)
+                {
+                    RequireExtended("BT-X-12");
+                    Quantity("ValueMeasure", measure, attribute.MeasureUnitCode);
+                }
+
                 Text("Value", attribute.Value);
                 End();
             }

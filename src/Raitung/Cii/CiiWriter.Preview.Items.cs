@@ -4,8 +4,39 @@ public static partial class CiiWriter
 {
     private sealed partial class Previewer
     {
+        private void Properties(Item item, string path)
+        {
+            for (var i = 0; i < item.Properties.Count; i++)
+            {
+                var property = item.Properties[i];
+                var place = At(path + ".Properties", i);
+                Trimmed(property.TypeCode, place, place, ".TypeCode", "BT-X-11");
+                if (Populated(property.TypeCode))
+                {
+                    Extended(property.TypeCode, place + ".TypeCode", "BT-X-11");
+                    Trimmed(property.TypeCodeListId, place, place, ".TypeCodeListId", "BT-X-11-1");
+                    Extended(Populated(property.TypeCodeListId) ? property.TypeCodeListId : null, place + ".TypeCodeListId", "BT-X-11-1", requires110: true);
+                }
+                else if (property.TypeCodeListId is not null)
+                {
+                    Omit(place + ".TypeCodeListId", "BT-X-11-1", "A code list without a code is omitted.");
+                }
+
+                Extended(property.Measure, place + ".Measure", "BT-X-12");
+                if (property.Measure is not null)
+                {
+                    Trimmed(property.MeasureUnitCode, place, place, ".MeasureUnitCode", "BT-X-12-0");
+                }
+                else if (property.MeasureUnitCode is not null)
+                {
+                    Omit(place + ".MeasureUnitCode", "BT-X-12-0", "A unit without a measure is omitted.");
+                }
+            }
+        }
+
         private void ItemParts(Item item, string path)
         {
+            Properties(item, path);
             var written = 0;
             for (var i = 0; i < item.Instances.Count; i++)
             {

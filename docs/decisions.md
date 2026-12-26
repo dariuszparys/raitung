@@ -1077,6 +1077,10 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Keep the components (BG-X-1), batches and serial numbers (BG-X-84) of an item under the item, not as lines or text.**
   Components have no price or VAT. As lines they would
   enter the totals, and as text in the description they would lose their identifiers.
+- **Leave `Name` or `Value` of an item attribute empty if the supplier gave only a code or a measure.** Text made from them
+  would look like the supplier's own words, and a nullable constructor parameter would warn every caller.
+- **Refuse the code list of an attribute in 1.09.2 output.** Its rules reject `listID`, and without the list the code can mean
+  something else.
 - **Mark what a GROUP or INFORMATION line leaves out in `OmittedValues` beside the required properties.** Making `Quantity`,
   `NetAmount`, `Price` or `VatCategoryCode` nullable would break every caller for the sake of headings. The mark keeps zero and
   absence apart, and the writer refuses a value that contradicts it, so an edit can't vanish.

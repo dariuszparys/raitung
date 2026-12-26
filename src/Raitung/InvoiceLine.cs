@@ -257,6 +257,26 @@ public sealed record ItemClassification
 }
 
 /// <summary>BG-32 Item attribute (named "property" because .NET reserves the suffix "Attribute").</summary>
-/// <param name="Name">BT-160 Item attribute name.</param>
-/// <param name="Value">BT-161 Item attribute value.</param>
-public sealed record ItemProperty(string Name, string Value);
+/// <param name="Name">BT-160 Item attribute name. Empty if the supplier gave only a <see cref="TypeCode"/>.</param>
+/// <param name="Value">BT-161 Item attribute value. Empty if the supplier gave a <see cref="Measure"/> instead.</param>
+/// <remarks>
+/// EN 16931 has a name and a value. Factur-X EXTENDED also permits a code beside or instead of the name, and a measure instead
+/// of the value. Raitung never turns one into the other.
+/// </remarks>
+public sealed record ItemProperty(string Name, string Value)
+{
+    /// <summary>BT-X-11 Code of the attribute (UNTDID 6313 or a Factur-X code), in Factur-X EXTENDED.</summary>
+    public string? TypeCode { get; init; }
+
+    /// <summary>
+    /// BT-X-11-1 Code list of <see cref="TypeCode"/>, for example <c>7143</c>, in Factur-X 1.10 EXTENDED. Version 1.09.2 has no
+    /// place for it.
+    /// </summary>
+    public string? TypeCodeListId { get; init; }
+
+    /// <summary>BT-X-12 Measured value, in Factur-X EXTENDED.</summary>
+    public decimal? Measure { get; init; }
+
+    /// <summary>BT-X-12-0 Unit of <see cref="Measure"/> (UN/ECE Recommendation 20/21).</summary>
+    public string? MeasureUnitCode { get; init; }
+}

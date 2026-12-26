@@ -355,6 +355,20 @@ pieces (BG-X-84). `Item.Components` and `Item.Instances` keep them in document o
   Factur-X requires them.
 - `InvoicePdfRenderer` refuses an invoice with either of them.
 
+## Keep the code and measure of an item attribute
+
+An item attribute (BG-32) has a name and a value in EN 16931. In Factur-X EXTENDED the supplier can give a code beside or instead
+of the name, and a measure with a unit instead of the value. `ItemProperty` keeps both forms: `TypeCode` (BT-X-11),
+`TypeCodeListId` (BT-X-11-1), `Measure` (BT-X-12) and `MeasureUnitCode` (BT-X-12-0).
+
+- Without a name in the XML `Name` is empty, and without a text value `Value` is empty. Raitung never makes up a name for a code
+  or writes a measure as text.
+- **The code list needs Factur-X 1.10.** `CiiWriter` refuses it for 1.09.2, the default, and `Preview` names it. Pass
+  `FacturXRelease.V110`, or set `TypeCodeListId` to null if the code is from UNTDID 6313.
+- Other CII profiles and UBL have only a name and a value. The writers refuse a code or a measure, and so does
+  `InvoicePdfRenderer`.
+- An attribute with neither a name nor a code, or with neither a text value nor a readable measure, still stops the read.
+
 ## Keep GROUP lines that leave out values
 
 In Factur-X EXTENDED a line can be a heading for the lines below it (`GROUP`) or a remark (`INFORMATION`). Such a line can

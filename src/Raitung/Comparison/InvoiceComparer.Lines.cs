@@ -101,6 +101,10 @@ public static partial class InvoiceComparer
         {
             s.Value("Name", "BT-160", a?.Name, b?.Name);
             s.Value("Value", "BT-161", a?.Value, b?.Value);
+            s.Value("TypeCode", "BT-X-11", a?.TypeCode, b?.TypeCode);
+            s.Value("TypeCodeListId", "BT-X-11-1", a?.TypeCodeListId, b?.TypeCodeListId);
+            s.Value("Measure", "BT-X-12", a?.Measure, b?.Measure);
+            s.Value("MeasureUnitCode", "BT-X-12-0", a?.MeasureUnitCode, b?.MeasureUnitCode);
         });
         s.Ordered("Instances", a?.Instances, b?.Instances, static (s, a, b) =>
         {

@@ -96,6 +96,8 @@ public sealed class InvoicePdfRendererTests
         var item = invoice.Lines[0].Item;
         AssertError(invoice with { Lines = [invoice.Lines[0] with { Item = item with { Instances = [new ItemInstance { SerialNumber = "1" }] } }] }, "Lines[0].Item.Instances");
         AssertError(invoice with { Lines = [invoice.Lines[0] with { Item = item with { Components = [new ItemComponent { Name = "Other" }] } }] }, "Lines[0].Item.Components");
+        AssertError(invoice with { Lines = [invoice.Lines[0] with { Item = item with { Properties = [new("Colour", "Blue") { TypeCode = "AAA" }] } }] }, "Lines[0].Item.Properties[0].TypeCode");
+        AssertError(invoice with { Lines = [invoice.Lines[0] with { Item = item with { Properties = [new("Weight", "2 kg") { Measure = 2m }] } }] }, "Lines[0].Item.Properties[0].Measure");
         AssertError(invoice with { InvoiceIssuerReference = "Other" }, "InvoiceIssuerReference");
         AssertError(invoice with { Payee = new Payee { Name = "Other", Details = new PayeeDetails { RoleCode = "PE" } } }, "Payee.Details");
         AssertError(invoice with { Delivery = new Delivery { Name = "Other", Details = new DeliveryPartyDetails { RoleCode = "ST" } } }, "Delivery.Details");

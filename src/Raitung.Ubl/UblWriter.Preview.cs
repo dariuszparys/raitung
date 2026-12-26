@@ -434,6 +434,16 @@ public static partial class UblWriter
             Blank(line.Item.Description, path + ".Item.Description", "BT-154");
             Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
             Blank(line.Item.BuyerIdentifier, path + ".Item.BuyerIdentifier", "BT-156");
+            for (var i = 0; i < line.Item.Properties.Count; i++)
+            {
+                var property = line.Item.Properties[i];
+                var place = At(path + ".Item.Properties", i);
+                Extended(property.TypeCode, place + ".TypeCode", "BT-X-11");
+                Extended(property.TypeCodeListId, place + ".TypeCodeListId", "BT-X-11-1");
+                Extended(property.Measure, place + ".Measure", "BT-X-12");
+                Extended(property.MeasureUnitCode, place + ".MeasureUnitCode", "BT-X-12-0");
+            }
+
             for (var i = 0; i < line.Item.Instances.Count; i++)
             {
                 Reject(At(path + ".Item.Instances", i), "BG-X-84", "The UBL binding of EN 16931 has no batch or serial number of an item.");

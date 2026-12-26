@@ -86,6 +86,25 @@ public static partial class CiiWriter
             End();
         }
 
+        private void CharacteristicCode(ItemProperty property)
+        {
+            if (string.IsNullOrWhiteSpace(property.TypeCode))
+            {
+                return;
+            }
+
+            RequireExtended("BT-X-11");
+            Start("TypeCode");
+            if (!string.IsNullOrWhiteSpace(property.TypeCodeListId))
+            {
+                RequireExtended("BT-X-11-1", requires110: true);
+                Attribute("listID", property.TypeCodeListId);
+            }
+
+            Content(property.TypeCode);
+            End();
+        }
+
         private void Component(ItemComponent component)
         {
             Start("IncludedReferencedProduct");
