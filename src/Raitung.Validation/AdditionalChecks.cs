@@ -22,4 +22,38 @@ public static class AdditionalChecks
     /// has neither term. An empty or blank value counts as missing.
     /// </summary>
     public const string PaymentTermsMissing = "RAITUNG-PAYMENT-TERMS-MISSING";
+
+    /// <summary>
+    /// A warning for XRechnung: the file name of an attachment (BT-125) differs from an earlier one only in upper and
+    /// lower case. BR-DE-22 requires names that are unique regardless of case, but the published rule only reports
+    /// names that are exactly the same. Raitung doesn't report those again.
+    /// </summary>
+    public const string AttachmentNameCase = "RAITUNG-ATTACHMENT-NAME-CASE";
+
+    /// <summary>
+    /// A warning for the XRechnung extension: an attachment (BT-125) declared as <c>application/xml</c> is not
+    /// well-formed XML or uses an undeclared namespace prefix. The published BR-DEX-01 only checks the declared MIME code.
+    /// </summary>
+    public const string AttachmentXmlMalformed = "RAITUNG-ATTACHMENT-XML-MALFORMED";
+
+    /// <summary>
+    /// A warning for the XRechnung extension: an <c>application/xml</c> attachment has an element whose text is a
+    /// well-formed XML document of its own, in a CDATA section or escaped. The specification rules that out in its note
+    /// on BR-DEX-01.
+    /// </summary>
+    public const string AttachmentXmlNested = "RAITUNG-ATTACHMENT-XML-NESTED";
+
+    /// <summary>
+    /// Information for the XRechnung extension: an <c>application/xml</c> attachment is well-formed and no element text is
+    /// an XML document. This doesn't show that the recipient can process it, nor that no document hides in encoded data.
+    /// </summary>
+    public const string AttachmentXmlWellFormed = "RAITUNG-ATTACHMENT-XML-WELL-FORMED";
+
+    /// <summary>
+    /// Information for the XRechnung extension: an <c>application/xml</c> attachment was not fully checked, because it
+    /// has more than 16 MiB, a document type declaration (also in a nested document), or an encoding or XML version that
+    /// .NET doesn't support, or because the XML attachments of the invoice together have more than 1,000 texts that look
+    /// like XML documents without being one.
+    /// </summary>
+    public const string AttachmentXmlNotChecked = "RAITUNG-ATTACHMENT-XML-NOT-CHECKED";
 }

@@ -427,6 +427,10 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   see them where they already look, can filter them out, and the verdict stays the one of the KoSIT validator and Mustang.
 - **The missing payment terms are reported once per document, and not at all when a rule set reported BR-CO-25**: a
   second finding for the same gap would only repeat it.
+- **An XML attachment that passes every check still gets an information finding**: well-formed XML doesn't show that the
+  recipient can process it, and silence would read as approval.
+- **A text counts as a nested XML document when it parses as one**: CDATA and escaped text mean the same in XML, and the
+  document needs no XML declaration. The number of failed attempts is limited, because each costs an exception.
 
 ### Peppol BIS Billing validation
 

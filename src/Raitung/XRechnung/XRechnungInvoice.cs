@@ -18,8 +18,9 @@ namespace Raitung.XRechnung;
 /// XRechnung 3.0.2) applies, with their rule identifiers and severities: fatal rules give
 /// <see cref="IssueSeverity.Error"/>, warnings <see cref="IssueSeverity.Warning"/> and information
 /// <see cref="IssueSeverity.Information"/>. It is a check of the data, not a validation: the EN 16931 rules,
-/// calculations and code lists stay with <c>Raitung.Validation</c>. It adds one warning of its own without rule
-/// identifier: a buyer reference (BT-10) that has the form of a Leitweg-ID but wrong check digits.
+/// calculations and code lists stay with <c>Raitung.Validation</c>. It adds two warnings of its own without rule
+/// identifier: a buyer reference (BT-10) that has the form of a Leitweg-ID but wrong check digits, and file names of
+/// attachments (BT-125) that differ only in upper and lower case, which the Schematron rule BR-DE-22 doesn't report.
 /// For the extension it also checks attachment MIME types, sub-line sums and third party payment fields.
 /// </remarks>
 public static partial class XRechnungInvoice
@@ -233,6 +234,16 @@ public static partial class XRechnungInvoice
             });
         }
 
+        if (AttachmentNamesDifferOnlyInCase(invoice))
+        {
+            issues.Add(new ValidationIssue
+            {
+                Kind = IssueKind.BusinessRule,
+                Severity = Warning,
+                Message = "The file names of the attached documents (BT-125) must be unique regardless of upper and lower case.",
+            });
+        }
+
         if (invoice.SpecificationIdentifier == ExtensionSpecificationIdentifier)
         {
             foreach (var document in invoice.SupportingDocuments)
@@ -341,17 +352,18 @@ public static partial class XRechnungInvoice
 
     private static bool AttachmentNamesAreUnique(Invoice invoice)
     {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var document in invoice.SupportingDocuments)
-        {
-            if (document.Attachment is { } attachment && HasText(attachment.FileName) && !names.Add(attachment.FileName))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        var names = AttachmentNames(invoice);
+        return names.Distinct(StringComparer.Ordinal).Count() == names.Count;
     }
+
+    private static bool AttachmentNamesDifferOnlyInCase(Invoice invoice)
+    {
+        var names = AttachmentNames(invoice);
+        return names.Distinct(StringComparer.OrdinalIgnoreCase).Count() < names.Distinct(StringComparer.Ordinal).Count();
+    }
+
+    private static List<string> AttachmentNames(Invoice invoice) =>
+        invoice.SupportingDocuments.Select(document => document.Attachment?.FileName).OfType<string>().Where(HasText).ToList();
 
     /// <summary>
     /// BR-DE-18: every line of the payment terms that starts with <c>#</c> is a well-formed cash discount line, and a
