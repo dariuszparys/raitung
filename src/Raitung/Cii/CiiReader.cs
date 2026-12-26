@@ -80,6 +80,7 @@ public static partial class CiiReader
         private readonly List<InvoiceLine> _lines = [];
         private List<XElement>? _beforeProfile;
         private bool _extended;
+        private bool _lineExemption;
         private string? _buyerReference;
         private Party? _seller;
         private Party? _buyer;
@@ -137,6 +138,7 @@ public static partial class CiiReader
                                 case "GuidelineSpecifiedDocumentContextParameter":
                                     _specificationIdentifier = ContextParameter();
                                     _extended = InvoiceProfiles.Extended.Matches(_specificationIdentifier);
+                                    _lineExemption = CiiFormat.CarriesLineExemption(_specificationIdentifier);
                                     break;
                                 default:
                                     r.Skip();
@@ -1059,8 +1061,8 @@ public static partial class CiiReader
                     ?? throw Error("NetPriceProductTradePrice (BT-146) is missing.", position),
                 VatCategoryCode = category,
                 VatRate = lineTax.Rate,
-                VatExemptionReason = _extended ? lineTax.ExemptionReason : null,
-                VatExemptionReasonCode = _extended ? lineTax.ExemptionReasonCode : null,
+                VatExemptionReason = _lineExemption ? lineTax.ExemptionReason : null,
+                VatExemptionReasonCode = _lineExemption ? lineTax.ExemptionReasonCode : null,
                 Item = item ?? throw Error("SpecifiedTradeProduct (BG-31) is missing.", position),
             });
         }

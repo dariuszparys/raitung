@@ -36,11 +36,19 @@ public static partial class CiiWriter
             Extended(line.ParentLineId, path + ".ParentLineId", "BT-X-304");
             Extended(line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
             Extended(line.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
-            Extended(line.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
-            Extended(line.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
+            LineExemption(line.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
+            LineExemption(line.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
             LineAdjustments(line.Allowances, path + ".Allowances", charge: false);
             LineAdjustments(line.Charges, path + ".Charges", charge: true);
             Price(line.Price, path + ".Price");
+        }
+
+        private void LineExemption(string? value, string path, string term)
+        {
+            if (value is not null && !CiiFormat.CarriesLineExemption(invoice.SpecificationIdentifier))
+            {
+                Reject(path, term, "The writer requires the EXTENDED profile or XRechnung 3.0.");
+            }
         }
 
         private void Price(PriceDetails price, string path)

@@ -189,9 +189,9 @@ scheme if they differ from the invoice currency (BT-5) and VAT, and a rewrite re
 Factur-X EXTENDED sub-lines are ordinary lines with a parent ID (BT-X-304) and are checked as such.
 
 A CII line can carry its own VAT exemption reason. The model keeps the text (BT-X-96) and code (BT-X-97) in
-EXTENDED only. In any other profile the report names each one as `Omitted` on its line (BG-30), because EN 16931 has
-no term for it. Compare it with the reason in the VAT breakdown (BT-120, BT-121), which is a separate value. The
-rewritten invoice can validate without the explanation that the supplier gave for that line.
+EXTENDED and in XRechnung 3.0 (see [below](#keep-the-vat-exemption-reason-of-a-line)). In any other profile the report
+names each one as `Omitted` on its line (BG-30). The rewritten invoice can validate without the explanation that the
+supplier gave for that line.
 
 Document references are checked in the role that the reader gives them.
 
@@ -242,6 +242,24 @@ code on the `SubInvoiceLine` and `UblWriter` writes it back at the same place.
   there (BR-CO-04).
 - CII has no sub-lines. `CiiWriter.Preview` reports each direct sub-line of an invoice line, and the writer refuses the
   invoice.
+
+## Keep the VAT exemption reason of a line
+
+A supplier can explain a VAT exemption on the invoice line itself. EN 16931 has no term for that, only for the reason of
+a whole VAT breakdown entry (BT-120, BT-121). `CiiReader` stores the line's reason in `InvoiceLine.VatExemptionReason`
+and `VatExemptionReasonCode`, and `CiiWriter` writes it back on the same line.
+
+| Target | Line reason, code or both |
+| --- | --- |
+| Factur-X EXTENDED | Written. They also assign the line to a VAT breakdown entry. |
+| XRechnung 3.0 CII (CIUS, extension, CVD) | Written. D16B and the KoSIT rules accept each combination. The code must be in the VATEX list. |
+| Factur-X EN 16931 and BASIC | Refused. FeRD marks both elements as not used. |
+| UBL | Refused. The CEN rules UBL-CR-600 and UBL-CR-601 ask to leave both out. |
+
+- In XRechnung the line reason is only an explanation. `InvoiceCalculator` groups by category and rate and never copies a
+  line reason to BT-120. Set the reason of the VAT breakdown yourself.
+- `Preview` names each line reason that a target refuses. Before converting such an XRechnung to UBL, set both
+  properties to `null` if the invoice may lose the explanation.
 
 ## Tell the net due date from a discount deadline
 

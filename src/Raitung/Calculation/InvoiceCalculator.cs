@@ -288,7 +288,8 @@ public static class InvoiceCalculator
                 throw new ArgumentException("An EXTENDED VAT assignment is ambiguous (BG-23).", nameof(previous));
             }
 
-            var selected = extended ? (supplied is null ? key : VatKey.Of(supplied)).Group : key;
+            // Outside EXTENDED a reason on one line is not the reason of the whole group (BT-120).
+            var selected = extended ? (supplied is null ? key : VatKey.Of(supplied)).Group : new VatKey(key.Category, key.Rate, null, null);
             var lookup = extended
                 ? selected
                 : new VatKey(key.Category, VatCategories.IsSplitByRate(key.Category) ? key.Rate : null, null, null);

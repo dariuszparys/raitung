@@ -39,6 +39,15 @@ public static partial class UblWriter
             }
         }
 
+        // CEN rules UBL-CR-600 and UBL-CR-601 ask for no exemption reason in cac:ClassifiedTaxCategory.
+        private void LineExemption(string? value, string path, string term)
+        {
+            if (value is not null)
+            {
+                Reject(path, term, "The EN 16931 UBL binding has no VAT exemption reason on a line. Only the VAT breakdown (BT-120, BT-121) has one.");
+            }
+        }
+
         private void Blank(string? value, string path, string term)
         {
             if (value is not null && string.IsNullOrWhiteSpace(value))
@@ -294,8 +303,8 @@ public static partial class UblWriter
                 Extended(detail.ParentLineId, path + ".ParentLineId", "BT-X-304");
                 Extended(detail.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
                 Extended(detail.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
-                Extended(detail.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
-                Extended(detail.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
+                LineExemption(detail.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
+                LineExemption(detail.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
                 Price(detail.Price, path + ".Price");
             }
             else if (line is SubInvoiceLine sub)

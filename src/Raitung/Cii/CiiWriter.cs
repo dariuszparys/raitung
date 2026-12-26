@@ -212,7 +212,7 @@ public static partial class CiiWriter
             Start("rsm", "SupplyChainTradeTransaction", Rsm, required: true);
             foreach (var line in invoice.Lines)
             {
-                WriteLine(line);
+                WriteLine(line, CiiFormat.CarriesLineExemption(invoice.SpecificationIdentifier));
             }
 
             WriteAgreement(invoice);
@@ -224,7 +224,7 @@ public static partial class CiiWriter
             w.WriteEndDocument();
         }
 
-        private void WriteLine(InvoiceLine line)
+        private void WriteLine(InvoiceLine line, bool carriesExemption)
         {
             Start("IncludedSupplyChainTradeLineItem");
 
@@ -301,7 +301,11 @@ public static partial class CiiWriter
             Text("TypeCode", "VAT");
             if (line.VatExemptionReason is not null || line.VatExemptionReasonCode is not null)
             {
-                RequireExtended("BT-X-96 / BT-X-97");
+                if (!carriesExemption)
+                {
+                    throw new InvalidOperationException("BT-X-96 / BT-X-97 requires the Factur-X EXTENDED profile or XRechnung 3.0 (BT-24).");
+                }
+
                 Text("ExemptionReason", line.VatExemptionReason);
             }
 
