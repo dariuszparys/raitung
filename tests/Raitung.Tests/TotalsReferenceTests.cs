@@ -59,6 +59,65 @@ public sealed class TotalsReferenceTests
         }
     }
 
+    [Theory]
+    [InlineData(Variant.AsWritten)]
+    [InlineData(Variant.Reversed)]
+    [InlineData(Variant.Extended)]
+    public void The_trace_derives_every_reference_amount_from_the_right_operands(Variant variant)
+    {
+        foreach (var reference in s_cases.Where(c => c.FitsDecimal))
+        {
+            var draft = reference.Draft(variant);
+            var trace = InvoiceCalculator.Trace(draft);
+            Assert.Same(draft, trace.Supplied);
+            if (!reference.Items.Any(item => item.Kind == "line"))
+            {
+                // Without a line the trace names what is missing instead of explaining a balance.
+                Assert.Null(trace.Calculated);
+                Assert.Empty(trace.Steps);
+                Assert.Equal("BG-25", Assert.Single(trace.MissingInputs).Term);
+                continue;
+            }
+
+            var invoice = trace.Calculated!;
+            var comparison = InvoiceCalculator.Trace(invoice).Reconcile(invoice.Totals.AmountDue);
+            var difference = reference.FirstTraceDifference(trace, trace.Steps);
+            Assert.True(difference is null, $"{difference}\n{variant}\n{reference.Text}");
+            Assert.Equal(ReconciliationOutcome.Match, comparison.Outcome);
+            Assert.Empty(comparison.Differences);
+        }
+    }
+
+    [Fact]
+    public void A_wrong_step_is_found_even_if_every_total_is_right()
+    {
+        var trace = InvoiceCalculator.Trace(s_sale.Draft());
+        Assert.Null(s_sale.FirstTraceDifference(trace, trace.Steps));
+
+        // One cent moves from the tax of one group to the other. BT-110, BT-112 and BT-115 stay the same.
+        Assert.StartsWith("VatBreakdown[0].TaxAmount", Difference(step => step.Field.Path switch
+        {
+            "VatBreakdown[0].TaxAmount" => step with { Result = step.Result + 0.01m },
+            "VatBreakdown[1].TaxAmount" => step with { Result = step.Result - 0.01m },
+            _ => step,
+        }), StringComparison.Ordinal);
+
+        // The result is right, but the step names the line of 20.00 as the source of 100.00.
+        Assert.StartsWith("VatBreakdown[0].TaxableAmount", Difference(step => step.Field.Path != "VatBreakdown[0].TaxableAmount" ? step
+            : step with { Inputs = [step.Inputs[0] with { Field = new("Lines[1].NetAmount", "BT-131") }, .. step.Inputs.Skip(1)] }), StringComparison.Ordinal);
+
+        Assert.StartsWith("Totals.AmountDue", Difference(step => step.Field.Term != "BT-115" ? step
+            : step with { Inputs = [.. step.Inputs.Select(input => input with { Subtract = false })] }), StringComparison.Ordinal);
+        Assert.StartsWith("VatBreakdown[0].TaxAmount", Difference(step => step with { Rounded = false }), StringComparison.Ordinal);
+        Assert.StartsWith("Totals.TaxExclusiveTotal: uses Totals.AllowanceTotal", s_sale.FirstTraceDifference(
+            trace, trace.Steps.Where(step => step.Field.Term != "BT-107")), StringComparison.Ordinal);
+        Assert.StartsWith("Totals.AmountDue: no step", s_sale.FirstTraceDifference(
+            trace, trace.Steps.Where(step => step.Field.Term != "BT-115")), StringComparison.Ordinal);
+        Assert.StartsWith("Totals.AmountDue", s_sale.FirstTraceDifference(trace, trace.Steps.Reverse()), StringComparison.Ordinal);
+
+        string? Difference(Func<CalculationStep, CalculationStep> change) => s_sale.FirstTraceDifference(trace, trace.Steps.Select(change));
+    }
+
     [Fact]
     public void The_stored_results_come_from_the_current_model()
     {
@@ -300,6 +359,125 @@ public sealed class TotalsReferenceTests
                 return string.Join("; ", differences.OfType<string>()) is { Length: > 0 } text ? text : null;
             }
         }
+
+        /// <summary>
+        /// Compares each step with the one that the case demands: its result, whether it was rounded, and the path, value
+        /// and sign of every operand. The results come from the model. A calculated operand must have an earlier step.
+        /// </summary>
+        public string? FirstTraceDifference(CalculationTrace trace, IEnumerable<CalculationStep> steps)
+        {
+            var expected = ExpectedSteps(trace.Supplied, trace.Calculated!.VatBreakdown);
+            var done = new HashSet<string>();
+            foreach (var step in steps)
+            {
+                var path = step.Field.Path;
+                var actual = Describe(step.Result, step.Rounded, [.. step.Inputs.Select(i => (i.Field.Path, i.Subtract ? -i.Value : i.Value))]);
+                if (!expected.TryGetValue(path, out var right) || actual != right)
+                {
+                    return $"{path}: expected {right ?? "no step"}, got {actual}";
+                }
+
+                if (step.Inputs.FirstOrDefault(i => i.Origin == CalculationOrigin.Calculated && !done.Contains(i.Field.Path)) is { } early)
+                {
+                    return $"{path}: uses {early.Field.Path} before it is calculated";
+                }
+
+                done.Add(path);
+            }
+
+            return expected.Keys.FirstOrDefault(path => !done.Contains(path)) is { } missing ? $"{missing}: no step" : null;
+        }
+
+        private Dictionary<string, string> ExpectedSteps(Invoice draft, ValueList<VatBreakdown> breakdown)
+        {
+            var steps = new Dictionary<string, string>();
+            var sources = new List<(string Path, string Kind, string? Category, decimal? Rate, decimal Value)>();
+            for (var i = 0; i < draft.Lines.Count; i++)
+            {
+                var line = draft.Lines[i];
+                if (line.SubtypeCode is null)
+                {
+                    var (price, quantity) = (line.Price.NetPrice, line.Quantity);
+                    var net = quantity < 0m ? -price : price;
+                    var path = $"Lines[{i}]";
+                    Add(path + ".PriceProduct", net, [(path + ".Price.NetPrice", price), (path + ".Quantity", quantity), (path + ".Price.BaseQuantity", 1m)]);
+                    Add(path + ".NetAmount", net, [(path + ".PriceProduct", net)]);
+                    sources.Add((path + ".NetAmount", "line", line.VatCategoryCode, line.VatRate, net));
+                }
+            }
+
+            sources.AddRange(draft.Allowances.Select((item, i) => ($"Allowances[{i}].Amount", "allowance", item.VatCategoryCode, item.VatRate, item.Amount)));
+            sources.AddRange(draft.Charges.Select((item, i) => ($"Charges[{i}].Amount", "charge", item.VatCategoryCode, item.VatRate, item.Amount)));
+            sources.AddRange(draft.LogisticsServiceCharges.Select((fee, i) =>
+                ($"LogisticsServiceCharges[{i}].Amount", "charge", (string?)fee.Taxes[0].CategoryCode, fee.Taxes[0].Rate, fee.Amount)));
+
+            var taxes = new List<(string, decimal)>();
+            for (var i = 0; i < breakdown.Count; i++)
+            {
+                var group = Groups.Single(g => (g.Category, g.Rate) == (breakdown[i].CategoryCode, breakdown[i].Rate));
+                var members = sources.Where(source => (source.Category, source.Rate) == (group.Category, group.Rate)).ToList();
+                var (path, taxable, tax) = ($"VatBreakdown[{i}]", Euro(group.Taxable), Euro(group.Tax));
+                Add(path + ".TaxableAmount", taxable, [.. members.Select(m => (m.Path, m.Kind == "allowance" ? -m.Value : m.Value))]);
+
+                // The rate comes from the first amount in the group.
+                List<(string, decimal)> operands = [(path + ".TaxableAmount", taxable)];
+                if (group.Rate is { } rate)
+                {
+                    operands.Add((members[0].Path.StartsWith("Logistics", StringComparison.Ordinal)
+                        ? members[0].Path.Replace(".Amount", ".Taxes[0].Rate", StringComparison.Ordinal)
+                        : members[0].Path[..(members[0].Path.IndexOf(']', StringComparison.Ordinal) + 1)] + ".VatRate", rate));
+                }
+
+                var exact = group.Taxable * new BigInteger((group.Rate ?? 0m) * 10000m);
+                Add(path + ".TaxAmount", tax, operands, rounded: exact != group.Tax * 1000000);
+                taxes.Add((path + ".TaxAmount", tax));
+            }
+
+            Add("Totals.LineNetTotal", Total("BT-106")!.Value, Of("line"));
+            var net109 = new List<(string, decimal)> { ("Totals.LineNetTotal", Total("BT-106")!.Value) };
+            if (Total("BT-107") is { } allowances)
+            {
+                Add("Totals.AllowanceTotal", allowances, Of("allowance"));
+                net109.Add(("Totals.AllowanceTotal", -allowances));
+            }
+
+            if (Total("BT-108") is { } charges)
+            {
+                Add("Totals.ChargeTotal", charges, Of("charge"));
+                net109.Add(("Totals.ChargeTotal", charges));
+            }
+
+            Add("Totals.TaxExclusiveTotal", Total("BT-109")!.Value, net109);
+            Add("Totals.VatTotal", Total("BT-110")!.Value, taxes);
+            Add("Totals.TaxInclusiveTotal", Total("BT-112")!.Value,
+                [("Totals.TaxExclusiveTotal", Total("BT-109")!.Value), ("Totals.VatTotal", Total("BT-110")!.Value)]);
+            var due = new List<(string, decimal)> { ("Totals.TaxInclusiveTotal", Total("BT-112")!.Value) };
+            if (Total("BT-113") is { } prepaid)
+            {
+                due.Add(("Totals.PrepaidAmount", -prepaid));
+            }
+
+            if (Total("BT-114") is { } rounding)
+            {
+                due.Add(("Totals.RoundingAmount", rounding));
+            }
+
+            Add("Totals.AmountDue", Total("BT-115")!.Value, due);
+            return steps;
+
+            void Add(string path, decimal result, List<(string Path, decimal Value)> inputs, bool rounded = false) =>
+                steps.Add(path, Describe(result, rounded, inputs));
+
+            List<(string, decimal)> Of(string kind) => [.. sources.Where(source => source.Kind == kind).Select(source => (source.Path, source.Value))];
+
+            decimal? Total(string term) => Euro(Amounts[term]);
+        }
+
+        private static string Describe(decimal result, bool rounded, List<(string Path, decimal Value)> inputs) =>
+            Number(result) + (rounded ? " rounded" : "") + " from " + string.Join(", ", inputs.Select(i => $"{i.Path} {Number(i.Value)}"));
+
+        // Without trailing zeros, and with one form of zero.
+        private static string Number(decimal value) => (value == 0m ? 0m : value).ToString("0.####", CultureInfo.InvariantCulture);
 
         /// <summary>Tells whether a decimal can store every result. It can drop trailing zeros, but no cent.</summary>
         public bool FitsDecimal => Amounts.Values.OfType<BigInteger>().Concat(Groups.SelectMany(group => new[] { group.Taxable, group.Tax })).All(Fits);

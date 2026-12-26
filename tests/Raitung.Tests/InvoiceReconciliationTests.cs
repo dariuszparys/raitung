@@ -183,6 +183,38 @@ public sealed class InvoiceReconciliationTests
         Assert.Equal(ReconciliationOutcome.Match, InvoiceCalculator.Trace(calculated).Reconcile(1000m).Outcome);
     }
 
+    [Theory]
+    [InlineData("BT-131", "Lines[1].NetAmount")]
+    [InlineData("BT-116", "VatBreakdown[1].TaxableAmount")]
+    [InlineData("BT-117", "VatBreakdown[1].TaxAmount")]
+    [InlineData("BT-106", "Totals.LineNetTotal")]
+    [InlineData("BT-107", "Totals.AllowanceTotal")]
+    [InlineData("BT-108", "Totals.ChargeTotal")]
+    [InlineData("BT-109", "Totals.TaxExclusiveTotal")]
+    [InlineData("BT-110", "Totals.VatTotal")]
+    [InlineData("BT-112", "Totals.TaxInclusiveTotal")]
+    [InlineData("BT-115", "Totals.AmountDue")]
+    public void One_wrong_stored_cent_is_the_only_difference_and_stays_on_the_invoice(string term, string path)
+    {
+        var sale = TestInvoices.MultiRate();
+        foreach (var right in new[] { sale, Reversed(sale) })
+        {
+            var wrong = OneCentMore(right, term);
+            var copy = OneCentMore(right, term);
+            var comparison = InvoiceCalculator.Trace(wrong).Reconcile(right.Totals.AmountDue);
+
+            Assert.Equal(ReconciliationOutcome.Match, InvoiceCalculator.Trace(right).Reconcile(right.Totals.AmountDue).Outcome);
+            Assert.Equal(ReconciliationOutcome.InvoiceDifference, comparison.Outcome);
+            var difference = Assert.Single(comparison.Differences);
+            Assert.Equal(new InvoiceField(path, term), difference.Field);
+            Assert.Equal(0.01m, difference.StoredMinusCalculated);
+            Assert.Equal(term == "BT-115" ? -0.01m : 0m, comparison.Payable.ExpectedMinusStored);
+            Assert.Equal(0m, comparison.Payable.ExpectedMinusCalculated);
+            Assert.Same(wrong, comparison.Trace.Supplied);
+            Assert.Equal(copy, wrong);
+        }
+    }
+
     [Fact]
     public void An_unrepresentable_difference_is_never_reported_as_a_rounded_decimal()
     {
@@ -190,6 +222,40 @@ public sealed class InvoiceReconciliationTests
         Assert.Null(amount.StoredMinusCalculated);
         Assert.Null(amount.ExpectedMinusStored);
         Assert.Equal(1.01m, amount.ExpectedMinusCalculated);
+    }
+
+    private static Invoice Reversed(Invoice sale) => InvoiceCalculator.Calculate(sale with
+    {
+        Lines = sale.Lines.Select(line => line with { Quantity = -line.Quantity }).ToValueList(),
+        Allowances = sale.Allowances.Select(Negative).ToValueList(),
+        Charges = sale.Charges.Select(Negative).ToValueList(),
+        Totals = sale.Totals with { PrepaidAmount = -sale.Totals.PrepaidAmount, RoundingAmount = -sale.Totals.RoundingAmount },
+    });
+
+    private static DocumentAllowanceCharge Negative(DocumentAllowanceCharge item) =>
+        item with { Amount = -item.Amount, BaseAmount = -item.BaseAmount };
+
+    private static Invoice OneCentMore(Invoice invoice, string term)
+    {
+        const decimal cent = 0.01m;
+        var totals = invoice.Totals;
+        var (line, group) = (invoice.Lines[1], invoice.VatBreakdown[1]);
+        return term switch
+        {
+            "BT-131" => invoice with { Lines = [invoice.Lines[0], line with { NetAmount = line.NetAmount + cent }, .. invoice.Lines.Skip(2)] },
+            "BT-116" => WithGroup(group with { TaxableAmount = group.TaxableAmount + cent }),
+            "BT-117" => WithGroup(group with { TaxAmount = group.TaxAmount + cent }),
+            "BT-106" => invoice with { Totals = totals with { LineNetTotal = totals.LineNetTotal + cent } },
+            "BT-107" => invoice with { Totals = totals with { AllowanceTotal = totals.AllowanceTotal + cent } },
+            "BT-108" => invoice with { Totals = totals with { ChargeTotal = totals.ChargeTotal + cent } },
+            "BT-109" => invoice with { Totals = totals with { TaxExclusiveTotal = totals.TaxExclusiveTotal + cent } },
+            "BT-110" => invoice with { Totals = totals with { VatTotal = totals.VatTotal + cent } },
+            "BT-112" => invoice with { Totals = totals with { TaxInclusiveTotal = totals.TaxInclusiveTotal + cent } },
+            _ => invoice with { Totals = totals with { AmountDue = totals.AmountDue + cent } },
+        };
+
+        Invoice WithGroup(VatBreakdown changed) =>
+            invoice with { VatBreakdown = [invoice.VatBreakdown[0], changed, .. invoice.VatBreakdown.Skip(2)] };
     }
 
     private static VatInclusiveLine Notebook() => new()
