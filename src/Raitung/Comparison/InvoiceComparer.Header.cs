@@ -77,6 +77,23 @@ public static partial class InvoiceComparer
                 s.Value("AmountIncludingVat", "BT-X-630", a?.AmountIncludingVat, b?.AmountIncludingVat);
             });
         });
+        s.Ordered("AdvancePayments", a.AdvancePayments, b.AdvancePayments, static (s, a, b) =>
+        {
+            s.Value("Amount", "BT-X-291", a?.Amount, b?.Amount);
+            s.Value("ReceivedDate", "BT-X-292", a?.ReceivedDate, b?.ReceivedDate);
+            s.Ordered("Taxes", a?.Taxes, b?.Taxes, static (s, a, b) =>
+            {
+                s.Value("TaxAmount", "BT-X-293", a?.TaxAmount, b?.TaxAmount);
+                s.Value("TypeCode", "BT-X-294", a?.TypeCode, b?.TypeCode);
+                s.Value("ExemptionReason", "BT-X-295", a?.ExemptionReason, b?.ExemptionReason);
+                s.Value("CategoryCode", "BT-X-296", a?.CategoryCode, b?.CategoryCode);
+                s.Value("ExemptionReasonCode", "BT-X-297", a?.ExemptionReasonCode, b?.ExemptionReasonCode);
+                s.Value("Rate", "BT-X-298", a?.Rate, b?.Rate);
+            });
+            s.Value("Invoice.Number", "BT-X-558", a?.Invoice?.Number, b?.Invoice?.Number);
+            s.Value("Invoice.TypeCode", "BT-X-559", a?.Invoice?.TypeCode, b?.Invoice?.TypeCode);
+            s.Value("Invoice.IssueDate", "BT-X-560", a?.Invoice?.IssueDate, b?.Invoice?.IssueDate);
+        });
         Totals(s.Child("Totals"), a.Totals, b.Totals);
         CompareVat(s, a.VatBreakdown, b.VatBreakdown);
         s.Ordered("SupportingDocuments", a.SupportingDocuments, b.SupportingDocuments, static (s, a, b) =>

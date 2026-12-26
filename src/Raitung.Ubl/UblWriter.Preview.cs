@@ -150,6 +150,11 @@ public static partial class UblWriter
                 Reject(At("LogisticsServiceCharges", i), "BG-X-42", "UBL cannot carry EXTENDED logistics charges.");
             }
 
+            for (var i = 0; i < invoice.AdvancePayments.Count; i++)
+            {
+                Reject(At("AdvancePayments", i), "BG-X-45", "UBL cannot carry EXTENDED advance payments. The paid amount (BT-113) remains.");
+            }
+
             Adjustments(invoice.Allowances, charge: false);
             Adjustments(invoice.Charges, charge: true);
             VatAndTotals();

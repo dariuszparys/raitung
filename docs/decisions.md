@@ -1093,6 +1093,10 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   BT-X-96 and BT-X-97, and an equal reason in the VAT breakdown (BT-120) does not show that the line kept its own.
 - **Keep the line exemption reason in XRechnung CII, and refuse it in UBL.** D16B and KoSIT accept it on a CII line, while
   the CEN rules ask to leave it out of a UBL line. An error is safer than the silent loss that a conversion had before.
+- **Keep EXTENDED advance payments (BG-X-45) as evidence, never as input to a total.** BT-113 is what the parties settle
+  against. A sum that differs from it is for the supplier to explain.
+- **Read a detail that older versions skipped leniently.** An unsupported date or number in such a detail becomes `null` with
+  an import finding, so an update never makes a readable invoice unreadable.
 - **Never copy a line exemption reason to BT-120 outside EXTENDED.** Lines are grouped by category and rate only, so the
   reason of one line would claim to explain the others. For the same reason BT-120 stays empty when the earlier VAT
   breakdown had several reasons for what is now one group, as after changing EXTENDED to XRechnung.

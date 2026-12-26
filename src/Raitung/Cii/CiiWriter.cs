@@ -578,18 +578,18 @@ public static partial class CiiWriter
                 Text("IssuerAssignedID", preceding.Number);
                 if (preceding.IssueDate is { } issued)
                 {
-                    Start("FormattedIssueDateTime");
-                    Start("qdt", "DateTimeString", Qdt);
-                    Attribute("format", CiiFormat.DateFormatCode);
-                    Content(CiiFormat.Date(issued));
-                    End();
-                    End();
+                    FormattedDate("FormattedIssueDateTime", issued);
                 }
 
                 End();
             }
 
             AccountingAccount(invoice.BuyerAccountingReference);
+            foreach (var advance in invoice.AdvancePayments)
+            {
+                AdvancePayment(advance);
+            }
+
             End();
         }
 

@@ -78,6 +78,7 @@ public static partial class CiiReader
         private string? _businessProcess;
         private readonly List<Note> _notes = [];
         private readonly List<InvoiceLine> _lines = [];
+        private readonly List<AdvancePayment> _advancePayments = [];
         private List<XElement>? _beforeProfile;
         private bool _extended;
         private bool _lineExemption;
@@ -222,6 +223,7 @@ public static partial class CiiReader
                 Allowances = _allowances.ToValueList(),
                 Charges = _charges.ToValueList(),
                 LogisticsServiceCharges = _logistics.ToValueList(),
+                AdvancePayments = _advancePayments.ToValueList(),
                 Totals = new DocumentTotals
                 {
                     LineNetTotal = totals.LineTotal,
@@ -496,6 +498,9 @@ public static partial class CiiReader
                     break;
                 case "ReceivableSpecifiedTradeAccountingAccount":
                     _buyerAccounting = AccountingAccountValue();
+                    break;
+                case "SpecifiedAdvancePayment" when _extended:
+                    AdvancePaymentElement();
                     break;
                 default:
                     r.Skip();
