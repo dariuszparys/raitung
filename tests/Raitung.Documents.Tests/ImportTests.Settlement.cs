@@ -107,6 +107,15 @@ public sealed partial class ImportTests
         var read = CiiReader.Read(CiiWriter.ToBytes(invoice)).AdvancePayments[0];
         Assert.Single(read.Taxes);
         Assert.Null(read.Invoice);
+
+        invoice = invoice with { AdvancePayments = [new() { Amount = 1m, Invoice = new() }, new() { Amount = 2m, Taxes = [new() { TypeCode = null }, new() { CategoryCode = "S " }], Invoice = new() { Number = " ADV-1" } }] };
+        Assert.Equal(
+        [
+            (ExportEffect.Omitted, "AdvancePayments[0].Invoice", null),
+            (ExportEffect.Omitted, "AdvancePayments[1].Taxes[0]", null),
+            (ExportEffect.Normalized, "AdvancePayments[1].Taxes[1].CategoryCode", "AdvancePayments[1].Taxes[0].CategoryCode"),
+            (ExportEffect.Normalized, "AdvancePayments[1].Invoice.Number", "AdvancePayments[1].Invoice.Number"),
+        ], CiiWriter.Preview(invoice).Findings.Select(f => (f.Effect, f.Field.Path, f.TargetField?.Path)));
     }
 
     [Fact]
