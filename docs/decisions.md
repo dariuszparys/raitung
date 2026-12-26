@@ -1033,6 +1033,7 @@ questions of its implementation plan (issue #13).
   satisfy the schema. They are not the value that was read, so the import loses the code and does not change it.
 - **Give no import finding for the UBL placeholders `NA` (order number) and zero (discount beside a gross price).** They
   state that there is no value, and the reader takes them that way, so a finding would report a loss on lossless invoices.
+  Their attributes are still checked, as on any kept value.
 - **Do not report the UBL creditor ID (BT-90) for its place.** Seller and payee are two places for one term. Only an ID
   that the reader passes over is reported: a second one, or one at the buyer, which can't be the creditor.
 - **Leave repeated accounts of one CII payment method unassessed.** The reader merges their fields into one transfer, and a

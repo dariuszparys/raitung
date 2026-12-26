@@ -151,8 +151,9 @@ that stands in UBL is, because it gets a meaning that the supplier did not state
 
 UBL requires an order number and, beside a gross price, a discount amount even if there is none. The order number `NA`
 beside a sales order (BT-14) means that there is no purchase order (BT-13), and a discount of zero beside a gross price
-(BT-148) means that there is no discount (BT-147). Neither is a finding, although the model has no value for them. `NA`
-without a sales order is kept as the order number, and any other filler counts as an order number too.
+(BT-148) means that there is no discount (BT-147). Neither value is a finding, although the model does not hold it. Their
+attributes are still checked, so a zero in another currency is `Changed`. `NA` without a sales order is kept as the
+order number, and any other filler counts as an order number too.
 
 The model keeps one payment card (BG-18), one mandate (BT-89), one creditor ID (BT-90) and one debited account (BT-91).
 The card and the CII debited account come from the first payment method that has one. CII takes the last mandate of the

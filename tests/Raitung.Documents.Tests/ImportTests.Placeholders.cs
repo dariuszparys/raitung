@@ -37,6 +37,13 @@ public sealed partial class ImportTests
         Assert.Equal("NA", kept.Invoice.PurchaseOrderReference);
         Assert.Empty(kept.Findings);
 
+        // As on any kept order number, an attribute that the reader ignores needs a review.
+        var scheme = WithSalesOrder("380");
+        OrderNumber(scheme).SetAttributeValue("schemeID", "test");
+        var attribute = Assert.Single(ReadBoth(Bytes(scheme)).Findings);
+        Assert.Equal(ImportEffect.Unassessed, attribute.Effect);
+        Assert.EndsWith("/OrderReference[1]/ID[1]/@schemeID", attribute.SourcePath, StringComparison.Ordinal);
+
         // An order number that the placeholder displaces is still a loss.
         var repeated = WithSalesOrder("380");
         OrderNumber(repeated).AddBeforeSelf(new XElement(s_cbc + "ID", "PO-1"));
@@ -73,6 +80,33 @@ public sealed partial class ImportTests
         Discount(alone).Parent!.Element(s_cbc + "BaseAmount")!.Remove();
         var report = ReadBoth(Bytes(alone));
         Assert.Equal(0m, report.Invoice.Lines[0].Price.PriceDiscount);
+        Assert.Empty(report.Findings);
+    }
+
+    [Fact]
+    public void A_discount_that_a_zero_displaces_is_collapsed()
+    {
+        var xml = WithGrossPrice("380");
+        var zero = Discount(xml);
+        var discount = new XElement(zero) { Value = "5.00" };
+        zero.AddBeforeSelf(discount);
+        var report = ReadBoth(Bytes(xml));
+        Assert.Null(report.Invoice.Lines[0].Price.PriceDiscount);
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal((ImportEffect.Collapsed, "BT-147"), (finding.Effect, finding.Field?.Term));
+        Assert.EndsWith("/AllowanceCharge[1]/Amount[1]", finding.SourcePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_zero_discount_on_a_sub_line_is_no_loss()
+    {
+        var xml = SubLineInvoice();
+        var price = Leaf(xml).Element(s_cac + "Price")!;
+        XElement Amount(string name, string value) => new(s_cbc + name, new XAttribute("currencyID", "EUR"), value);
+        price.Add(new XElement(s_cac + "AllowanceCharge", new XElement(s_cbc + "ChargeIndicator", "false"),
+            Amount("Amount", "0.00"), Amount("BaseAmount", price.Element(s_cbc + "PriceAmount")!.Value)));
+        var report = ReadBoth(Bytes(xml));
+        Assert.NotNull(report.Invoice.Lines[0].SubLines[0].SubLines[1].Price!.GrossPrice);
         Assert.Empty(report.Findings);
     }
 
