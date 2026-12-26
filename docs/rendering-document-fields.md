@@ -12,7 +12,7 @@ mail. Buyer tax and contact details appear outside the window. The document type
 subject below the address. A delivery with only a date appears alongside the issue date. Additional
 delivery details have their own section.
 
-The mapper checks the profile (BT-24) and document type before selecting a template. An unsupported profile diagnostic retains the caller's exact `SpecificationIdentifier`. On a supported invoice, the mapper collects missing display values and unsupported financial terms, including XRechnung third-party payments (BG-DEX-09) and sublines (BG-DEX-01), and Factur-X EXTENDED advance payments (BG-X-45), invoicee (BG-X-36), payer (BG-X-73), exchange rate (BG-X-41), issuer reference (BT-X-204) and the details of the payee and the delivery party. Set `AdvancePayments = []` and the others (`Invoicee`, `Payer`, `CurrencyExchange`, `InvoiceIssuerReference`, `Payee.Details`, `Delivery.Details`) to null to render without them. Each diagnostic names its model path. Layout receives rows only after these checks succeed.
+The mapper checks the profile (BT-24) and document type before selecting a template. An unsupported profile diagnostic retains the caller's exact `SpecificationIdentifier`. On a supported invoice, the mapper collects missing display values and unsupported financial terms, including XRechnung third-party payments (BG-DEX-09) and sublines (BG-DEX-01), and Factur-X EXTENDED advance payments (BG-X-45), invoicee (BG-X-36), payer (BG-X-73), exchange rate (BG-X-41), quotation (BG-X-61, on a line BG-X-47), issuer reference (BT-X-204) and the details of the payee and the delivery party. Set `AdvancePayments = []` and the others (`Invoicee`, `Payer`, `CurrencyExchange`, `Quotation`, `InvoiceIssuerReference`, `Payee.Details`, `Delivery.Details`) to null to render without them. Each diagnostic names its model path. Layout receives rows only after these checks succeed.
 
 The format column uses **text** for the supplied text or code (including leading zeroes), **ID** for `Identifier.Value` followed by ` [SchemeId]` when a scheme is supplied, and **date** for `dd.MM.yyyy` in German or the day, English month name and four-digit year in English. A supplied ID needs a value. An optional field is omitted when absent. A field marked “required in group” is needed whenever its parent group is present.
 
@@ -36,6 +36,7 @@ The format column uses **text** for the supplied text or code (including leading
 | BT-16 | `DespatchAdviceReference` | Lieferscheinnummer | Despatch advice reference | Text | Optional |
 | BT-17 | `TenderOrLotReference` | Ausschreibungs- oder Losnummer | Tender or lot reference | Text | Optional |
 | BT-18 | `InvoicedObjectIdentifier` | Kennung des Abrechnungsobjekts | Invoiced object identifier | ID | Optional |
+| BT-18 | `AdditionalInvoicedObjectIdentifiers[i]` | Kennung des Abrechnungsobjekts | Invoiced object identifier | ID | Optional |
 | BT-19 | `BuyerAccountingReference` | Buchungsreferenz des Käufers | Buyer accounting reference | Text | Optional |
 | BT-25 | `PrecedingInvoices[i].Number` | Rechnungsnummer | Invoice number | Text | Required in group |
 | BT-26 | `PrecedingInvoices[i].IssueDate` | Rechnungsdatum | Issue date | Date | Optional |

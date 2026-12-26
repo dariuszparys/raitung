@@ -1,3 +1,5 @@
+using Raitung.CodeLists;
+
 namespace Raitung;
 
 /// <summary>BG-25 Invoice line.</summary>
@@ -14,6 +16,9 @@ public sealed record InvoiceLine : InvoiceLineBase
 
     /// <summary>BT-X-330 supplied line total including VAT in Factur-X EXTENDED.</summary>
     public decimal? AmountIncludingVat { get; init; }
+
+    /// <summary>BG-X-47 Quotation of the line in Factur-X EXTENDED.</summary>
+    public LineQuotationReference? Quotation { get; init; }
 
     /// <summary>BT-X-96 VAT exemption reason of the line, in Factur-X EXTENDED and XRechnung CII.</summary>
     /// <remarks>
@@ -74,6 +79,23 @@ public abstract record InvoiceLineBase
 
     /// <summary>BT-128 Invoice line object identifier, with its scheme (UNTDID 1153).</summary>
     public Identifier? ObjectIdentifier { get; init; }
+
+    /// <summary>
+    /// The role of <see cref="ObjectIdentifier"/> (UNTDID 1001). 130 stands for an invoiced object, the only role that EN 16931
+    /// defines. Another code, which Factur-X EXTENDED permits, says that the reference is not a BT-128.
+    /// </summary>
+    public string ObjectTypeCode { get; init; } = ReferencedDocumentTypeCodes.InvoicedObject;
+
+    /// <summary>
+    /// Further objects that the line refers to, beside <see cref="ObjectIdentifier"/>, in document order. EN 16931 defines one
+    /// (BT-128); Factur-X EXTENDED permits several.
+    /// </summary>
+    /// <remarks>
+    /// The CII reader takes the last object as <see cref="ObjectIdentifier"/> and the UBL reader the first, and the writers put
+    /// it back there. Setting <see cref="ObjectIdentifier"/> replaces only that object. If it is null, the last or first object
+    /// here takes its place when the invoice is read again.
+    /// </remarks>
+    public ValueList<LineObjectReference> AdditionalObjects { get; init; } = [];
 
     /// <summary>BT-130 Invoiced quantity unit of measure code (UN/ECE Recommendation 20/21).</summary>
     public string? UnitCode { get; init; }

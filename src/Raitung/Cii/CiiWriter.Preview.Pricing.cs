@@ -30,6 +30,7 @@ public static partial class CiiWriter
             }
 
             Blank(line.ObjectIdentifier?.Value, path + ".ObjectIdentifier", "BT-128");
+            Objects(line, path);
             Blank(line.Item.Description, path + ".Item.Description", "BT-154");
             Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
             Blank(line.Item.BuyerIdentifier, path + ".Item.BuyerIdentifier", "BT-156");

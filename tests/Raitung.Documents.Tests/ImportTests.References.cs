@@ -34,58 +34,64 @@ public sealed partial class ImportTests
     }
 
     [Theory]
-    [InlineData(false, "OTHER", "AAB")]
-    [InlineData(false, "METER", "ABZ")]
-    [InlineData(true, "OTHER", "AAB")]
-    [InlineData(true, "METER", "ABZ")]
-    public void Cii_keeps_the_last_invoiced_object_and_reports_the_earlier_one(bool line, string id, string scheme)
+    [InlineData(true, "380", false, "OTHER", "AAB")]
+    [InlineData(true, "380", false, "METER", "ABZ")]
+    [InlineData(true, "380", true, "METER", "AAB")]
+    [InlineData(false, "380", false, "OTHER", "AAB")]
+    [InlineData(false, "381", false, "METER", "ABZ")]
+    [InlineData(false, "380", true, "METER", "AAB")]
+    [InlineData(false, "381", true, "OTHER", "AAB")]
+    public void Several_invoiced_objects_keep_their_order_and_the_single_view(bool cii, string type, bool line, string id, string scheme)
     {
-        var xml = WithReferences(cii: true, "380");
-        var parent = xml.Descendants(s_ram + (line ? "SpecifiedLineTradeSettlement" : "ApplicableHeaderTradeAgreement")).Single();
-        var kept = parent.Elements(s_ram + "AdditionalReferencedDocument").Single(d => (string?)d.Element(s_ram + "TypeCode") == "130");
-        kept.AddBeforeSelf(CiiDocument(id, "130", scheme));
+        var xml = WithReferences(cii, type);
+        var parent = !line ? cii ? xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single() : xml
+            : xml.Descendants().Single(e => e.Name.LocalName is "InvoiceLine" or "CreditNoteLine" or "SpecifiedLineTradeSettlement");
+        var single = parent.Elements().Single(d => d.Elements().Any(e => e.Name.LocalName is "TypeCode" or "DocumentTypeCode" && e.Value == "130"));
+
+        // The CII reader takes the last object as the single one, the UBL reader the first. The rest stay beside it.
+        if (cii)
+        {
+            single.AddBeforeSelf(CiiDocument(id, "130", scheme), CiiDocument("THIRD", "130", null));
+        }
+        else
+        {
+            single.AddAfterSelf(new XElement(single.Name, new XElement(s_cbc + "ID", new XAttribute("schemeID", scheme), id), new XElement(s_cbc + "DocumentTypeCode", "130")),
+                new XElement(single.Name, new XElement(s_cbc + "ID", "THIRD"), new XElement(s_cbc + "DocumentTypeCode", "130")));
+        }
+
         var bytes = Bytes(xml);
         var report = ReadBoth(bytes);
+        Assert.Empty(report.Findings);
+        var invoice = report.Invoice;
+        var others = line ? invoice.Lines[0].AdditionalObjects.Select(o => o.Identifier) : invoice.AdditionalInvoicedObjectIdentifiers;
+        Assert.Equal([new Identifier(id, scheme), new Identifier("THIRD")], others);
+        Assert.Equal(new Identifier("METER", "AAB"), line ? invoice.Lines[0].ObjectIdentifier : invoice.InvoicedObjectIdentifier);
 
-        var path = line ? "Lines[0].ObjectIdentifier" : "InvoicedObjectIdentifier";
-        var term = line ? "BT-128" : "BT-18";
-        Assert.Equal(new Identifier("METER", "AAB"), line ? report.Invoice.Lines[0].ObjectIdentifier : report.Invoice.InvoicedObjectIdentifier);
-        Assert.True(report.IsComplete);
-        Assert.Equal([new InvoiceField(path + ".Value", term), new InvoiceField(path + ".SchemeId", term)], report.Findings.Select(f => f.Field));
-        Assert.All(report.Findings, f =>
-        {
-            Assert.Equal(ImportEffect.Collapsed, f.Effect);
-            Assert.Contains($"/{parent.Name.LocalName}[1]/AdditionalReferencedDocument[{kept.ElementsBeforeSelf(kept.Name).Count()}]/", f.SourcePath, StringComparison.Ordinal);
-        });
-        Assert.DoesNotContain(id, report.Findings.ToString(), StringComparison.Ordinal);
+        // An unrelated edit, and one of the single view, leave the others alone.
+        byte[] Write(Invoice value) => cii ? CiiWriter.ToBytes(value) : UblWriter.ToBytes(value);
+        XElement[] Objects(byte[] written) => [.. Parse(written).Descendants(single.Name).Where(d => d.Parent!.Name == parent.Name
+            && d.Elements().Any(e => e.Name.LocalName is "TypeCode" or "DocumentTypeCode" && e.Value == "130"))];
+        var source = Objects(bytes).Select(o => o.ToString());
+        Assert.Equal(source, Objects(Write(invoice with { BuyerAccountingReference = "Edited" })).Select(o => o.ToString()));
+        Assert.Equal(source.Count(), Objects(Write(invoice)).Length);
+        var changed = line ? invoice with { Lines = [invoice.Lines[0] with { ObjectIdentifier = new("NEW") }] } : invoice with { InvoicedObjectIdentifier = new("NEW") };
+        Assert.Empty(InvoiceComparer.Compare(changed, ReadBoth(Write(changed)).Invoice));
+        Assert.Equal(3, Objects(Write(changed)).Length);
 
-        var conversion = InvoiceReader.Open(bytes).AssessConversion();
-        Assert.True(conversion.HasChanges);
-        Assert.Equal(report.Findings, conversion.Import!.Findings);
-    }
+        // EN 16931 defines one object. The preview says so, and the single view of a cleared object is predicted.
+        var path = line ? "Lines[0].AdditionalObjects[{0}].Identifier" : "AdditionalInvoicedObjectIdentifiers[{0}]";
+        var preview = cii ? CiiWriter.Preview(invoice) : UblWriter.Preview(invoice);
+        Assert.Equal([path.Replace("{0}", "0", StringComparison.Ordinal), path.Replace("{0}", "1", StringComparison.Ordinal)],
+            preview.Findings.Where(f => f.Effect == ExportEffect.UnsupportedByProfile).Select(f => f.Field.Path));
+        var cleared = line ? invoice with { Lines = [invoice.Lines[0] with { ObjectIdentifier = null }] } : invoice with { InvoicedObjectIdentifier = null };
+        var promoted = Assert.Single((cii ? CiiWriter.Preview(cleared) : UblWriter.Preview(cleared)).Findings, f => f.Effect == ExportEffect.Normalized);
+        Assert.EndsWith(cii ? "[1]" : "[0]", promoted.Field.Path, StringComparison.Ordinal);
+        var reread = ReadBoth(Write(cleared)).Invoice;
+        Assert.Equal(cii ? new Identifier("THIRD") : new Identifier(id, scheme), line ? reread.Lines[0].ObjectIdentifier : reread.InvoicedObjectIdentifier);
 
-    [Theory]
-    [InlineData(false, "380", "OTHER", "AAB")]
-    [InlineData(false, "381", "METER", "ABZ")]
-    [InlineData(true, "380", "METER", "ABZ")]
-    [InlineData(true, "381", "OTHER", "AAB")]
-    public void Ubl_keeps_the_first_invoiced_object_and_reports_the_later_one(bool line, string type, string id, string scheme)
-    {
-        var xml = WithReferences(cii: false, type);
-        var parent = line ? xml.Elements().Single(e => e.Name.LocalName is "InvoiceLine" or "CreditNoteLine") : xml;
-        var kept = parent.Elements(s_cac + (line ? "DocumentReference" : "AdditionalDocumentReference"))
-            .Single(d => (string?)d.Element(s_cbc + "DocumentTypeCode") == "130");
-        kept.AddAfterSelf(new XElement(kept.Name, new XElement(s_cbc + "ID", new XAttribute("schemeID", scheme), id), new XElement(s_cbc + "DocumentTypeCode", "130")));
-        var report = ReadBoth(Bytes(xml));
-
-        var path = line ? "Lines[0].ObjectIdentifier" : "InvoicedObjectIdentifier";
-        Assert.Equal(new Identifier("METER", "AAB"), line ? report.Invoice.Lines[0].ObjectIdentifier : report.Invoice.InvoicedObjectIdentifier);
-        Assert.Equal([path + ".Value", path + ".SchemeId"], report.Findings.Select(f => f.Field?.Path));
-        Assert.All(report.Findings, f =>
-        {
-            Assert.Equal(ImportEffect.Collapsed, f.Effect);
-            Assert.Contains($"/{kept.Name.LocalName}[{kept.ElementsBeforeSelf(kept.Name).Count() + 2}]/ID[1]", f.SourcePath, StringComparison.Ordinal);
-        });
+        // The other syntax puts the single object where its reader looks for it, so the model stays the same.
+        var converted = ReadBoth(cii ? UblWriter.ToBytes(invoice) : CiiWriter.ToBytes(invoice)).Invoice;
+        Assert.Empty(InvoiceComparer.Compare(invoice, converted));
     }
 
     [Fact]
@@ -100,13 +106,12 @@ public sealed partial class ImportTests
         var report = ReadBoth(Bytes(xml));
 
         Assert.Equal(["HOURS", "LINK", "QUOTE", null], report.Invoice.SupportingDocuments.Select(d => d.Reference));
-        Assert.Equal("NOTE", report.Invoice.Lines[0].ObjectIdentifier!.Value);
+        var line = report.Invoice.Lines[0];
+        Assert.Equal(("NOTE", "916"), (line.ObjectIdentifier!.Value, line.ObjectTypeCode));
+        Assert.Equal([new LineObjectReference { Identifier = new("METER", "AAB") }], line.AdditionalObjects);
         Assert.Equal(
             [
-                (ImportEffect.Collapsed, "Lines[0].ObjectIdentifier.Value", "AdditionalReferencedDocument[1]/IssuerAssignedID[1]"),
-                (ImportEffect.Omitted, "Lines[0].ObjectIdentifier.SchemeId", "AdditionalReferencedDocument[1]/ReferenceTypeCode[1]"),
                 (ImportEffect.Omitted, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[2]/ReferenceTypeCode[1]"),
-                (ImportEffect.Changed, "Lines[0].ObjectIdentifier", "AdditionalReferencedDocument[3]/TypeCode[1]"),
                 (ImportEffect.Changed, "SupportingDocuments[2]", "AdditionalReferencedDocument[5]/TypeCode[1]"),
                 (ImportEffect.Changed, "SupportingDocuments[3]", "AdditionalReferencedDocument[6]/TypeCode[1]"),
                 (ImportEffect.Omitted, "SupportingDocuments[3]", "AdditionalReferencedDocument[6]/ReferenceTypeCode[1]"),
@@ -185,15 +190,23 @@ public sealed partial class ImportTests
         var xml = WithReferences(cii: true, "380");
         xml.Descendants(s_ram + "ApplicableHeaderTradeAgreement").Single().Elements(s_ram + "AdditionalReferencedDocument").Last()
             .AddAfterSelf(CiiDocument(string.Empty, code, null));
-        var findings = ReadBoth(Bytes(xml)).Findings;
-        Assert.Equal(code == "50" ? 1 : 2, findings.Count);
-        Assert.All(findings, f => Assert.Equal((ImportEffect.Omitted, code == "50" ? "BT-17" : "BT-18"), (f.Effect, f.Field?.Term)));
+        var report = ReadBoth(Bytes(xml));
+        if (code == "130")
+        {
+            Assert.Empty(report.Findings);
+            Assert.Equal(new Identifier("METER", "AAB"), report.Invoice.InvoicedObjectIdentifier);
+            Assert.Empty(report.Invoice.AdditionalInvoicedObjectIdentifiers);
+            return;
+        }
+
+        var finding = Assert.Single(report.Findings);
+        Assert.Equal((ImportEffect.Omitted, "BT-17"), (finding.Effect, finding.Field?.Term));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_scheme_is_omitted_when_the_kept_object_has_none(bool cii)
+    public void Line_references_with_another_role_keep_it(bool cii)
     {
         var xml = WithReferences(cii, "380");
         var line = xml.Descendants().Single(e => e.Name.LocalName is "InvoiceLine" or "IncludedSupplyChainTradeLineItem");
@@ -211,10 +224,12 @@ public sealed partial class ImportTests
 
         var report = ReadBoth(Bytes(xml));
         Assert.Equal(new Identifier("KEPT"), report.Invoice.Lines[0].ObjectIdentifier);
-        Assert.Equal(3, report.Findings.Count);
-        Assert.Single(report.Findings, f => f.Effect == ImportEffect.Collapsed && f.Field!.Path == "Lines[0].ObjectIdentifier.Value");
-        Assert.Single(report.Findings, f => f.Effect == ImportEffect.Omitted && f.Field!.Path == "Lines[0].ObjectIdentifier.SchemeId");
-        Assert.Single(report.Findings, f => f.Effect == ImportEffect.Omitted && f.SourcePath.EndsWith(cii ? "/TypeCode[1]" : "/DocumentTypeCode[1]", StringComparison.Ordinal));
+        Assert.Empty(report.Findings);
+        Assert.Equal([new LineObjectReference { Identifier = new("METER", "AAB"), TypeCode = "916" }], report.Invoice.Lines[0].AdditionalObjects);
+        Assert.Equal(report.Invoice, ReadBoth(cii ? CiiWriter.ToBytes(report.Invoice) : UblWriter.ToBytes(report.Invoice)).Invoice);
+        var preview = cii ? CiiWriter.Preview(report.Invoice) : UblWriter.Preview(report.Invoice);
+        Assert.Equal(["Lines[0].AdditionalObjects[0].Identifier", "Lines[0].AdditionalObjects[0].TypeCode"],
+            preview.Findings.Where(f => f.Effect == ExportEffect.UnsupportedByProfile).Select(f => f.Field.Path));
     }
 
     [Fact]

@@ -34,6 +34,23 @@ public sealed class InvoiceDisplayTests
     }
 
     [Fact]
+    public void Every_object_reference_is_shown_with_a_role_other_than_130()
+    {
+        var source = TestInvoices.Full();
+        var line = source.Lines[0] with
+        {
+            ObjectIdentifier = new("LINE-1", "ABT"),
+            AdditionalObjects = [new() { Identifier = new("LINE-2") }, new() { Identifier = new("LINE-3"), TypeCode = "916" }],
+        };
+        var display = InvoiceDisplayMapper.Map(source with { AdditionalInvoicedObjectIdentifiers = [new("A", "ABT"), new("B")], Lines = [line, .. source.Lines.Skip(1)] });
+        Assert.Equal("A [ABT]", Field(display, "AdditionalInvoicedObjectIdentifiers[0]").Value);
+        Assert.Equal("B", Field(display, "AdditionalInvoicedObjectIdentifiers[1]").Value);
+        Assert.Equal("LINE-2", Field(display, "Lines[0].AdditionalObjects[0].Identifier").Value);
+        Assert.Equal("LINE-3", Field(display, "Lines[0].AdditionalObjects[1].Identifier").Value);
+        Assert.Equal(["Lines[0].AdditionalObjects[1].TypeCode"], Row(display, "Lines[0]").Fields.Select(f => f.Source).Where(p => p.EndsWith("TypeCode", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void German_CII_invoice_keeps_its_totals_distinct_and_uses_the_accounting_currency_for_BT_111()
     {
         var invoice = CiiReader.Read(File.ReadAllBytes(TestInvoices.FixturePath("full-en16931.xml")));

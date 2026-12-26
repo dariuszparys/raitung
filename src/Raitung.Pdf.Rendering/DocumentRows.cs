@@ -25,6 +25,12 @@ internal static partial class InvoiceDisplayMapper
         root.Text("DespatchAdviceReference", "Lieferscheinnummer", "Despatch advice reference", invoice.DespatchAdviceReference);
         root.Text("TenderOrLotReference", "Ausschreibungs- oder Losnummer", "Tender or lot reference", invoice.TenderOrLotReference);
         root.Identifier("InvoicedObjectIdentifier", "Kennung des Abrechnungsobjekts", "Invoiced object identifier", invoice.InvoicedObjectIdentifier);
+        for (var i = 0; i < invoice.AdditionalInvoicedObjectIdentifiers.Count; i++)
+        {
+            root.Identifier(FormattableString.Invariant($"AdditionalInvoicedObjectIdentifiers[{i}]"), "Kennung des Abrechnungsobjekts",
+                "Invoiced object identifier", invoice.AdditionalInvoicedObjectIdentifiers[i]);
+        }
+
         root.Text("BuyerAccountingReference", "Buchungsreferenz des Käufers", "Buyer accounting reference", invoice.BuyerAccountingReference);
         for (var i = 0; i < invoice.PrecedingInvoices.Count; i++)
         {

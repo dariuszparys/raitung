@@ -55,6 +55,7 @@ public static partial class CiiWriter
             Blank(invoice.PurchaseOrderReference, "PurchaseOrderReference", "BT-13");
             Blank(invoice.TenderOrLotReference, "TenderOrLotReference", "BT-17");
             Blank(invoice.InvoicedObjectIdentifier?.Value, "InvoicedObjectIdentifier", "BT-18");
+            Objects();
             Blank(invoice.Delivery?.Name, "Delivery.Name", "BT-70");
             if (invoice.Delivery?.LocationIdentifier is { } location && string.IsNullOrWhiteSpace(location.Value))
             {

@@ -23,6 +23,13 @@ public static partial class InvoiceComparer
         s.Value("TenderOrLotReference", "BT-17", a.TenderOrLotReference, b.TenderOrLotReference);
         s.Value("InvoicedObjectIdentifier.Value", "BT-18", a.InvoicedObjectIdentifier?.Value, b.InvoicedObjectIdentifier?.Value);
         s.Value("InvoicedObjectIdentifier.SchemeId", "BT-18", a.InvoicedObjectIdentifier?.SchemeId, b.InvoicedObjectIdentifier?.SchemeId);
+        s.Ordered("AdditionalInvoicedObjectIdentifiers", a.AdditionalInvoicedObjectIdentifiers, b.AdditionalInvoicedObjectIdentifiers, static (s, a, b) =>
+        {
+            s.Value("Value", "BT-18", a?.Value, b?.Value);
+            s.Value("SchemeId", "BT-18", a?.SchemeId, b?.SchemeId);
+        });
+        s.Value("Quotation.Id", "BT-X-403", a.Quotation?.Id, b.Quotation?.Id);
+        s.Value("Quotation.IssueDate", "BT-X-404", a.Quotation?.IssueDate, b.Quotation?.IssueDate);
         s.Value("BuyerAccountingReference", "BT-19", a.BuyerAccountingReference, b.BuyerAccountingReference);
         s.Value("PaymentTerms", "BT-20", a.PaymentTerms, b.PaymentTerms);
         s.Value("BusinessProcessType", "BT-23", a.BusinessProcessType, b.BusinessProcessType);

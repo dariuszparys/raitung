@@ -202,12 +202,13 @@ Document references are checked in the role that the reader gives them.
 
 | Reference | What the reader does with it |
 | --- | --- |
-| Invoiced object (type code 130, BT-18, on a line BT-128) | One slot. CII keeps the last with an ID, UBL the first. The other IDs and schemes are `Collapsed`. A scheme is `Omitted` if the kept reference has none. |
+| Invoiced object (type code 130, BT-18, on a line BT-128) | All of them, in order. `InvoicedObjectIdentifier` and `ObjectIdentifier` hold the single one of EN 16931: the last in CII, the first in UBL. The others are beside it, see [below](#keep-several-object-references-and-the-quotation). |
 | Tender or lot (BT-17), project (BT-11) | One slot. CII keeps the last document with type code 50 as tender. UBL keeps the first `OriginatorDocumentReference`, and the first `ProjectReference` or document with type code 50 as project. |
 | Any other type code, no type code, or 130 without an ID in the CII header | A supporting document (BG-24) with its ID, description, location and file. A code other than 916 is `Changed` in CII, because writing uses 916, and `Omitted` in UBL, which writes none. |
-| A line reference with another type code or none | If it is the kept one, it becomes the invoiced object of the line (BT-128) and is `Changed`, because writing uses 130. Otherwise its other code is `Omitted`. A kept CII reference with a blank ID and no scheme, type code or other value causes no finding. |
+| A line reference with another type code or none | Kept with its type code. Without one it counts as an invoiced object and is `Changed`, because writing uses 130. A CII reference with a blank ID and no scheme, type code or other value causes no finding. |
 | A CII line reference without an ID | Not in the model. Its other values are `Omitted`. |
-| Quotation, demand forecast, promotional deal, requisitioner and ultimate customer order in CII. In a line agreement also the seller order, contract and additional documents | Not in the model. Each supplied ID, line number and date is `Omitted`. |
+| Quotation in CII | Kept in EXTENDED with its ID, date and, on a line, line number. In any other profile each supplied value is `Omitted`. |
+| Demand forecast, promotional deal, requisitioner and ultimate customer order in CII. In a line agreement also the seller order, contract and additional documents | Not in the model. Each supplied ID, line number and date is `Omitted`. |
 | Despatch and receiving advice in the header | The ID is kept, a CII issue date is `Omitted`. |
 
 The order of references alone causes no finding. An empty file arrives in the model unchanged. That a writer leaves it
@@ -313,6 +314,29 @@ Factur-X EXTENDED tells more about the parties than EN 16931. `CiiReader` and `C
 - Other CII profiles and UBL have no place for these values. `Preview` names each one and the writer refuses the invoice.
   To convert without them, set the property to null, for example `Payee = invoice.Payee with { Details = null }`.
 - A party of a line, the invoicer and the ship-from party still have no property and are reported when they are lost.
+
+## Keep several object references and the quotation
+
+An invoice can name several objects, such as meters or subscriptions. EN 16931 defines one for the invoice (BT-18) and one for
+a line (BT-128). Factur-X EXTENDED permits more, and other files have them too. Raitung keeps all of them:
+
+| Property | Contents |
+| --- | --- |
+| `Invoice.InvoicedObjectIdentifier`, `InvoiceLine.ObjectIdentifier` | The single object, as before |
+| `Invoice.AdditionalInvoicedObjectIdentifiers`, `InvoiceLine.AdditionalObjects` | The others, in document order, repeated ones included |
+| `InvoiceLine.ObjectTypeCode`, `LineObjectReference.TypeCode` | The role on a line (UNTDID 1001). 130 is the default and stands for an invoiced object |
+| `Invoice.Quotation`, `InvoiceLine.Quotation` | The quotation in Factur-X EXTENDED (BG-X-61, BG-X-47) |
+
+- A CII reader takes the last object as the single one, a UBL reader the first. The writers put it back in that place, so the
+  properties stay the same when an invoice changes its syntax, although the order of the elements can differ.
+- Setting the single property replaces that object only. To drop the others, clear the list. If the single property is null and
+  the list is not, one of the others takes its place when the invoice is read again. `Preview` names it.
+- Outside EXTENDED `Preview` reports the further objects, and line type codes other than 130, as `UnsupportedByProfile`. The
+  writers still write them, because leaving them out would be a silent loss. UBL validation then fails (UBL-SR-04, UBL-SR-52),
+  and CII validation warns or fails, depending on the profile.
+- `CiiWriter` writes a quotation in EXTENDED only. The other profiles and UBL refuse it until `Quotation` is null.
+- The tender (BT-17), the project (BT-11) and the supporting documents (BG-24) keep their own properties.
+- `InvoicePdfRenderer` shows all objects and refuses a quotation.
 
 ## Tell the net due date from a discount deadline
 

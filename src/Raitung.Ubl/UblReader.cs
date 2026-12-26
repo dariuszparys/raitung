@@ -91,6 +91,7 @@ public static class UblReader
         private string? _contract;
         private readonly List<SupportingDocument> _supportingDocuments = [];
         private Identifier? _invoicedObject;
+        private readonly List<Identifier> _additionalObjects = [];
         private ProjectReference? _project;
         private PartyData? _seller;
         private PartyData? _buyer;
@@ -308,6 +309,7 @@ public static class UblReader
                 DespatchAdviceReference = _despatchAdvice,
                 TenderOrLotReference = _tenderOrLot,
                 InvoicedObjectIdentifier = _invoicedObject,
+                AdditionalInvoicedObjectIdentifiers = _additionalObjects.ToValueList(),
                 BuyerAccountingReference = _accountingCost,
                 PaymentTerms = _paymentTerms,
                 Notes = _notes.ToValueList(),
@@ -525,7 +527,15 @@ public static class UblReader
             switch (typeCode)
             {
                 case ReferencedDocumentTypeCodes.InvoicedObject:
-                    _invoicedObject ??= id ?? throw Error("The invoiced object reference has no cbc:ID (BT-18).", position);
+                    if (_invoicedObject is null)
+                    {
+                        _invoicedObject = id ?? throw Error("The invoiced object reference has no cbc:ID (BT-18).", position);
+                    }
+                    else if (id is not null)
+                    {
+                        _additionalObjects.Add(id);
+                    }
+
                     break;
                 case UblWriter.UblProjectDocumentTypeCode:
                     var projectId = id?.Value ?? throw Error("The project reference has no cbc:ID (BT-11).", position);
@@ -1409,7 +1419,7 @@ public static class UblReader
             string? accountingCost = null;
             Period? period = null;
             string? orderLine = null;
-            Identifier? objectId = null;
+            var objects = new List<LineObjectReference>();
             var allowances = new List<LineAllowanceCharge>();
             var charges = new List<LineAllowanceCharge>();
             List<SubInvoiceLine>? subLines = null;
@@ -1458,18 +1468,11 @@ public static class UblReader
                         });
                         break;
                     case "cac:DocumentReference":
-                        Children(child =>
+                        if (LineObject() is { } lineObject)
                         {
-                            if (child == "cbc:ID")
-                            {
-                                var reference = IdValue();
-                                objectId ??= reference;
-                            }
-                            else
-                            {
-                                r.Skip();
-                            }
-                        });
+                            objects.Add(lineObject);
+                        }
+
                         break;
                     case "cac:AllowanceCharge":
                         var (isCharge, allowanceCharge) = LineAllowanceChargeValue();
@@ -1520,10 +1523,13 @@ public static class UblReader
                     Quantity = quantity ?? throw Error($"Line '{lineId}' has no invoiced quantity (BT-129).", position),
                     Price = price ?? throw Error($"Line '{lineId}' has no cac:Price (BG-29).", position),
                 };
+            var firstObject = objects.FirstOrDefault();
             return line with
             {
                 Note = note,
-                ObjectIdentifier = objectId,
+                ObjectIdentifier = firstObject?.Identifier,
+                ObjectTypeCode = firstObject?.TypeCode ?? ReferencedDocumentTypeCodes.InvoicedObject,
+                AdditionalObjects = objects.Skip(1).ToValueList(),
                 UnitCode = unitCode,
                 NetAmount = netAmount ?? throw Error($"Line '{lineId}' has no cbc:LineExtensionAmount (BT-131).", position),
                 PurchaseOrderLineReference = orderLine,
@@ -1533,6 +1539,33 @@ public static class UblReader
                 Charges = charges.ToValueList(),
                 VatRate = itemData.Rate,
                 SubLines = subLines?.ToValueList() ?? [],
+            };
+        }
+
+        private LineObjectReference? LineObject()
+        {
+            Identifier? id = null;
+            string? typeCode = null;
+            Children(child =>
+            {
+                switch (child)
+                {
+                    case "cbc:ID":
+                        KeepFirst(ref id, IdValue());
+                        break;
+                    case "cbc:DocumentTypeCode":
+                        typeCode = Token();
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+
+            return id is null ? null : new LineObjectReference
+            {
+                Identifier = id,
+                TypeCode = NullIfEmpty(typeCode) ?? ReferencedDocumentTypeCodes.InvoicedObject,
             };
         }
 

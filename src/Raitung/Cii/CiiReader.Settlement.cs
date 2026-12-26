@@ -346,6 +346,32 @@ public static partial class CiiReader
 
         private decimal? OptionalDecimal() => ExactDecimal.TryParse(OptionalText() ?? string.Empty, out var value) ? value : null;
 
+        private (string? Id, string? LineId, DateOnly? IssueDate) QuotationValue()
+        {
+            string? id = null;
+            string? lineId = null;
+            DateOnly? date = null;
+            Children(Ram, name =>
+            {
+                switch (name)
+                {
+                    case "IssuerAssignedID":
+                        id = OptionalText();
+                        break;
+                    case "LineID":
+                        lineId = OptionalText();
+                        break;
+                    case "FormattedIssueDateTime":
+                        date = OptionalDate(Qdt, "DateTimeString");
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            return (id, lineId, date);
+        }
+
         /// <summary>A date in format 102. EXTENDED also permits format 205, a time with an offset.</summary>
         private DateOnly? OptionalDate(string childNamespace, string childName)
         {

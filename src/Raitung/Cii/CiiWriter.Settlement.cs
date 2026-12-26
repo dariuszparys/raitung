@@ -86,6 +86,28 @@ public static partial class CiiWriter
             End();
         }
 
+        private void ObjectReference(Identifier id, string typeCode)
+        {
+            Start("AdditionalReferencedDocument");
+            Text("IssuerAssignedID", id.Value);
+            Text("TypeCode", typeCode);
+            Text("ReferenceTypeCode", id.SchemeId);
+            End();
+        }
+
+        private void Quotation(string? id, string? lineId, DateOnly? issued)
+        {
+            Start("QuotationReferencedDocument");
+            Text("IssuerAssignedID", id);
+            Text("LineID", lineId);
+            if (issued is { } date)
+            {
+                FormattedDate("FormattedIssueDateTime", date);
+            }
+
+            End();
+        }
+
         private void FormattedDate(string name, DateOnly date)
         {
             Start(name);
