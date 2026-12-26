@@ -24,9 +24,9 @@ internal static class AdditionalCheckRunner
     private static readonly Lazy<Expr> UblAttachments = new(() => Query.Compile(
         "/*/cac:AdditionalDocumentReference/cac:Attachment/cbc:EmbeddedDocumentBinaryObject"));
 
-    /// <summary>Returns the additional findings; <paramref name="published"/> holds those of the rule sets.</summary>
+    /// <summary>Returns the additional findings; <paramref name="xml"/> holds the received bytes and <paramref name="published"/> the findings of the rule sets.</summary>
     public static List<ValidationFinding> Run(
-        XdmDocument document, InvoiceSyntax syntax, ValidationScenario scenario, IReadOnlyList<ValidationFinding> published)
+        byte[] xml, XdmDocument document, InvoiceSyntax syntax, ValidationScenario scenario, IReadOnlyList<ValidationFinding> published)
     {
         var findings = new List<ValidationFinding>();
         if (scenario != ValidationScenarios.FacturXMinimum && !published.Any(f => f is { RuleId: "BR-CO-25", Outcome: not FindingOutcome.Error }))
@@ -46,9 +46,11 @@ internal static class AdditionalCheckRunner
         {
             var attachments = Query.Nodes(syntax == InvoiceSyntax.Cii ? CiiAttachments.Value : UblAttachments.Value, document);
             CheckNames(attachments, findings);
+            CheckText(xml, document, syntax == InvoiceSyntax.Cii, published, findings);
             if (scenario == ValidationScenarios.XRechnungExtensionCii || scenario == ValidationScenarios.XRechnungExtensionUblInvoice)
             {
                 CheckXml(attachments, findings);
+                CheckDescriptions(document, findings);
             }
         }
 
@@ -70,6 +72,46 @@ internal static class AdditionalCheckRunner
                     "The file name of this attachment (BT-125) differs from an earlier one only in upper and lower case. XRechnung requires unique names regardless of case (BR-DE-22).",
                     attachment));
             }
+        }
+    }
+
+    private static void CheckText(
+        byte[] xml, XdmDocument document, bool cii, IReadOnlyList<ValidationFinding> published, List<ValidationFinding> findings)
+    {
+        if (!published.Any(f => f is { RuleId: "BR-DE-18", Outcome: not FindingOutcome.Error }))
+        {
+            foreach (var (terms, line) in XRechnungTextChecks.SpacedDiscountLines(document, cii))
+            {
+                findings.Add(Finding(
+                    AdditionalChecks.DiscountWhiteSpace,
+                    IssueSeverity.Warning,
+                    FormattableString.Invariant($"Line {line} of the payment terms (BT-20) is a cash discount line with white space before or after it. XRechnung doesn't allow that (BR-DE-18)."),
+                    terms));
+            }
+        }
+
+        foreach (var (postcode, german) in XRechnungTextChecks.WrongPostcodes(document, cii))
+        {
+            findings.Add(Finding(
+                AdditionalChecks.DeliveryPostcode,
+                IssueSeverity.Warning,
+                german
+                    ? "The deliver to post code (BT-78) of a German address must have five digits (BR-DE-12)."
+                    : "The deliver to post code (BT-78) has no letter or digit, so it is not a post code (BR-DE-12).",
+                postcode));
+        }
+
+        if (!XRechnungTextChecks.IsUtf8(xml))
+        {
+            findings.Add(new ValidationFinding
+            {
+                Kind = IssueKind.BusinessRule,
+                Severity = IssueSeverity.Warning,
+                Outcome = FindingOutcome.Failed,
+                Message = "The document is not encoded in UTF-8 or declares another encoding. XRechnung requires UTF-8 (section 6.1).",
+                RuleId = AdditionalChecks.EncodingNotUtf8,
+                Source = AdditionalChecks.Source,
+            });
         }
     }
 
@@ -102,6 +144,18 @@ internal static class AdditionalCheckRunner
                     "The content of this XML attachment (BT-125) was not fully checked, because of its size, the number of texts that look like XML, a document type declaration, its encoding or its XML version.",
                     attachment),
             });
+        }
+    }
+
+    private static void CheckDescriptions(XdmDocument document, List<ValidationFinding> findings)
+    {
+        foreach (var description in XRechnungTextChecks.RepeatedDescriptions(document))
+        {
+            findings.Add(Finding(
+                AdditionalChecks.ThirdPartyDescriptionRepeated,
+                IssueSeverity.Warning,
+                "An earlier third party payment has the same description (BT-DEX-003). The XRechnung extension requires a description that is unique within the invoice.",
+                description));
         }
     }
 

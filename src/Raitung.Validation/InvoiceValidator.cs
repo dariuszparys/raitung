@@ -127,7 +127,7 @@ public sealed class InvoiceValidator
         }
 
         // Only warnings and information, so they leave the verdict below to the rule sets.
-        findings.AddRange(AdditionalCheckRunner.Run(document, syntax, scenario, findings));
+        findings.AddRange(AdditionalCheckRunner.Run(xml, document, syntax, scenario, findings));
 
         if (findings.Any(f => f.Outcome == FindingOutcome.Error))
         {
