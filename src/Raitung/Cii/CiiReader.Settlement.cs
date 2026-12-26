@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using System.Xml.Linq;
 
 namespace Raitung.Cii;
 
@@ -99,6 +100,44 @@ public static partial class CiiReader
             return invoice;
         }
 
+        /// <summary>
+        /// Reads a party of EN 16931 and, in EXTENDED, everything else that it holds. The first reading is as strict as in every
+        /// profile, the second one never fails.
+        /// </summary>
+        private (Party Party, TradeParty? Details) PartyWithDetails()
+        {
+            if (!_extended)
+            {
+                return (PartyValue(), null);
+            }
+
+            XElement element;
+            using (var subtree = r.ReadSubtree())
+            {
+                element = XElement.Load(subtree, LoadOptions.SetLineInfo);
+            }
+
+            var document = r;
+            var result = (Replay(PartyValue), Replay(TradePartyValue));
+            r.Read();
+            return result;
+
+            T Replay<T>(Func<T> read)
+            {
+                using var reader = element.CreateReader();
+                r = reader;
+                r.MoveToContent();
+                try
+                {
+                    return read();
+                }
+                finally
+                {
+                    r = document;
+                }
+            }
+        }
+
         private TradeParty? TradePartyValue()
         {
             List<Identifier> ids = [];
@@ -168,11 +207,14 @@ public static partial class CiiReader
             });
             party = party with
             {
-                Identifiers = ids.Concat(globalIds).ToValueList(),
-                TaxRegistrations = taxes.ToValueList(),
-                Contacts = contacts.ToValueList(),
+                Identifiers = UnlessBlank(ids.Concat(globalIds), id => id.Value.Length == 0),
+                TaxRegistrations = UnlessBlank(taxes, id => id.Value.Length == 0),
+                Contacts = UnlessBlank(contacts, contact => contact == new TradeContact()),
             };
             return party == new TradeParty() ? null : party;
+
+            // Empty elements must not make a party that no other format can carry. Beside others they keep the positions.
+            static ValueList<T> UnlessBlank<T>(IEnumerable<T> items, Func<T, bool> blank) => items.All(blank) ? [] : items.ToValueList();
         }
 
         private TradeContact TradeContactValue()
@@ -284,13 +326,13 @@ public static partial class CiiReader
             return value;
         }
 
-        /// <summary>The text of an element, or null if it holds other elements. The strict readers refuse such a document.</summary>
+        /// <summary>The text of an element, or null if it is blank or holds other elements. The strict readers refuse the latter.</summary>
         private string? OptionalText()
         {
             if (r.IsEmptyElement)
             {
                 r.Read();
-                return string.Empty;
+                return null;
             }
 
             var text = new StringBuilder();
@@ -315,7 +357,7 @@ public static partial class CiiReader
             }
 
             r.Read();
-            return simple ? text.ToString() : null;
+            return simple && !string.IsNullOrWhiteSpace(text.ToString()) ? text.ToString() : null;
         }
     }
 }

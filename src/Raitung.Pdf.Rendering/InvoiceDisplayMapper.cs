@@ -73,6 +73,26 @@ internal static partial class InvoiceDisplayMapper
             root.Unsupported(nameof(invoice.Invoicee));
         }
 
+        if (invoice.Payer is not null)
+        {
+            root.Unsupported(nameof(invoice.Payer));
+        }
+
+        if (invoice.InvoiceIssuerReference is not null)
+        {
+            root.Unsupported(nameof(invoice.InvoiceIssuerReference));
+        }
+
+        if (invoice.Payee?.Details is not null)
+        {
+            root.Unsupported("Payee.Details");
+        }
+
+        if (invoice.Delivery?.Details is not null)
+        {
+            root.Unsupported("Delivery.Details");
+        }
+
         if (invoice.AdvancePayments.Count != 0)
         {
             root.Unsupported(nameof(invoice.AdvancePayments));

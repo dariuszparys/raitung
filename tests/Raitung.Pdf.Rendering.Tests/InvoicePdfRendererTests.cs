@@ -88,6 +88,10 @@ public sealed class InvoicePdfRendererTests
         AssertError(invoice with { TypeCode = "384" }, "TypeCode", "384");
         AssertError(invoice with { ThirdPartyPayments = [new ThirdPartyPayment { Amount = 2m }] }, "ThirdPartyPayments");
         AssertError(invoice with { Invoicee = new TradeParty { Name = "Other" } }, "Invoicee");
+        AssertError(invoice with { Payer = new TradeParty { Name = "Other" } }, "Payer");
+        AssertError(invoice with { InvoiceIssuerReference = "Other" }, "InvoiceIssuerReference");
+        AssertError(invoice with { Payee = new Payee { Name = "Other", Details = new PayeeDetails { RoleCode = "PE" } } }, "Payee.Details");
+        AssertError(invoice with { Delivery = new Delivery { Name = "Other", Details = new DeliveryPartyDetails { RoleCode = "ST" } } }, "Delivery.Details");
         AssertError(invoice with { AdvancePayments = [new AdvancePayment { Amount = 2m }] }, "AdvancePayments");
         AssertError(invoice with { Lines = [invoice.Lines[0] with { UnitCode = null }] }, "Lines[0].UnitCode");
     }

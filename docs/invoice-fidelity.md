@@ -100,7 +100,7 @@ can both disappear while the original and the rewritten XML both validate.
 payment, document and preceding invoice references, supporting documents, line items and applied prices, allowances and charges,
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details
-and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments) and the [invoicee](#keep-the-party-that-receives-the-invoice) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
+and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments), the [invoicee](#keep-the-party-that-receives-the-invoice) and the [other parties](#keep-the-payer-and-the-details-of-payee-and-delivery-party) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
 children. For a document reference in the table below and for a skipped header party, item component, product instance,
 exchange record, logistics charge, effective net price or tax group of a price or allowance it reports each supplied value instead, and a UBL attachment once with its file and location. A
 repeated XML value can be intentional, for example a payment code repeated for each
@@ -116,7 +116,8 @@ seller legal text (BT-33), mandate reference and document description. Ask the s
 In CII the report covers every party of the invoice header except the unread parts of seller and buyer. A payee, a tax
 representative or a ship-to party can keep its name and ID and still lose its role, address, electronic address or tax
 registrations, so each lost value and each lost scheme has its own finding. The field names the group that the model
-has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. A payer, invoicer, sales agent or another party without a model
+has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. EXTENDED keeps these values for the payee and the ship-to party, but not for the tax representative, see
+[the parties of the settlement and the delivery](#keep-the-payer-and-the-details-of-payee-and-delivery-party). An invoicer, sales agent or another party without a model
 property has no field, and the source path shows the role. The issuer reference (`InvoiceIssuerReference`) is not the
 remittance information (BT-83), and the payer is not the debited account (BT-91). A ship-to party of a line is still one
 finding. Payment terms in Factur-X EXTENDED can name a payee of their own, for example a factoring company. It is not the
@@ -292,6 +293,23 @@ its name, trading name, identifiers, role, registrations, addresses and contacts
   `Omitted`. The Factur-X rules don't provide for them.
 - `InvoicePdfRenderer` shows the EN 16931 profile only and refuses an invoice with an invoicee.
 - An address without a country reads with an empty `CountryCode`. Validate the output, because Factur-X requires one.
+
+## Keep the payer and the details of payee and delivery party
+
+Factur-X EXTENDED tells more about the parties than EN 16931. `CiiReader` and `CiiWriter` keep it for 1.09.2 and 1.10:
+
+| Property | Contents |
+| --- | --- |
+| `Invoice.Payer` | The party that pays (BG-X-73), if it isn't the buyer. The debited account (BT-91) stays in `PaymentInstructions`. |
+| `Invoice.InvoiceIssuerReference` | The issuer's own reference (BT-X-204). The remittance information (BT-83) is another value. |
+| `Payee.Details` | Role, trading name, further identifiers, registered and postal address, electronic address, tax registrations and contacts. |
+| `Delivery.Details` | The same for the party that receives the delivery, whose address is `Delivery.Address`. |
+
+- The properties of EN 16931 (`Payee.Name`, `Delivery.LocationIdentifier` and so on) work as before. If a party has several
+  identifiers, the first one is there and the others are in `Details.AdditionalIdentifiers`.
+- Other CII profiles and UBL have no place for these values. `Preview` names each one and the writer refuses the invoice.
+  To convert without them, set the property to null, for example `Payee = invoice.Payee with { Details = null }`.
+- A party of a line, the invoicer and the ship-from party still have no property and are reported when they are lost.
 
 ## Tell the net due date from a discount deadline
 

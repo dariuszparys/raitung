@@ -161,6 +161,26 @@ public static partial class UblWriter
                 Reject("Invoicee", "BG-X-36", "UBL has no invoicee of its own. The writer never puts one party in the place of another.");
             }
 
+            if (invoice.Payer is not null)
+            {
+                Reject("Payer", "BG-X-73", "UBL has no payer of its own. The writer never puts one party in the place of another.");
+            }
+
+            if (invoice.InvoiceIssuerReference is not null)
+            {
+                Reject("InvoiceIssuerReference", "BT-X-204", "UBL has no place for the reference of the issuer. It is not the remittance information (BT-83).");
+            }
+
+            if (invoice.Payee?.Details is not null)
+            {
+                Reject("Payee.Details", "BG-10", "The UBL binding has no place for the EXTENDED details of the payee.");
+            }
+
+            if (invoice.Delivery?.Details is not null)
+            {
+                Reject("Delivery.Details", "BG-13", "The UBL binding has no place for the EXTENDED details of the delivery party.");
+            }
+
             for (var i = 0; i < invoice.AdvancePayments.Count; i++)
             {
                 Reject(At("AdvancePayments", i), "BG-X-45", "UBL cannot carry EXTENDED advance payments. The paid amount (BT-113) remains.");

@@ -423,7 +423,12 @@ public static partial class CiiWriter
             Start("ram", "ApplicableHeaderTradeDelivery", Ram, required);
             if (invoice.Delivery is { } delivery)
             {
-                if (delivery.Name is not null || delivery.LocationIdentifier is not null || delivery.Address is not null)
+                if (delivery.Details is not null)
+                {
+                    RequireExtended("BG-13 details");
+                    TradeParty("ShipToTradeParty", delivery.ToTradeParty());
+                }
+                else if (delivery.Name is not null || delivery.LocationIdentifier is not null || delivery.Address is not null)
                 {
                     Start("ShipToTradeParty");
                     PartyIdentifier(delivery.LocationIdentifier);
@@ -455,13 +460,24 @@ public static partial class CiiWriter
             Text("PaymentReference", payment?.RemittanceInformation);
             Text("TaxCurrencyCode", invoice.VatAccountingCurrencyCode);
             Text("InvoiceCurrencyCode", invoice.CurrencyCode);
+            if (invoice.InvoiceIssuerReference is { } reference)
+            {
+                RequireExtended("BT-X-204");
+                Text("InvoiceIssuerReference", reference);
+            }
+
             if (invoice.Invoicee is { } invoicee)
             {
                 RequireExtended("BG-X-36");
                 TradeParty("InvoiceeTradeParty", invoicee);
             }
 
-            if (invoice.Payee is { } payee)
+            if (invoice.Payee is { Details: not null } detailed)
+            {
+                RequireExtended("BG-10 details");
+                TradeParty("PayeeTradeParty", detailed.ToTradeParty());
+            }
+            else if (invoice.Payee is { } payee)
             {
                 Start("PayeeTradeParty");
                 PartyIdentifier(payee.Identifier);
@@ -474,6 +490,12 @@ public static partial class CiiWriter
                 }
 
                 End();
+            }
+
+            if (invoice.Payer is { } payer)
+            {
+                RequireExtended("BG-X-73");
+                TradeParty("PayerTradeParty", payer);
             }
 
             if (payment is not null)

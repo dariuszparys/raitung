@@ -80,6 +80,8 @@ public static partial class CiiReader
         private readonly List<InvoiceLine> _lines = [];
         private readonly List<AdvancePayment> _advancePayments = [];
         private TradeParty? _invoicee;
+        private TradeParty? _payer;
+        private string? _issuerReference;
         private List<XElement>? _beforeProfile;
         private bool _extended;
         private bool _lineExemption;
@@ -217,6 +219,8 @@ public static partial class CiiReader
                 Seller = _seller ?? throw Error("SellerTradeParty (BG-4) is missing.", root),
                 Buyer = _buyer ?? throw Error("BuyerTradeParty (BG-7) is missing.", root),
                 Invoicee = _invoicee,
+                Payer = _payer,
+                InvoiceIssuerReference = _issuerReference,
                 Payee = _payee,
                 TaxRepresentative = _taxRepresentative,
                 Delivery = _delivery,
@@ -301,7 +305,7 @@ public static partial class CiiReader
             // D16B uses some of the same element names with different meanings. In a document out
             // of schema order only, defer these children until BT-24 is known. Supporting documents
             // in the header agreement still stream through the reader.
-            if (_specificationIdentifier is null && name is "IncludedSupplyChainTradeLineItem" or "ApplicableHeaderTradeSettlement")
+            if (_specificationIdentifier is null && name is "IncludedSupplyChainTradeLineItem" or "ApplicableHeaderTradeDelivery" or "ApplicableHeaderTradeSettlement")
             {
                 using (var subtree = r.ReadSubtree())
                 {
@@ -402,13 +406,14 @@ public static partial class CiiReader
         private void DeliveryElement()
         {
             Party? shipTo = null;
+            TradeParty? details = null;
             DateOnly? actualDate = null;
             Children(Ram, name =>
             {
                 switch (name)
                 {
                     case "ShipToTradeParty":
-                        shipTo = PartyValue();
+                        (shipTo, details) = PartyWithDetails();
                         break;
                     case "ActualDeliverySupplyChainEvent":
                         Children(Ram, child =>
@@ -443,6 +448,7 @@ public static partial class CiiReader
                     LocationIdentifier = shipTo is { Identifiers.Count: > 0 } ? shipTo.Identifiers[0] : null,
                     ActualDeliveryDate = actualDate,
                     Address = shipTo?.Address,
+                    Details = details.DeliveryDetails(),
                 };
             }
         }
@@ -467,13 +473,20 @@ public static partial class CiiReader
                     _invoicee = TradePartyValue();
                     break;
                 case "PayeeTradeParty":
-                    var party = PartyValue();
+                    var (party, details) = PartyWithDetails();
                     _payee = new Payee
                     {
                         Name = party.Name,
                         Identifier = party.Identifiers.Count > 0 ? party.Identifiers[0] : null,
                         LegalRegistrationIdentifier = party.LegalRegistrationIdentifier,
+                        Details = details.PayeeDetails(),
                     };
+                    break;
+                case "PayerTradeParty" when _extended:
+                    _payer = TradePartyValue();
+                    break;
+                case "InvoiceIssuerReference" when _extended:
+                    _issuerReference = OptionalText();
                     break;
                 case "SpecifiedTradeSettlementPaymentMeans":
                     _paymentMeans.Add(PaymentMeansValue());
