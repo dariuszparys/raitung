@@ -115,10 +115,13 @@ public static partial class CiiWriter
         private void Party(Party party, string path, bool seller)
         {
             Identifiers(party.Identifiers, path + ".Identifiers", _ => seller ? "BT-29" : "BT-46");
-            if (party.TaxRegistrationSchemeId is not null)
+            if (party.TaxRegistrationSchemeId is { } scheme)
             {
-                Omit(path + ".TaxRegistrationSchemeId", seller ? "BT-32" : null, Populated(party.TaxRegistrationIdentifier)
-                    ? "CII marks every tax registration as FC. The number itself is written." : "There is no tax registration for this code.");
+                var usual = string.IsNullOrWhiteSpace(scheme) || string.Equals(scheme.Trim(), "FC", StringComparison.OrdinalIgnoreCase);
+                Omit(path + ".TaxRegistrationSchemeId", seller ? "BT-32" : null,
+                    !Populated(party.TaxRegistrationIdentifier) ? "There is no tax registration for this code."
+                    : usual ? "Reading makes the usual code implicit."
+                    : "CII marks every tax registration as FC. The number itself is written.");
             }
 
             Blank(party.AdditionalLegalInformation, path + ".AdditionalLegalInformation", seller ? "BT-33" : null);

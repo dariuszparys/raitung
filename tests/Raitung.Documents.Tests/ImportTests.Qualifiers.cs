@@ -88,7 +88,27 @@ public sealed partial class ImportTests
 
         // The scheme VAT would turn a local number into the VAT identifier.
         Assert.Equal((ExportEffect.InvalidInput, s_sellerTax), Assert.Single(UblWriter.Preview(With("vat", null)).Findings.Select(f => (f.Effect, f.Field))));
-        Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(With("vat", null)));
+        Assert.Contains("seller", Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(With("vat", null))).Message, StringComparison.Ordinal);
+        var buyer = invoice with { Buyer = invoice.Buyer with { TaxRegistrationIdentifier = "123", TaxRegistrationSchemeId = "VAT" } };
+        Assert.Contains("buyer", Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(buyer)).Message, StringComparison.Ordinal);
+
+        Assert.Equal((ExportEffect.Normalized, s_card), Assert.Single(UblWriter.Preview(With(null, "A\rB")).Findings.Select(f => (f.Effect, f.Field))));
+        Assert.Contains("implicit", Assert.Single(CiiWriter.Preview(With("FC", null)).Findings, f => f.Field == s_sellerTax).Reason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("FC", null)]
+    [InlineData("GST", ImportEffect.Omitted)]
+    public void Of_several_schemes_in_one_registration_the_last_is_kept(string first, ImportEffect? effect)
+    {
+        var xml = WithQualifiers("380");
+        var scheme = TaxScheme(SellerRegistrations(xml).Last()).Parent!;
+        scheme.AddBeforeSelf(new XElement(scheme));
+        TaxScheme(SellerRegistrations(xml).Last()).Value = first;
+        scheme.Element(s_cbc + "ID")!.Value = "LOC";
+        var report = ReadBoth(Bytes(xml));
+        Assert.Equal("LOC", report.Invoice.Seller.TaxRegistrationSchemeId);
+        Assert.Equal(effect is { } e ? [e] : [], report.Findings.Select(f => f.Effect));
     }
 
     [Theory]

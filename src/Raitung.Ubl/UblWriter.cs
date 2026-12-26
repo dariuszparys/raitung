@@ -373,7 +373,7 @@ public static partial class UblWriter
             TaxScheme(party.VatIdentifier, Vat);
             if (!string.IsNullOrWhiteSpace(party.TaxRegistrationIdentifier) && string.Equals(party.TaxRegistrationSchemeId?.Trim(), Vat, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("A tax registration (BT-32) with the scheme VAT would be read as the VAT identifier. Use VatIdentifier.");
+                throw new InvalidOperationException($"The tax registration of the {(party == invoice.Seller ? "seller (BT-32)" : "buyer")} has the scheme VAT and would be read as the VAT identifier. Use VatIdentifier.");
             }
 
             TaxScheme(party.TaxRegistrationIdentifier, NullIfBlank(party.TaxRegistrationSchemeId) ?? TaxRegistrationScheme);

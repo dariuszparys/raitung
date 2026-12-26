@@ -184,7 +184,7 @@ internal sealed partial class ImportInspector
 
     // The reader takes the first identifier, and of several in one registration the last. A VAT identifier is written with
     // VAT, so any other scheme or none is a change. The scheme of the kept tax registration is in the model, and null stands
-    // for FC there. The scheme of a registration that is not kept is lost with it.
+    // for FC there. Of several schemes the reader takes the last. The scheme of a registration that is not kept is lost with it.
     private void UblRegistrations(IEnumerable<XElement> registrations, string? value, string? code, InvoiceField field, bool vat)
     {
         // The reader takes the last ID of each registration, even a blank one, and keeps the first of these.
@@ -204,7 +204,7 @@ internal sealed partial class ImportInspector
                 {
                     Role(scheme, s_cbc + "ID", "VAT", field, expected: true);
                 }
-                else if (registration == kept)
+                else if (registration == kept && scheme == schemes[^1])
                 {
                     Code(scheme, s_cbc + "ID", code, "FC", field with { Path = field.Path.Replace("Identifier", "SchemeId", StringComparison.Ordinal) });
                 }

@@ -274,6 +274,10 @@ public static partial class UblWriter
             else
             {
                 Qualifier(code, implied, path, term, "Reading makes the usual code implicit.");
+                if (code is not null && code.Trim().Contains('\r'))
+                {
+                    Normalize(path, term, path, "XML normalizes line endings in the code.");
+                }
             }
         }
 
