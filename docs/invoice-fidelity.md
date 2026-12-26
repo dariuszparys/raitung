@@ -119,15 +119,18 @@ registrations, so each lost value and each lost scheme has its own finding. The 
 has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. A payer, invoicer, invoicee, sales agent or another party without a model
 property has no field, and the source path shows the role. The issuer reference (`InvoiceIssuerReference`) is not the
 remittance information (BT-83), and the payer is not the debited account (BT-91). A ship-to party of a line is still one
-finding. Notes, logos, contact persons and the registers behind a legal or tax registration, which only D16B
+finding. Payment terms in Factur-X EXTENDED can name a payee of their own, for example a factoring company. It is not the
+payee of the invoice (BG-10), so its values are `Omitted` without a field. Notes, logos, contact persons and the registers behind a legal or tax registration, which only D16B
 allows, stay unassessed. In UBL a payee or tax representative element that the reader does not know stays unassessed.
 A UBL tax representative ID without the tax scheme VAT is reported as changed, because the reader takes it as the VAT identifier (BT-63).
 
 The finding for a lost value covers the attributes that belong to its kind of value, such as `listID` or `name` on a code
 and `currencyID` on an amount, so look at the source element for them. The scheme of a lost party or component ID,
-the unit of a lost component or price quantity and the format of a lost exchange or tax point date have their own
+the unit of a lost component, price or allowance quantity and the format of a lost exchange or tax point date have their own
 finding. An attribute that doesn't belong to that kind of value stays unassessed. An empty value in a lost group causes
-no finding, but a name, scheme or unit that it carries is `Omitted`.
+no finding, but a name, scheme or unit that it carries is `Omitted`. In a document reference,
+an empty repetition of a value is no loss either, even if it states a language, format or currency. For other values, such
+as a seller legal text (BT-33), the earlier occurrence is `Collapsed` even if it is empty.
 
 The model holds one item per line. In CII the report names each value of an included component
 (`IncludedReferencedProduct`) and each batch or serial number of a product instance (`IndividualTradeProductInstance`),
@@ -165,7 +168,9 @@ routing code such as `GermanBankleitzahlID` have no place in the model and are r
 one CII method can't be matched and stay unassessed. Third-party payments (BG-DEX-09) are read from an XRechnung
 extension invoice only. `PrepaidPayment` in any other UBL document stays unassessed and is not the paid amount (BT-113).
 
-The report covers the prices, allowances and charges of a CII invoice. In EXTENDED it matches applied prices, typed
+The report covers the prices, allowances and charges of a CII invoice. The sequence number and the base quantity
+of an allowance, charge or price adjustment have no place in the model and are `Omitted` in every profile. If a whole
+price discount or charge is dropped, its one finding covers them. In EXTENDED it matches applied prices, typed
 price variations, the effective net price, price adjustments, included VAT, non-VAT tax codes and logistics charges
 with the model. Outside EXTENDED the reader keeps one discount of the applied price for each line, so its other
 discounts are `Collapsed` and its charges are `Omitted`. Typed prices beside another one are matched as variations in
