@@ -23,6 +23,7 @@
   <ItemGroup>
     <None Include="Fixtures/**/*.xml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../spike/pdf/samples/factur-x.xml" Link="Fixtures/spike-factur-x.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../reference/*" LinkBase="Reference" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
