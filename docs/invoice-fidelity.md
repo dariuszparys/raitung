@@ -182,10 +182,10 @@ the Factur-X release that a validator applies.
 
 In an XRechnung extension UBL Invoice the same line checks apply to sub-lines (BG-DEX-01) at every
 depth, matched by position within their parent. Findings keep the terms of an invoice line, such as BT-131, and the
-path names the sub-line. The model stores no currency on an amount or price and no
-tax scheme on a line. Writing uses the invoice currency (BT-5) and VAT. A sub-line that supplied `USD` or `GST` is
-reported as `Changed` at `@currencyID` or `TaxScheme/ID`, although its amount or rate is unchanged and the
-official rules accept both documents. A `SubInvoiceLine` in any other UBL document is unassessed.
+path names the sub-line. The model keeps the currency of a sub-line's net amount, the currency of its prices and its tax
+scheme if they differ from the invoice currency (BT-5) and VAT, and a rewrite returns them. See
+[below](#keep-the-currency-and-tax-scheme-of-a-sub-line) for the limits. Any other line or allowance that supplied `USD` or
+`GST` is reported as `Changed` at `@currencyID` or `TaxScheme/ID`, because writing uses the invoice currency and VAT. A `SubInvoiceLine` in any other UBL document is unassessed.
 Factur-X EXTENDED sub-lines are ordinary lines with a parent ID (BT-X-304) and are checked as such.
 
 A CII line can carry its own VAT exemption reason. The model keeps the text (BT-X-96) and code (BT-X-97) in
@@ -220,6 +220,28 @@ only that no differences were found in the checked source information.
 Previously, some repeated UBL elements such as a second payment terms note could leave the
 reader on the same element indefinitely. These occurrences are now consumed while the first
 populated value remains selected.
+
+## Keep the currency and tax scheme of a sub-line
+
+The XRechnung rules accept a sub-line in `USD` on a EUR invoice, or one with the tax scheme `GST`. `UblReader` stores such a
+code on the `SubInvoiceLine` and `UblWriter` writes it back at the same place.
+
+| Property | What it belongs to | `null` stands for |
+| --- | --- | --- |
+| `NetAmountCurrencyCode` | The net amount (BT-131) | The invoice currency (BT-5) |
+| `PriceCurrencyCode` | The net price, gross price and price discount (BT-146 to BT-148) | The invoice currency (BT-5) |
+| `TaxSchemeId` | The category and rate (BG-DEX-06) | `VAT` |
+
+- Raitung converts no amount. Changing a code changes the unit of the number next to it and nothing else.
+- Prices of one sub-line in different currencies have no common code. (The zero discount that UBL requires beside a gross
+  price doesn't count.) `PriceCurrencyCode` stays `null` then, and the import
+  report names each amount that a rewrite would relabel. The same goes for sub-line allowances and charges.
+- The rules add up sub-lines without looking at the currency (BR-DEX-02), and so does `XRechnungInvoice`. A valid
+  verdict doesn't say that mixed currencies add up.
+- An ordinary invoice line has no such codes. EN 16931 has one invoice currency, and the rules reject another tax scheme
+  there (BR-CO-04).
+- CII has no sub-lines. `CiiWriter.Preview` reports each direct sub-line of an invoice line, and the writer refuses the
+  invoice.
 
 ## Tell the net due date from a discount deadline
 

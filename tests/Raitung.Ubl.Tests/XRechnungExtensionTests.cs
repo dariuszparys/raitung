@@ -130,6 +130,84 @@ public sealed class XRechnungExtensionTests
         Assert.Equal("81", (string?)creditNote.Element(Cbc + "CreditNoteTypeCode"));
     }
 
+    [Fact]
+    public void Sub_line_qualifiers_can_be_set_changed_and_cleared()
+    {
+        var invoice = Read(Example());
+        Invoice With(Func<SubInvoiceLine, SubInvoiceLine> edit) =>
+            invoice with { Lines = [invoice.Lines[0] with { SubLines = [edit(invoice.Lines[0].SubLines[0])] }] };
+        var group = With(line => line with { NetAmountCurrencyCode = "CHF", TaxSchemeId = "GST" });
+        var element = Load(UblWriter.ToBytes(group)).Element(Cac + "InvoiceLine")!.Element(Cac + "SubInvoiceLine")!;
+        Assert.Equal("CHF", (string?)element.Element(Cbc + "LineExtensionAmount")!.Attribute("currencyID"));
+        Assert.Equal("GST", (string?)element.Element(Cac + "Item")!.Element(Cac + "ClassifiedTaxCategory")!.Element(Cac + "TaxScheme"));
+        Assert.Equal("EUR", (string?)element.Element(Cac + "SubInvoiceLine")!.Element(Cbc + "LineExtensionAmount")!.Attribute("currencyID"));
+        Assert.Equal(group, UblReader.Read(UblWriter.ToBytes(group)));
+        Assert.Empty(UblWriter.Preview(group).Findings);
+
+        // Codes that only repeat the default leave the document unchanged.
+        foreach (var (net, scheme) in new[] { ("EUR", "VAT"), (" ", "") })
+        {
+            var implied = With(line => line with { NetAmountCurrencyCode = net, TaxSchemeId = scheme });
+            Assert.Equal(UblWriter.ToBytes(invoice), UblWriter.ToBytes(implied));
+            Assert.Equal([ExportEffect.Omitted, ExportEffect.Omitted], UblWriter.Preview(implied).Findings.Select(f => f.Effect));
+        }
+
+        var untrimmed = With(line => line with { NetAmountCurrencyCode = "CHF " });
+        Assert.Equal(ExportEffect.Normalized, Assert.Single(UblWriter.Preview(untrimmed).Findings).Effect);
+
+        var blank = With(line => line with { PriceCurrencyCode = "" });
+        Assert.Equal(UblWriter.ToBytes(invoice), UblWriter.ToBytes(blank));
+        Assert.Equal(ExportEffect.Omitted, Assert.Single(UblWriter.Preview(blank).Findings).Effect);
+
+        // The group has no price that the currency could belong to.
+        var orphan = With(line => line with { PriceCurrencyCode = "CHF" });
+        Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(orphan));
+        var finding = Assert.Single(UblWriter.Preview(orphan).Findings);
+        Assert.Equal((ExportEffect.InvalidInput, "Lines[0].SubLines[0].PriceCurrencyCode"), (finding.Effect, finding.Field.Path));
+    }
+
+    [Theory]
+    [InlineData("USD")]
+    [InlineData("EUR")] // a placeholder that the reader drops
+    public void The_price_currency_covers_the_gross_price_and_the_discount(string zeroCurrency)
+    {
+        var source = Example();
+        var price = source.Descendants(Cac + "SubInvoiceLine").Last().Element(Cac + "Price")!;
+        price.Element(Cbc + "PriceAmount")!.SetAttributeValue("currencyID", "USD");
+        price.Add(new XElement(Cac + "AllowanceCharge",
+            new XElement(Cbc + "ChargeIndicator", "false"),
+            new XElement(Cbc + "Amount", new XAttribute("currencyID", zeroCurrency), "0.00"),
+            new XElement(Cbc + "BaseAmount", new XAttribute("currencyID", "USD"), "1000.00")));
+
+        var invoice = Read(source);
+        Assert.Equal("USD", invoice.Lines[0].SubLines[0].SubLines[0].PriceCurrencyCode);
+        var written = Load(UblWriter.ToBytes(invoice)).Descendants(Cac + "SubInvoiceLine").Last().Element(Cac + "Price")!;
+        Assert.Equal(["USD", "USD", "USD"], written.Descendants().Attributes("currencyID").Select(a => a.Value));
+        Assert.Equal(invoice, UblReader.Read(UblWriter.ToBytes(invoice)));
+    }
+
+    [Fact]
+    public void Lines_before_the_invoice_currency_keep_their_qualifiers_and_order()
+    {
+        var source = Example();
+        var line = source.Element(Cac + "InvoiceLine")!;
+        var leaf = source.Descendants(Cac + "SubInvoiceLine").Last();
+        leaf.Element(Cbc + "LineExtensionAmount")!.SetAttributeValue("currencyID", "USD");
+        var expected = Read(source);
+        var second = new XElement(line);
+        second.SetElementValue(Cbc + "ID", "2");
+        source.Add(second);
+        var currency = source.Element(Cbc + "DocumentCurrencyCode")!;
+        currency.Remove();
+        line.AddAfterSelf(currency);
+
+        var invoice = Read(source);
+        Assert.Equal(["1", "2"], invoice.Lines.Select(l => l.Id));
+        Assert.Equal(expected.Lines[0], invoice.Lines[0]);
+        Assert.Equal("USD", invoice.Lines[1].SubLines[0].SubLines[0].NetAmountCurrencyCode);
+        Assert.Null(invoice.Lines[1].SubLines[0].NetAmountCurrencyCode);
+    }
+
     private static XElement Example()
     {
         var source = Load(UblWriter.ToBytes(XRechnungInvoices.Simple() with

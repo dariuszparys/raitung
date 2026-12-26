@@ -31,8 +31,27 @@ public sealed record SubInvoiceLine : InvoiceLineBase
     /// <summary>BT-129 Invoiced quantity, when supplied for this sub line.</summary>
     public decimal? Quantity { get; init; }
 
+    /// <summary>
+    /// Currency of the net amount (BT-131) when it differs from the invoice currency (BT-5). <see langword="null"/> stands
+    /// for the invoice currency. No amount is converted, and the XRechnung rules add up sub invoice lines without looking
+    /// at the currency.
+    /// </summary>
+    public string? NetAmountCurrencyCode { get; init; }
+
     /// <summary>BG-DEX-07 Sub invoice line price details, when supplied.</summary>
     public PriceDetails? Price { get; init; }
+
+    /// <summary>
+    /// Currency of the amounts in <see cref="Price"/> (BT-146, BT-147, BT-148) when it differs from the invoice currency
+    /// (BT-5). <see langword="null"/> stands for the invoice currency.
+    /// </summary>
+    public string? PriceCurrencyCode { get; init; }
+
+    /// <summary>
+    /// Tax scheme of the category and rate (BG-DEX-06), for example <c>GST</c>, when it is not VAT.
+    /// <see langword="null"/> stands for <c>VAT</c>.
+    /// </summary>
+    public string? TaxSchemeId { get; init; }
 }
 
 /// <summary>Business terms shared by an invoice line (BG-25) and a sub invoice line (BG-DEX-01).</summary>

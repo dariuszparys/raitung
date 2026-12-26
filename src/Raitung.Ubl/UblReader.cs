@@ -118,28 +118,24 @@ public static class UblReader
 
             _creditNote = r.LocalName == "CreditNote";
             var root = Position();
-            List<XElement>? beforeCustomization = null;
+            List<XElement>? deferred = null;
             Children(name =>
             {
                 switch (name)
                 {
-                    case "cac:InvoiceLine" or "cac:PrepaidPayment" when !_creditNote && _customization is null:
-                        // UBL normally puts BT-24 first. Keep out-of-order elements until their profile is known.
+                    case "cac:InvoiceLine" or "cac:PrepaidPayment" when !_creditNote
+                        && (_customization is null || _currency is null || deferred is not null):
+                        // UBL puts BT-24 and BT-5 first. In a document out of schema order, read these elements at the end,
+                        // when their profile and the invoice currency are known.
                         using (var subtree = r.ReadSubtree())
                         {
-                            (beforeCustomization ??= []).Add(XElement.Load(subtree, LoadOptions.SetLineInfo));
+                            (deferred ??= []).Add(XElement.Load(subtree, LoadOptions.SetLineInfo));
                         }
 
                         r.Skip();
                         break;
                     case "cbc:CustomizationID":
                         _customization = Token();
-                        if (_customization is not null && beforeCustomization is not null)
-                        {
-                            ReadBeforeCustomization(beforeCustomization);
-                            beforeCustomization = null;
-                        }
-
                         break;
                     case "cbc:ProfileID":
                         _profile = Token();
@@ -253,16 +249,21 @@ public static class UblReader
                 }
             });
 
+            if (_customization is not null && deferred is not null)
+            {
+                ReadDeferred(deferred);
+            }
+
             return BuildInvoice(root);
         }
 
-        private void ReadBeforeCustomization(List<XElement> elements)
+        private void ReadDeferred(List<XElement> elements)
         {
             foreach (var element in elements)
             {
                 using var xml = element.CreateReader();
                 xml.MoveToContent();
-                var reader = new Reader(xml) { _customization = _customization };
+                var reader = new Reader(xml) { _customization = _customization, _currency = _currency };
                 if (element.Name.LocalName == "InvoiceLine")
                 {
                     _lines.Add((InvoiceLine)reader.Line(isSubLine: false));
@@ -1260,12 +1261,16 @@ public static class UblReader
             decimal? percent = null;
             string? reasonCode = null;
             string? reason = null;
+            string? scheme = null;
             Children(element =>
             {
                 switch (element)
                 {
                     case "cbc:ID":
                         id = Token();
+                        break;
+                    case "cac:TaxScheme":
+                        scheme = TaxSchemeId();
                         break;
                     case "cbc:Percent":
                         percent = DecimalValue();
@@ -1282,7 +1287,7 @@ public static class UblReader
                         break;
                 }
             });
-            return new TaxCategoryData(id, percent, reasonCode, reason);
+            return new TaxCategoryData(id, percent, reasonCode, reason, scheme);
         }
 
         private TaxTotalData TaxTotalValue()
@@ -1395,6 +1400,7 @@ public static class UblReader
             decimal? quantity = null;
             string? unitCode = null;
             decimal? netAmount = null;
+            string? netCurrency = null;
             string? accountingCost = null;
             Period? period = null;
             string? orderLine = null;
@@ -1404,6 +1410,7 @@ public static class UblReader
             List<SubInvoiceLine>? subLines = null;
             ItemData? item = null;
             PriceDetails? price = null;
+            string? priceCurrency = null;
             Children(element =>
             {
                 switch (element)
@@ -1421,6 +1428,7 @@ public static class UblReader
                         quantity = DecimalValue();
                         break;
                     case "cbc:LineExtensionAmount":
+                        netCurrency = ForeignCurrency();
                         netAmount = DecimalValue();
                         break;
                     case "cbc:AccountingCost":
@@ -1466,7 +1474,7 @@ public static class UblReader
                         item = ItemValue();
                         break;
                     case "cac:Price":
-                        price = PriceValue();
+                        (price, priceCurrency) = PriceValue();
                         break;
                     case "cac:SubInvoiceLine" when !_creditNote && _customization == XRechnungInvoice.ExtensionSpecificationIdentifier:
                         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -1488,7 +1496,17 @@ public static class UblReader
                 ?? throw Error($"Line '{lineId}' has no cac:ClassifiedTaxCategory/cbc:ID (BT-151).", position);
             var lineItem = itemData.Item ?? throw Error($"Line '{lineId}' has no cac:Item/cbc:Name (BT-153).", position);
             InvoiceLineBase line = isSubLine
-                ? new SubInvoiceLine { Id = lineId, Item = lineItem, VatCategoryCode = category, Quantity = quantity, Price = price }
+                ? new SubInvoiceLine
+                {
+                    Id = lineId,
+                    Item = lineItem,
+                    VatCategoryCode = category,
+                    Quantity = quantity,
+                    Price = price,
+                    NetAmountCurrencyCode = netCurrency,
+                    PriceCurrencyCode = priceCurrency,
+                    TaxSchemeId = itemData.TaxScheme == UblWriter.VatScheme ? null : itemData.TaxScheme,
+                }
                 : new InvoiceLine
                 {
                     Id = lineId,
@@ -1524,6 +1542,7 @@ public static class UblReader
             var classifications = new List<ItemClassification>();
             string? category = null;
             decimal? rate = null;
+            string? scheme = null;
             var properties = new List<ItemProperty>();
             Children(element =>
             {
@@ -1575,6 +1594,7 @@ public static class UblReader
                         break;
                     case "cac:ClassifiedTaxCategory":
                         var tax = TaxCategoryValue();
+                        scheme = category is null ? tax.Scheme : scheme;
                         category ??= tax.Id;
                         rate ??= tax.Percent;
                         break;
@@ -1621,10 +1641,11 @@ public static class UblReader
                     OriginCountryCode = origin,
                     Properties = properties.ToValueList(),
                 };
-            return new ItemData(item, category, rate);
+            return new ItemData(item, category, rate, scheme);
         }
 
-        private PriceDetails PriceValue()
+        /// <summary>The price and its currency. Amounts in different currencies have no common one, so none is given.</summary>
+        private (PriceDetails Price, string? Currency) PriceValue()
         {
             var position = Position();
             decimal? amount = null;
@@ -1632,11 +1653,15 @@ public static class UblReader
             string? baseUnit = null;
             decimal? discount = null;
             decimal? gross = null;
+            string? currency = null;
+            string? discountCurrency = null;
+            string? grossCurrency = null;
             Children(element =>
             {
                 switch (element)
                 {
                     case "cbc:PriceAmount":
+                        currency = ForeignCurrency();
                         amount = DecimalValue();
                         break;
                     case "cbc:BaseQuantity":
@@ -1649,9 +1674,11 @@ public static class UblReader
                             switch (child)
                             {
                                 case "cbc:Amount":
+                                    discountCurrency = ForeignCurrency();
                                     discount = DecimalValue();
                                     break;
                                 case "cbc:BaseAmount":
+                                    grossCurrency = ForeignCurrency();
                                     gross = DecimalValue();
                                     break;
                                 default:
@@ -1666,7 +1693,7 @@ public static class UblReader
                 }
             });
 
-            return new PriceDetails
+            var price = new PriceDetails
             {
                 NetPrice = amount ?? throw Error("cac:Price has no cbc:PriceAmount (BT-146).", position),
                 // UBL requires an amount next to the gross price; a zero discount with a gross price is no discount.
@@ -1675,6 +1702,8 @@ public static class UblReader
                 BaseQuantity = baseQuantity,
                 BaseQuantityUnitCode = baseUnit,
             };
+            var common = (price.PriceDiscount is null || discountCurrency == currency) && (gross is null || grossCurrency == currency);
+            return (price, common ? currency : null);
         }
 
         private (Period Period, string? DescriptionCode) PeriodValue()
@@ -1739,6 +1768,9 @@ public static class UblReader
                 ? value
                 : throw Error($"'{text}' is not a decimal number the model can store exactly.", position);
         }
+
+        /// <summary>The currency of the current amount, or <see langword="null"/> for the invoice currency (BT-5).</summary>
+        private string? ForeignCurrency() => NullIfEmpty(r.GetAttribute("currencyID")) is { } code && code != _currency ? code : null;
 
         /// <summary>The element's text, trimmed; an element without content counts as absent, as the writer treats it.</summary>
         private string? Token() => NullIfEmpty(r.ReadElementContentAsString());
@@ -1856,11 +1888,11 @@ public static class UblReader
         string? CategoryCode,
         decimal? Rate);
 
-    private sealed record TaxCategoryData(string? Id, decimal? Percent, string? ReasonCode, string? Reason);
+    private sealed record TaxCategoryData(string? Id, decimal? Percent, string? ReasonCode, string? Reason, string? Scheme);
 
     private sealed record TaxTotalData(decimal Amount, string? Currency, List<VatBreakdown> Subtotals);
 
-    private sealed record ItemData(Item? Item, string? CategoryCode, decimal? Rate);
+    private sealed record ItemData(Item? Item, string? CategoryCode, decimal? Rate, string? TaxScheme);
 
     private sealed class TotalsData(Position position)
     {

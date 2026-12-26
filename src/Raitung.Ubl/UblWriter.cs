@@ -88,7 +88,7 @@ public static partial class UblWriter
     {
         private const string Cac = UblNamespaces.Cac;
         private const string Cbc = UblNamespaces.Cbc;
-        private const string Vat = "VAT";
+        private const string Vat = UblWriter.VatScheme;
 
         private readonly bool _creditNote = WritesCreditNote(invoice);
         private readonly List<Element> _open = [];
@@ -529,7 +529,7 @@ public static partial class UblWriter
                 Start("TaxCategory");
                 Text("ID", item.VatCategoryCode);
                 Decimal("Percent", item.VatRate);
-                VatScheme();
+                CategoryScheme();
                 End();
             }
 
@@ -576,7 +576,7 @@ public static partial class UblWriter
                     Decimal("Percent", entry.Rate);
                     Text("TaxExemptionReasonCode", entry.ExemptionReasonCode);
                     Text("TaxExemptionReason", entry.ExemptionReason);
-                    VatScheme();
+                    CategoryScheme();
                     End();
                     End();
                 }
@@ -637,7 +637,9 @@ public static partial class UblWriter
                 throw new InvalidOperationException($"Line '{line.Id}' has a quantity unit (BT-130) without a quantity (BT-129).");
             }
 
-            Amount("LineExtensionAmount", line.NetAmount);
+            var sub = line as SubInvoiceLine;
+            var priceCurrency = NullIfBlank(sub?.PriceCurrencyCode);
+            Amount("LineExtensionAmount", line.NetAmount, NullIfBlank(sub?.NetAmountCurrencyCode));
             Text("AccountingCost", line.BuyerAccountingReference);
             if (line.Period is { } period)
             {
@@ -675,7 +677,11 @@ public static partial class UblWriter
             Item(line);
             if (price is not null)
             {
-                Price(price, line.Id);
+                Price(price, line.Id, priceCurrency);
+            }
+            else if (priceCurrency is not null)
+            {
+                throw new InvalidOperationException($"Line '{line.Id}' has a price currency without a price (BG-DEX-07).");
             }
 
             if (line.SubLines.Count > 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -726,7 +732,7 @@ public static partial class UblWriter
             Start("ClassifiedTaxCategory");
             Text("ID", line.VatCategoryCode);
             Decimal("Percent", line.VatRate);
-            VatScheme();
+            CategoryScheme((line as SubInvoiceLine)?.TaxSchemeId);
             End();
             foreach (var property in item.Properties)
             {
@@ -739,7 +745,7 @@ public static partial class UblWriter
             End();
         }
 
-        private void Price(PriceDetails price, string lineId)
+        private void Price(PriceDetails price, string lineId, string? currency)
         {
             if (price.GrossPriceVariations.Count != 0 || price.NetPriceVariations.Count != 0 || price.Adjustments.Count != 0
                 || price.EffectiveNetPrice is not null || price.GrossPriceIncludingVat is not null || price.NetPriceVat is not null)
@@ -748,7 +754,7 @@ public static partial class UblWriter
             }
 
             Start("Price");
-            Amount("PriceAmount", price.NetPrice);
+            Amount("PriceAmount", price.NetPrice, currency);
             if (price.BaseQuantity is { } baseQuantity)
             {
                 Start("BaseQuantity", Cbc);
@@ -767,8 +773,8 @@ public static partial class UblWriter
                 // UBL requires cbc:Amount; a gross price without a discount is written with a discount of zero.
                 Start("AllowanceCharge");
                 Text("ChargeIndicator", "false");
-                Amount("Amount", price.PriceDiscount ?? 0.00m);
-                Amount("BaseAmount", price.GrossPrice);
+                Amount("Amount", price.PriceDiscount ?? 0.00m, currency);
+                Amount("BaseAmount", price.GrossPrice, currency);
                 End();
             }
 
@@ -826,10 +832,10 @@ public static partial class UblWriter
             End();
         }
 
-        private void VatScheme()
+        private void CategoryScheme(string? scheme = null)
         {
             Start("TaxScheme");
-            Text("ID", Vat);
+            Text("ID", NullIfBlank(scheme) ?? Vat);
             End();
         }
 
@@ -912,6 +918,8 @@ public static partial class UblWriter
             Content(identifier.Value);
             End();
         }
+
+        private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
         private void Text(string name, string? value)
         {
@@ -996,6 +1004,9 @@ public static partial class UblWriter
             public bool Written { get; set; }
         }
     }
+
+    /// <summary>The tax scheme of a VAT identifier, category or rate.</summary>
+    internal const string VatScheme = "VAT";
 
     /// <summary>The scheme of a SEPA creditor identifier (BT-90) in <c>cac:PartyIdentification</c>.</summary>
     internal const string SepaScheme = "SEPA";
