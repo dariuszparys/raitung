@@ -128,6 +128,11 @@ public static partial class UblWriter
                 throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED exchange rate (BG-X-41).");
             }
 
+            if (invoice.Quotation is not null || invoice.Lines.Any(line => line.Quotation is not null))
+            {
+                throw new InvalidOperationException("The UBL binding cannot carry an EXTENDED quotation reference (BG-X-61, BG-X-47).");
+            }
+
             if (invoice.Payer is not null || invoice.InvoiceIssuerReference is not null)
             {
                 throw new InvalidOperationException("The UBL binding cannot carry the EXTENDED payer (BG-X-73) or the reference of the issuer (BT-X-204).");
@@ -327,12 +332,18 @@ public static partial class UblWriter
                 End();
             }
 
-            if (invoice.InvoicedObjectIdentifier is { } objectId)
+            // The reader takes the first object as BT-18.
+            if (invoice.InvoicedObjectIdentifier is { } objectId && !string.IsNullOrWhiteSpace(objectId.Value))
             {
-                Start("AdditionalDocumentReference");
-                Id("ID", objectId);
-                Text("DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject);
-                End();
+                ObjectReference("AdditionalDocumentReference", objectId, ReferencedDocumentTypeCodes.InvoicedObject);
+            }
+
+            foreach (var other in invoice.AdditionalInvoicedObjectIdentifiers)
+            {
+                if (!string.IsNullOrWhiteSpace(other.Value))
+                {
+                    ObjectReference("AdditionalDocumentReference", other, ReferencedDocumentTypeCodes.InvoicedObject);
+                }
             }
 
             // A UBL 2.1 CreditNote has no ProjectReference; the CEN binding carries BT-11 as a document reference of type 50.
@@ -646,6 +657,14 @@ public static partial class UblWriter
             End();
         }
 
+        private void ObjectReference(string element, Identifier id, string typeCode)
+        {
+            Start(element);
+            Id("ID", id);
+            Text("DocumentTypeCode", typeCode);
+            End();
+        }
+
         private void Line(string element, InvoiceLineBase line, decimal? quantity, PriceDetails? price)
         {
             if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null))
@@ -693,12 +712,18 @@ public static partial class UblWriter
                 End();
             }
 
-            if (line.ObjectIdentifier is { } objectId)
+            // The reader takes the first object as BT-128.
+            if (line.ObjectIdentifier is { } objectId && !string.IsNullOrWhiteSpace(objectId.Value))
             {
-                Start("DocumentReference");
-                Id("ID", objectId);
-                Text("DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject);
-                End();
+                ObjectReference("DocumentReference", objectId, line.ObjectTypeCode);
+            }
+
+            foreach (var other in line.AdditionalObjects)
+            {
+                if (!string.IsNullOrWhiteSpace(other.Identifier.Value))
+                {
+                    ObjectReference("DocumentReference", other.Identifier, other.TypeCode);
+                }
             }
 
             foreach (var allowance in line.Allowances)

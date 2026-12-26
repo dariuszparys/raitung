@@ -95,7 +95,8 @@ public static partial class CiiReader
         private string? _contract;
         private readonly List<SupportingDocument> _supportingDocuments = [];
         private string? _tenderOrLot;
-        private Identifier? _invoicedObject;
+        private readonly List<Identifier> _invoicedObjects = [];
+        private QuotationReference? _quotation;
         private ProjectReference? _project;
         private Delivery? _delivery;
         private string? _despatchAdvice;
@@ -191,6 +192,7 @@ public static partial class CiiReader
             }
 
             var (dueDate, paymentTerms) = NetPaymentTerm(totals.DuePayable);
+            var (invoicedObject, otherObjects) = LastObject(_invoicedObjects, o => o);
             return new Invoice
             {
                 Number = _number ?? throw Error("ExchangedDocument/ID (BT-1) is missing.", root),
@@ -209,7 +211,9 @@ public static partial class CiiReader
                 ReceivingAdviceReference = _receivingAdvice,
                 DespatchAdviceReference = _despatchAdvice,
                 TenderOrLotReference = _tenderOrLot,
-                InvoicedObjectIdentifier = _invoicedObject,
+                InvoicedObjectIdentifier = invoicedObject,
+                AdditionalInvoicedObjectIdentifiers = otherObjects,
+                Quotation = _extended ? _quotation : null,
                 BuyerAccountingReference = _buyerAccounting,
                 PaymentTerms = paymentTerms,
                 Notes = _notes.ToValueList(),
@@ -374,6 +378,12 @@ public static partial class CiiReader
                 case "ContractReferencedDocument":
                     _contract = ReferencedDocumentValue().IssuerAssignedId;
                     break;
+                case "QuotationReferencedDocument" when _extended || _specificationIdentifier is null:
+                    var quotation = QuotationValue();
+                    _quotation = quotation.Id is null && quotation.IssueDate is null
+                        ? null
+                        : new QuotationReference { Id = quotation.Id, IssueDate = quotation.IssueDate };
+                    break;
                 case "AdditionalReferencedDocument":
                     var document = ReferencedDocumentValue();
                     switch (document.TypeCode)
@@ -382,7 +392,7 @@ public static partial class CiiReader
                             _tenderOrLot = document.IssuerAssignedId;
                             break;
                         case ReferencedDocumentTypeCodes.InvoicedObject when document.IssuerAssignedId is not null:
-                            _invoicedObject = new Identifier(document.IssuerAssignedId, document.ReferenceTypeCode);
+                            _invoicedObjects.Add(new Identifier(document.IssuerAssignedId, document.ReferenceTypeCode));
                             break;
                         default:
                             _supportingDocuments.Add(new SupportingDocument
@@ -943,7 +953,8 @@ public static partial class CiiReader
             var charges = new List<LineAllowanceCharge>();
             decimal? netAmount = null;
             decimal? includingVat = null;
-            Identifier? objectId = null;
+            var objects = new List<LineObjectReference>();
+            LineQuotationReference? quotation = null;
             string? accounting = null;
 
             Children(Ram, name =>
@@ -980,7 +991,7 @@ public static partial class CiiReader
                         break;
                     case "SpecifiedLineTradeAgreement":
                         CheckSingle(prices is not null);
-                        (orderLine, prices) = LineAgreement();
+                        (orderLine, quotation, prices) = LineAgreement();
                         break;
                     case "SpecifiedLineTradeDelivery":
                         Children(Ram, child =>
@@ -1048,7 +1059,8 @@ public static partial class CiiReader
                                     var document = ReferencedDocumentValue();
                                     if (document.IssuerAssignedId is not null)
                                     {
-                                        objectId = new Identifier(document.IssuerAssignedId, document.ReferenceTypeCode);
+                                        var reference = new LineObjectReference { Identifier = new(document.IssuerAssignedId, document.ReferenceTypeCode) };
+                                        objects.Add(string.IsNullOrEmpty(document.TypeCode) ? reference : reference with { TypeCode = document.TypeCode });
                                     }
 
                                     break;
@@ -1069,13 +1081,17 @@ public static partial class CiiReader
 
             var lineTax = tax ?? throw Error("SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.", position);
             var category = lineTax.RequiredCategory;
+            var (lastObject, otherObjects) = LastObject(objects, o => o.Identifier);
             _lines.Add(new InvoiceLine
             {
                 Id = id ?? throw Error("AssociatedDocumentLineDocument/LineID (BT-126) is missing.", position),
                 ParentLineId = parent,
                 SubtypeCode = subtype,
                 Note = note,
-                ObjectIdentifier = objectId,
+                ObjectIdentifier = lastObject?.Identifier,
+                ObjectTypeCode = lastObject?.TypeCode ?? ReferencedDocumentTypeCodes.InvoicedObject,
+                AdditionalObjects = otherObjects,
+                Quotation = quotation,
                 Quantity = quantity ?? throw Error("BilledQuantity (BT-129) is missing.", position),
                 UnitCode = unitCode,
                 NetAmount = netAmount ?? throw Error("LineTotalAmount (BT-131) is missing.", position),
@@ -1093,6 +1109,13 @@ public static partial class CiiReader
                 VatExemptionReasonCode = LineExemption(lineTax.ExemptionReasonCode),
                 Item = item ?? throw Error("SpecifiedTradeProduct (BG-31) is missing.", position),
             });
+        }
+
+        // The last object is the single one of EN 16931. A reference with a blank ID refers to nothing, so it doesn't displace another.
+        private static (T? Last, ValueList<T> Others) LastObject<T>(List<T> objects, Func<T, Identifier> id) where T : class
+        {
+            var filled = objects.Where(o => id(o).Value.Length > 0).ToList();
+            return filled.Count == 0 ? (objects.LastOrDefault(), []) : (filled[^1], filled.SkipLast(1).ToValueList());
         }
 
         // In XRechnung an empty element explains nothing. It must not block a conversion to UBL.

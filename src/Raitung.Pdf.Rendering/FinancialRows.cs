@@ -30,6 +30,15 @@ internal static partial class InvoiceDisplayMapper
         AddTotals(root, invoice);
     }
 
+    // 130, an invoiced object, is what the label of the identifier says. Any other role needs its code.
+    private static void ObjectType(DisplayBuilder row, string property, string code)
+    {
+        if (code != ReferencedDocumentTypeCodes.InvoicedObject)
+        {
+            row.Text(property, "Dokumententypcode", "Document type code", code);
+        }
+    }
+
     private static void AddLine(DisplayBuilder row, InvoiceLine line, string currency)
     {
         row.Text("Id", "Positionsnummer", "Line ID", line.Id, required: true);
@@ -41,6 +50,23 @@ internal static partial class InvoiceDisplayMapper
 
         row.Text("Note", "Positionshinweis", "Line note", line.Note);
         row.Identifier("ObjectIdentifier", "Positionsobjekt", "Line object identifier", line.ObjectIdentifier);
+        if (line.ObjectIdentifier is not null)
+        {
+            ObjectType(row, "ObjectTypeCode", line.ObjectTypeCode);
+        }
+
+        for (var i = 0; i < line.AdditionalObjects.Count; i++)
+        {
+            var place = FormattableString.Invariant($"AdditionalObjects[{i}]");
+            row.Identifier(place + ".Identifier", "Positionsobjekt", "Line object identifier", line.AdditionalObjects[i].Identifier);
+            ObjectType(row, place + ".TypeCode", line.AdditionalObjects[i].TypeCode);
+        }
+
+        if (line.Quotation is not null)
+        {
+            row.Unsupported("Quotation");
+        }
+
         row.Text("PurchaseOrderLineReference", "Bestellposition", "Purchase order line", line.PurchaseOrderLineReference);
         row.Text("BuyerAccountingReference", "Buchungsreferenz", "Buyer accounting reference", line.BuyerAccountingReference);
         if (line.Period is { } period)

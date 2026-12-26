@@ -12,9 +12,10 @@ public static partial class CiiReader
             }
         }
 
-        private (string? OrderLine, Prices Prices) LineAgreement()
+        private (string? OrderLine, LineQuotationReference? Quotation, Prices Prices) LineAgreement()
         {
             string? orderLine = null;
+            LineQuotationReference? quotation = null;
             var prices = new Prices(Position());
             Children(Ram, name =>
             {
@@ -22,6 +23,12 @@ public static partial class CiiReader
                 {
                     case "BuyerOrderReferencedDocument":
                         orderLine = ReferencedDocumentValue().LineId;
+                        break;
+                    case "QuotationReferencedDocument" when _extended:
+                        var (quotationId, line, date) = QuotationValue();
+                        quotation = quotationId is null && line is null && date is null
+                            ? null
+                            : new LineQuotationReference { Id = quotationId, LineId = line, IssueDate = date };
                         break;
                     case "GrossPriceProductTradePrice":
                         prices.Gross.Add(PriceValue(PriceKind.Gross), "BT-148");
@@ -44,7 +51,7 @@ public static partial class CiiReader
                         break;
                 }
             });
-            return (orderLine, prices);
+            return (orderLine, quotation, prices);
         }
 
         private enum PriceKind { Gross, Net, Effective }

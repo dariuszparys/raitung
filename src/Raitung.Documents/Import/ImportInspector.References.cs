@@ -41,10 +41,14 @@ internal sealed partial class ImportInspector
             }
         }
 
-        CiiObjects(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
+        CiiObjects(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18", ReferencedDocumentTypeCodes.InvoicedObject,
+            [.. invoice.AdditionalInvoicedObjectIdentifiers.Select((id, i) =>
+                (id, At("AdditionalInvoicedObjectIdentifiers", i), ReferencedDocumentTypeCodes.InvoicedObject))]);
         Supporting(supporting, SupportingFields);
+        CiiQuotation(agreement, invoice.Quotation is not { } quotation ? null
+            : new() { Id = quotation.Id, IssueDate = quotation.IssueDate }, "Quotation", "BG-X-61", ["BT-X-403", null, "BT-X-404"]);
 
-        foreach (var name in new[] { "QuotationReferencedDocument", "DemandForecastReferencedDocument", "PromotionalDealReferencedDocument",
+        foreach (var name in new[] { "DemandForecastReferencedDocument", "PromotionalDealReferencedDocument",
             "RequisitionerReferencedDocument", "UltimateCustomerOrderReferencedDocument" })
         {
             DroppedReferences(agreement, name);
@@ -60,7 +64,38 @@ internal sealed partial class ImportInspector
         }
     }
 
-    // The reader keeps the last referenced document with an ID on a line, whatever its type code.
+    // Without a quotation in the model, the whole reference is lost.
+    private void CiiQuotation(XElement? agreement, LineQuotationReference? quotation, string path, string group, string?[] terms)
+    {
+        const string name = "QuotationReferencedDocument";
+        if (quotation is null)
+        {
+            DroppedReferences(agreement, name);
+            return;
+        }
+
+        var field = new InvoiceField(path, group);
+        var document = One(agreement, s_ram + name, field);
+        if (document is null)
+        {
+            return;
+        }
+
+        Value(document, s_ram + "IssuerAssignedID", quotation.Id, path + ".Id", terms[0]);
+        FormattedDate(document, "FormattedIssueDateTime", quotation.IssueDate, path + ".IssueDate", terms[2]!);
+        if (terms[1] is { } line)
+        {
+            Value(document, s_ram + "LineID", quotation.LineId, path + ".LineId", line);
+        }
+        else
+        {
+            Dropped(document, field, "LineID");
+        }
+
+        Dropped(document, field, "URIID", "TypeCode", "Name", "AttachmentBinaryObject", "ReferenceTypeCode");
+    }
+
+    // The reader keeps every referenced document with an ID on a line. The last one is the line object.
     private void CiiLineReferences(XElement? agreement, XElement? settlement, InvoiceLine line, string path)
     {
         var field = new InvoiceField(path + ".ObjectIdentifier", "BT-128");
@@ -79,8 +114,10 @@ internal sealed partial class ImportInspector
             }
         }
 
-        CiiObjects(objects, line.ObjectIdentifier, field.Path, "BT-128");
-        foreach (var name in new[] { "SellerOrderReferencedDocument", "QuotationReferencedDocument", "ContractReferencedDocument",
+        CiiObjects(objects, line.ObjectIdentifier, field.Path, "BT-128", line.ObjectTypeCode,
+            [.. line.AdditionalObjects.Select((o, i) => (o.Identifier, At(path + ".AdditionalObjects", i) + ".Identifier", o.TypeCode))]);
+        CiiQuotation(agreement, line.Quotation, path + ".Quotation", "BG-X-47", ["BT-X-310", "BT-X-311", "BT-X-312"]);
+        foreach (var name in new[] { "SellerOrderReferencedDocument", "ContractReferencedDocument",
             "DemandForecastReferencedDocument", "PromotionalDealReferencedDocument", "RequisitionerReferencedDocument",
             "AdditionalReferencedDocument", "UltimateCustomerOrderReferencedDocument" })
         {
@@ -88,27 +125,42 @@ internal sealed partial class ImportInspector
         }
     }
 
-    private void CiiObjects(List<XElement> documents, Identifier? kept, string path, string term)
+    private void CiiObjects(List<XElement> documents, Identifier? single, string path, string term, string role,
+        (Identifier Id, string Path, string Role)[] others)
     {
-        var field = new InvoiceField(path, term);
-        var keptValue = NullIfBlank(kept?.Value);
-        var keptScheme = NullIfBlank(kept?.SchemeId);
+        var next = 0;
+        var last = documents.FindLast(Filled) ?? documents.LastOrDefault();
         foreach (var document in documents)
         {
-            Group(document, field);
-            Dropped(document, field, "URIID", "LineID", "Name", "AttachmentBinaryObject", "FormattedIssueDateTime");
-            if (document == documents[^1])
+            if (document == last)
             {
-                Role(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: (keptValue ?? keptScheme) is not null);
-                Value(document, s_ram + "IssuerAssignedID", kept?.Value, path + ".Value", term);
-                Value(document, s_ram + "ReferenceTypeCode", kept?.SchemeId, path + ".SchemeId", term);
+                Kept(document, single, path, role);
+            }
+            else if (Filled(document) && next < others.Length)
+            {
+                var other = others[next++];
+                Kept(document, other.Id, other.Path, other.Role);
             }
             else
             {
-                Discarded([.. document.Elements(s_ram + "IssuerAssignedID")], keptValue, new(path + ".Value", term));
+                // A reference with a blank ID refers to nothing, but it may have a scheme or another part.
+                var field = new InvoiceField(path, term);
+                Group(document, field);
+                Dropped(document, field, s_referenceFields);
                 DiscardedRole(document, s_ram + "TypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
-                Discarded([.. document.Elements(s_ram + "ReferenceTypeCode")], keptScheme, new(path + ".SchemeId", term));
             }
+        }
+
+        static bool Filled(XElement document) => !string.IsNullOrWhiteSpace(Last(document, s_ram + "IssuerAssignedID")?.Value);
+
+        void Kept(XElement document, Identifier? id, string path, string role)
+        {
+            var field = new InvoiceField(path, term);
+            Group(document, field);
+            Dropped(document, field, "URIID", "LineID", "Name", "AttachmentBinaryObject", "FormattedIssueDateTime");
+            Role(document, s_ram + "TypeCode", role, field, expected: (NullIfBlank(id?.Value) ?? NullIfBlank(id?.SchemeId)) is not null);
+            Value(document, s_ram + "IssuerAssignedID", id?.Value, path + ".Value", term);
+            Value(document, s_ram + "ReferenceTypeCode", id?.SchemeId, path + ".SchemeId", term);
         }
     }
 
@@ -124,6 +176,7 @@ internal sealed partial class ImportInspector
         List<XElement> projects = [];
         List<XElement> objects = [];
         List<XElement> supporting = [];
+        var kept = 0;
         foreach (var reference in root.Elements())
         {
             if (reference.Name == s_cac + "ProjectReference")
@@ -144,7 +197,10 @@ internal sealed partial class ImportInspector
                 }
                 else if (type == ReferencedDocumentTypeCodes.InvoicedObject)
                 {
-                    var field = new InvoiceField("InvoicedObjectIdentifier", "BT-18");
+                    // Without an ID it says nothing new, and the first with one is the single object.
+                    var filled = !string.IsNullOrWhiteSpace(id?.Value);
+                    var field = new InvoiceField(filled && kept > 0 ? At("AdditionalInvoicedObjectIdentifiers", kept - 1) : "InvoicedObjectIdentifier", "BT-18");
+                    kept += filled ? 1 : 0;
                     Role(reference, s_cbc + "DocumentTypeCode", type, field);
                     UblWithoutDocument(reference, field);
                     objects.AddRange(id is null ? [] : [id]);
@@ -157,7 +213,8 @@ internal sealed partial class ImportInspector
         }
 
         Values(projects, invoice.Project?.Id, s_project, first: true);
-        FirstIdentifier(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18");
+        UblObjects(objects, invoice.InvoicedObjectIdentifier, "InvoicedObjectIdentifier", "BT-18",
+            [.. invoice.AdditionalInvoicedObjectIdentifiers.Select((id, i) => (id, At("AdditionalInvoicedObjectIdentifiers", i)))]);
         Supporting(supporting, (reference, value, path) =>
         {
             var id = LastValue(reference.Elements(s_cbc + "ID"), value.Reference, new(path + ".Reference", "BT-122"));
@@ -170,26 +227,47 @@ internal sealed partial class ImportInspector
         });
     }
 
-    // The reader takes the first ID of the line's document references and never looks at the type code.
+    // Blank IDs come from references that the reader ignores. The others are in the order of the model.
+    private void UblObjects(IEnumerable<XElement> ids, Identifier? single, string path, string term, (Identifier Id, string Path)[] others)
+    {
+        XElement[] sources = [.. ids];
+        XElement[] filled = [.. sources.Where(id => !string.IsNullOrWhiteSpace(id.Value))];
+        FirstIdentifier(sources.Except(filled.Skip(1)), single, path, term);
+        for (var i = 1; i < filled.Length && i <= others.Length; i++)
+        {
+            FirstIdentifier([filled[i]], others[i - 1].Id, others[i - 1].Path, term);
+        }
+    }
+
+    // The reader takes the first ID of each document reference of a line, with its type code.
     private void UblLineReferences(XElement element, InvoiceLineBase line, string path)
     {
         var field = new InvoiceField(path + ".ObjectIdentifier", "BT-128");
         var references = element.Elements(s_cac + "DocumentReference").ToArray();
-        var kept = references.Elements(s_cbc + "ID").FirstOrDefault(id => !string.IsNullOrWhiteSpace(id.Value))?.Parent;
+        List<XElement> ids = [];
+        var kept = 0;
         foreach (var reference in references)
         {
-            UblWithoutDocument(reference, field);
-            if (reference == kept)
+            XElement[] own = [.. reference.Elements(s_cbc + "ID")];
+            var id = own.FirstOrDefault(id => !string.IsNullOrWhiteSpace(id.Value));
+            if (id is null)
             {
-                Role(reference, s_cbc + "DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field, expected: true);
-            }
-            else
-            {
+                UblWithoutDocument(reference, field);
                 DiscardedRole(reference, s_cbc + "DocumentTypeCode", ReferencedDocumentTypeCodes.InvoicedObject, field);
+                ids.AddRange(own);
+                continue;
             }
+
+            var other = kept++ == 0 ? null : line.AdditionalObjects[kept - 2];
+            var place = other is null ? field : new InvoiceField(At(path + ".AdditionalObjects", kept - 2) + ".Identifier", "BT-128");
+            UblWithoutDocument(reference, place);
+            Role(reference, s_cbc + "DocumentTypeCode", other?.TypeCode ?? line.ObjectTypeCode, place, expected: true);
+            Discarded([.. own.Where(o => o != id)], id, new(place.Path + ".Value", "BT-128"));
+            ids.Add(id);
         }
 
-        FirstIdentifier(references.Elements(s_cbc + "ID"), line.ObjectIdentifier, field.Path, "BT-128");
+        UblObjects(ids, line.ObjectIdentifier, field.Path, "BT-128",
+            [.. line.AdditionalObjects.Select((o, i) => (o.Identifier, At(path + ".AdditionalObjects", i) + ".Identifier"))]);
     }
 
     // The reader takes only the ID of such a reference, so a description or file on it is lost.

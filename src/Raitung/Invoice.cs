@@ -65,6 +65,20 @@ public sealed record Invoice
     /// <summary>BT-18 Invoiced object identifier, with its scheme (UNTDID 1153).</summary>
     public Identifier? InvoicedObjectIdentifier { get; init; }
 
+    /// <summary>
+    /// Further invoiced objects, beside <see cref="InvoicedObjectIdentifier"/>, in document order. EN 16931 defines one (BT-18);
+    /// Factur-X EXTENDED permits several.
+    /// </summary>
+    /// <remarks>
+    /// The CII reader takes the last object as BT-18 and the UBL reader the first, and the writers put it back there. Setting
+    /// <see cref="InvoicedObjectIdentifier"/> replaces only that object. If it is null, the last or first object here takes
+    /// its place when the invoice is read again.
+    /// </remarks>
+    public ValueList<Identifier> AdditionalInvoicedObjectIdentifiers { get; init; } = [];
+
+    /// <summary>BG-X-61 Quotation in Factur-X EXTENDED.</summary>
+    public QuotationReference? Quotation { get; init; }
+
     /// <summary>BT-19 Buyer accounting reference.</summary>
     public string? BuyerAccountingReference { get; init; }
 

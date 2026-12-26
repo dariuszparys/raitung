@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Raitung.CodeLists;
 using Raitung.Ubl.Internal;
 using Raitung.XRechnung;
 
@@ -164,6 +165,22 @@ public static partial class UblWriter
             if (invoice.Payer is not null)
             {
                 Reject("Payer", "BG-X-73", "UBL has no payer of its own. The writer never puts one party in the place of another.");
+            }
+
+            if (invoice.Quotation is not null)
+            {
+                Reject("Quotation", "BG-X-61", "The UBL binding of EN 16931 has no quotation reference.");
+            }
+
+            Blank(invoice.InvoicedObjectIdentifier?.Value, "InvoicedObjectIdentifier", "BT-18");
+            for (var i = 0; i < invoice.AdditionalInvoicedObjectIdentifiers.Count; i++)
+            {
+                AdditionalObject(invoice.AdditionalInvoicedObjectIdentifiers[i], At("AdditionalInvoicedObjectIdentifiers", i), "BT-18");
+            }
+
+            if (string.IsNullOrWhiteSpace(invoice.InvoicedObjectIdentifier?.Value))
+            {
+                Promoted([.. invoice.AdditionalInvoicedObjectIdentifiers], "AdditionalInvoicedObjectIdentifiers", "InvoicedObjectIdentifier", "BT-18");
             }
 
             if (invoice.CurrencyExchange is not null)
@@ -334,13 +351,92 @@ public static partial class UblWriter
             }
         }
 
+        private void Objects(InvoiceLineBase line, string path)
+        {
+            var single = !string.IsNullOrWhiteSpace(line.ObjectIdentifier?.Value);
+            Blank(line.ObjectIdentifier?.Value, path + ".ObjectIdentifier", "BT-128");
+            if (single)
+            {
+                Role(line.ObjectTypeCode, path + ".ObjectTypeCode");
+            }
+            else if (line.ObjectTypeCode != ReferencedDocumentTypeCodes.InvoicedObject)
+            {
+                Omit(path + ".ObjectTypeCode", "BT-128", "The type code is omitted without an object identifier.");
+            }
+
+            for (var i = 0; i < line.AdditionalObjects.Count; i++)
+            {
+                var other = line.AdditionalObjects[i];
+                var place = At(path + ".AdditionalObjects", i);
+                AdditionalObject(other.Identifier, place + ".Identifier", "BT-128");
+                if (!string.IsNullOrWhiteSpace(other.Identifier.Value))
+                {
+                    Role(other.TypeCode, place + ".TypeCode");
+                }
+            }
+
+            if (!single)
+            {
+                Promoted([.. line.AdditionalObjects.Select(o => o.Identifier)], path + ".AdditionalObjects", path + ".ObjectIdentifier", "BT-128");
+            }
+        }
+
+        // CEN rules UBL-SR-04 and UBL-SR-52 permit one object on the invoice and one on a line.
+        private void AdditionalObject(Identifier id, string path, string term)
+        {
+            if (string.IsNullOrWhiteSpace(id.Value))
+            {
+                Omit(path, term, "An identifier without content is omitted with its scheme. Those after it move up.");
+                return;
+            }
+
+            if (id.Value != id.Value.Trim() || (id.SchemeId is { } scheme && scheme != scheme.Trim()))
+            {
+                Normalize(path, term, path, "Reading trims the value.");
+            }
+
+            Unsupported(path, term, "The UBL binding of EN 16931 permits one object reference here. The writer still writes this one.");
+        }
+
+        private void Role(string code, string path)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                Normalize(path, "BT-128", path, "Reading takes a reference without a type code as an invoiced object (130).");
+            }
+            else if (code != code.Trim())
+            {
+                Normalize(path, "BT-128", path, "Reading trims the value.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(code) && code.Trim() != ReferencedDocumentTypeCodes.InvoicedObject)
+            {
+                Unsupported(path, "BT-128", "The UBL binding of EN 16931 uses the type code 130 here. The writer still writes this one.");
+            }
+        }
+
+        // Without a single reference of its own, the first object is what the reader finds in its place.
+        private void Promoted(List<Identifier> others, string path, string target, string term)
+        {
+            var first = others.FindIndex(id => !string.IsNullOrWhiteSpace(id.Value));
+            if (first >= 0)
+            {
+                Normalize(At(path, first), term, target, "Reading takes the first object as the single reference. Those after it move up.");
+            }
+        }
+
+        private void Unsupported(string path, string term, string reason) =>
+            _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term), reason));
+
         private void Line(InvoiceLineBase line, string path, bool allowExtension, int depth)
         {
+            Objects(line, path);
             Blank(line.Item.Description, path + ".Item.Description", "BT-154");
             Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
             Blank(line.Item.BuyerIdentifier, path + ".Item.BuyerIdentifier", "BT-156");
             if (line is InvoiceLine detail)
             {
+                Extended(detail.Quotation, path + ".Quotation", "BG-X-47");
                 Extended(detail.ParentLineId, path + ".ParentLineId", "BT-X-304");
                 Extended(detail.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
                 Extended(detail.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");

@@ -30,6 +30,9 @@ basis stays absent.
 | BT-161 | `Item.Properties[j].Value` | Wert | Value | Text | Required per attribute |
 | BT-127 | `Note` | Positionshinweis | Line note | Text | Optional |
 | BT-128 | `ObjectIdentifier` | Positionsobjekt | Line object identifier | Identifier with supplied scheme | Optional |
+| BT-128 | `ObjectTypeCode` | Dokumententypcode | Document type code | Code | Shown if it is not 130 |
+| BT-128 | `AdditionalObjects[j].Identifier` | Positionsobjekt | Line object identifier | Identifier with supplied scheme | Optional |
+| BT-128 | `AdditionalObjects[j].TypeCode` | Dokumententypcode | Document type code | Code | Shown if it is not 130 |
 | BT-132 | `PurchaseOrderLineReference` | Bestellposition | Purchase order line | Text | Optional |
 | BT-133 | `BuyerAccountingReference` | Buchungsreferenz | Buyer accounting reference | Text | Optional |
 | BT-134 | `Period.Start` | Leistungsbeginn | Period start | Date | Required for a supplied period without an end |

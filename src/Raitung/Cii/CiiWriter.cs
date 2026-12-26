@@ -289,6 +289,12 @@ public static partial class CiiWriter
                 End();
             }
 
+            if (line.Quotation is { } quotation)
+            {
+                RequireExtended("BG-X-47");
+                Quotation(quotation.Id, quotation.LineId, quotation.IssueDate);
+            }
+
             Prices(line);
             End();
 
@@ -337,13 +343,18 @@ public static partial class CiiWriter
             }
 
             End();
+            // The reader takes the last object as BT-128.
+            foreach (var other in line.AdditionalObjects)
+            {
+                if (!string.IsNullOrWhiteSpace(other.Identifier.Value))
+                {
+                    ObjectReference(other.Identifier, other.TypeCode);
+                }
+            }
+
             if (line.ObjectIdentifier is { } objectId)
             {
-                Start("AdditionalReferencedDocument");
-                Text("IssuerAssignedID", objectId.Value);
-                Text("TypeCode", ReferencedDocumentTypeCodes.InvoicedObject);
-                Text("ReferenceTypeCode", objectId.SchemeId);
-                End();
+                ObjectReference(objectId, line.ObjectTypeCode);
             }
 
             AccountingAccount(line.BuyerAccountingReference);
@@ -369,6 +380,12 @@ public static partial class CiiWriter
 
             ReferencedDocument("SellerOrderReferencedDocument", invoice.SalesOrderReference);
             ReferencedDocument("BuyerOrderReferencedDocument", invoice.PurchaseOrderReference);
+            if (invoice.Quotation is { } quotation)
+            {
+                RequireExtended("BG-X-61");
+                Quotation(quotation.Id, null, quotation.IssueDate);
+            }
+
             ReferencedDocument("ContractReferencedDocument", invoice.ContractReference);
             foreach (var document in invoice.SupportingDocuments)
             {
@@ -397,13 +414,18 @@ public static partial class CiiWriter
                 End();
             }
 
+            // The reader takes the last object as BT-18.
+            foreach (var other in invoice.AdditionalInvoicedObjectIdentifiers)
+            {
+                if (!string.IsNullOrWhiteSpace(other.Value))
+                {
+                    ObjectReference(other, ReferencedDocumentTypeCodes.InvoicedObject);
+                }
+            }
+
             if (invoice.InvoicedObjectIdentifier is { } objectId)
             {
-                Start("AdditionalReferencedDocument");
-                Text("IssuerAssignedID", objectId.Value);
-                Text("TypeCode", ReferencedDocumentTypeCodes.InvoicedObject);
-                Text("ReferenceTypeCode", objectId.SchemeId);
-                End();
+                ObjectReference(objectId, ReferencedDocumentTypeCodes.InvoicedObject);
             }
 
             if (invoice.Project is { } project)
