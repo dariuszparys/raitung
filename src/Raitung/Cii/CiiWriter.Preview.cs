@@ -231,9 +231,10 @@ public static partial class CiiWriter
                 Omit("PaymentInstructions.DirectDebit.CreditorIdentifierParty", "BT-90", "CII keeps the creditor identifier without the party it stands beside in UBL.");
             }
 
-            if (payment.Card?.NetworkId is not null)
+            if (payment.Card?.NetworkId is { } network)
             {
-                Omit("PaymentInstructions.Card.NetworkId", "BG-18", "CII has no place for the network of a payment card.");
+                var usual = string.IsNullOrWhiteSpace(network) || string.Equals(network.Trim(), "NA", StringComparison.OrdinalIgnoreCase);
+                Omit("PaymentInstructions.Card.NetworkId", "BG-18", usual ? "Reading makes the usual code implicit." : "CII has no place for the network of a payment card.");
             }
 
             if (payment.TypeCode is null)

@@ -30,7 +30,8 @@ public sealed record Party
 
     /// <summary>
     /// The tax scheme that UBL states for <see cref="TaxRegistrationIdentifier"/>, if it isn't <c>FC</c>. Null stands for
-    /// <c>FC</c>, the code that the UBL writer supplies. It is not a VAT scheme: <see cref="VatIdentifier"/> holds that number.
+    /// <c>FC</c>, the code that the UBL writer supplies. The UBL writer refuses <c>VAT</c> beside a number, because it would
+    /// be read as the VAT identifier. Use <see cref="VatIdentifier"/> for that number.
     /// </summary>
     /// <remarks>EN 16931 has no term for it. CII marks every tax registration as <c>FC</c>, so its writer leaves the code out.</remarks>
     public string? TaxRegistrationSchemeId { get; init; }

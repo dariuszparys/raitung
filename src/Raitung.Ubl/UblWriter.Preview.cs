@@ -271,13 +271,13 @@ public static partial class UblWriter
             {
                 Omit(path, term, "Reading makes the usual code implicit.");
             }
+            else if (code is not null && code.Trim().Contains('\r'))
+            {
+                Normalize(path, term, path, "The reader trims the code, and XML normalizes its line endings.");
+            }
             else
             {
                 Qualifier(code, implied, path, term, "Reading makes the usual code implicit.");
-                if (code is not null && code.Trim().Contains('\r'))
-                {
-                    Normalize(path, term, path, "XML normalizes line endings in the code.");
-                }
             }
         }
 

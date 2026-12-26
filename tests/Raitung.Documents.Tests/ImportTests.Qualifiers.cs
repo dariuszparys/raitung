@@ -92,8 +92,9 @@ public sealed partial class ImportTests
         var buyer = invoice with { Buyer = invoice.Buyer with { TaxRegistrationIdentifier = "123", TaxRegistrationSchemeId = "VAT" } };
         Assert.Contains("buyer", Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(buyer)).Message, StringComparison.Ordinal);
 
-        Assert.Equal((ExportEffect.Normalized, s_card), Assert.Single(UblWriter.Preview(With(null, "A\rB")).Findings.Select(f => (f.Effect, f.Field))));
+        Assert.Equal((ExportEffect.Normalized, s_card), Assert.Single(UblWriter.Preview(With(null, " A\rB")).Findings.Select(f => (f.Effect, f.Field))));
         Assert.Contains("implicit", Assert.Single(CiiWriter.Preview(With("FC", null)).Findings, f => f.Field == s_sellerTax).Reason, StringComparison.Ordinal);
+        Assert.Contains("implicit", Assert.Single(CiiWriter.Preview(With(null, "na")).Findings, f => f.Field == s_card).Reason, StringComparison.Ordinal);
     }
 
     [Theory]
