@@ -129,7 +129,7 @@ profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`
 `HybridPdfOptions` lets you set the profile, file name, relationship and timestamp.
 
 A carrier the pre-flight check rejects raises a `HybridPdfException`
-whose `Problems` say why. `HybridPdf.Check` returns them without creating anything. To check
+whose `Problems` say why. `IsLimitExceeded` is true if the PDF exceeded a limit of the reader. `HybridPdf.Check` returns them without creating anything. To check
 PDF/A conformance, run veraPDF on your own carriers as the
 [conformance gate](../CONTRIBUTING.md#check-pdfa-conformance) does for the test carriers.
 

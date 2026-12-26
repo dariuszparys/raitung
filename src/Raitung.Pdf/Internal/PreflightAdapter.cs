@@ -2,7 +2,9 @@ using Blattkern;
 
 namespace Raitung.Pdf.Internal;
 
-internal sealed record CarrierPreflight(ReadOnlyMemory<byte> Pdf, List<PdfProblem> Problems, ValueList<PdfAppliedRepair> AppliedRepairs);
+/// <summary>The carrier to write to, or the problems against it and the first reader error that led to one.</summary>
+internal sealed record CarrierPreflight(ReadOnlyMemory<byte> Pdf, List<PdfProblem> Problems, ValueList<PdfAppliedRepair> AppliedRepairs,
+    PdfException? Cause = null);
 
 /// <summary>Combines Blattkern's PDF/A carrier findings with Raitung's invoice name and XMP checks.</summary>
 internal static class PreflightAdapter
@@ -11,12 +13,12 @@ internal static class PreflightAdapter
 
     internal static CarrierPreflight Prepare(byte[] bytes, PdfOpenOptions? options, PdfCarrierRepairOptions? repairs)
     {
-        var original = Check(bytes, options);
+        var (original, cause) = Check(bytes, options);
         if (repairs is null || original.Any(p => p.Kind is PdfProblemKind.Encrypted
             or PdfProblemKind.DigitallySigned or PdfProblemKind.Damaged or PdfProblemKind.Unreadable)
             || !HasRepairCandidate(original, repairs.Repairs))
         {
-            return new(bytes, original, []);
+            return new(bytes, original, [], cause);
         }
 
         try
@@ -28,7 +30,8 @@ internal static class PreflightAdapter
             if (result.AppliedRepairs.Count > 0)
             {
                 using var revised = PdfDocument.Open(result.Pdf, options: options);
-                var remaining = Check(revised, result.Inspection);
+                var (remaining, revisionCause) = Check(revised, result.Inspection);
+                cause ??= revisionCause;
                 if (remaining.Count == 0 && fontProblems.Count == 0)
                 {
                     var fonts = result.Fonts.ToDictionary(f => (f.ObjectNumber, f.Generation), f => f.BaseFont);
@@ -48,6 +51,7 @@ internal static class PreflightAdapter
         }
         catch (PdfException exception)
         {
+            cause ??= exception;
             var failure = Problem(exception);
             if (!original.Contains(failure))
             {
@@ -55,7 +59,7 @@ internal static class PreflightAdapter
             }
         }
 
-        return new(bytes, original, []);
+        return new(bytes, original, [], cause);
     }
 
     private static bool HasRepairCandidate(List<PdfProblem> problems, PdfCarrierRepairs repairs) =>
@@ -87,7 +91,7 @@ internal static class PreflightAdapter
         };
     }
 
-    private static List<PdfProblem> Check(byte[] bytes, PdfOpenOptions? options)
+    private static (List<PdfProblem> Problems, PdfException? Cause) Check(byte[] bytes, PdfOpenOptions? options)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         try
@@ -97,11 +101,11 @@ internal static class PreflightAdapter
         }
         catch (PdfException exception)
         {
-            return [Problem(exception)];
+            return ([Problem(exception)], exception);
         }
     }
 
-    private static List<PdfProblem> Check(PdfDocument document, PdfA3Inspection? inspection = null)
+    private static (List<PdfProblem> Problems, PdfException? Cause) Check(PdfDocument document, PdfA3Inspection? inspection = null)
     {
         var problems = new List<PdfProblem>();
         if (document.IsEncrypted)
@@ -116,9 +120,10 @@ internal static class PreflightAdapter
         catch (PdfException exception)
         {
             problems.Add(Problem(exception));
+            return (problems, exception);
         }
 
-        return problems;
+        return (problems, null);
     }
 
     private static void Inspect(PdfDocument document, PdfA3Inspection? inspection, List<PdfProblem> problems)

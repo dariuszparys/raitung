@@ -90,6 +90,19 @@ public sealed class HybridPdfTests
 
         var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Create(carrier, xml));
         Assert.Equal(refusal, Assert.Single(error.Problems));
+        Assert.True(error.IsLimitExceeded);
+        Assert.Equal(Blattkern.PdfErrorCode.LimitExceeded, Assert.IsType<Blattkern.PdfException>(error.InnerException).Code);
+    }
+
+    [Fact]
+    public void Only_an_exceeded_limit_is_reported_as_one()
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+
+        var damaged = Assert.Throws<HybridPdfException>(() => HybridPdf.Create("not a PDF"u8.ToArray(), xml));
+
+        Assert.False(damaged.IsLimitExceeded);
+        Assert.Equal(Blattkern.PdfErrorCode.MalformedPdf, Assert.IsType<Blattkern.PdfException>(damaged.InnerException).Code);
     }
 
     [Theory]
