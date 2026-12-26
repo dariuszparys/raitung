@@ -171,8 +171,8 @@ internal sealed partial class ImportInspector
         Attribute(company, "schemeID", party.LegalRegistrationIdentifier?.SchemeId, new(id + ".SchemeId", term));
 
         var registrations = Groups(element, "PartyTaxScheme").ToLookup(IsVat);
-        UblRegistrations(registrations[true], party.VatIdentifier, new(path + ".VatIdentifier", seller ? "BT-31" : "BT-48"), vat: true);
-        UblRegistrations(registrations[false], party.TaxRegistrationIdentifier, new(path + ".TaxRegistrationIdentifier", seller ? "BT-32" : null), vat: false);
+        UblRegistrations(registrations[true], party.VatIdentifier, null, new(path + ".VatIdentifier", seller ? "BT-31" : "BT-48"), vat: true);
+        UblRegistrations(registrations[false], party.TaxRegistrationIdentifier, party.TaxRegistrationSchemeId, new(path + ".TaxRegistrationIdentifier", seller ? "BT-32" : null), vat: false);
 
         static bool IsVat(XElement registration) => string.Equals(registration.Elements(s_cac + "TaxScheme").LastOrDefault()?
             .Elements(s_cbc + "ID").LastOrDefault()?.Value.Trim(), "VAT", StringComparison.OrdinalIgnoreCase);
@@ -182,10 +182,10 @@ internal sealed partial class ImportInspector
         Value(contact, s_cbc + "ElectronicMail", party.Contact?.Email, path + ".Contact.Email", seller ? "BT-43" : "BT-58");
     }
 
-    // The reader takes the first identifier, and of several in one registration the last. The model has no property for its tax scheme. A VAT identifier is written with
-    // VAT, so any other scheme or none is a change. For a tax registration the writer puts the placeholder FC, which says
-    // nothing about the source, so a different supplied scheme is lost and a missing one is not.
-    private void UblRegistrations(IEnumerable<XElement> registrations, string? value, InvoiceField field, bool vat)
+    // The reader takes the first identifier, and of several in one registration the last. A VAT identifier is written with
+    // VAT, so any other scheme or none is a change. The scheme of the kept tax registration is in the model, and null stands
+    // for FC there. The scheme of a registration that is not kept is lost with it.
+    private void UblRegistrations(IEnumerable<XElement> registrations, string? value, string? code, InvoiceField field, bool vat)
     {
         // The reader takes the last ID of each registration, even a blank one, and keeps the first of these.
         var ids = registrations.Select(r => LastOf(r.Elements(s_cbc + "CompanyID"), NullIfBlank(value), field)).OfType<XElement>().ToArray();
@@ -204,11 +204,25 @@ internal sealed partial class ImportInspector
                 {
                     Role(scheme, s_cbc + "ID", "VAT", field, expected: true);
                 }
+                else if (registration == kept)
+                {
+                    Code(scheme, s_cbc + "ID", code, "FC", field with { Path = field.Path.Replace("Identifier", "SchemeId", StringComparison.Ordinal) });
+                }
                 else
                 {
                     DiscardedRole(scheme, s_cbc + "ID", vat ? "VAT" : "FC", field);
                 }
             }
+        }
+    }
+
+    // The reader takes the last code. Null in the model stands for a missing code and for the one that the writer supplies.
+    private void Code(XElement parent, XName name, string? kept, string implied, InvoiceField field)
+    {
+        DiscardedRole(parent, name, implied, field);
+        if (kept is not null && parent.Elements(name).LastOrDefault() is { } source)
+        {
+            _assessed[source] = new(field, source.Value.Trim() == kept ? null : ImportEffect.Changed);
         }
     }
 

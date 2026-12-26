@@ -1,4 +1,6 @@
 using System.Xml.Linq;
+using Raitung.Cii;
+using Raitung.CodeLists;
 using Raitung.Tests;
 using Raitung.Ubl;
 using Raitung.Validation;
@@ -8,39 +10,81 @@ namespace Raitung.Documents.Tests;
 
 public sealed partial class ImportTests
 {
-    private static readonly InvoiceField s_sellerTax = new("Seller.TaxRegistrationIdentifier", "BT-32");
-    private static readonly InvoiceField s_card = new("PaymentInstructions.Card", "BG-18");
+    private static readonly InvoiceField s_sellerTax = new("Seller.TaxRegistrationSchemeId", "BT-32");
+    private static readonly InvoiceField s_card = new("PaymentInstructions.Card.NetworkId", "BG-18");
 
     [Theory]
     [InlineData("380")]
     [InlineData("381")]
-    public void A_lost_seller_tax_scheme_and_card_network_are_omitted_while_their_values_are_kept(string type)
+    public void A_seller_tax_scheme_and_card_network_survive_an_unrelated_edit(string type)
     {
         var control = WithQualifiers(type);
         var expected = ReadBoth(Bytes(control));
         Assert.Empty(expected.Findings);
         Assert.Equal("30/123/45678", expected.Invoice.Seller.TaxRegistrationIdentifier);
+        Assert.Null(expected.Invoice.Seller.TaxRegistrationSchemeId);
+        Assert.Null(expected.Invoice.PaymentInstructions!.Card!.NetworkId);
         Assert.False(InvoiceReader.Open(Bytes(control)).AssessConversion().HasChanges);
 
         var xml = WithQualifiers(type);
-        TaxScheme(SellerRegistrations(xml).Last()).Value = "HIDDEN";
-        xml.Descendants(s_cbc + "NetworkID").Single().Value = "HIDDEN";
+        TaxScheme(SellerRegistrations(xml).Last()).Value = "HIDDEN-1";
+        xml.Descendants(s_cbc + "NetworkID").Single().Value = "HIDDEN-2";
         var report = ReadBoth(Bytes(xml));
         Assert.True(report.IsComplete);
-        Assert.Equal(expected.Invoice, report.Invoice);
-        Assert.Equal([(ImportEffect.Omitted, s_sellerTax), (ImportEffect.Omitted, s_card)], report.Findings.Select(f => (f.Effect, f.Field!)));
-        Assert.EndsWith("/AccountingSupplierParty[1]/Party[1]/PartyTaxScheme[2]/TaxScheme[1]/ID[1]", report.Findings[0].SourcePath, StringComparison.Ordinal);
-        Assert.EndsWith("/PaymentMeans[1]/CardAccount[1]/NetworkID[1]", report.Findings[1].SourcePath, StringComparison.Ordinal);
-        Assert.DoesNotContain("HIDDEN", report.Findings.ToString(), StringComparison.Ordinal);
-
+        Assert.Empty(report.Findings);
+        var invoice = report.Invoice;
+        Assert.Equal(("HIDDEN-1", "HIDDEN-2"), (invoice.Seller.TaxRegistrationSchemeId, invoice.PaymentInstructions!.Card!.NetworkId));
+        Assert.Equal([s_sellerTax, s_card], InvoiceComparer.Compare(expected.Invoice, invoice).Select(d => d.After!));
+        Assert.Empty(UblWriter.Preview(invoice).Findings);
         var conversion = InvoiceReader.Open(Bytes(xml)).AssessConversion();
-        Assert.True(conversion.HasChanges);
-        Assert.Empty(conversion.Differences);
+        Assert.Equal(ConversionStatus.ChangesDetected, conversion.Status);
+        Assert.Empty(conversion.Import!.Findings);
+        Assert.Equal([s_sellerTax, s_card], conversion.Differences.Select(d => d.Before!));
 
-        // The rewrite supplies both placeholders, so it cannot tell which code the seller used.
-        var rewrite = Parse(UblWriter.ToBytes(report.Invoice));
-        Assert.Equal("FC", TaxScheme(SellerRegistrations(rewrite).Last()).Value);
-        Assert.Equal("NA", rewrite.Descendants(s_cbc + "NetworkID").Single().Value);
+        // Only the two codes and the edited value differ from what the writer gives without them.
+        var edited = Parse(UblWriter.ToBytes(invoice with { BuyerReference = "Edited" }));
+        Assert.Equal(invoice with { BuyerReference = "Edited" }, ReadBoth(Bytes(edited)).Invoice);
+        Assert.Equal(["VAT", "HIDDEN-1"], SellerRegistrations(edited).Select(r => TaxScheme(r).Value));
+        TaxScheme(SellerRegistrations(edited).Last()).Value = "FC";
+        edited.Descendants(s_cbc + "NetworkID").Single().Value = "NA";
+        Assert.Equal(XmlCanonical.Lines(UblWriter.ToBytes(expected.Invoice with { BuyerReference = "Edited" })), XmlCanonical.Lines(Bytes(edited)));
+
+        // CII has no place for them. The numbers arrive, and the preview says what doesn't.
+        foreach (var profile in new[] { InvoiceProfiles.En16931, InvoiceProfiles.Extended, InvoiceProfiles.XRechnung })
+        {
+            var target = invoice with { SpecificationIdentifier = profile.SpecificationIdentifier };
+            var preview = CiiWriter.Preview(target);
+            Assert.Equal([(ExportEffect.Omitted, s_sellerTax), (ExportEffect.Omitted, s_card)], preview.Findings.Where(f => f.Effect == ExportEffect.Omitted).Select(f => (f.Effect, f.Field)));
+            Assert.DoesNotContain("HIDDEN", preview.ToString(), StringComparison.Ordinal);
+            Assert.Equal([s_sellerTax, s_card], InvoiceComparer.Compare(target, CiiReader.Read(CiiWriter.ToBytes(target))).Where(d => d.After is null).Select(d => d.Before!));
+        }
+    }
+
+    [Fact]
+    public void Codes_that_the_writer_supplies_or_cannot_place_are_previewed()
+    {
+        var invoice = ReadBoth(Bytes(WithQualifiers("380"))).Invoice;
+        Invoice With(string? scheme, string? network, string? number = "30/123/45678") => invoice with
+        {
+            Seller = invoice.Seller with { TaxRegistrationIdentifier = number, TaxRegistrationSchemeId = scheme },
+            PaymentInstructions = invoice.PaymentInstructions! with { Card = invoice.PaymentInstructions.Card! with { NetworkId = network } },
+        };
+
+        var bytes = UblWriter.ToBytes(invoice);
+        foreach (var (scheme, network) in new[] { ("FC", "NA"), (" ", ""), (" FC ", " NA ") })
+        {
+            var usual = With(scheme, network);
+            Assert.Equal([(ExportEffect.Omitted, s_sellerTax), (ExportEffect.Omitted, s_card)], UblWriter.Preview(usual).Findings.Select(f => (f.Effect, f.Field)));
+            Assert.Equal(invoice, UblReader.Read(UblWriter.ToBytes(usual)));
+        }
+
+        Assert.Equal(bytes, UblWriter.ToBytes(With("FC", "NA")));
+        Assert.Equal((ExportEffect.Normalized, s_sellerTax), Assert.Single(UblWriter.Preview(With(" LOC", null)).Findings.Select(f => (f.Effect, f.Field))));
+        Assert.Equal((ExportEffect.Omitted, s_sellerTax), Assert.Single(UblWriter.Preview(With("LOC", null, number: null)).Findings.Select(f => (f.Effect, f.Field))));
+
+        // The scheme VAT would turn a local number into the VAT identifier.
+        Assert.Equal((ExportEffect.InvalidInput, s_sellerTax), Assert.Single(UblWriter.Preview(With("vat", null)).Findings.Select(f => (f.Effect, f.Field))));
+        Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(With("vat", null)));
     }
 
     [Theory]
@@ -77,7 +121,8 @@ public sealed partial class ImportTests
         single.AddBeforeSelf(new XElement(single));
 
         var report = ReadBoth(Bytes(xml));
-        Assert.Equal("30/123/45678", report.Invoice.Seller.TaxRegistrationIdentifier);
+        Assert.Equal(("30/123/45678", null), (report.Invoice.Seller.TaxRegistrationIdentifier, report.Invoice.Seller.TaxRegistrationSchemeId));
+        Assert.Null(report.Invoice.PaymentInstructions!.Card!.NetworkId);
         Assert.Equal(
             [
                 (ImportEffect.Collapsed, "BT-32", "PartyTaxScheme[3]/CompanyID[1]"),
@@ -161,7 +206,7 @@ public sealed partial class ImportTests
     }
 
     [Fact]
-    public void A_displaced_period_a_blank_id_and_a_buyer_scheme_report_what_is_lost()
+    public void A_displaced_period_and_a_blank_id_report_what_is_lost()
     {
         var xml = WithQualifiers("380");
         XElement Period(params object[] content) => new(s_cac + "InvoicePeriod", content);
@@ -176,12 +221,12 @@ public sealed partial class ImportTests
         var report = ReadBoth(Bytes(xml));
         Assert.Equal("5", report.Invoice.VatPointDateCode);
         Assert.Null(report.Invoice.Seller.VatIdentifier);
+        Assert.Equal("LOC", report.Invoice.Buyer.TaxRegistrationSchemeId);
         Assert.Equal(
             [
                 (ImportEffect.Collapsed, "InvoicingPeriod", "InvoicePeriod[2]"),
                 (ImportEffect.Changed, "VatPointDateCode", "DescriptionCode[1]"),
                 (ImportEffect.Omitted, "Seller.VatIdentifier", "CompanyID[1]"),
-                (ImportEffect.Omitted, "Buyer.TaxRegistrationIdentifier", "ID[1]"),
             ],
             report.Findings.Select(f => (f.Effect, f.Field?.Path, f.SourcePath.Split('/')[^1])));
 

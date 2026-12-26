@@ -116,6 +116,7 @@ internal static partial class InvoiceDisplayMapper
         if (seller)
         {
             row.Text("TaxRegistrationIdentifier", "Steuernummer", "Tax registration identifier", party.TaxRegistrationIdentifier);
+            row.Text("TaxRegistrationSchemeId", "Art der Steuernummer", "Tax registration scheme", party.TaxRegistrationSchemeId);
             row.Text("AdditionalLegalInformation", "Rechtliche Angaben", "Additional legal information", party.AdditionalLegalInformation);
         }
 
@@ -201,6 +202,7 @@ internal static partial class InvoiceDisplayMapper
             var row = instructions.Group("Card", "Zahlungskarte", "Payment card");
             row.CardNumber(card.PrimaryAccountNumber);
             row.Text("HolderName", "Karteninhaber", "Cardholder", card.HolderName);
+            row.Text("NetworkId", "Kartennetzwerk", "Card network", card.NetworkId);
         }
 
         if (payment.DirectDebit is { } debit)

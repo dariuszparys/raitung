@@ -61,6 +61,7 @@ The **Verkäufer / Seller** and **Käufer / Buyer** groups are required. The sel
 | BT-30 / 47 | `Seller.LegalRegistrationIdentifier` / `Buyer.LegalRegistrationIdentifier` | Registernummer | Legal registration identifier | ID | Optional |
 | BT-31 / 48 | `Seller.VatIdentifier` / `Buyer.VatIdentifier` | USt-IdNr. | VAT identifier | Text | Required under the party identification rules above |
 | BT-32 | `Seller.TaxRegistrationIdentifier` | Steuernummer | Tax registration identifier | Text | Shown when supplied |
+| BT-32 | `Seller.TaxRegistrationSchemeId` | Art der Steuernummer | Tax registration scheme | Code | Shown when supplied |
 | BT-33 | `Seller.AdditionalLegalInformation` | Rechtliche Angaben | Additional legal information | Text | Optional |
 | BT-34 / 49 | `Seller.ElectronicAddress` / `Buyer.ElectronicAddress` | Elektronische Adresse | Electronic address | ID | Optional, requires scheme when present |
 | BT-41 / 56 | `Seller.Contact.Name` / `Buyer.Contact.Name` | Ansprechpartner | Contact name | Text | Optional |
@@ -109,6 +110,7 @@ Each address group has the heading **Anschrift / Address**. Prefix the following
 | BT-86 | `PaymentInstructions.CreditTransfers[i].ServiceProviderIdentifier` | BIC | BIC | Text | Optional |
 | BT-87 | `PaymentInstructions.Card.PrimaryAccountNumber` | Kartennummer | Card number | Truncated card number, up to 10 characters after XML whitespace normalization (BR-51) | Required in group |
 | BT-88 | `PaymentInstructions.Card.HolderName` | Karteninhaber | Cardholder | Text | Optional |
+| BG-18 | `PaymentInstructions.Card.NetworkId` | Kartennetzwerk | Card network | Code | Optional |
 | BT-89 | `PaymentInstructions.DirectDebit.MandateReference` | Mandatsreferenz | Mandate reference | Text | Shown when supplied |
 | BT-90 | `PaymentInstructions.DirectDebit.CreditorIdentifier` | Gläubiger-ID | Creditor identifier | Text | Shown when supplied |
 | BT-91 | `PaymentInstructions.DirectDebit.DebitedAccountIdentifier` | Belastetes Konto | Debited account | Text | Shown when supplied |
