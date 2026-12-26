@@ -172,12 +172,13 @@ public static partial class UblWriter
                 Reject("Quotation", "BG-X-61", "The UBL binding of EN 16931 has no quotation reference.");
             }
 
+            Blank(invoice.InvoicedObjectIdentifier?.Value, "InvoicedObjectIdentifier", "BT-18");
             for (var i = 0; i < invoice.AdditionalInvoicedObjectIdentifiers.Count; i++)
             {
                 AdditionalObject(invoice.AdditionalInvoicedObjectIdentifiers[i], At("AdditionalInvoicedObjectIdentifiers", i), "BT-18");
             }
 
-            if (invoice.InvoicedObjectIdentifier is null)
+            if (string.IsNullOrWhiteSpace(invoice.InvoicedObjectIdentifier?.Value))
             {
                 Promoted([.. invoice.AdditionalInvoicedObjectIdentifiers], "AdditionalInvoicedObjectIdentifiers", "InvoicedObjectIdentifier", "BT-18");
             }
@@ -352,7 +353,9 @@ public static partial class UblWriter
 
         private void Objects(InvoiceLineBase line, string path)
         {
-            if (line.ObjectIdentifier is not null)
+            var single = !string.IsNullOrWhiteSpace(line.ObjectIdentifier?.Value);
+            Blank(line.ObjectIdentifier?.Value, path + ".ObjectIdentifier", "BT-128");
+            if (single)
             {
                 Role(line.ObjectTypeCode, path + ".ObjectTypeCode");
             }
@@ -372,7 +375,7 @@ public static partial class UblWriter
                 }
             }
 
-            if (line.ObjectIdentifier is null)
+            if (!single)
             {
                 Promoted([.. line.AdditionalObjects.Select(o => o.Identifier)], path + ".AdditionalObjects", path + ".ObjectIdentifier", "BT-128");
             }
@@ -401,7 +404,12 @@ public static partial class UblWriter
             {
                 Normalize(path, "BT-128", path, "Reading takes a reference without a type code as an invoiced object (130).");
             }
-            else if (code != ReferencedDocumentTypeCodes.InvoicedObject)
+            else if (code != code.Trim())
+            {
+                Normalize(path, "BT-128", path, "Reading trims the value.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(code) && code.Trim() != ReferencedDocumentTypeCodes.InvoicedObject)
             {
                 Unsupported(path, "BT-128", "The UBL binding of EN 16931 uses the type code 130 here. The writer still writes this one.");
             }

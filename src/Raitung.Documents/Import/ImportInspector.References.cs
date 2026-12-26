@@ -196,7 +196,10 @@ internal sealed partial class ImportInspector
                 }
                 else if (type == ReferencedDocumentTypeCodes.InvoicedObject)
                 {
-                    var field = new InvoiceField("InvoicedObjectIdentifier", "BT-18");
+                    // Without an ID it says nothing new, and the first with one is the single object.
+                    var earlier = objects.Count(o => !string.IsNullOrWhiteSpace(o.Value));
+                    var further = earlier > 0 && !string.IsNullOrWhiteSpace(id?.Value);
+                    var field = new InvoiceField(further ? At("AdditionalInvoicedObjectIdentifiers", earlier - 1) : "InvoicedObjectIdentifier", "BT-18");
                     Role(reference, s_cbc + "DocumentTypeCode", type, field);
                     UblWithoutDocument(reference, field);
                     objects.AddRange(id is null ? [] : [id]);

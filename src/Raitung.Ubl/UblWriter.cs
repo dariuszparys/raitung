@@ -333,7 +333,7 @@ public static partial class UblWriter
             }
 
             // The reader takes the first object as BT-18.
-            if (invoice.InvoicedObjectIdentifier is { } objectId)
+            if (invoice.InvoicedObjectIdentifier is { } objectId && !string.IsNullOrWhiteSpace(objectId.Value))
             {
                 ObjectReference("AdditionalDocumentReference", objectId, ReferencedDocumentTypeCodes.InvoicedObject);
             }
@@ -713,7 +713,7 @@ public static partial class UblWriter
             }
 
             // The reader takes the first object as BT-128.
-            if (line.ObjectIdentifier is { } objectId)
+            if (line.ObjectIdentifier is { } objectId && !string.IsNullOrWhiteSpace(objectId.Value))
             {
                 ObjectReference("DocumentReference", objectId, line.ObjectTypeCode);
             }

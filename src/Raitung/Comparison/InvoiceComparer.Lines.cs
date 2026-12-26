@@ -7,8 +7,9 @@ public static partial class InvoiceComparer
     private static string? LineKey(InvoiceLineBase line) => string.IsNullOrWhiteSpace(line.Id) ? null : line.Id;
 
     // The usual role 130 says nothing beside the identifier, so a line that comes or goes doesn't list it.
-    private static string? OtherRole(InvoiceLineBase? line) =>
-        line?.ObjectIdentifier is null || line.ObjectTypeCode == ReferencedDocumentTypeCodes.InvoicedObject ? null : line.ObjectTypeCode;
+    private static string? OtherRole(InvoiceLineBase? line, InvoiceLineBase? other) =>
+        line?.ObjectIdentifier is null || (other?.ObjectIdentifier is null && line.ObjectTypeCode == ReferencedDocumentTypeCodes.InvoicedObject)
+            ? null : line.ObjectTypeCode;
 
     private static void Line(Scope s, InvoiceLineBase? a, InvoiceLineBase? b, int depth)
     {
@@ -16,7 +17,7 @@ public static partial class InvoiceComparer
         s.Value("Note", "BT-127", a?.Note, b?.Note);
         s.Value("ObjectIdentifier.Value", "BT-128", a?.ObjectIdentifier?.Value, b?.ObjectIdentifier?.Value);
         s.Value("ObjectIdentifier.SchemeId", "BT-128", a?.ObjectIdentifier?.SchemeId, b?.ObjectIdentifier?.SchemeId);
-        s.Value("ObjectTypeCode", "BT-128", OtherRole(a), OtherRole(b));
+        s.Value("ObjectTypeCode", "BT-128", OtherRole(a, b), OtherRole(b, a));
         s.Ordered("AdditionalObjects", a?.AdditionalObjects, b?.AdditionalObjects, static (s, a, b) =>
         {
             s.Value("Identifier.Value", "BT-128", a?.Identifier.Value, b?.Identifier.Value);

@@ -356,10 +356,10 @@ public static partial class CiiReader
                 switch (name)
                 {
                     case "IssuerAssignedID":
-                        id = OptionalText();
+                        id = OptionalText()?.Trim();
                         break;
                     case "LineID":
-                        lineId = OptionalText();
+                        lineId = OptionalText()?.Trim();
                         break;
                     case "FormattedIssueDateTime":
                         date = OptionalDate(Qdt, "DateTimeString");

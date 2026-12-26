@@ -91,6 +91,7 @@ public sealed partial class ImportTests
                 "Lines[0].Quotation.Id", "Lines[0].Quotation.LineId", "Lines[0].Quotation.IssueDate",
             ],
             InvoiceComparer.Compare(invoice, other).Select(d => (d.Before ?? d.After)!.Path));
+        Assert.Equal(InvoiceDifferenceKind.Changed, Assert.Single(InvoiceComparer.Compare(invoice, other), d => d.Before?.Path == "Lines[0].ObjectTypeCode").Kind);
     }
 
     [Fact]
@@ -137,7 +138,51 @@ public sealed partial class ImportTests
             CiiWriter.Preview(odd).Findings.Select(f => (f.Effect, f.Field.Path)));
         var back = ReadBoth(CiiWriter.ToBytes(odd)).Invoice;
         Assert.Equal([new Identifier("METER-1")], back.AdditionalInvoicedObjectIdentifiers);
+        Assert.Equal(new QuotationReference { Id = "QUOTE-1" }, back.Quotation);
         Assert.Equal((new Identifier("A"), "130"), (back.Lines[0].ObjectIdentifier, back.Lines[0].ObjectTypeCode));
+    }
+
+    [Fact]
+    public void Blank_single_references_and_empty_quotations_are_predicted()
+    {
+        var source = ReadBoth(Bytes(WithQuotations())).Invoice;
+        var empty = source with { Quotation = new(), Lines = [source.Lines[0] with { Quotation = new() }] };
+        Assert.Equal([(ExportEffect.Omitted, "Quotation"), (ExportEffect.Omitted, "Lines[0].Quotation")],
+            CiiWriter.Preview(empty).Findings.Select(f => (f.Effect, f.Field.Path)));
+        Assert.Null(ReadBoth(CiiWriter.ToBytes(empty)).Invoice.Quotation);
+
+        var blank = XRechnungInvoices.Simple() with { InvoicedObjectIdentifier = new(" ", "ABT"), AdditionalInvoicedObjectIdentifiers = [new("A")] };
+        blank = blank with { Lines = [blank.Lines[0] with { ObjectIdentifier = new(" "), ObjectTypeCode = "916", AdditionalObjects = [new() { Identifier = new("B"), TypeCode = " 130" }] }] };
+        (ExportEffect, string)[] line =
+        [
+            (ExportEffect.Omitted, "Lines[0].ObjectIdentifier"), (ExportEffect.Omitted, "Lines[0].ObjectTypeCode"),
+            (ExportEffect.UnsupportedByProfile, "Lines[0].AdditionalObjects[0].Identifier"), (ExportEffect.Normalized, "Lines[0].AdditionalObjects[0].TypeCode"),
+            (ExportEffect.Normalized, "Lines[0].AdditionalObjects[0]"),
+        ];
+        (ExportEffect, string)[] all =
+        [
+            (ExportEffect.Omitted, "InvoicedObjectIdentifier"), (ExportEffect.UnsupportedByProfile, "AdditionalInvoicedObjectIdentifiers[0]"),
+            (ExportEffect.Normalized, "AdditionalInvoicedObjectIdentifiers[0]"), .. line,
+        ];
+        Assert.Equal(all, UblWriter.Preview(blank).Findings.Select(f => (f.Effect, f.Field.Path)).Where(f => f.Path.Contains("Object", StringComparison.Ordinal)));
+        Assert.Equal(all, CiiWriter.Preview(blank).Findings.Select(f => (f.Effect, f.Field.Path)).Where(f => f.Path.Contains("Object", StringComparison.Ordinal)));
+        var back = ReadBoth(UblWriter.ToBytes(blank)).Invoice;
+        Assert.Equal((new Identifier("A"), new Identifier("B"), "130"), (back.InvoicedObjectIdentifier, back.Lines[0].ObjectIdentifier, back.Lines[0].ObjectTypeCode));
+
+        // BASIC has no object reference at all.
+        var basic = blank with { SpecificationIdentifier = InvoiceProfiles.Basic.SpecificationIdentifier };
+        Assert.All(CiiWriter.Preview(basic).Findings.Where(f => f.Effect == ExportEffect.UnsupportedByProfile), f => Assert.Contains("does not include", f.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_lost_part_of_a_further_ubl_object_names_that_object()
+    {
+        var xml = WithReferences(cii: false, "380");
+        var single = xml.Elements(s_cac + "AdditionalDocumentReference").Single(d => (string?)d.Element(s_cbc + "DocumentTypeCode") == "130");
+        single.AddAfterSelf(new XElement(single.Name, new XElement(s_cbc + "ID", "OTHER"), new XElement(s_cbc + "DocumentTypeCode", "130"),
+            new XElement(s_cbc + "DocumentDescription", "hidden")));
+        var finding = Assert.Single(ReadBoth(Bytes(xml)).Findings);
+        Assert.Equal((ImportEffect.Omitted, "AdditionalInvoicedObjectIdentifiers[0]"), (finding.Effect, finding.Field!.Path));
     }
 
     private static XElement WithQuotations()

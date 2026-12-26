@@ -6,7 +6,12 @@ public static partial class CiiWriter
 {
     private sealed partial class Previewer
     {
+        private const string Excluded = "The selected CII profile does not include this field or group.";
+
         private bool RestrictsObjects => _profile is not null && _profile != InvoiceProfiles.Extended;
+
+        // MINIMUM, BASIC WL and BASIC have no object reference at all, neither on the invoice nor on a line.
+        private bool HasObjects => _profile != InvoiceProfiles.Minimum && _profile != InvoiceProfiles.BasicWl && _profile != InvoiceProfiles.Basic;
 
         private void Objects()
         {
@@ -26,12 +31,13 @@ public static partial class CiiWriter
                 const string path = "Quotation";
                 Extended(quotation, path, "BG-X-61");
                 Trimmed(quotation.Id, path, path, ".Id", "BT-X-403");
+                EmptyQuotation(quotation.Id is null && quotation.IssueDate is null, path, "BG-X-61");
             }
         }
 
         private void Objects(InvoiceLine line, string path)
         {
-            if (line.ObjectIdentifier is not null)
+            if (Populated(line.ObjectIdentifier))
             {
                 Role(line.ObjectTypeCode, path + ".ObjectTypeCode");
             }
@@ -62,6 +68,15 @@ public static partial class CiiWriter
                 Extended(quotation, place, "BG-X-47");
                 Trimmed(quotation.Id, place, place, ".Id", "BT-X-310");
                 Trimmed(quotation.LineId, place, place, ".LineId", "BT-X-311");
+                EmptyQuotation(quotation.Id is null && quotation.LineId is null && quotation.IssueDate is null, place, "BG-X-47");
+            }
+        }
+
+        private void EmptyQuotation(bool empty, string path, string term)
+        {
+            if (empty)
+            {
+                Omit(path, term, "A quotation without content is omitted.");
             }
         }
 
@@ -70,7 +85,8 @@ public static partial class CiiWriter
             Trimmed(id, path, path, term);
             if (RestrictsObjects && Populated(id))
             {
-                _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term), "The selected CII profile defines one object reference here. The writer still writes this one."));
+                _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, term),
+                    HasObjects ? "The selected CII profile defines one object reference here. The writer still writes this one." : Excluded));
             }
         }
 
@@ -85,7 +101,7 @@ public static partial class CiiWriter
                 Normalize(path, "BT-128", path, "Reading trims the value.");
             }
 
-            if (RestrictsObjects && !string.IsNullOrWhiteSpace(code) && code.Trim() != ReferencedDocumentTypeCodes.InvoicedObject)
+            if (RestrictsObjects && HasObjects && !string.IsNullOrWhiteSpace(code) && code.Trim() != ReferencedDocumentTypeCodes.InvoicedObject)
             {
                 _findings.Add(new(ExportEffect.UnsupportedByProfile, new(path, "BT-128"), "The selected CII profile defines only the type code 130 here. The writer still writes this one."));
             }
