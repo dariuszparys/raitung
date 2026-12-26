@@ -33,6 +33,9 @@ public static class InvoiceCalculator
     /// The completed invoice. Factur-X MINIMUM and BASIC WL invoices are returned unchanged because
     /// these profiles omit the lines needed to derive totals.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    /// The invoice cannot be calculated, for example because a sales line leaves out its quantity, net price or VAT category.
+    /// </exception>
     /// <exception cref="OverflowException">A calculated amount cannot be represented exactly as a decimal.</exception>
     public static Invoice Calculate(Invoice invoice) => CalculateCore(invoice, null);
 

@@ -142,13 +142,13 @@ public static class FacturXPricing
                 }
             }
 
-            // A heading can leave out its VAT category. The price's own VAT is then all there is.
-            var omitsVat = line.Omits(OmittedLineValues.VatCategory);
-            var rate = omitsVat ? ConversionRate(price.NetPriceVat?.CategoryCode, price.NetPriceVat?.Rate) : ConversionRate(line.VatCategoryCode, line.VatRate);
+            // A heading can leave out its VAT category. The VAT of the price and the rate of the line are then all there is.
+            var lineCategory = line.Omits(OmittedLineValues.VatCategory) ? null : line.VatCategoryCode;
+            var rate = lineCategory is null ? VariationRate(price.NetPriceVat) : ConversionRate(lineCategory, line.VatRate);
             Net(price.NetPrice, price.NetPriceVat, applied: true);
             if (price.GrossPrice is { } gross)
             {
-                Gross(gross, price.GrossPriceIncludingVat, price.Adjustments, rate);
+                Gross(gross, price.GrossPriceIncludingVat, price.Adjustments, rate, HasVat(price.NetPriceVat));
                 // When every amount has an inclusive counterpart, those are the exact inputs.
                 // The separately converted net prices may differ in their last decimal place.
                 if (price.GrossPriceIncludingVat is { } inclusive && price.NetPriceVat?.PriceIncludingVat is { } net
@@ -171,7 +171,7 @@ public static class FacturXPricing
                 var matching = price.NetPriceVariations.Where(p => p.TypeCode == variation.TypeCode
                     && p.BaseQuantity == variation.BaseQuantity && p.BaseQuantityUnitCode == variation.BaseQuantityUnitCode).ToArray();
                 var ownRate = matching is [var corresponding] ? VariationRate(corresponding.Vat) : matching.Length == 0 ? rate : null;
-                Gross(variation.Amount, variation.PriceIncludingVat, variation.Adjustments, ownRate);
+                Gross(variation.Amount, variation.PriceIncludingVat, variation.Adjustments, ownRate, HasVat(price.NetPriceVat) || matching.Any(p => HasVat(p.Vat)));
             }
 
             foreach (var variation in price.NetPriceVariations)
@@ -235,10 +235,10 @@ public static class FacturXPricing
 
             void Net(decimal amount, PriceVat? vat, bool applied)
             {
-                if (vat?.PriceIncludingVat is { } inclusive)
+                if (vat?.PriceIncludingVat is { } inclusive && HasVat(vat))
                 {
-                    if (applied && !omitsVat && ((vat.CategoryCode is not null && vat.CategoryCode != line.VatCategoryCode)
-                        || (vat.Rate is not null && VatKey.GroupRate(line.VatCategoryCode, vat.Rate) != VatKey.GroupRate(line.VatCategoryCode, line.VatRate))))
+                    if (applied && ((vat.CategoryCode is not null && lineCategory is not null && vat.CategoryCode != lineCategory)
+                        || (vat.Rate is not null && (lineCategory is not null || line.VatRate is not null) && VatKey.GroupRate(line.VatCategoryCode, vat.Rate) != VatKey.GroupRate(line.VatCategoryCode, line.VatRate))))
                     {
                         Report("BR-FXEXT-26", $"Line '{id}' has conflicting price and line VAT treatment (BG-X-4 / BG-30).");
                     }
@@ -248,10 +248,22 @@ public static class FacturXPricing
                 }
             }
 
-            decimal? VariationRate(PriceVat? vat) => ConversionRate(vat?.CategoryCode ?? line.VatCategoryCode, vat?.Rate ?? line.VatRate);
-
-            void Gross(decimal amount, decimal? inclusive, ValueList<PriceAdjustment> adjustments, decimal? percent)
+            decimal? VariationRate(PriceVat? vat)
             {
+                var percent = vat?.Rate ?? line.VatRate;
+                return (vat?.CategoryCode ?? lineCategory) is { } category ? ConversionRate(category, percent) : percent >= 0m ? percent : null;
+            }
+
+            // Without any VAT there is nothing to check a price including VAT against. That is no fault of a heading.
+            bool HasVat(PriceVat? vat) => (lineCategory ?? vat?.CategoryCode) is not null || (vat?.Rate ?? line.VatRate) is not null;
+
+            void Gross(decimal amount, decimal? inclusive, ValueList<PriceAdjustment> adjustments, decimal? percent, bool hasVat)
+            {
+                if (!hasVat)
+                {
+                    return;
+                }
+
                 Pair(amount, inclusive, percent, "BT-148 / BT-X-621");
                 foreach (var adjustment in adjustments)
                 {
@@ -262,11 +274,6 @@ public static class FacturXPricing
             void Pair(decimal amount, decimal? inclusive, decimal? percent, string terms)
             {
                 // Prices have no fixed scale. Compare at the supplied net precision, at least cents.
-                if (percent is null && omitsVat)
-                {
-                    return;
-                }
-
                 if (inclusive is { } value && (percent is null
                     || !PriceMath.Matches(amount, value, 100m, new AmountSum(100m) + percent.Value, Precision(amount))))
                 {

@@ -177,7 +177,7 @@ leave out values. The new behavior is tested with synthetic invoices only.
 
 The example tables compare element values after reading and rewriting with the default writer.
 For these readable examples the 1.10 writer produces the same elements apart from omitted empty
-delivery groups. This comparison does not imply byte-exact reconstruction of a sender's XML.
+delivery groups and line settlement groups. This comparison does not imply byte-exact reconstruction of a sender's XML.
 
 The packages aren't in this repository, and FeRD asks for a registration before the download. To repeat the check:
 

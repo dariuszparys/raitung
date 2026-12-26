@@ -311,12 +311,12 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **The CII writer never writes an empty element.** Elements are opened lazily and written only when they get
   content; text that is empty or only white space counts as absent, so an optional group whose children are all
   absent leaves no trace. PEPPOL-EN16931-R008 counts whitespace-only elements as empty.
-- **The one exception is `ram:ApplicableHeaderTradeDelivery`**, which the XSD requires even when the invoice has no
+- **One of two exceptions is `ram:ApplicableHeaderTradeDelivery`**, which the XSD requires even when the invoice has no
   delivery information; an invoice without BG-13, BT-72 and the advice references still gets the R008 warning from
   Mustang (and stays valid). Inventing delivery data is not an option.
 - **The `multi-rate` and `credit-note` samples now have an actual delivery date (BT-72)**, so that all M1 samples
   pass Mustang without any warning; `CiiEmptyElementTests` covers the case without delivery data.
-- **`ram:SpecifiedLineTradeSettlement` stays empty in 1.09.2 on a GROUP or INFORMATION line that leaves out all it holds.**
+- **The other: `ram:SpecifiedLineTradeSettlement` stays empty in 1.09.2 on a GROUP or INFORMATION line that leaves out all it holds.**
   That schema requires the element, and 1.10 doesn't.
 
 ## M3: Schematron engine (`Raitung.Schematron`) and validation (`Raitung.Validation`)
@@ -1081,7 +1081,8 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   `NetAmount`, `Price` or `VatCategoryCode` nullable would break every caller for the sake of headings. The mark keeps zero and
   absence apart, and the writer refuses a value that contradicts it, so an edit can't vanish.
 - **Let INFORMATION lines leave out the same values as GROUP lines.** The FeRD rules require them only on a detail line.
-- **Refuse to calculate a line without a quantity or a net price.** The placeholder zero would turn a missing value into a free item.
+- **Refuse to calculate a line without a quantity, a net price or a VAT category.** The placeholders would turn a missing value
+  into a free or untaxed item.
 - **Keep the exchange record of EXTENDED (BG-X-41) as evidence and never calculate with it.** The supplier's rate can't be
   recovered from two rounded VAT totals, and a total that differs from it is for the supplier to explain. A record without
   its mandatory values is dropped as a whole, because writing the rest would make the invoice invalid.

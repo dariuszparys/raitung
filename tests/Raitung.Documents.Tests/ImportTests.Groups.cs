@@ -169,6 +169,11 @@ public sealed partial class ImportTests
         Assert.Empty(FacturXPricing.VerifyPrices(heading));
         Assert.Empty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPriceVat = new() { PriceIncludingVat = 119m } } }));
         Assert.NotEmpty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPrice = 90m } }));
+        InvoiceLine Rated(decimal rate, PriceVat vat) => heading with { VatRate = rate, Price = heading.Price with { NetPriceVat = vat } };
+        Assert.Empty(FacturXPricing.VerifyPrices(Rated(19m, new() { PriceIncludingVat = 119m })));
+        Assert.Equal("BR-FXEXT-26", Assert.Single(FacturXPricing.VerifyPrices(Rated(19m, new() { PriceIncludingVat = 150m }))).RuleId);
+        Assert.Equal("BR-FXEXT-26", Assert.Single(FacturXPricing.VerifyPrices(Rated(7m, new() { CategoryCode = "S", Rate = 19m, PriceIncludingVat = 119m }))).RuleId);
+        Assert.NotEmpty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPriceVat = new() { CategoryCode = "S", Rate = -5m, PriceIncludingVat = 95m } } }));
         Assert.Empty(FacturXPricing.VerifyPrices(invoice.Lines[0] with { Price = new() { NetPrice = 0m, EffectiveNetPrice = new() { Amount = 98.40m, BaseQuantity = 2m } } }));
 
         var plain = TwoLineModel();
