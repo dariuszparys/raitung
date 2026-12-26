@@ -70,8 +70,8 @@ internal sealed partial class ImportInspector
         }
     }
 
-    // Each method supplies its last card, and the first of these is kept. The model has no property for the card network
-    // of UBL. The writer puts the placeholder NA, which a supplier can also use.
+    // Each method supplies its last card, and the first of these is kept. The model keeps the network of a
+    // UBL card, and null stands for NA, which the writer supplies.
     private void Card(IEnumerable<XElement> methods)
     {
         var cii = syntax == InvoiceXmlSyntax.Cii;

@@ -154,7 +154,8 @@ report does not derive a rate from them. A UBL exchange rate (`TaxExchangeRate`)
 In UBL the model keeps the tax registration of a seller (BT-32) or a buyer with its tax scheme (`TaxRegistrationSchemeId`), and a
 card number (BT-87) with its network (`PaymentCard.NetworkId`). The usual codes `FC` and `NA` are null there, as is a missing
 code, and `UblWriter` supplies them. If a registration is repeated, the first one is kept with its own scheme, and the
-report names the others. `CiiWriter` has no place for either code. It writes the number, and `Preview` says that the code is omitted. For VAT identifiers (BT-31, BT-48 and BT-63) the scheme `VAT` is part of the meaning. The VAT point
+report names the others. `CiiWriter` has no place for either code. It writes the number, and `Preview` says that the code is omitted.
+`InvoicePdfRenderer` shows neither code. For VAT identifiers (BT-31, BT-48 and BT-63) the scheme `VAT` is part of the meaning. The VAT point
 date code (BT-8) has other codes in UBL than in the model. A mapped code is not a change, but a model code (5, 29 or 72)
 that stands in UBL is, because it gets a meaning that the supplier did not state.
 

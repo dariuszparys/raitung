@@ -223,7 +223,7 @@ public static partial class UblWriter
         {
             Blank(party.Address?.Line2, path + ".Address.Line2", secondLineTerm);
             var scheme = path + ".TaxRegistrationSchemeId";
-            if (string.Equals(party.TaxRegistrationSchemeId?.Trim(), VatScheme, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(party.TaxRegistrationIdentifier) && string.Equals(party.TaxRegistrationSchemeId?.Trim(), VatScheme, StringComparison.OrdinalIgnoreCase))
             {
                 Invalid(scheme, TaxRegistrationTerm(path), "A tax registration with the scheme VAT would be read as the VAT identifier.");
             }
@@ -266,6 +266,10 @@ public static partial class UblWriter
             if (code is not null && string.IsNullOrWhiteSpace(identifier))
             {
                 Omit(path, term, "The code is only written with its identifier.");
+            }
+            else if (string.Equals(code?.Trim(), implied, StringComparison.OrdinalIgnoreCase))
+            {
+                Omit(path, term, "Reading makes the usual code implicit.");
             }
             else
             {

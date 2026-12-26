@@ -371,7 +371,7 @@ public static partial class UblWriter
             PartyName(party.TradingName);
             Address("PostalAddress", party.Address);
             TaxScheme(party.VatIdentifier, Vat);
-            if (string.Equals(party.TaxRegistrationSchemeId?.Trim(), Vat, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(party.TaxRegistrationIdentifier) && string.Equals(party.TaxRegistrationSchemeId?.Trim(), Vat, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("A tax registration (BT-32) with the scheme VAT would be read as the VAT identifier. Use VatIdentifier.");
             }

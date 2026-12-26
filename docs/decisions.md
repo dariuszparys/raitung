@@ -1096,6 +1096,7 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   schema, so null stands for them and existing models give the same bytes.
 - **Leave these two codes out of CII with a finding, and don't refuse the invoice.** The tax number and the card number arrive,
   and CII has one code for every tax registration. A refusal would stop conversions that work today.
+  The PDF doesn't show them either, because it shows what its XML holds.
 - **Give no import finding for the UBL placeholders `NA` (order number) and zero (discount beside a gross price).** They
   state that there is no value, and the reader takes them that way, so a finding would report a loss on lossless invoices.
   Their attributes are still checked, as on any kept value.

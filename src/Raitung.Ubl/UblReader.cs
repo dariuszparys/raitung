@@ -801,7 +801,8 @@ public static class UblReader
         }
 
         // A blank code and the one that the writer supplies by itself say nothing.
-        private static string? Supplied(string? code, string implied) => string.IsNullOrWhiteSpace(code) || code == implied ? null : code;
+        private static string? Supplied(string? code, string implied) =>
+            string.IsNullOrWhiteSpace(code) || string.Equals(code, implied, StringComparison.OrdinalIgnoreCase) ? null : code;
 
         private (string? CompanyId, string? Scheme) PartyTaxSchemeValue()
         {

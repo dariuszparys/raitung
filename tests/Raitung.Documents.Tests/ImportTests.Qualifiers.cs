@@ -71,7 +71,7 @@ public sealed partial class ImportTests
         };
 
         var bytes = UblWriter.ToBytes(invoice);
-        foreach (var (scheme, network) in new[] { ("FC", "NA"), (" ", ""), (" FC ", " NA ") })
+        foreach (var (scheme, network) in new[] { ("FC", "NA"), (" ", ""), (" fc ", "na") })
         {
             var usual = With(scheme, network);
             Assert.Equal([(ExportEffect.Omitted, s_sellerTax), (ExportEffect.Omitted, s_card)], UblWriter.Preview(usual).Findings.Select(f => (f.Effect, f.Field)));
@@ -81,6 +81,10 @@ public sealed partial class ImportTests
         Assert.Equal(bytes, UblWriter.ToBytes(With("FC", "NA")));
         Assert.Equal((ExportEffect.Normalized, s_sellerTax), Assert.Single(UblWriter.Preview(With(" LOC", null)).Findings.Select(f => (f.Effect, f.Field))));
         Assert.Equal((ExportEffect.Omitted, s_sellerTax), Assert.Single(UblWriter.Preview(With("LOC", null, number: null)).Findings.Select(f => (f.Effect, f.Field))));
+
+        Assert.Contains("no tax registration", Assert.Single(CiiWriter.Preview(With("LOC", null, number: null)).Findings, f => f.Field == s_sellerTax).Reason, StringComparison.Ordinal);
+        Assert.Equal(ExportEffect.Omitted, Assert.Single(UblWriter.Preview(With("VAT", null, number: null)).Findings).Effect);
+        Assert.DoesNotContain("BT-32", InvoiceComparer.Compare(With(null, null, number: null), UblReader.Read(UblWriter.ToBytes(With("VAT", null, number: null)))).ToString(), StringComparison.Ordinal);
 
         // The scheme VAT would turn a local number into the VAT identifier.
         Assert.Equal((ExportEffect.InvalidInput, s_sellerTax), Assert.Single(UblWriter.Preview(With("vat", null)).Findings.Select(f => (f.Effect, f.Field))));
@@ -182,7 +186,7 @@ public sealed partial class ImportTests
         registrations[1].AddAfterSelf(new XElement(registrations[0].Name,
             new XElement(s_cbc + "CompanyID", "LATER"), new XElement(s_cac + "TaxScheme", new XElement(s_cbc + "ID", "vat"))));
         var report = ReadBoth(Bytes(xml));
-        Assert.Equal("30/123/45678", report.Invoice.Seller.TaxRegistrationIdentifier);
+        Assert.Equal(("30/123/45678", null), (report.Invoice.Seller.TaxRegistrationIdentifier, report.Invoice.Seller.TaxRegistrationSchemeId));
         Assert.Equal(
             [(ImportEffect.Collapsed, "BT-32", "PartyTaxScheme[2]/CompanyID[1]"), (ImportEffect.Collapsed, "BT-31", "PartyTaxScheme[3]/CompanyID[1]")],
             report.Findings.Select(f => (f.Effect, f.Field?.Term, string.Join('/', f.SourcePath.Split('/').TakeLast(2)))));

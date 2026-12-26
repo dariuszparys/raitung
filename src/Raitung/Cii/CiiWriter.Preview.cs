@@ -117,7 +117,8 @@ public static partial class CiiWriter
             Identifiers(party.Identifiers, path + ".Identifiers", _ => seller ? "BT-29" : "BT-46");
             if (party.TaxRegistrationSchemeId is not null)
             {
-                Omit(path + ".TaxRegistrationSchemeId", seller ? "BT-32" : null, "CII marks every tax registration as FC. The number itself is written.");
+                Omit(path + ".TaxRegistrationSchemeId", seller ? "BT-32" : null, Populated(party.TaxRegistrationIdentifier)
+                    ? "CII marks every tax registration as FC. The number itself is written." : "There is no tax registration for this code.");
             }
 
             Blank(party.AdditionalLegalInformation, path + ".AdditionalLegalInformation", seller ? "BT-33" : null);
