@@ -1073,3 +1073,10 @@ questions of its implementation plan (issue #13).
 - **Assess conversions from the retained XML through an actual write and read.** A model comparison
   misses import losses and a prediction cannot tell whether the result can be read. Keep unmatched
   occurrences separate because an identical index on each side does not establish identity.
+- **Add the EN 16931:2026 terms next to the current properties instead of replacing them.** `BuyerReference` (BT-10) and
+  `PaymentTerms` (BT-20) stay as views of the first entry of new lists, so existing code and XRechnung 3.0 output don't
+  change and a minor release is enough. The
+  [gap list](https://github.com/dariuszparys/raitung/issues/49/artifacts/1) maps the terms.
+- **Refuse to write an XRechnung 3.0 invoice that holds data only EN 16931:2026 can carry, and name every affected field.**
+  Leaving out a third party charge or a discount changes what the buyer owes or may deduct, and a caller may not read a
+  report. `Preview` lists the fields before writing.
