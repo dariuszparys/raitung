@@ -56,6 +56,7 @@ public static partial class InvoiceComparer
         Address(s.Child("TaxRepresentative.Address"), a.TaxRepresentative?.Address, b.TaxRepresentative?.Address, 64, "BT-164");
         Address(s.Child("Delivery.Address"), a.Delivery?.Address, b.Delivery?.Address, 75, "BT-165");
         Payment(s.Child("PaymentInstructions"), a.PaymentInstructions, b.PaymentInstructions);
+        s.Value("PaymentInstructions.DirectDebit.CreditorIdentifierParty", "BT-90", UnusualCreditorParty(a), UnusualCreditorParty(b));
         s.Ordered("ThirdPartyPayments", a.ThirdPartyPayments, b.ThirdPartyPayments, static (s, a, b) =>
         {
             s.Value("Type", "BT-DEX-001", a?.Type, b?.Type);
@@ -147,6 +148,11 @@ public static partial class InvoiceComparer
 
         string Term(int offset) => FormattableString.Invariant($"BT-{first + offset}");
     }
+
+    /// <summary>The party of BT-90, or null if it is the one that a UBL writer would choose anyway.</summary>
+    internal static CreditorIdentifierParty? UnusualCreditorParty(Invoice invoice) =>
+        invoice.PaymentInstructions?.DirectDebit is { CreditorIdentifierParty: { } party } debit && !string.IsNullOrWhiteSpace(debit.CreditorIdentifier)
+        && party != (invoice.Payee is null ? CreditorIdentifierParty.Seller : CreditorIdentifierParty.Payee) ? party : null;
 
     private static void Payment(Scope s, PaymentInstructions? a, PaymentInstructions? b)
     {

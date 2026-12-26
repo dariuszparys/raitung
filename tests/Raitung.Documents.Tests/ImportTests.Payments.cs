@@ -63,6 +63,67 @@ public sealed partial class ImportTests
     }
 
     [Theory]
+    [InlineData("SELLER", null, CreditorIdentifierParty.Seller)]
+    [InlineData(null, "PAYEE", null)]
+    [InlineData("SAME", "SAME", CreditorIdentifierParty.SellerAndPayee)]
+    [InlineData("SELLER", "PAYEE", null)]
+    [InlineData(null, null, null)]
+    [InlineData("", "", null)]
+    public void A_ubl_creditor_id_stays_with_its_party_after_an_edit(string? seller, string? payee, CreditorIdentifierParty? party)
+    {
+        foreach (var type in new[] { "380", "381" })
+        {
+            var xml = WithPayments(cii: false, type);
+            xml.Descendants(s_cac + "PartyIdentification").Where(e => (string?)e.Element(s_cbc + "ID")!.Attribute("schemeID") == "SEPA").Remove();
+            xml.Element(s_cac + "AccountingSupplierParty")!.Element(s_cac + "Party")!.Element(s_cac + "PostalAddress")!.AddBeforeSelf(Creditor(seller));
+            xml.Element(s_cac + "PaymentMeans")!.AddBeforeSelf(new XElement(s_cac + "PayeeParty",
+                Creditor(payee), new XElement(s_cac + "PartyName", new XElement(s_cbc + "Name", "Payee"))));
+
+            var invoice = UblReader.Read(Bytes(xml));
+            Assert.Equal(party, invoice.PaymentInstructions!.DirectDebit!.CreditorIdentifierParty);
+            var edited = UblWriter.ToBytes(invoice with { BuyerReference = "Edited" });
+            Assert.Equal([seller == payee || payee is null ? NullIfEmpty(seller) : null, NullIfEmpty(payee)], Places(edited));
+            Assert.Equal(invoice.PaymentInstructions.DirectDebit.CreditorIdentifierParty, UblReader.Read(edited).PaymentInstructions!.DirectDebit!.CreditorIdentifierParty);
+
+            // CII has one place for the identifier. The preview names the party and never calls the identifier lost.
+            var lost = CiiWriter.Preview(invoice).Findings.Where(f => f.Field.Term == "BT-90").Select(f => (f.Effect, f.Field.Path));
+            Assert.Equal(party is null ? [] : [(ExportEffect.Omitted, "PaymentInstructions.DirectDebit.CreditorIdentifierParty")], lost);
+            var difference = InvoiceComparer.Compare(invoice, CiiReader.Read(CiiWriter.ToBytes(invoice))).Where(d => d.Before?.Term == "BT-90");
+            Assert.Equal(party is null ? 0 : 1, difference.Count());
+        }
+
+        static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+        static XElement? Creditor(string? id) => id is null ? null : new(s_cac + "PartyIdentification", new XElement(s_cbc + "ID", new XAttribute("schemeID", "SEPA"), id));
+    }
+
+    [Fact]
+    public void A_new_creditor_id_goes_to_the_payee_or_else_the_seller_unless_the_model_says_otherwise()
+    {
+        var debit = new DirectDebit { MandateReference = "M", CreditorIdentifier = "ID" };
+        var payee = new Payee { Name = "Payee" };
+        Invoice With(Payee? payee, CreditorIdentifierParty? party) => Raitung.Tests.XRechnungInvoices.Simple() with
+        {
+            Payee = payee, PaymentInstructions = new() { TypeCode = "59", DirectDebit = debit with { CreditorIdentifierParty = party } },
+        };
+        Assert.Equal(["ID", null], Places(UblWriter.ToBytes(With(null, null))));
+        Assert.Equal([null, "ID"], Places(UblWriter.ToBytes(With(payee, null))));
+        Assert.Equal(["ID", null], Places(UblWriter.ToBytes(With(payee, CreditorIdentifierParty.Seller))));
+        Assert.Equal(["ID", "ID"], Places(UblWriter.ToBytes(With(payee, CreditorIdentifierParty.SellerAndPayee))));
+        Assert.Empty(InvoiceComparer.Compare(With(payee, null), With(payee, CreditorIdentifierParty.Payee)));
+
+        var without = With(null, CreditorIdentifierParty.Payee);
+        Assert.Contains(UblWriter.Preview(without).Findings, f => f is { Effect: ExportEffect.RejectedByWriter, Field.Term: "BT-90" });
+        Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(without));
+    }
+
+    private static string?[] Places(byte[] ubl)
+    {
+        var root = Parse(ubl);
+        return [.. new[] { root.Element(s_cac + "AccountingSupplierParty")!.Element(s_cac + "Party"), root.Element(s_cac + "PayeeParty") }
+            .Select(p => p?.Elements(s_cac + "PartyIdentification").Elements(s_cbc + "ID").SingleOrDefault(id => (string?)id.Attribute("schemeID") == "SEPA")?.Value)];
+    }
+
+    [Theory]
     [InlineData("380")]
     [InlineData("381")]
     public void Competing_ubl_mandates_and_a_buyer_creditor_id_are_reported(string type)

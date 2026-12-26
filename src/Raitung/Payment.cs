@@ -64,8 +64,28 @@ public sealed record DirectDebit
     /// <summary>BT-90 Bank assigned creditor identifier.</summary>
     public string? CreditorIdentifier { get; init; }
 
+    /// <summary>
+    /// The party that a UBL invoice names as the owner of <see cref="CreditorIdentifier"/>. Null means the usual place: the
+    /// payee (BG-10) if the invoice has one, otherwise the seller. Reading UBL sets it only for another place. CII has one
+    /// place for the identifier and no party.
+    /// </summary>
+    public CreditorIdentifierParty? CreditorIdentifierParty { get; init; }
+
     /// <summary>BT-91 Debited account identifier.</summary>
     public string? DebitedAccountIdentifier { get; init; }
+}
+
+/// <summary>The party beside which UBL gives the bank assigned creditor identifier (BT-90).</summary>
+public enum CreditorIdentifierParty
+{
+    /// <summary>The seller.</summary>
+    Seller,
+
+    /// <summary>The payee.</summary>
+    Payee,
+
+    /// <summary>Both the seller and the payee, with the same identifier.</summary>
+    SellerAndPayee,
 }
 
 /// <summary>BG-DEX-09 Third party payment on a UBL XRechnung extension invoice.</summary>

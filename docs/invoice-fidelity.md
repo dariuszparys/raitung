@@ -161,8 +161,9 @@ order number, and any other filler counts as an order number too.
 The model keeps one payment card (BG-18), one mandate (BT-89), one creditor ID (BT-90) and one debited account (BT-91).
 The card and the CII debited account come from the first payment method that has one. CII takes the last mandate of the
 payment terms and the creditor ID of the settlement. UBL takes the mandate and the account from the first mandate group,
-even if a later one has more. The UBL creditor ID is an ID with the scheme `SEPA` at the payee or else at the seller. A
-rewrite can move it between them, which is no loss. An ID with that scheme at
+even if a later one has more. The UBL creditor ID is an ID with the scheme `SEPA` at the payee or else at the seller. If
+an invoice with a payee gives it at the seller, or the same ID at both, `DirectDebit.CreditorIdentifierParty` says so and
+`UblWriter` puts it back there. CII has one place for the ID and no party, so `CiiWriter.Preview` names the lost party. An ID with that scheme at
 the buyer is not read and is `Omitted` (BT-46). The name of a debited account, the payer's bank and a national
 routing code such as `GermanBankleitzahlID` have no place in the model and are reported as omitted. Several accounts within
 one CII method can't be matched and stay unassessed. Third-party payments (BG-DEX-09) are read from an XRechnung

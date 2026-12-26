@@ -201,13 +201,20 @@ public static partial class UblWriter
 
             var payment = invoice.PaymentInstructions;
             var creditor = payment?.DirectDebit?.CreditorIdentifier;
+            var creditorParty = payment?.DirectDebit?.CreditorIdentifierParty
+                ?? (invoice.Payee is null ? CreditorIdentifierParty.Seller : CreditorIdentifierParty.Payee);
+            if (invoice.Payee is null && creditorParty != CreditorIdentifierParty.Seller && !string.IsNullOrWhiteSpace(creditor))
+            {
+                throw new InvalidOperationException("The creditor identifier (BT-90) belongs to the payee, but the invoice has no payee (BG-10).");
+            }
+
             Start("AccountingSupplierParty", required: true);
-            Party(invoice.Seller, invoice.Payee is null ? creditor : null);
+            Party(invoice.Seller, creditorParty == CreditorIdentifierParty.Payee ? null : creditor);
             End();
             Start("AccountingCustomerParty", required: true);
             Party(invoice.Buyer, sepaCreditor: null);
             End();
-            Payee(invoice.Payee, creditor);
+            Payee(invoice.Payee, creditorParty == CreditorIdentifierParty.Seller ? null : creditor);
             TaxRepresentative(invoice.TaxRepresentative);
             Delivery(invoice.Delivery);
             PaymentMeans(payment);

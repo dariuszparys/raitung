@@ -345,6 +345,14 @@ public static class UblReader
             };
         }
 
+        // Set only if the writer would choose another place. Two different identifiers count for the payee alone.
+        private CreditorIdentifierParty? CreditorParty() => (_seller?.SepaCreditor, _payee?.SepaCreditor) switch
+        {
+            ({ } seller, { } payee) when seller == payee && !string.IsNullOrWhiteSpace(seller) => CreditorIdentifierParty.SellerAndPayee,
+            ({ } seller, null) when _payee is not null && !string.IsNullOrWhiteSpace(seller) => CreditorIdentifierParty.Seller,
+            _ => null,
+        };
+
         private PaymentInstructions? BuildPaymentInstructions()
         {
             var first = _paymentMeans.Count > 0 ? _paymentMeans[0] : null;
@@ -357,6 +365,7 @@ public static class UblReader
                 {
                     MandateReference = mandate?.Id,
                     CreditorIdentifier = creditor,
+                    CreditorIdentifierParty = CreditorParty(),
                     DebitedAccountIdentifier = mandate?.DebitedAccount,
                 }
                 : null;
