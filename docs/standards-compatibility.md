@@ -226,6 +226,8 @@ lists of the two releases differ as follows. The list comes from comparing the f
 
 The table shows the verdict and the rules with a warning or an error for each fixture, with no release selected
 and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verdict in each cell.
+"Additional warning" stands for `RAITUNG-PAYMENT-TERMS-MISSING`, one of
+[Raitung's own checks](validation.md#checks-beyond-the-published-rules), which don't change the verdict.
 [Fixtures][fx110-changes] · [Recorded reference results][fx110-changes-oracle] · [Test][fx110-release-tests]
 
 | Fixture | Change | 1.09.2 | 1.10 |
@@ -234,12 +236,12 @@ and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verd
 | `minimum-legal-scheme-unknown` | Scheme `9999`, which neither release knows | Invalid: `FX-SCH-A-000410` | Invalid: `FX-SCH-A-000410` |
 | `basic-wl-exemption-vatex-es` | Exemption reason code `VATEX-ES-IVA20` | Invalid: `FX-SCH-A-000181` | Valid |
 | `basic-wl-exemption-code-unknown` | Exemption reason code `VATEX-XX-1` | Invalid: `FX-SCH-A-000181` | Invalid: `FX-SCH-A-000181` |
-| `basic-wl-no-payment-terms` | No due date and no payment terms | Valid | Valid, warning `BR-CO-25` |
+| `basic-wl-no-payment-terms` | No due date and no payment terms | Valid, additional warning | Valid, warning `BR-CO-25` |
 | `basic-exemption-vatex-es` | Exemption reason code `VATEX-ES-IVA20` | Invalid: `FX-SCH-A-000510` | Valid |
-| `basic-no-payment-terms` | No due date and no payment terms | Valid | Valid, warning `BR-CO-25` |
+| `basic-no-payment-terms` | No due date and no payment terms | Valid, additional warning | Valid, warning `BR-CO-25` |
 | `basic-unit-code-too-long` | Unit code `HOUR` | Invalid: `FX-SCH-A-000534` | Invalid: schema |
 | `en16931-global-id-scheme-0249` | Scheme `0249` for the seller's global identifier | Invalid: `FX-SCH-A-000579` | Valid |
-| `en16931-no-payment-terms` | No due date and no payment terms | Valid | Valid, warning `BR-CO-25` |
+| `en16931-no-payment-terms` | No due date and no payment terms | Valid, additional warning | Valid, warning `BR-CO-25` |
 | `en16931-igic` | VAT category `L` (IGIC) | Valid | Valid |
 | `en16931-igic-without-seller-tax-id` | Category `L` without a seller VAT identifier | Invalid: `BR-AF-02` | Invalid: `BR-IG-02` |
 | `en16931-exemption-code-unknown` | Exemption reason code `VATEX-XX-1` | Invalid: `FX-SCH-A-000589` | Invalid: `FX-SCH-A-000589` |
@@ -265,8 +267,10 @@ foreach (var release in new[] { FacturXRelease.V1092, FacturXRelease.V110 })
 }
 ```
 
-It prints `1.09.2 Valid` and `1.10.0 Valid BR-CO-25`. The reference validators are Mustang-CLI 2.26.0 for 1.09.2
-and Mustang-CLI 2.27.0 for 1.10; Mustang-CLI 2.27.0 holds the 1.10 files only.
+It prints `1.09.2 Valid RAITUNG-PAYMENT-TERMS-MISSING` and `1.10.0 Valid BR-CO-25`. The first warning is
+[Raitung's own](validation.md#checks-beyond-the-published-rules), the second comes from the 1.10 rules. The reference
+validators are Mustang-CLI 2.26.0 for 1.09.2 and Mustang-CLI 2.27.0 for 1.10; Mustang-CLI 2.27.0 holds the 1.10 files
+only.
 
 ## What changes with Peppol BIS Billing 3.1.0?
 

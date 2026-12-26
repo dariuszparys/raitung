@@ -11,8 +11,9 @@ internal static class Query
     public const string UblInvoice = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
     public const string UblCreditNote = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
     public const string Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+    public const string Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
 
-    /// <summary>The prefixes the KoSIT scenarios use.</summary>
+    /// <summary>The prefixes the KoSIT scenarios and the additional checks use.</summary>
     private static readonly Dictionary<string, string> Namespaces = new(StringComparer.Ordinal)
     {
         ["rsm"] = Rsm,
@@ -20,6 +21,7 @@ internal static class Query
         ["invoice"] = UblInvoice,
         ["creditnote"] = UblCreditNote,
         ["cbc"] = Cbc,
+        ["cac"] = Cac,
     };
 
     private static readonly Lazy<Expr> CiiIdentifier = new(() => Compile(
@@ -58,8 +60,14 @@ internal static class Query
     public static string? SpecificationIdentifier(XdmDocument document, InvoiceSyntax syntax)
     {
         var expression = syntax == InvoiceSyntax.Cii ? CiiIdentifier.Value : UblIdentifier.Value;
+        return FirstNode(expression, document)?.StringValue;
+    }
+
+    /// <summary>The first node that an expression selects, or <see langword="null"/> when it selects none.</summary>
+    public static XdmNode? FirstNode(Expr expression, XdmDocument document)
+    {
         var focus = Focus.Of(document.Root);
         var result = expression.Evaluate(focus, new Frame(0, focus), new DynamicContext(document, null, null, saxonCompatible: true));
-        return result.IsEmpty ? null : ((XdmNode)result[0]).StringValue;
+        return result.IsEmpty ? null : (XdmNode)result[0];
     }
 }

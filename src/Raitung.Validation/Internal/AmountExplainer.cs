@@ -7,7 +7,7 @@ namespace Raitung.Validation.Internal;
 /// <summary>Reads evidence only for failed assertions in rule sets with known semantics.</summary>
 internal sealed class AmountExplainer
 {
-    private const string Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    private const string Cac = Query.Cac;
     private const string Udt = "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100";
     private readonly bool _cii;
     private readonly XdmNode _root;
