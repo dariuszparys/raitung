@@ -156,8 +156,8 @@ that specific warning on both forms and rejects unexpected warnings.
 - Mustang-CLI 2.27.0 also reports all 61 XML files as valid. This comparison was run once, in December 2026;
   the oracle tooling doesn't record it, because the examples aren't in the repository.
 - The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC, EN 16931 and XRechnung examples.
-- Of the 28 EXTENDED examples, the model reads 26. One retains all recorded values, and 25 lose between
-  4 and 68 values outside the supported subset. Two examples with `GROUP` lines can't be read.
+- The model reads all 28 EXTENDED examples. Two retain all recorded values, and 26 lose between 2 and 67 values
+  outside the supported subset.
 
 **French examples.** The FNFE-MPE package "5. FACTUR-X 1.10 - FR Examples all Profiles" holds 102 example
 invoices, each as a commented XML file and as a hybrid PDF: 19 in each of the MINIMUM, BASIC WL, BASIC and
@@ -168,12 +168,7 @@ EN 16931 profiles and 26 in EXTENDED. [Recorded result for each file][fx110-fr-e
   structure that only 1.10 allows.
 - Mustang-CLI 2.27.0 also reports all 102 XML files as valid, in the same one-time comparison.
 - The model keeps the value of every element of the MINIMUM, BASIC WL, BASIC and EN 16931 examples.
-- Of the 26 EXTENDED examples, the model reads 21. Seventeen keep every recorded value, and four lose
-  between 1 and 12. Five examples with sub-lines can't be read. Three have a line without a VAT category
-  (BG-30), and two have a line whose `ApplicableTradeTax` holds no category code.
-
-The tables and counts of both packages were recorded before `CiiReader` kept `GROUP` and `INFORMATION` lines that
-leave out values. The new behavior is tested with synthetic invoices only.
+- The model reads all 26 EXTENDED examples. Nineteen keep every recorded value, and seven lose between 1 and 24.
 
 The example tables compare element values after reading and rewriting with the default writer.
 For these readable examples the 1.10 writer produces the same elements apart from omitted empty
