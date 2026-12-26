@@ -115,6 +115,15 @@ public static partial class CiiWriter
         private void Party(Party party, string path, bool seller)
         {
             Identifiers(party.Identifiers, path + ".Identifiers", _ => seller ? "BT-29" : "BT-46");
+            if (party.TaxRegistrationSchemeId is { } scheme)
+            {
+                var usual = string.IsNullOrWhiteSpace(scheme) || string.Equals(scheme.Trim(), "FC", StringComparison.OrdinalIgnoreCase);
+                Omit(path + ".TaxRegistrationSchemeId", seller ? "BT-32" : null,
+                    !Populated(party.TaxRegistrationIdentifier) ? "There is no tax registration for this code."
+                    : usual ? "Reading makes the usual code implicit."
+                    : "CII marks every tax registration as FC. The number itself is written.");
+            }
+
             Blank(party.AdditionalLegalInformation, path + ".AdditionalLegalInformation", seller ? "BT-33" : null);
             Blank(party.Address?.Line2, path + ".Address.Line2", seller ? "BT-36" : "BT-51");
             Blank(party.Address?.CountrySubdivision, path + ".Address.CountrySubdivision", seller ? "BT-39" : "BT-54");
@@ -220,6 +229,12 @@ public static partial class CiiWriter
                 && party != InvoiceComparer.UsualCreditorParty(invoice))
             {
                 Omit("PaymentInstructions.DirectDebit.CreditorIdentifierParty", "BT-90", "CII keeps the creditor identifier without the party it stands beside in UBL.");
+            }
+
+            if (payment.Card?.NetworkId is { } network)
+            {
+                var usual = string.IsNullOrWhiteSpace(network) || string.Equals(network.Trim(), "NA", StringComparison.OrdinalIgnoreCase);
+                Omit("PaymentInstructions.Card.NetworkId", "BG-18", usual ? "Reading makes the usual code implicit." : "CII has no place for the network of a payment card.");
             }
 
             if (payment.TypeCode is null)

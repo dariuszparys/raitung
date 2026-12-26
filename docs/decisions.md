@@ -1092,8 +1092,11 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   its mandatory values is dropped as a whole, because writing the rest would make the invoice invalid.
 - **Report a lost tax exchange record without a field and never derive its rate.** Two VAT totals give a rounded quotient,
   not the rate and date that the supplier used, and BT-5 or BT-6 would look like the place where the rate went.
-- **Report a UBL tax scheme or card network that differs from the writer's placeholder as omitted.** `FC` and `NA` only
-  satisfy the schema. They are not the value that was read, so the import loses the code and does not change it.
+- **Keep a UBL tax scheme or card network only if it differs from what the writer supplies.** `FC` and `NA` only satisfy the
+  schema, so null stands for them and existing models give the same bytes.
+- **Leave these two codes out of CII with a finding, and don't refuse the invoice.** The tax number and the card number arrive,
+  and CII has one code for every tax registration. A refusal would stop conversions that work today.
+  The PDF doesn't show them either, because it shows what its XML holds.
 - **Give no import finding for the UBL placeholders `NA` (order number) and zero (discount beside a gross price).** They
   state that there is no value, and the reader takes them that way, so a finding would report a loss on lossless invoices.
   Their attributes are still checked, as on any kept value.

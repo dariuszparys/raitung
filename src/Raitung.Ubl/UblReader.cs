@@ -595,6 +595,7 @@ public static class UblReader
             PostalAddress? address = null;
             string? vat = null;
             string? taxNumber = null;
+            string? taxScheme = null;
             string? name = null;
             Identifier? legal = null;
             string? legalForm = null;
@@ -636,6 +637,8 @@ public static class UblReader
                             }
                             else
                             {
+                                // The scheme belongs to the registration that is kept, and to no other.
+                                taxScheme = taxNumber is null && companyId.Length > 0 ? Supplied(scheme, UblWriter.TaxRegistrationScheme) : taxScheme;
                                 taxNumber ??= companyId;
                             }
                         }
@@ -679,6 +682,7 @@ public static class UblReader
                     LegalRegistrationIdentifier = legal,
                     VatIdentifier = vat,
                     TaxRegistrationIdentifier = taxNumber,
+                    TaxRegistrationSchemeId = taxScheme,
                     AdditionalLegalInformation = legalForm,
                     ElectronicAddress = endpoint,
                     Address = address,
@@ -795,6 +799,10 @@ public static class UblReader
             });
             return name;
         }
+
+        // A blank code and the one that the writer supplies by itself say nothing.
+        private static string? Supplied(string? code, string implied) =>
+            string.IsNullOrWhiteSpace(code) || string.Equals(code, implied, StringComparison.OrdinalIgnoreCase) ? null : code;
 
         private (string? CompanyId, string? Scheme) PartyTaxSchemeValue()
         {
@@ -1043,12 +1051,16 @@ public static class UblReader
             var position = Position();
             string? number = null;
             string? holder = null;
+            string? network = null;
             Children(element =>
             {
                 switch (element)
                 {
                     case "cbc:PrimaryAccountNumberID":
                         number = Token();
+                        break;
+                    case "cbc:NetworkID":
+                        network = Token();
                         break;
                     case "cbc:HolderName":
                         holder = TextValue();
@@ -1062,6 +1074,7 @@ public static class UblReader
             {
                 PrimaryAccountNumber = number ?? throw Error("cac:CardAccount has no cbc:PrimaryAccountNumberID (BT-87).", position),
                 HolderName = holder,
+                NetworkId = Supplied(network, UblWriter.UnknownCardNetwork),
             };
         }
 

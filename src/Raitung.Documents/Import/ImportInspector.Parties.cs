@@ -196,6 +196,6 @@ internal sealed partial class ImportInspector
         Address(One(party, s_cac + "PostalAddress"), representative?.Address, "TaxRepresentative.Address", 64, "BT-164");
 
         // The reader takes the first identifier as the VAT identifier whatever tax scheme it has, or none.
-        UblRegistrations(Groups(party, "PartyTaxScheme"), representative?.VatIdentifier, new("TaxRepresentative.VatIdentifier", "BT-63"), vat: true);
+        UblRegistrations(Groups(party, "PartyTaxScheme"), representative?.VatIdentifier, null, new("TaxRepresentative.VatIdentifier", "BT-63"), vat: true);
     }
 }
