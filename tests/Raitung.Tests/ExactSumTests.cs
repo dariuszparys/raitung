@@ -241,6 +241,28 @@ public sealed class ExactSumTests
     }
 
     [Fact]
+    public void Every_order_of_amounts_with_different_scales_gives_the_same_rounded_sum()
+    {
+        // The exact sum is 0.015. The sum of the rounded amounts is 0.01.
+        decimal[] amounts = [Large, -Large, 0.0149m, 0.00005m, 0.00005m];
+        var orders = Orders(amounts).ToArray();
+        Assert.Equal(120, orders.Length);
+        Assert.All(orders, order =>
+        {
+            var charges = order.Select(amount => new DocumentAllowanceCharge { Amount = amount, VatCategoryCode = "Z", VatRate = 0m }).ToValueList();
+            var result = InvoiceCalculator.Calculate(Draft(0m) with { Charges = charges });
+
+            Assert.Equal(0.02m, result.Totals.ChargeTotal);
+            Assert.Equal(0.02m, Assert.Single(result.VatBreakdown).TaxableAmount);
+            Assert.Equal(0.02m, result.Totals.AmountDue);
+        });
+
+        static IEnumerable<decimal[]> Orders(decimal[] rest) => rest.Length == 0
+            ? [[]]
+            : rest.SelectMany((first, i) => Orders([.. rest[..i], .. rest[(i + 1)..]]).Select(order => (decimal[])[first, .. order]));
+    }
+
+    [Fact]
     public void Net_and_due_preserve_the_cent_across_large_intermediate_differences()
     {
         var amount = -Large + 0.01m;

@@ -3,12 +3,13 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using Raitung.Calculation;
+using Raitung.CodeLists;
 
 namespace Raitung.Tests;
 
 /// <summary>
 /// Compares <see cref="InvoiceCalculator"/> with the results of the Dafny model in tests/reference, for BR-CO-10 to
-/// BR-CO-17. Nothing here repeats the calculation. <c>just totals-reference</c> runs the same tests on new cases.
+/// BR-CO-17 and the VAT groups. Nothing here repeats the calculation. <c>just totals-reference</c> runs the same tests on new cases.
 /// </summary>
 public sealed class TotalsReferenceTests
 {
@@ -21,15 +22,31 @@ public sealed class TotalsReferenceTests
     // Case 0 is worked by hand in the model. It uses every rule, and one tax amount lies halfway between two cents.
     private static readonly Case s_sale = s_cases[0];
 
-    [Fact]
-    public void The_calculator_agrees_with_the_reference_to_the_cent()
+    /// <summary>How the calculator receives a case. None of them may change a result.</summary>
+    public enum Variant
+    {
+        /// <summary>An EN 16931 invoice with the lines, allowances and charges in the order of the case.</summary>
+        AsWritten,
+
+        /// <summary>The same invoice with all three lists reversed.</summary>
+        Reversed,
+
+        /// <summary>An EXTENDED invoice with every charge as a logistics fee, and with lines that must not count.</summary>
+        Extended,
+    }
+
+    [Theory]
+    [InlineData(Variant.AsWritten)]
+    [InlineData(Variant.Reversed)]
+    [InlineData(Variant.Extended)]
+    public void The_calculator_agrees_with_the_reference_to_the_cent(Variant variant)
     {
         for (var i = 0; i < s_cases.Length; i++)
         {
             string? difference;
             try
             {
-                var result = InvoiceCalculator.Calculate(s_cases[i].Draft());
+                var result = InvoiceCalculator.Calculate(s_cases[i].Draft(variant));
                 difference = s_cases[i].FitsDecimal ? s_cases[i].FirstDifference(result) : "expected an OverflowException";
             }
             catch (OverflowException exception)
@@ -38,7 +55,7 @@ public sealed class TotalsReferenceTests
                 difference = s_cases[i].FitsDecimal ? exception.Message : null;
             }
 
-            Assert.True(difference is null, $"{difference}\nCase {i} of {s_file[3]}\n{s_cases[i].Text}");
+            Assert.True(difference is null, $"{difference}\n{variant}, case {i} of {s_file[3]}\n{s_cases[i].Text}");
         }
     }
 
@@ -59,8 +76,9 @@ public sealed class TotalsReferenceTests
         Assert.Contains(s_cases, c => c.HasTie(sign: 1));
         Assert.Contains(s_cases, c => c.HasTie(sign: -1));
         Assert.Contains(s_cases, c => c.Groups.Count(g => g.Category == "S") > 1);
-        Assert.Contains(s_cases, c => c.Groups.Any(g => g.Lines.Length == 0));
+        Assert.Contains(s_cases, c => c.Groups.Any(g => !c.Items.Any(item => item.Kind == "line" && item.IsIn(g))));
         Assert.Contains(s_cases, c => c.Groups.Any(g => g.Rate is null));
+        Assert.Contains(s_cases, c => c.Groups.Count(g => g.Rate == 7m) > 1);
         foreach (var term in new[] { "BT-107", "BT-108", "BT-113", "BT-114" })
         {
             Assert.Contains(s_cases, c => c.Amounts[term] is null);
@@ -137,32 +155,62 @@ public sealed class TotalsReferenceTests
         Assert.StartsWith("BT-117 (S 19)", credit.FirstDifference(wrong), StringComparison.Ordinal);
     }
 
-    private sealed record Group(string Category, decimal? Rate, BigInteger[] Lines, BigInteger[] Allowances, BigInteger[] Charges);
+    [Fact]
+    public void Lines_swapped_between_two_rates_are_found_in_both_groups_even_if_the_net_total_is_right()
+    {
+        // The line of 20.00 at 7 % and the line of 50.50 at 19 % change places.
+        var draft = s_sale.Draft();
+        var wrong = InvoiceCalculator.Calculate(draft with
+        {
+            Lines = [draft.Lines[0], draft.Lines[1] with { VatRate = 19m }, draft.Lines[2] with { VatRate = 7m }],
+        });
+
+        Assert.Equal(165.50m, wrong.Totals.TaxExclusiveTotal);
+        Assert.Empty(TotalsVerifier.Verify(wrong));
+        Assert.Equal("BT-116 (S 19): expected 140.5, got 110.00; BT-116 (S 7): expected 25, got 55.50", s_sale.FirstDifference(wrong));
+    }
+
+    [Fact]
+    public void Lines_swapped_between_two_categories_are_found_even_if_every_total_is_right()
+    {
+        // Case 3 is worked by hand in the model. Categories S and L share the rate of 7 %.
+        var shared = s_cases[3];
+        var draft = shared.Draft();
+        var wrong = InvoiceCalculator.Calculate(draft with
+        {
+            Lines = [draft.Lines[0] with { VatCategoryCode = "L" }, draft.Lines[1] with { VatCategoryCode = "S" }, .. draft.Lines.Skip(2)],
+        });
+
+        Assert.Equal(InvoiceCalculator.Calculate(draft).Totals, wrong.Totals);
+        Assert.Empty(TotalsVerifier.Verify(wrong));
+        Assert.Equal("BT-116 (S 7): expected 10, got 20.00; BT-116 (L 7): expected 20, got 10.00", shared.FirstDifference(wrong));
+    }
+
+    private sealed record Group(string Category, decimal? Rate, BigInteger Taxable, BigInteger Tax);
+
+    private sealed record Item(string Kind, string Category, decimal? Rate, BigInteger Cents)
+    {
+        public bool IsIn(Group group) => (Category, Rate) == (group.Category, group.Rate);
+    }
 
     /// <summary>One line of the file: the invoice, and after the equals sign the totals that the model computes.</summary>
-    private sealed record Case(
-        string Text, List<Group> Groups, Dictionary<string, BigInteger?> Amounts, BigInteger[] Taxable, BigInteger[] Tax)
+    private sealed record Case(string Text, List<Item> Items, List<Group> Groups, Dictionary<string, BigInteger?> Amounts)
     {
         public static Case Parse(string text)
         {
             var words = new Queue<string>(text.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            var items = new List<Item>();
             var groups = new List<Group>();
             var amounts = new Dictionary<string, BigInteger?>();
-            BigInteger[] taxable = [], tax = [];
             while (words.TryDequeue(out var word))
             {
                 switch (word)
                 {
+                    case "line" or "allowance" or "charge":
+                        items.Add(new Item(word, words.Dequeue(), Rate(), Number(words.Dequeue())!.Value));
+                        break;
                     case "group":
-                        var category = words.Dequeue();
-                        var rate = Number(words.Dequeue());
-                        groups.Add(new Group(category, (decimal?)rate / 10000m, List("lines"), List("allowances"), List("charges")));
-                        break;
-                    case "BT-116":
-                        taxable = Numbers();
-                        break;
-                    case "BT-117":
-                        tax = Numbers();
+                        groups.Add(new Group(words.Dequeue(), Rate(), Number(words.Dequeue())!.Value, Number(words.Dequeue())!.Value));
                         break;
                     case "=":
                         break;
@@ -173,46 +221,57 @@ public sealed class TotalsReferenceTests
             }
 
             Assert.Equal(9, amounts.Count);
-            Assert.Equal((groups.Count, groups.Count), (taxable.Length, tax.Length));
-            return new(text, groups, amounts, taxable, tax);
+            return new(text, items, groups, amounts);
 
-            BigInteger[] List(string name)
-            {
-                Assert.Equal(name, words.Dequeue());
-                return Numbers();
-            }
-
-            BigInteger[] Numbers()
-            {
-                var numbers = new List<BigInteger>();
-                while (words.TryPeek(out var next) && (char.IsAsciiDigit(next[^1]) && !next.StartsWith("BT", StringComparison.Ordinal)))
-                {
-                    numbers.Add(Number(words.Dequeue())!.Value);
-                }
-
-                return [.. numbers];
-            }
+            decimal? Rate() => (decimal?)Number(words.Dequeue()) / 10000m;
 
             static BigInteger? Number(string word) => word == "-" ? null : BigInteger.Parse(word, CultureInfo.InvariantCulture);
         }
 
-        public Invoice Draft() => TestInvoices.Simple() with
+        public Invoice Draft(Variant variant = Variant.AsWritten)
         {
-            // Take one line of each group in turn, so that the calculator has to sort them into their groups.
-            Lines = Mix(group => group.Lines, (group, cents) => new InvoiceLine
+            var draft = TestInvoices.Simple() with
             {
-                Id = "1",
-                Quantity = cents.Sign < 0 ? -1m : 1m,
-                Price = new PriceDetails { NetPrice = Euro(BigInteger.Abs(cents)) },
-                VatCategoryCode = group.Category,
-                VatRate = group.Rate,
-                Item = new Item { Name = "Item" },
-            }),
-            Allowances = Mix(group => group.Allowances, Adjustment),
-            Charges = Mix(group => group.Charges, Adjustment),
-            VatBreakdown = [],
-            Totals = new DocumentTotals { PrepaidAmount = Euro(Amounts["BT-113"]), RoundingAmount = Euro(Amounts["BT-114"]) },
-        };
+                Lines = Of("line", item => new InvoiceLine
+                {
+                    Id = "1",
+                    Quantity = item.Cents.Sign < 0 ? -1m : 1m,
+                    Price = new PriceDetails { NetPrice = Euro(BigInteger.Abs(item.Cents)) },
+                    VatCategoryCode = item.Category,
+                    VatRate = item.Rate,
+                    Item = new Raitung.Item { Name = "Item" },
+                }),
+                Allowances = Of("allowance", Adjustment),
+                Charges = Of("charge", Adjustment),
+                VatBreakdown = [],
+                Totals = new DocumentTotals { PrepaidAmount = Euro(Amounts["BT-113"]), RoundingAmount = Euro(Amounts["BT-114"]) },
+            };
+            return variant switch
+            {
+                Variant.Reversed => draft with
+                {
+                    Lines = draft.Lines.Reverse().ToValueList(),
+                    Allowances = draft.Allowances.Reverse().ToValueList(),
+                    Charges = draft.Charges.Reverse().ToValueList(),
+                },
+                Variant.Extended => draft with
+                {
+                    SpecificationIdentifier = TestInvoices.Extended().SpecificationIdentifier,
+                    Lines = [NotCounted(LineSubtypeCodes.Group), .. draft.Lines, NotCounted(LineSubtypeCodes.Information)],
+                    Charges = [],
+                    LogisticsServiceCharges = Of("charge", item => new LogisticsServiceCharge
+                    {
+                        Description = "Delivery",
+                        Amount = Euro(item.Cents),
+                        Taxes = [new() { CategoryCode = item.Category, Rate = item.Rate }],
+                    }),
+                },
+                _ => draft,
+            };
+
+            // At a rate of its own, so that it would also add a group.
+            static InvoiceLine NotCounted(string subtype) => TestInvoices.Simple().Lines[0] with { SubtypeCode = subtype, VatRate = 12m, NetAmount = 999m };
+        }
 
         /// <summary>Follows the order of the calculation, so that the first difference is the cause of the later ones.</summary>
         public string? FirstDifference(Invoice actual)
@@ -226,21 +285,24 @@ public sealed class TotalsReferenceTests
                 ?? Compare("BT-107", Amounts["BT-107"], totals.AllowanceTotal)
                 ?? Compare("BT-108", Amounts["BT-108"], totals.ChargeTotal)
                 ?? (actual.VatBreakdown.Count == Groups.Count ? null : $"BG-23: expected {Groups.Count} groups, got {actual.VatBreakdown.Count}")
-                ?? PerGroup("BT-116", Taxable, entry => entry?.TaxableAmount)
+                ?? PerGroup("BT-116", group => group.Taxable, entry => entry?.TaxableAmount)
                 ?? Compare("BT-109", Amounts["BT-109"], totals.TaxExclusiveTotal)
-                ?? PerGroup("BT-117", Tax, entry => entry?.TaxAmount)
+                ?? PerGroup("BT-117", group => group.Tax, entry => entry?.TaxAmount)
                 ?? Compare("BT-110", Amounts["BT-110"], totals.VatTotal)
                 ?? Compare("BT-112", Amounts["BT-112"], totals.TaxInclusiveTotal)
                 ?? Compare("BT-115", Amounts["BT-115"], totals.AmountDue);
 
-            string? PerGroup(string term, BigInteger[] expected, Func<VatBreakdown?, decimal?> amount) =>
-                Groups.Select((group, i) => Compare(
-                    string.Create(CultureInfo.InvariantCulture, $"{term} ({group.Category} {group.Rate:0.####})"), expected[i], amount(entries[i])))
-                    .FirstOrDefault(difference => difference is not null);
+            // Names every group that differs, because a misplaced amount changes two of them.
+            string? PerGroup(string term, Func<Group, BigInteger> expected, Func<VatBreakdown?, decimal?> amount)
+            {
+                var differences = Groups.Select((group, i) => Compare(
+                    string.Create(CultureInfo.InvariantCulture, $"{term} ({group.Category} {group.Rate:0.####})"), expected(group), amount(entries[i])));
+                return string.Join("; ", differences.OfType<string>()) is { Length: > 0 } text ? text : null;
+            }
         }
 
         /// <summary>Tells whether a decimal can store every result. It can drop trailing zeros, but no cent.</summary>
-        public bool FitsDecimal => Amounts.Values.OfType<BigInteger>().Concat(Taxable).Concat(Tax).All(Fits);
+        public bool FitsDecimal => Amounts.Values.OfType<BigInteger>().Concat(Groups.SelectMany(group => new[] { group.Taxable, group.Tax })).All(Fits);
 
         /// <summary>Tells whether adding the lines in their order as decimals would lose a cent on the way.</summary>
         public bool RunningSumExceedsDecimal
@@ -248,13 +310,13 @@ public sealed class TotalsReferenceTests
             get
             {
                 var sum = BigInteger.Zero;
-                return Mix(group => group.Lines, (_, cents) => cents).Any(cents => !Fits(sum += cents));
+                return Items.Where(item => item.Kind == "line").Any(item => !Fits(sum += item.Cents));
             }
         }
 
         /// <summary>Tells whether a tax amount lies exactly halfway between two cents, seen from the published result.</summary>
-        public bool HasTie(int sign) => Groups.Where((group, i) => Tax[i].Sign == sign
-            && 2 * BigInteger.Abs((Tax[i] * 1000000) - (Taxable[i] * new BigInteger((group.Rate ?? 0m) * 10000m))) == 1000000).Any();
+        public bool HasTie(int sign) => Groups.Any(group => group.Tax.Sign == sign
+            && 2 * BigInteger.Abs((group.Tax * 1000000) - (group.Taxable * new BigInteger((group.Rate ?? 0m) * 10000m))) == 1000000);
 
         private static bool Fits(BigInteger cents) =>
             BigInteger.Abs((cents % 100).IsZero ? cents / 100 : (cents % 10).IsZero ? cents / 10 : cents) <= new BigInteger(decimal.MaxValue);
@@ -273,13 +335,9 @@ public sealed class TotalsReferenceTests
             return amount;
         }
 
-        private static DocumentAllowanceCharge Adjustment(Group group, BigInteger cents) =>
-            new() { Amount = Euro(cents), VatCategoryCode = group.Category, VatRate = group.Rate, Reason = "Test" };
+        private static DocumentAllowanceCharge Adjustment(Item item) =>
+            new() { Amount = Euro(item.Cents), VatCategoryCode = item.Category, VatRate = item.Rate, Reason = "Test" };
 
-        private ValueList<T> Mix<T>(Func<Group, BigInteger[]> amounts, Func<Group, BigInteger, T> create) => Groups
-            .SelectMany(group => amounts(group).Select((cents, i) => (i, item: create(group, cents))))
-            .OrderBy(entry => entry.i)
-            .Select(entry => entry.item)
-            .ToValueList();
+        private ValueList<T> Of<T>(string kind, Func<Item, T> create) => Items.Where(item => item.Kind == kind).Select(create).ToValueList();
     }
 }

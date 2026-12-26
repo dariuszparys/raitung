@@ -168,6 +168,50 @@ public sealed class CalculationTests
         Assert.Equal(-invoice.Totals.AmountDue, mirrored.Totals.AmountDue);
     }
 
+    [Theory]
+    [InlineData("0.99", "5.5", "0.05")] // 0.05445
+    [InlineData("1.00", "5.5", "0.06")] // 0.055
+    [InlineData("1.01", "5.5", "0.06")] // 0.05555
+    [InlineData("0.49", "19", "0.09")] // 0.0931
+    [InlineData("0.50", "19", "0.10")] // 0.095
+    [InlineData("100.00", "0.0049", "0.00")] // 0.0049
+    [InlineData("100.00", "0.0050", "0.01")] // 0.005
+    [InlineData("100.00", "0.0051", "0.01")] // 0.0051
+    public void Tax_is_rounded_once_at_the_half_cent_and_a_credit_mirrors_it(string taxable, string rate, string tax)
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var sign in new[] { 1m, -1m })
+        {
+            var line = TestInvoices.Simple().Lines[0] with
+            {
+                Quantity = sign,
+                Price = new PriceDetails { NetPrice = decimal.Parse(taxable, invariant) },
+                VatRate = decimal.Parse(rate, invariant),
+            };
+
+            var result = InvoiceCalculator.Calculate(TestInvoices.Simple() with { Lines = [line], VatBreakdown = [] });
+
+            Assert.Equal(sign * decimal.Parse(tax, invariant), Assert.Single(result.VatBreakdown).TaxAmount);
+        }
+    }
+
+    [Fact]
+    public void The_VAT_total_adds_the_rounded_tax_of_each_group()
+    {
+        // 7 % of 0.07 is 0.0049. The tax on both groups together would round to 0.01.
+        var line = TestInvoices.Simple().Lines[0] with { Quantity = 1m, Price = new PriceDetails { NetPrice = 0.07m }, VatRate = 7m };
+
+        var result = InvoiceCalculator.Calculate(TestInvoices.Simple() with
+        {
+            Lines = [line, line with { VatCategoryCode = VatCategoryCodes.CanaryIslands }],
+            VatBreakdown = [],
+        });
+
+        Assert.Equal([0m, 0m], result.VatBreakdown.Select(entry => entry.TaxAmount));
+        Assert.Equal(0m, result.Totals.VatTotal);
+        Assert.Equal(0.14m, result.Totals.AmountDue);
+    }
+
     [Fact]
     public void Price_base_quantity_divides_the_price()
     {

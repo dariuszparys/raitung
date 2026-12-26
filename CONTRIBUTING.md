@@ -161,7 +161,7 @@ experiments in `spike/` are outside the solution.
 ### Compare the calculator with the totals model
 
 `tests/reference/InvoiceTotals.dfy` states the rules BR-CO-10 to BR-CO-17 in [Dafny](https://dafny.org/), proves that
-they allow exactly one result, and computes it. `just test` compares `InvoiceCalculator` with 503 stored results. To
+they allow exactly one result, and computes it. `just test` compares `InvoiceCalculator` with 504 stored results. To
 prove the model again and compare 20,000 new cases, run the following command on Linux x64 or macOS. It downloads Dafny
 into `.tools/`.
 
