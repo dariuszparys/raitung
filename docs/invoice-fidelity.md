@@ -100,7 +100,7 @@ can both disappear while the original and the rewritten XML both validate.
 payment, document and preceding invoice references, supporting documents, line items and applied prices, allowances and charges,
 VAT breakdowns and totals. Checks apply to CII, UBL Invoice and UBL CreditNote. It recognizes
 specific omitted EXTENDED groups, including line deliveries, order details
-and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
+and discount terms, and checks the [advance payments](#keep-the-details-of-advance-payments) and the [invoicee](#keep-the-party-that-receives-the-invoice) that EXTENDED keeps. It reports one finding for a skipped group. It doesn't interpret that group's
 children. For a document reference in the table below and for a skipped header party, item component, product instance,
 exchange record, logistics charge, effective net price or tax group of a price or allowance it reports each supplied value instead, and a UBL attachment once with its file and location. A
 repeated XML value can be intentional, for example a payment code repeated for each
@@ -116,7 +116,7 @@ seller legal text (BT-33), mandate reference and document description. Ask the s
 In CII the report covers every party of the invoice header except the unread parts of seller and buyer. A payee, a tax
 representative or a ship-to party can keep its name and ID and still lose its role, address, electronic address or tax
 registrations, so each lost value and each lost scheme has its own finding. The field names the group that the model
-has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. A payer, invoicer, invoicee, sales agent or another party without a model
+has (`Payee`, `TaxRepresentative` or `Delivery`), or the identifier when another ID of the party took its place. A payer, invoicer, sales agent or another party without a model
 property has no field, and the source path shows the role. The issuer reference (`InvoiceIssuerReference`) is not the
 remittance information (BT-83), and the payer is not the debited account (BT-91). A ship-to party of a line is still one
 finding. Payment terms in Factur-X EXTENDED can name a payee of their own, for example a factoring company. It is not the
@@ -276,6 +276,19 @@ and 1.10.
 - A date with a time (format 205) is reported as `Omitted`, because the model holds the day only. A payment without a
   readable amount is `Omitted` as a whole.
 - The writer doesn't check that a payment has a tax, although the Factur-X rules require one. Validate the output.
+
+## Keep the party that receives the invoice
+
+In Factur-X EXTENDED the invoice can go to somebody other than the buyer: the invoicee (BG-X-36). `Invoice.Invoicee` keeps
+its name, trading name, identifiers, role, registrations, addresses and contacts. `CiiWriter` writes them back for 1.09.2 and
+1.10.
+
+- Raitung never fills one party from another. Without an invoicee in the XML, `Invoicee` is null, even if the buyer has the
+  same name.
+- Other CII profiles and UBL have no place for it. `Preview` names it, the writer refuses the invoice, and the import report
+  names each value that another CII profile supplied as `Omitted`. Set `Invoicee = null` first to convert without it.
+- The description of the party (`Description`), which the Factur-X rules forbid, is `Omitted`.
+- An address without a country reads with an empty `CountryCode`. Validate the output, because Factur-X requires one.
 
 ## Tell the net due date from a discount deadline
 

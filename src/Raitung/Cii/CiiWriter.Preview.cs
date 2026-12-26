@@ -100,6 +100,7 @@ public static partial class CiiWriter
             Adjustments(invoice.Charges, charge: true);
             Logistics();
             Advances();
+            Parties();
 
             for (var i = 0; i < invoice.Lines.Count; i++)
             {
@@ -111,14 +112,33 @@ public static partial class CiiWriter
 
         private void Party(Party party, string path, bool seller)
         {
+            Identifiers(party.Identifiers, path + ".Identifiers", _ => seller ? "BT-29" : "BT-46");
+            Blank(party.AdditionalLegalInformation, path + ".AdditionalLegalInformation", seller ? "BT-33" : null);
+            Blank(party.Address?.Line2, path + ".Address.Line2", seller ? "BT-36" : "BT-51");
+            Blank(party.Address?.CountrySubdivision, path + ".Address.CountrySubdivision", seller ? "BT-39" : "BT-54");
+            Blank(party.Contact?.Telephone, path + ".Contact.Telephone", seller ? "BT-42" : "BT-57");
+            Blank(party.Contact?.Email, path + ".Contact.Email", seller ? "BT-43" : "BT-58");
+            if (party.LegalRegistrationIdentifier is { } registration && string.IsNullOrWhiteSpace(registration.Value))
+            {
+                Omit(path + ".LegalRegistrationIdentifier", seller ? "BT-30" : "BT-47", "A blank registration identifier is omitted.");
+            }
+
+            if (party.ElectronicAddress is { } address && string.IsNullOrWhiteSpace(address.Value))
+            {
+                Omit(path + ".ElectronicAddress", seller ? "BT-34" : "BT-49", "A blank electronic address is omitted with its scheme.");
+            }
+        }
+
+        private void Identifiers(ValueList<Identifier> identifiers, string path, Func<Identifier, string> termOf)
+        {
             // The schema puts ID before GlobalID. Keep the two stable orders separate.
             var local = 0;
-            var global = party.Identifiers.Count(id => id.SchemeId is null && !string.IsNullOrWhiteSpace(id.Value));
-            var term = seller ? "BT-29" : "BT-46";
-            for (var i = 0; i < party.Identifiers.Count; i++)
+            var global = identifiers.Count(id => id.SchemeId is null && !string.IsNullOrWhiteSpace(id.Value));
+            for (var i = 0; i < identifiers.Count; i++)
             {
-                var id = party.Identifiers[i];
-                var field = At(path + ".Identifiers", i);
+                var id = identifiers[i];
+                var term = termOf(id);
+                var field = At(path, i);
                 if (string.IsNullOrWhiteSpace(id.Value))
                 {
                     Omit(field, term, "An identifier without content is omitted.");
@@ -126,7 +146,7 @@ public static partial class CiiWriter
                 }
 
                 var target = id.SchemeId is null ? local++ : global++;
-                var result = At(path + ".Identifiers", target);
+                var result = At(path, target);
                 if (i != target)
                 {
                     Normalize(field, term, result, "CII writes local identifiers before global identifiers.");
@@ -148,21 +168,6 @@ public static partial class CiiWriter
                         Normalize(field + ".SchemeId", term, result + ".SchemeId", "Reading trims the identifier scheme.");
                     }
                 }
-            }
-
-            Blank(party.AdditionalLegalInformation, path + ".AdditionalLegalInformation", seller ? "BT-33" : null);
-            Blank(party.Address?.Line2, path + ".Address.Line2", seller ? "BT-36" : "BT-51");
-            Blank(party.Address?.CountrySubdivision, path + ".Address.CountrySubdivision", seller ? "BT-39" : "BT-54");
-            Blank(party.Contact?.Telephone, path + ".Contact.Telephone", seller ? "BT-42" : "BT-57");
-            Blank(party.Contact?.Email, path + ".Contact.Email", seller ? "BT-43" : "BT-58");
-            if (party.LegalRegistrationIdentifier is { } registration && string.IsNullOrWhiteSpace(registration.Value))
-            {
-                Omit(path + ".LegalRegistrationIdentifier", seller ? "BT-30" : "BT-47", "A blank registration identifier is omitted.");
-            }
-
-            if (party.ElectronicAddress is { } address && string.IsNullOrWhiteSpace(address.Value))
-            {
-                Omit(path + ".ElectronicAddress", seller ? "BT-34" : "BT-49", "A blank electronic address is omitted with its scheme.");
             }
         }
 

@@ -39,6 +39,7 @@ public static partial class InvoiceComparer
         });
         PartyFields(s.Child("Seller"), a.Seller, b.Seller, seller: true);
         PartyFields(s.Child("Buyer"), a.Buyer, b.Buyer, seller: false);
+        TradePartyFields(s.Child("Invoicee"), a.Invoicee, b.Invoicee, TradePartyTerms.Invoicee);
         s.Value("Payee.Name", "BT-59", a.Payee?.Name, b.Payee?.Name);
         s.Value("Payee.Identifier.Value", "BT-60", a.Payee?.Identifier?.Value, b.Payee?.Identifier?.Value);
         s.Value("Payee.Identifier.SchemeId", "BT-60", a.Payee?.Identifier?.SchemeId, b.Payee?.Identifier?.SchemeId);

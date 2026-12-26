@@ -79,6 +79,7 @@ public static partial class CiiReader
         private readonly List<Note> _notes = [];
         private readonly List<InvoiceLine> _lines = [];
         private readonly List<AdvancePayment> _advancePayments = [];
+        private TradeParty? _invoicee;
         private List<XElement>? _beforeProfile;
         private bool _extended;
         private bool _lineExemption;
@@ -215,6 +216,7 @@ public static partial class CiiReader
                 PrecedingInvoices = _preceding.ToValueList(),
                 Seller = _seller ?? throw Error("SellerTradeParty (BG-4) is missing.", root),
                 Buyer = _buyer ?? throw Error("BuyerTradeParty (BG-7) is missing.", root),
+                Invoicee = _invoicee,
                 Payee = _payee,
                 TaxRepresentative = _taxRepresentative,
                 Delivery = _delivery,
@@ -460,6 +462,9 @@ public static partial class CiiReader
                     break;
                 case "InvoiceCurrencyCode":
                     _currency = Token();
+                    break;
+                case "InvoiceeTradeParty" when _extended:
+                    _invoicee = TradePartyValue() ?? _invoicee;
                     break;
                 case "PayeeTradeParty":
                     var party = PartyValue();

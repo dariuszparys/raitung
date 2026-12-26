@@ -89,6 +89,9 @@ public sealed record Invoice
     /// <summary>BG-7 Buyer.</summary>
     public required Party Buyer { get; init; }
 
+    /// <summary>BG-X-36 Invoicee in Factur-X EXTENDED: the party that receives the invoice, when it is not the buyer.</summary>
+    public TradeParty? Invoicee { get; init; }
+
     /// <summary>BG-10 Payee, when different from the seller.</summary>
     public Payee? Payee { get; init; }
 

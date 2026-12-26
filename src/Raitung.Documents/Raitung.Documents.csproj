@@ -22,4 +22,8 @@
     <Compile Include="../Raitung/ExactDecimal.cs" Link="ExactDecimal.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Raitung/TradePartyTerms.cs" Link="Import/TradePartyTerms.cs" />
+  </ItemGroup>
+
 </Project>

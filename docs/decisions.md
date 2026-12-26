@@ -1095,6 +1095,9 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   the CEN rules ask to leave it out of a UBL line. An error is safer than the silent loss that a conversion had before.
 - **Keep EXTENDED advance payments (BG-X-45) as evidence, never as input to a total.** BT-113 is what the parties settle
   against. A sum that differs from it is for the supplier to explain.
+- **Give the parties that only EXTENDED knows their own type, `TradeParty`, starting with the invoicee (BG-X-36).** They
+  carry a role, a second address and several contacts, which `Party` would show on every seller and buyer although no writer
+  could use them. Reading is lenient, so that an incomplete party never makes an invoice unreadable that opened before.
 - **Read a detail that older versions skipped leniently.** An unsupported date or number in such a detail becomes `null` with
   an import finding, so an update never makes a readable invoice unreadable.
 - **Never copy a line exemption reason to BT-120 outside EXTENDED.** Lines are grouped by category and rate only, so the

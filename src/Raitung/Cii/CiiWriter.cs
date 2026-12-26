@@ -455,6 +455,12 @@ public static partial class CiiWriter
             Text("PaymentReference", payment?.RemittanceInformation);
             Text("TaxCurrencyCode", invoice.VatAccountingCurrencyCode);
             Text("InvoiceCurrencyCode", invoice.CurrencyCode);
+            if (invoice.Invoicee is { } invoicee)
+            {
+                RequireExtended("BG-X-36");
+                TradeParty("InvoiceeTradeParty", invoicee);
+            }
+
             if (invoice.Payee is { } payee)
             {
                 Start("PayeeTradeParty");
@@ -658,22 +664,7 @@ public static partial class CiiWriter
         private void Party(string name, Party party)
         {
             Start(name);
-            foreach (var identifier in party.Identifiers)
-            {
-                if (identifier.SchemeId is null)
-                {
-                    Text("ID", identifier.Value);
-                }
-            }
-
-            foreach (var identifier in party.Identifiers)
-            {
-                if (identifier.SchemeId is not null)
-                {
-                    Id("GlobalID", identifier);
-                }
-            }
-
+            PartyIdentifiers(party.Identifiers);
             Text("Name", party.Name);
             Text("Description", party.AdditionalLegalInformation);
             if (party.LegalRegistrationIdentifier is not null || party.TradingName is not null)
@@ -717,6 +708,25 @@ public static partial class CiiWriter
             TaxRegistration("VA", party.VatIdentifier);
             TaxRegistration("FC", party.TaxRegistrationIdentifier);
             End();
+        }
+
+        private void PartyIdentifiers(ValueList<Identifier> identifiers)
+        {
+            foreach (var identifier in identifiers)
+            {
+                if (identifier.SchemeId is null)
+                {
+                    Text("ID", identifier.Value);
+                }
+            }
+
+            foreach (var identifier in identifiers)
+            {
+                if (identifier.SchemeId is not null)
+                {
+                    Id("GlobalID", identifier);
+                }
+            }
         }
 
         private void PartyIdentifier(Identifier? identifier)

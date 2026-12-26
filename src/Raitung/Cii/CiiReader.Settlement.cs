@@ -99,6 +99,170 @@ public static partial class CiiReader
             return invoice;
         }
 
+        private TradeParty? TradePartyValue()
+        {
+            List<Identifier> ids = [];
+            List<Identifier> globalIds = [];
+            List<Identifier> taxes = [];
+            List<TradeContact> contacts = [];
+            var party = new TradeParty();
+            Children(Ram, name =>
+            {
+                switch (name)
+                {
+                    case "ID":
+                        ids.Add(OptionalId());
+                        break;
+                    case "GlobalID":
+                        globalIds.Add(OptionalId());
+                        break;
+                    case "Name":
+                        party = party with { Name = OptionalText() };
+                        break;
+                    case "RoleCode":
+                        party = party with { RoleCode = OptionalText()?.Trim() };
+                        break;
+                    case "SpecifiedLegalOrganization":
+                        Children(Ram, child =>
+                        {
+                            switch (child)
+                            {
+                                case "ID":
+                                    party = party with { LegalRegistrationIdentifier = OptionalId() };
+                                    break;
+                                case "TradingBusinessName":
+                                    party = party with { TradingName = OptionalText() };
+                                    break;
+                                case "PostalTradeAddress":
+                                    party = party with { LegalAddress = OptionalAddress() };
+                                    break;
+                                default:
+                                    r.Skip();
+                                    break;
+                            }
+                        });
+                        break;
+                    case "DefinedTradeContact":
+                        contacts.Add(TradeContactValue());
+                        break;
+                    case "PostalTradeAddress":
+                        party = party with { Address = OptionalAddress() };
+                        break;
+                    case "URIUniversalCommunication":
+                        Only("URIID", () => party = party with { ElectronicAddress = OptionalId() });
+                        break;
+                    case "SpecifiedTaxRegistration":
+                        Identifier? registration = null;
+                        Only("ID", () => registration = OptionalId());
+                        if (registration is not null)
+                        {
+                            taxes.Add(registration);
+                        }
+
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            party = party with
+            {
+                Identifiers = ids.Concat(globalIds).ToValueList(),
+                TaxRegistrations = taxes.ToValueList(),
+                Contacts = contacts.ToValueList(),
+            };
+            return party == new TradeParty() ? null : party;
+        }
+
+        private TradeContact TradeContactValue()
+        {
+            var contact = new TradeContact();
+            Children(Ram, name =>
+            {
+                switch (name)
+                {
+                    case "PersonName":
+                        contact = contact with { Name = OptionalText() };
+                        break;
+                    case "DepartmentName":
+                        contact = contact with { DepartmentName = OptionalText() };
+                        break;
+                    case "TypeCode":
+                        contact = contact with { TypeCode = OptionalText()?.Trim() };
+                        break;
+                    case "TelephoneUniversalCommunication":
+                        Only("CompleteNumber", () => contact = contact with { Telephone = OptionalText() });
+                        break;
+                    case "FaxUniversalCommunication":
+                        Only("CompleteNumber", () => contact = contact with { Fax = OptionalText() });
+                        break;
+                    case "EmailURIUniversalCommunication":
+                        Only("URIID", () => contact = contact with { Email = OptionalText()?.Trim() });
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            return contact;
+        }
+
+        private PostalAddress? OptionalAddress()
+        {
+            var empty = new PostalAddress { CountryCode = string.Empty };
+            var address = empty;
+            Children(Ram, name =>
+            {
+                switch (name)
+                {
+                    case "PostcodeCode":
+                        address = address with { PostCode = OptionalText()?.Trim() };
+                        break;
+                    case "LineOne":
+                        address = address with { Line1 = OptionalText() };
+                        break;
+                    case "LineTwo":
+                        address = address with { Line2 = OptionalText() };
+                        break;
+                    case "LineThree":
+                        address = address with { Line3 = OptionalText() };
+                        break;
+                    case "CityName":
+                        address = address with { City = OptionalText() };
+                        break;
+                    case "CountryID":
+                        address = address with { CountryCode = OptionalText()?.Trim() ?? string.Empty };
+                        break;
+                    case "CountrySubDivisionName":
+                        address = address with { CountrySubdivision = OptionalText() };
+                        break;
+                    default:
+                        r.Skip();
+                        break;
+                }
+            });
+            return address == empty ? null : address;
+        }
+
+        /// <summary>Reads one kind of child and skips the others.</summary>
+        private void Only(string child, Action read) => Children(Ram, name =>
+        {
+            if (name == child)
+            {
+                read();
+            }
+            else
+            {
+                r.Skip();
+            }
+        });
+
+        private Identifier OptionalId()
+        {
+            var scheme = r.GetAttribute("schemeID")?.Trim();
+            return new Identifier(OptionalText()?.Trim() ?? string.Empty, string.IsNullOrEmpty(scheme) ? null : scheme);
+        }
+
         private decimal? OptionalDecimal() => ExactDecimal.TryParse(OptionalText() ?? string.Empty, out var value) ? value : null;
 
         /// <summary>A date in format 102. EXTENDED also permits format 205, a time with an offset.</summary>

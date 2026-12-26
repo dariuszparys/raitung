@@ -42,6 +42,50 @@ public static partial class CiiWriter
             End();
         }
 
+        private void TradeParty(string name, TradeParty party)
+        {
+            Start(name);
+            PartyIdentifiers(party.Identifiers);
+            Text("Name", party.Name);
+            Text("RoleCode", party.RoleCode);
+            Start("SpecifiedLegalOrganization");
+            Id("ID", party.LegalRegistrationIdentifier);
+            Text("TradingBusinessName", party.TradingName);
+            Address(party.LegalAddress);
+            End();
+            foreach (var contact in party.Contacts)
+            {
+                Start("DefinedTradeContact");
+                Text("PersonName", contact.Name);
+                Text("DepartmentName", contact.DepartmentName);
+                Text("TypeCode", contact.TypeCode);
+                Communication("TelephoneUniversalCommunication", "CompleteNumber", contact.Telephone);
+                Communication("FaxUniversalCommunication", "CompleteNumber", contact.Fax);
+                Communication("EmailURIUniversalCommunication", "URIID", contact.Email);
+                End();
+            }
+
+            Address(party.Address);
+            Start("URIUniversalCommunication");
+            Id("URIID", party.ElectronicAddress);
+            End();
+            foreach (var registration in party.TaxRegistrations)
+            {
+                Start("SpecifiedTaxRegistration");
+                Id("ID", registration);
+                End();
+            }
+
+            End();
+        }
+
+        private void Communication(string name, string child, string? value)
+        {
+            Start(name);
+            Text(child, value);
+            End();
+        }
+
         private void FormattedDate(string name, DateOnly date)
         {
             Start(name);
