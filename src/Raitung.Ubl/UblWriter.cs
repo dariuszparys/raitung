@@ -803,6 +803,11 @@ public static partial class UblWriter
             End();
             foreach (var property in item.Properties)
             {
+                if (property.TypeCode is not null || property.TypeCodeListId is not null || property.Measure is not null || property.MeasureUnitCode is not null)
+                {
+                    throw new InvalidOperationException($"Line '{line.Id}' has an item attribute with an EXTENDED code (BT-X-11) or measure (BT-X-12). The UBL binding has only a name and a value.");
+                }
+
                 Start("AdditionalItemProperty");
                 Text("Name", property.Name);
                 Text("Value", property.Value);

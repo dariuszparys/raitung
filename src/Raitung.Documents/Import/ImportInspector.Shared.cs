@@ -135,6 +135,14 @@ internal sealed partial class ImportInspector
             {
                 Value(source, cii ? s_ram + "Description" : s_cbc + "Name", property.Name, prefix + ".Name", "BT-160");
                 Value(source, cii ? s_ram + "Value" : s_cbc + "Value", property.Value, prefix + ".Value", "BT-161");
+                if (cii)
+                {
+                    var code = Value(source, s_ram + "TypeCode", property.TypeCode, prefix + ".TypeCode", "BT-X-11");
+                    Attribute(code, "listID", property.TypeCodeListId, new(prefix + ".TypeCodeListId", "BT-X-11-1"));
+                    Attribute(code, "listVersionID", null, new(prefix + ".TypeCode", "BT-X-11"));
+                    var measure = Value(source, s_ram + "ValueMeasure", property.Measure, prefix + ".Measure", "BT-X-12");
+                    Attribute(measure, "unitCode", property.MeasureUnitCode, new(prefix + ".MeasureUnitCode", "BT-X-12-0"));
+                }
             });
         Repeated(element?.Elements(cii ? s_ram + "DesignatedProductClassification" : s_cac + "CommodityClassification") ?? [],
             item.Classifications, path + ".Classifications", "BT-158", (source, classification, prefix) =>

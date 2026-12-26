@@ -99,8 +99,13 @@ public static partial class InvoiceComparer
         });
         s.Ordered("Properties", a?.Properties, b?.Properties, static (s, a, b) =>
         {
-            s.Value("Name", "BT-160", a?.Name, b?.Name);
-            s.Value("Value", "BT-161", a?.Value, b?.Value);
+            // An empty name or value stands for a missing one, which a code or a measure can replace.
+            s.Value("Name", "BT-160", a?.Name is "" ? null : a?.Name, b?.Name is "" ? null : b?.Name);
+            s.Value("Value", "BT-161", a?.Value is "" ? null : a?.Value, b?.Value is "" ? null : b?.Value);
+            s.Value("TypeCode", "BT-X-11", a?.TypeCode, b?.TypeCode);
+            s.Value("TypeCodeListId", "BT-X-11-1", a?.TypeCodeListId, b?.TypeCodeListId);
+            s.Value("Measure", "BT-X-12", a?.Measure, b?.Measure);
+            s.Value("MeasureUnitCode", "BT-X-12-0", a?.MeasureUnitCode, b?.MeasureUnitCode);
         });
         s.Ordered("Instances", a?.Instances, b?.Instances, static (s, a, b) =>
         {
