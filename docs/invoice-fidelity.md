@@ -287,8 +287,8 @@ its name, trading name, identifiers, role, registrations, addresses and contacts
   same name.
 - Other CII profiles and UBL have no place for it. `Preview` names it, the writer refuses the invoice, and the import report
   names each value that another CII profile supplied as `Omitted`. Set `Invoicee = null` first to convert without it.
-- The description of the party (`Description`) and a scheme on its plain `ID`, which the Factur-X rules don't allow for, are
-  `Omitted`.
+- The description of the party (`Description`), a scheme on its plain `ID` and a scheme on a contact's email address are
+  `Omitted`. The Factur-X rules don't provide for them.
 - `InvoicePdfRenderer` shows the EN 16931 profile only and refuses an invoice with an invoicee.
 - An address without a country reads with an empty `CountryCode`. Validate the output, because Factur-X requires one.
 

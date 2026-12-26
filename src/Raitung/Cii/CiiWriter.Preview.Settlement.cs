@@ -24,17 +24,22 @@ public static partial class CiiWriter
         {
             Identifiers(party.Identifiers, path + ".Identifiers", terms.Identifier);
             Blank(party.Name, path + ".Name", TradePartyTerms.Term(terms.Name));
-            Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
-            Blank(party.Address, path + ".Address", terms.Address);
+            Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
+            Address(party.Address, path + ".Address", terms.Group, terms.Address);
             Blank(party.TradingName, path + ".TradingName", TradePartyTerms.Term(terms.TradingName));
-            Trimmed(party.RoleCode, path + ".RoleCode", TradePartyTerms.Term(terms.Role));
-            Blank(party.LegalAddress, path + ".LegalAddress", terms.LegalAddress);
-            Trimmed(party.ElectronicAddress, path + ".ElectronicAddress", TradePartyTerms.Term(terms.ElectronicAddress));
+            Trimmed(party.RoleCode, path, path, ".RoleCode", TradePartyTerms.Term(terms.Role));
+            Address(party.LegalAddress, path + ".LegalAddress", terms.Group, terms.LegalAddress);
+            Trimmed(party.ElectronicAddress, path + ".ElectronicAddress", path + ".ElectronicAddress", TradePartyTerms.Term(terms.ElectronicAddress));
+            var written = 0;
             for (var i = 0; i < party.TaxRegistrations.Count; i++)
             {
-                Trimmed(party.TaxRegistrations[i], At(path + ".TaxRegistrations", i), TradePartyTerms.Term(terms.TaxRegistration));
+                var registration = party.TaxRegistrations[i];
+                var target = At(path + ".TaxRegistrations", written);
+                Trimmed(registration, At(path + ".TaxRegistrations", i), target, TradePartyTerms.Term(terms.TaxRegistration));
+                written += Populated(registration) ? 1 : 0;
             }
 
+            written = 0;
             for (var i = 0; i < party.Contacts.Count; i++)
             {
                 var contact = party.Contacts[i];
@@ -45,20 +50,21 @@ public static partial class CiiWriter
                     continue;
                 }
 
+                var target = At(path + ".Contacts", written++);
                 Blank(contact.Name, prefix + ".Name", terms.Contact(0));
                 Blank(contact.DepartmentName, prefix + ".DepartmentName", terms.Contact(1));
-                Trimmed(contact.TypeCode, prefix + ".TypeCode", TradePartyTerms.Term(terms.ContactType));
+                Trimmed(contact.TypeCode, prefix, target, ".TypeCode", TradePartyTerms.Term(terms.ContactType));
                 Blank(contact.Telephone, prefix + ".Telephone", terms.Contact(2));
                 Blank(contact.Fax, prefix + ".Fax", terms.Contact(3));
-                Trimmed(contact.Email, prefix + ".Email", terms.Contact(4));
+                Trimmed(contact.Email, prefix, target, ".Email", terms.Contact(4));
             }
         }
 
-        private void Blank(PostalAddress? address, string path, int first)
+        private void Address(PostalAddress? address, string path, string group, int first)
         {
             if (address is not null && !Populated(address))
             {
-                Omit(path, TradePartyTerms.Term(first), "An empty address is omitted.");
+                Omit(path, group, "An empty address is omitted.");
                 return;
             }
 
@@ -67,7 +73,7 @@ public static partial class CiiWriter
                 if (property is "PostCode" or "CountryCode")
                 {
                     // Reading an address without a country gives an empty code.
-                    Trimmed(value?.Length == 0 && property == "CountryCode" ? null : value, path + "." + property, term);
+                    Trimmed(value?.Length == 0 && property == "CountryCode" ? null : value, path, path, "." + property, term);
                 }
                 else
                 {
@@ -76,16 +82,7 @@ public static partial class CiiWriter
             }
         }
 
-        private void Trimmed(string? value, string path, string term)
-        {
-            Blank(value, path, term);
-            if (Populated(value) && value != value!.Trim())
-            {
-                Normalize(path, term, path, "Reading trims the value.");
-            }
-        }
-
-        private void Trimmed(Identifier? id, string path, string term)
+        private void Trimmed(Identifier? id, string path, string target, string term)
         {
             if (id is null)
             {
@@ -94,12 +91,12 @@ public static partial class CiiWriter
 
             if (!Populated(id))
             {
-                Omit(path, term, "An identifier without content is omitted with its scheme.");
+                Omit(path, term, "An identifier without content is omitted with its scheme. Those after it in a list move up.");
                 return;
             }
 
-            Trimmed(id.Value, path + ".Value", term);
-            Trimmed(id.SchemeId, path + ".SchemeId", term);
+            Trimmed(id.Value, path, target, ".Value", term);
+            Trimmed(id.SchemeId, path, target, ".SchemeId", term);
         }
 
         private void Advances()

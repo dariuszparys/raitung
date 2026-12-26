@@ -41,6 +41,10 @@ public sealed partial class ImportTests
         Assert.Empty(xml.Descendants(s_ram + "InvoiceeTradeParty"));
         xml.Descendants(s_ram + "InvoiceCurrencyCode").Single().AddAfterSelf(new XElement(s_ram + "InvoiceeTradeParty"));
         Assert.Null(ReadBoth(Bytes(xml)).Invoice.Invoicee);
+        xml.Descendants(s_ram + "InvoiceeTradeParty").Single().AddBeforeSelf(new XElement(s_ram + "InvoiceeTradeParty", new XElement(s_ram + "Name", "First")));
+        var repeated = ReadBoth(Bytes(xml));
+        Assert.Null(repeated.Invoice.Invoicee);
+        Assert.Equal(ImportEffect.Omitted, Assert.Single(repeated.Findings).Effect);
         xml.Descendants(s_ram + "InvoiceeTradeParty").Remove();
         xml.Descendants(s_ram + "InvoiceCurrencyCode").Single().AddAfterSelf(new XElement(s_ram + "PayerTradeParty", new XElement(s_ram + "Name", "Payer")));
         Assert.Null(ReadBoth(Bytes(xml)).Invoice.Invoicee);
@@ -122,6 +126,9 @@ public sealed partial class ImportTests
         var padded = CiiWriter.Preview(invoice with { Invoicee = new() { Name = "Kept", RoleCode = " IV ", TaxRegistrations = [new("DE111111125", " ")], LegalAddress = new() { CountryCode = "" } } });
         Assert.Equal([(ExportEffect.Normalized, "Invoicee.RoleCode"), (ExportEffect.Omitted, "Invoicee.LegalAddress"), (ExportEffect.Omitted, "Invoicee.TaxRegistrations[0].SchemeId")],
             padded.Findings.Select(f => (f.Effect, f.Field.Path)));
+
+        var moved = CiiWriter.Preview(invoice with { Invoicee = new() { Contacts = [new(), new() { TypeCode = " AP" }], TaxRegistrations = [new("", "VA"), new("123 ", "FC")] } });
+        Assert.Equal(["Invoicee.TaxRegistrations[0].Value", "Invoicee.Contacts[0].TypeCode"], moved.Findings.Where(f => f.Effect == ExportEffect.Normalized).Select(f => f.TargetField!.Path));
     }
 
     [Fact]
