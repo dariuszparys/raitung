@@ -9,7 +9,8 @@ namespace Raitung.Tests;
 
 /// <summary>
 /// Compares <see cref="InvoiceCalculator"/> with the results of the Dafny model in tests/reference, for BR-CO-10 to
-/// BR-CO-17 and the VAT groups. Nothing here repeats the calculation. <c>just totals-reference</c> runs the same tests on new cases.
+/// BR-CO-17 and the VAT groups. Every expected amount comes from the model. Only the operands of a trace are worked out here.
+/// <c>just totals-reference</c> runs the comparisons on new cases.
 /// </summary>
 public sealed class TotalsReferenceTests
 {
@@ -57,6 +58,86 @@ public sealed class TotalsReferenceTests
 
             Assert.True(difference is null, $"{difference}\n{variant}, case {i} of {s_file[3]}\n{s_cases[i].Text}");
         }
+    }
+
+    [Theory]
+    [InlineData(Variant.AsWritten)]
+    [InlineData(Variant.Reversed)]
+    [InlineData(Variant.Extended)]
+    public void The_trace_derives_every_reference_amount_from_the_right_operands(Variant variant)
+    {
+        foreach (var reference in s_cases.Where(c => c.Items.Any(item => item.Kind == "line")))
+        {
+            string? difference;
+            try
+            {
+                var draft = reference.Draft(variant);
+                var trace = InvoiceCalculator.Trace(draft);
+                Assert.Same(draft, trace.Supplied);
+                difference = !reference.FitsDecimal ? "expected an OverflowException"
+                    : reference.FirstDifference(trace.Calculated!) ?? reference.FirstTraceDifference(trace, trace.Steps);
+                if (difference is null)
+                {
+                    var comparison = InvoiceCalculator.Trace(trace.Calculated!).Reconcile(trace.Calculated!.Totals.AmountDue);
+                    difference = (comparison.Outcome, comparison.Differences.Count) == (ReconciliationOutcome.Match, 0) ? null
+                        : $"{comparison.Outcome}: {string.Join(", ", comparison.Differences)}";
+                }
+            }
+            catch (OverflowException exception)
+            {
+                difference = reference.FitsDecimal ? exception.Message : null;
+            }
+
+            Assert.True(difference is null, $"{difference}\n{variant} of {s_file[3]}\n{reference.Text}");
+        }
+    }
+
+    [Fact]
+    public void The_trace_of_a_case_without_lines_names_them_as_missing()
+    {
+        var trace = InvoiceCalculator.Trace(s_cases.First(c => !c.Items.Any(item => item.Kind == "line")).Draft());
+
+        Assert.Null(trace.Calculated);
+        Assert.Empty(trace.Steps);
+        Assert.Equal("BG-25", Assert.Single(trace.MissingInputs).Term);
+    }
+
+    [Fact]
+    public void A_wrong_step_is_found_even_if_every_total_is_right()
+    {
+        var trace = InvoiceCalculator.Trace(s_sale.Draft());
+        Assert.Null(s_sale.FirstTraceDifference(trace, trace.Steps));
+
+        // One cent moves from the tax of one group to the other. BT-110, BT-112 and BT-115 stay the same.
+        Assert.StartsWith("VatBreakdown[0].TaxAmount", Difference(step => step.Field.Path switch
+        {
+            "VatBreakdown[0].TaxAmount" => step with { Result = step.Result + 0.01m },
+            "VatBreakdown[1].TaxAmount" => step with { Result = step.Result - 0.01m },
+            _ => step,
+        }), StringComparison.Ordinal);
+
+        // The result is right, but the step names the line of 20.00 as the source of 100.00.
+        Assert.StartsWith("VatBreakdown[0].TaxableAmount", Difference(step => step.Field.Path != "VatBreakdown[0].TaxableAmount" ? step
+            : step with { Inputs = [step.Inputs[0] with { Field = new("Lines[1].NetAmount", "BT-131") }, .. step.Inputs.Skip(1)] }), StringComparison.Ordinal);
+
+        Assert.StartsWith("Totals.AmountDue", Difference(step => step.Field.Term != "BT-115" ? step
+            : step with { Inputs = [.. step.Inputs.Select(input => input with { Subtract = false })] }), StringComparison.Ordinal);
+        Assert.StartsWith("VatBreakdown[0].TaxAmount", Difference(step => step with { Rounded = false }), StringComparison.Ordinal);
+        Assert.StartsWith("Totals.TaxExclusiveTotal: uses Totals.AllowanceTotal", s_sale.FirstTraceDifference(
+            trace, trace.Steps.Where(step => step.Field.Term != "BT-107")), StringComparison.Ordinal);
+        Assert.StartsWith("Totals.AmountDue: no step", s_sale.FirstTraceDifference(
+            trace, trace.Steps.Where(step => step.Field.Term != "BT-115")), StringComparison.Ordinal);
+        Assert.StartsWith("Totals.AmountDue", s_sale.FirstTraceDifference(trace, trace.Steps.Reverse()), StringComparison.Ordinal);
+        Assert.EndsWith("recorded twice", s_sale.FirstTraceDifference(trace, [.. trace.Steps, trace.Steps[^1]]), StringComparison.Ordinal);
+        Assert.StartsWith("VatBreakdown[0].TaxAmount", Difference(step => step.Field.Term != "BT-117" ? step
+            : step with { Operation = CalculationOperation.Exempt }), StringComparison.Ordinal);
+        Assert.StartsWith("Lines[0].NetAmount", Difference(step => step with
+        {
+            Inputs = [.. step.Inputs.Select(input => input.Origin == CalculationOrigin.Calculated
+                ? input with { Origin = CalculationOrigin.Supplied } : input)],
+        }), StringComparison.Ordinal);
+
+        string? Difference(Func<CalculationStep, CalculationStep> change) => s_sale.FirstTraceDifference(trace, trace.Steps.Select(change));
     }
 
     [Fact]
@@ -186,6 +267,9 @@ public sealed class TotalsReferenceTests
         Assert.Equal("BT-116 (S 7): expected 10, got 20.00; BT-116 (L 7): expected 20, got 10.00", shared.FirstDifference(wrong));
     }
 
+    /// <summary>An amount of the draft with its VAT category, and the field that holds its rate.</summary>
+    private sealed record Source(string? Category, decimal? Rate, CalculationInput Amount, InvoiceField RateField);
+
     private sealed record Group(string Category, decimal? Rate, BigInteger Taxable, BigInteger Tax);
 
     private sealed record Item(string Kind, string Category, decimal? Rate, BigInteger Cents)
@@ -300,6 +384,136 @@ public sealed class TotalsReferenceTests
                 return string.Join("; ", differences.OfType<string>()) is { Length: > 0 } text ? text : null;
             }
         }
+
+        /// <summary>
+        /// Compares each step with the one that the case demands: business term, operation, result, whether it was rounded, and
+        /// the path, term, origin, value and sign of every operand. A calculated operand must have an earlier step.
+        /// </summary>
+        public string? FirstTraceDifference(CalculationTrace trace, IEnumerable<CalculationStep> steps)
+        {
+            var expected = ExpectedSteps(trace.Supplied, trace.Calculated!.VatBreakdown);
+            var done = new HashSet<string>();
+            foreach (var step in steps)
+            {
+                var path = step.Field.Path;
+                var actual = Describe(step);
+                if (!expected.TryGetValue(path, out var right) || actual != right)
+                {
+                    return $"{path}: expected {right ?? "no step"}, got {actual}";
+                }
+
+                if (step.Inputs.FirstOrDefault(i => i.Origin == CalculationOrigin.Calculated && !done.Contains(i.Field.Path)) is { } early)
+                {
+                    return $"{path}: uses {early.Field.Path} before it is calculated";
+                }
+
+                if (!done.Add(path))
+                {
+                    return $"{path}: recorded twice";
+                }
+            }
+
+            return expected.Keys.FirstOrDefault(path => !done.Contains(path)) is { } missing ? $"{missing}: no step" : null;
+        }
+
+        private Dictionary<string, string> ExpectedSteps(Invoice draft, ValueList<VatBreakdown> breakdown)
+        {
+            var steps = new Dictionary<string, string>();
+            var lines = new List<Source>();
+            for (var i = 0; i < draft.Lines.Count; i++)
+            {
+                var line = draft.Lines[i];
+                if (line.SubtypeCode is null)
+                {
+                    // The quantity of a case is 1 or -1.
+                    var path = $"Lines[{i}]";
+                    var product = Add(path + ".PriceProduct", null, CalculationOperation.PriceProduct, line.Quantity * line.Price.NetPrice,
+                        [
+                            Supplied(path + ".Price.NetPrice", "BT-146", line.Price.NetPrice), Supplied(path + ".Quantity", "BT-129", line.Quantity),
+                            Supplied(path + ".Price.BaseQuantity", "BT-149", 1m) with { Origin = CalculationOrigin.Default },
+                        ]);
+                    lines.Add(new(line.VatCategoryCode, line.VatRate, Sum(path + ".NetAmount", "BT-131", product.Value, [product]),
+                        new(path + ".VatRate", "BT-152")));
+                }
+            }
+
+            List<Source> allowances = [.. draft.Allowances.Select((item, i) => new Source(item.VatCategoryCode, item.VatRate,
+                Supplied($"Allowances[{i}].Amount", "BT-92", item.Amount), new($"Allowances[{i}].VatRate", "BT-96")))];
+            List<Source> charges =
+            [
+                .. draft.Charges.Select((item, i) => new Source(item.VatCategoryCode, item.VatRate,
+                    Supplied($"Charges[{i}].Amount", "BT-99", item.Amount), new($"Charges[{i}].VatRate", "BT-103"))),
+                .. draft.LogisticsServiceCharges.Select((fee, i) => new Source(fee.Taxes[0].CategoryCode, fee.Taxes[0].Rate,
+                    Supplied($"LogisticsServiceCharges[{i}].Amount", "BT-X-272", fee.Amount),
+                    new($"LogisticsServiceCharges[{i}].Taxes[0].Rate", "BT-X-274"))),
+            ];
+
+            List<Source> all = [.. lines, .. allowances.Select(source => source with { Amount = Minus(source.Amount) }), .. charges];
+            var taxes = new List<CalculationInput>();
+            for (var i = 0; i < breakdown.Count; i++)
+            {
+                var group = Groups.Single(g => (g.Category, g.Rate) == (breakdown[i].CategoryCode, breakdown[i].Rate));
+                var members = all.Where(source => (source.Category, source.Rate) == (group.Category, group.Rate)).ToList();
+                var taxable = Sum($"VatBreakdown[{i}].TaxableAmount", "BT-116", Euro(group.Taxable), [.. members.Select(source => source.Amount)]);
+
+                // The rate comes from the first amount in the group.
+                taxes.Add(Add($"VatBreakdown[{i}].TaxAmount", "BT-117",
+                    group.Category is "S" or "L" ? CalculationOperation.Percentage : CalculationOperation.Exempt, Euro(group.Tax),
+                    group.Rate is { } rate ? [taxable, new(members[0].RateField, rate)] : [taxable],
+                    rounded: group.Taxable * new BigInteger((group.Rate ?? 0m) * 10000m) != group.Tax * 1000000));
+            }
+
+            List<CalculationInput> net = [Sum("Totals.LineNetTotal", "BT-106", Total("BT-106")!.Value, [.. lines.Select(line => line.Amount)])];
+            if (Total("BT-107") is { } allowance)
+            {
+                net.Add(Minus(Sum("Totals.AllowanceTotal", "BT-107", allowance, [.. allowances.Select(source => source.Amount)])));
+            }
+
+            if (Total("BT-108") is { } charge)
+            {
+                net.Add(Sum("Totals.ChargeTotal", "BT-108", charge, [.. charges.Select(source => source.Amount)]));
+            }
+
+            var taxExclusive = Sum("Totals.TaxExclusiveTotal", "BT-109", Total("BT-109")!.Value, net);
+            var vat = Sum("Totals.VatTotal", "BT-110", Total("BT-110")!.Value, taxes);
+            List<CalculationInput> due = [Sum("Totals.TaxInclusiveTotal", "BT-112", Total("BT-112")!.Value, [taxExclusive, vat])];
+            if (Total("BT-113") is { } prepaid)
+            {
+                due.Add(Minus(Supplied("Totals.PrepaidAmount", "BT-113", prepaid)));
+            }
+
+            if (Total("BT-114") is { } rounding)
+            {
+                due.Add(Supplied("Totals.RoundingAmount", "BT-114", rounding));
+            }
+
+            Sum("Totals.AmountDue", "BT-115", Total("BT-115")!.Value, due);
+            return steps;
+
+            CalculationInput Add(string path, string? term, CalculationOperation operation, decimal result,
+                List<CalculationInput> inputs, bool rounded = false)
+            {
+                var field = new InvoiceField(path, term);
+                steps.Add(path, Describe(new(field, operation, inputs.ToValueList(), result, rounded, null)));
+                return new(field, result, CalculationOrigin.Calculated);
+            }
+
+            CalculationInput Sum(string path, string term, decimal result, List<CalculationInput> inputs) =>
+                Add(path, term, CalculationOperation.Sum, result, inputs);
+
+            decimal? Total(string term) => Euro(Amounts[term]);
+
+            static CalculationInput Supplied(string path, string term, decimal value) => new(new(path, term), value);
+
+            static CalculationInput Minus(CalculationInput input) => input with { Subtract = true };
+        }
+
+        private static string Describe(CalculationStep step) =>
+            $"{step.Field.Term} {step.Operation} {Number(step.Result)}{(step.Rounded ? " rounded" : "")} from " + string.Join(", ",
+                step.Inputs.Select(i => $"{(i.Subtract ? "minus " : "")}{i.Origin} {i.Field.Term} {i.Field.Path} {Number(i.Value)}"));
+
+        // Without trailing zeros, and with one form of zero.
+        private static string Number(decimal value) => (value == 0m ? 0m : value).ToString("0.####", CultureInfo.InvariantCulture);
 
         /// <summary>Tells whether a decimal can store every result. It can drop trailing zeros, but no cent.</summary>
         public bool FitsDecimal => Amounts.Values.OfType<BigInteger>().Concat(Groups.SelectMany(group => new[] { group.Taxable, group.Tax })).All(Fits);
