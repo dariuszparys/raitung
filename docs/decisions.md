@@ -431,6 +431,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   recipient can process it, and silence would read as approval.
 - **A text counts as a nested XML document when it parses as one**: CDATA and escaped text mean the same in XML, and the
   document needs no XML declaration. The number of failed attempts is limited, because each costs an exception.
+- **The delivery postcode is only checked by format for Germany**: Raitung has no maintained source for the formats of
+  other countries, and a wrong warning would be worse than none.
+- **The encoding check reads the bytes, not the parsed document**: after parsing, UTF-16 and UTF-8 look the same.
 
 ### Peppol BIS Billing validation
 

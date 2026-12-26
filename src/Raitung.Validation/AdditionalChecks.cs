@@ -56,4 +56,30 @@ public static class AdditionalChecks
     /// the invoice that look like XML failed to parse.
     /// </summary>
     public const string AttachmentXmlNotChecked = "RAITUNG-ATTACHMENT-XML-NOT-CHECKED";
+
+    /// <summary>
+    /// A warning for XRechnung: a cash discount line in the payment terms (BT-20) has white space before or after it.
+    /// BR-DE-18 rules that out, but the published rule removes the white space before it compares. The finding is left
+    /// out when the published rule reported BR-DE-18 itself.
+    /// </summary>
+    public const string DiscountWhiteSpace = "RAITUNG-DISCOUNT-WHITE-SPACE";
+
+    /// <summary>
+    /// A warning for XRechnung: the deliver to post code (BT-78) can't be a post code (BR-DE-12). With the country DE
+    /// (BT-80) it must have five digits. With any other country, only a value without a letter or digit is reported,
+    /// because Raitung doesn't know the formats of other countries.
+    /// </summary>
+    public const string DeliveryPostcode = "RAITUNG-DELIVERY-POSTCODE";
+
+    /// <summary>
+    /// A warning for the XRechnung extension: an earlier third party payment has the same description (BT-DEX-003).
+    /// Missing descriptions are left to the published BR-DEX-12.
+    /// </summary>
+    public const string ThirdPartyDescriptionRepeated = "RAITUNG-THIRD-PARTY-DESCRIPTION-REPEATED";
+
+    /// <summary>
+    /// A warning for XRechnung: the document as received is not encoded in UTF-8 or declares another encoding (section
+    /// 6.1). The finding has no location.
+    /// </summary>
+    public const string EncodingNotUtf8 = "RAITUNG-ENCODING-NOT-UTF-8";
 }

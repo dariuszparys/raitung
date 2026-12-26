@@ -58,6 +58,10 @@ identifier that starts with `RAITUNG-`. It is never an error, so `Status` stays 
 | `RAITUNG-ATTACHMENT-XML-NESTED` | Warning | XRechnung extension: the text of an element in an XML attachment is an XML document of its own, in a CDATA section or escaped. The specification rules this out in its note on BR-DEX-01. A complete markup fragment such as `<b>text</b>` counts as a document too. |
 | `RAITUNG-ATTACHMENT-XML-WELL-FORMED` | Information | XRechnung extension: an XML attachment is well-formed and neither of the two warnings above applies. Whether the recipient accepts this kind of XML, or whether encoded data such as Base64 hides a document, cannot be established. |
 | `RAITUNG-ATTACHMENT-XML-NOT-CHECKED` | Information | XRechnung extension: an XML attachment wasn't fully checked. It has more than 16 MiB, a document type declaration, or an encoding or XML version that .NET doesn't support, or a nested document can't be read for such a reason. The same applies once 1,000 XML attachments and texts of the invoice that look like XML failed to parse. |
+| `RAITUNG-DISCOUNT-WHITE-SPACE` | Warning | XRechnung: a cash discount line in the payment terms (BT-20) has white space before or after it. BR-DE-18 rules that out, but the published rule ignores it. If the published rule reports BR-DE-18, Raitung adds nothing. |
+| `RAITUNG-DELIVERY-POSTCODE` | Warning | XRechnung: the delivery postcode (BT-78) can't be a postcode, as BR-DE-12 requires. [What is checked](#what-is-checked-for-the-delivery-postcode) |
+| `RAITUNG-THIRD-PARTY-DESCRIPTION-REPEATED` | Warning | XRechnung extension: two third party payments have the same description (BT-DEX-003), which must be unique within the invoice. The published BR-DEX-12 reports a missing description. The amounts and BR-DEX-09 are not affected. |
+| `RAITUNG-ENCODING-NOT-UTF-8` | Warning | XRechnung: the XML as received isn't encoded in UTF-8 or declares another encoding. Section 6.1 of the specification requires UTF-8. |
 
 The checks run once the document passed the format check. They work offline, leave the document unchanged and don't
 put the content of an attachment or its file name into a message. Outside the XRechnung extension the published rules
@@ -67,6 +71,13 @@ checks. To show only what the published rules report, filter by source:
 ```csharp
 var published = result.Findings.Where(finding => finding.Source != AdditionalChecks.Source);
 ```
+
+### What is checked for the delivery postcode
+
+- **Germany (BT-80 is `DE`):** the postcode must have exactly five digits. Whether the postcode exists isn't checked.
+- **Other countries, or no country:** Raitung reports only a value without any letter or digit, such as `?`. It doesn't
+  know the formats of other countries, so no finding doesn't mean that the postcode is right there.
+- **Missing or blank:** the published rule BR-DE-11 reports it.
 
 ## Explain a failed amount rule
 
