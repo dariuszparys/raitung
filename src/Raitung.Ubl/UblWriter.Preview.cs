@@ -305,6 +305,19 @@ public static partial class UblWriter
                     Invalid(path + ".UnitCode", "BT-130", "A quantity unit requires a quantity.");
                 }
 
+                Qualifier(sub.NetAmountCurrencyCode, invoice.CurrencyCode, path + ".NetAmountCurrencyCode", "BT-131",
+                    "Reading makes the invoice currency implicit.");
+                Qualifier(sub.TaxSchemeId, VatScheme, path + ".TaxSchemeId", "BG-30", "Reading makes the tax scheme VAT implicit.");
+                if (sub.Price is not null || string.IsNullOrWhiteSpace(sub.PriceCurrencyCode))
+                {
+                    Qualifier(sub.PriceCurrencyCode, invoice.CurrencyCode, path + ".PriceCurrencyCode", "BG-29",
+                        "Reading makes the invoice currency implicit.");
+                }
+                else
+                {
+                    Invalid(path + ".PriceCurrencyCode", "BG-29", "A price currency requires a price.");
+                }
+
                 if (sub.Price is { } price)
                 {
                     Price(price, path + ".Price");
@@ -328,6 +341,25 @@ public static partial class UblWriter
                 }
 
                 Line(line.SubLines[i], child, allowExtension, depth + 1);
+            }
+        }
+
+        // A currency or tax scheme that is only stored when it differs from the one the invoice implies.
+        private void Qualifier(string? code, string implied, string path, string term, string reason)
+        {
+            if (code is null)
+            {
+                return;
+            }
+
+            var value = code.Trim();
+            if (value.Length == 0 || value == implied.Trim())
+            {
+                Omit(path, term, reason);
+            }
+            else if (value != code)
+            {
+                Normalize(path, term, path, "The reader trims the code.");
             }
         }
 

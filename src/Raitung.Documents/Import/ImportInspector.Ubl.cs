@@ -127,12 +127,14 @@ internal sealed partial class ImportInspector
 
     // Each category supplies its last ID and percent. The first populated values can come
     // from different categories, so selecting one category for both would lose provenance.
-    private void UblCategories(IEnumerable<XElement> categories, string? code, decimal? rate, InvoiceField field, string codeTerm, string rateTerm)
+    private void UblCategories(IEnumerable<XElement> categories, string? code, decimal? rate, InvoiceField field, string codeTerm, string rateTerm, string? scheme = null)
     {
+        // The reader keeps the scheme of the category that supplies the code.
+        var kept = categories.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.Elements(s_cbc + "ID").LastOrDefault()?.Value));
         foreach (var category in categories)
         {
             Group(category, field);
-            Value(One(category, s_cac + "TaxScheme"), s_cbc + "ID", "VAT", field.Path, field.Term);
+            Value(One(category, s_cac + "TaxScheme"), s_cbc + "ID", category == kept ? scheme ?? "VAT" : "VAT", field.Path, field.Term);
         }
 
         IEnumerable<XElement> Last(string name) => categories.Select(e => e.Elements(s_cbc + name).LastOrDefault()).OfType<XElement>();
@@ -293,7 +295,7 @@ internal sealed partial class ImportInspector
         var quantityName = syntax == InvoiceXmlSyntax.UblCreditNote ? "CreditedQuantity" : "InvoicedQuantity";
         var quantity = Value(element, s_cbc + quantityName, detail?.Quantity ?? sub?.Quantity, path + ".Quantity", "BT-129");
         Attribute(quantity, "unitCode", line.UnitCode, new(path + ".UnitCode", "BT-130"));
-        Value(element, s_cbc + "LineExtensionAmount", line.NetAmount, path + ".NetAmount", "BT-131");
+        Value(element, s_cbc + "LineExtensionAmount", line.NetAmount, path + ".NetAmount", "BT-131", currency: sub?.NetAmountCurrencyCode);
         PeriodFields(FirstGroup(element, "InvoicePeriod", new(path + ".Period", "BG-26"), _ => true), line.Period, path);
         FirstValue(element, "OrderLineReference", "LineID", line.PurchaseOrderLineReference, new(path + ".PurchaseOrderLineReference", "BT-132"));
         UblLineReferences(element, line, path);
@@ -303,16 +305,16 @@ internal sealed partial class ImportInspector
         ItemFields(item, line.Item, path + ".Item");
         Value(item, s_cbc + "Name", line.Item.Name, path + ".Item.Name", "BT-153");
         Value(item, s_cbc + "Description", line.Item.Description, path + ".Item.Description", "BT-154", first: true);
-        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, "BG-30"), "BT-151", "BT-152");
+        UblCategories(item?.Elements(s_cac + "ClassifiedTaxCategory") ?? [], line.VatCategoryCode, line.VatRate, new(path, "BG-30"), "BT-151", "BT-152", sub?.TaxSchemeId);
         var price = One(element, s_cac + "Price", new(path + ".Price", "BG-29"));
-        Value(price, s_cbc + "PriceAmount", prices?.NetPrice, path + ".Price.NetPrice", "BT-146");
+        Value(price, s_cbc + "PriceAmount", prices?.NetPrice, path + ".Price.NetPrice", "BT-146", currency: sub?.PriceCurrencyCode);
         var basis = Value(price, s_cbc + "BaseQuantity", prices?.BaseQuantity, path + ".Price.BaseQuantity", "BT-149");
         Attribute(basis, "unitCode", prices?.BaseQuantityUnitCode, new(path + ".Price.BaseQuantityUnitCode", "BT-150"));
         var adjustment = One(price, s_cac + "AllowanceCharge");
         // UBL requires an amount beside a gross price. The reader takes a zero there as "no discount".
         var noDiscount = prices is { PriceDiscount: null, GrossPrice: not null } && Same(adjustment?.Elements(s_cbc + "Amount").LastOrDefault()?.Value, 0m);
-        Value(adjustment, s_cbc + "Amount", noDiscount ? 0m : prices?.PriceDiscount, path + ".Price.PriceDiscount", "BT-147");
-        Value(adjustment, s_cbc + "BaseAmount", prices?.GrossPrice, path + ".Price.GrossPrice", "BT-148");
+        Value(adjustment, s_cbc + "Amount", noDiscount ? 0m : prices?.PriceDiscount, path + ".Price.PriceDiscount", "BT-147", currency: sub?.PriceCurrencyCode);
+        Value(adjustment, s_cbc + "BaseAmount", prices?.GrossPrice, path + ".Price.GrossPrice", "BT-148", currency: sub?.PriceCurrencyCode);
         Value(adjustment, s_cbc + "ChargeIndicator", false, path + ".Price.PriceDiscount", "BT-147");
 
         // The reader takes sub-lines from an XRechnung extension invoice only. Elsewhere they stay unassessed, and so

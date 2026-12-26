@@ -17,6 +17,7 @@ public static partial class InvoiceComparer
         s.Value("Quantity", "BT-129", left?.Quantity ?? leftSub?.Quantity, right?.Quantity ?? rightSub?.Quantity);
         s.Value("UnitCode", "BT-130", a?.UnitCode, b?.UnitCode);
         s.Value("NetAmount", "BT-131", a?.NetAmount, b?.NetAmount);
+        s.Value("NetAmountCurrencyCode", "BT-131", leftSub?.NetAmountCurrencyCode, rightSub?.NetAmountCurrencyCode);
         s.Value("PurchaseOrderLineReference", "BT-132", a?.PurchaseOrderLineReference, b?.PurchaseOrderLineReference);
         s.Value("BuyerAccountingReference", "BT-133", a?.BuyerAccountingReference, b?.BuyerAccountingReference);
         s.Value("Period.Start", "BT-134", a?.Period?.Start, b?.Period?.Start);
@@ -29,6 +30,8 @@ public static partial class InvoiceComparer
         s.Ordered("Allowances", a?.Allowances, b?.Allowances, static (s, a, b) => LineAdjustment(s, a, b, charge: false));
         s.Ordered("Charges", a?.Charges, b?.Charges, static (s, a, b) => LineAdjustment(s, a, b, charge: true));
         Price(s.Child("Price"), left?.Price ?? leftSub?.Price, right?.Price ?? rightSub?.Price);
+        s.Value("PriceCurrencyCode", "BG-29", leftSub?.PriceCurrencyCode, rightSub?.PriceCurrencyCode);
+        s.Value("TaxSchemeId", "BG-30", leftSub?.TaxSchemeId, rightSub?.TaxSchemeId);
         s.Value("VatCategoryCode", "BT-151", a?.VatCategoryCode, b?.VatCategoryCode);
         s.Value("VatRate", "BT-152", a?.VatRate, b?.VatRate);
         ItemFields(s.Child("Item"), a?.Item, b?.Item);

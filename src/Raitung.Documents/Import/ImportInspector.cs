@@ -209,10 +209,10 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
         }
     }
 
-    private XElement? Value(XElement? parent, XName name, object? value, string path, string? term, bool first = false) =>
-        Values(parent?.Elements(name) ?? [], value, new(path, term), first);
+    private XElement? Value(XElement? parent, XName name, object? value, string path, string? term, bool first = false, string? currency = null) =>
+        Values(parent?.Elements(name) ?? [], value, new(path, term), first, currency);
 
-    private XElement? Values(IEnumerable<XElement> elements, object? value, InvoiceField field, bool first = false)
+    private XElement? Values(IEnumerable<XElement> elements, object? value, InvoiceField field, bool first = false, string? currency = null)
     {
         var source = Select(elements, field, first);
         if (source is null)
@@ -229,7 +229,7 @@ internal sealed partial class ImportInspector(Invoice invoice, InvoiceXmlSyntax 
 
         if (value is decimal && source.Name.LocalName.EndsWith("Amount", StringComparison.Ordinal))
         {
-            Attribute(source, "currencyID", field.Term == "BT-111" ? invoice.VatAccountingCurrencyCode : invoice.CurrencyCode, field);
+            Attribute(source, "currencyID", currency ?? (field.Term == "BT-111" ? invoice.VatAccountingCurrencyCode : invoice.CurrencyCode), field);
         }
 
         return source;
