@@ -1094,7 +1094,8 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Keep the line exemption reason in XRechnung CII, and refuse it in UBL.** D16B and KoSIT accept it on a CII line, while
   the CEN rules ask to leave it out of a UBL line. An error is safer than the silent loss that a conversion had before.
 - **Never copy a line exemption reason to BT-120 outside EXTENDED.** Lines are grouped by category and rate only, so the
-  reason of one line would claim to explain the others.
+  reason of one line would claim to explain the others. For the same reason BT-120 stays empty when the earlier VAT
+  breakdown had several reasons for what is now one group, as after changing EXTENDED to XRechnung.
 - **Ignore only the two schema location hints of the XML Schema instance namespace.** They tell a processor where to
   find a schema, so they alone need no review. Every other unknown attribute except `xml:space` can carry information.
 - **Limit the inspection of sub-lines by path length times content.** Each checked field stores its full path, so a small

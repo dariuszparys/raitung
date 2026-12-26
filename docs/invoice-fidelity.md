@@ -257,7 +257,8 @@ and `VatExemptionReasonCode`, and `CiiWriter` writes it back on the same line.
 | UBL | Refused. The CEN rules UBL-CR-600 and UBL-CR-601 ask to leave both out. |
 
 - In XRechnung the line reason is only an explanation. `InvoiceCalculator` groups by category and rate and never copies a
-  line reason to BT-120. Set the reason of the VAT breakdown yourself.
+  line reason to BT-120. Set the reason of the VAT breakdown yourself. This also applies if you change an EXTENDED
+  invoice with several reasons for one category and rate to XRechnung: its entries become one, without a reason.
 - `Preview` names each line reason that a target refuses. Before converting such an XRechnung to UBL, set both
   properties to `null` if the invoice may lose the explanation.
 

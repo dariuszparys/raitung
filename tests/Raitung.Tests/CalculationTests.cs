@@ -269,6 +269,14 @@ public sealed class CalculationTests
 
         var created = Assert.Single(InvoiceCalculator.Calculate(lines with { VatBreakdown = [] }).VatBreakdown);
         Assert.Equal((null, null, 2000.00m), (created.ExemptionReason, created.ExemptionReasonCode, created.TaxableAmount));
+
+        // After a change from EXTENDED, entries split by reason become one. Neither reason explains all of it.
+        var entry = invoice.VatBreakdown[0];
+        var split = lines with { VatBreakdown = [entry, entry with { ExemptionReason = "Another reason" }] };
+        var merged = Assert.Single(InvoiceCalculator.Calculate(split).VatBreakdown);
+        Assert.Equal((null, null, 2000.00m), (merged.ExemptionReason, merged.ExemptionReasonCode, merged.TaxableAmount));
+        var equal = Assert.Single(InvoiceCalculator.Calculate(lines with { VatBreakdown = [entry, entry] }).VatBreakdown);
+        Assert.Equal("Reverse charge", equal.ExemptionReason);
     }
 
     [Fact]

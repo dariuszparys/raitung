@@ -1061,11 +1061,15 @@ public static partial class CiiReader
                     ?? throw Error("NetPriceProductTradePrice (BT-146) is missing.", position),
                 VatCategoryCode = category,
                 VatRate = lineTax.Rate,
-                VatExemptionReason = _lineExemption ? lineTax.ExemptionReason : null,
-                VatExemptionReasonCode = _lineExemption ? lineTax.ExemptionReasonCode : null,
+                VatExemptionReason = LineExemption(lineTax.ExemptionReason),
+                VatExemptionReasonCode = LineExemption(lineTax.ExemptionReasonCode),
                 Item = item ?? throw Error("SpecifiedTradeProduct (BG-31) is missing.", position),
             });
         }
+
+        // In XRechnung an empty element explains nothing. It must not block a conversion to UBL.
+        private string? LineExemption(string? value) =>
+            _extended || (_lineExemption && !string.IsNullOrWhiteSpace(value)) ? value : null;
 
         private Item ItemValue()
         {

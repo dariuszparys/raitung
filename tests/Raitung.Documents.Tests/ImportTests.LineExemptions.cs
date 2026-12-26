@@ -97,6 +97,14 @@ public sealed partial class ImportTests
         var plain = invoice with { Lines = [invoice.Lines[0], invoice.Lines[1] with { VatExemptionReason = null, VatExemptionReasonCode = null }] };
         Assert.Empty(InvoiceComparer.Compare(plain, UblReader.Read(UblWriter.ToBytes(plain))));
 
+        // Empty elements explain nothing, so they are neither a loss nor a reason to block the conversion.
+        var empty = ExemptInvoice(InvoiceProfiles.XRechnung);
+        AddLineReason(empty, " ", "");
+        var blank = InvoiceReader.Open(Bytes(empty)).AssessConversion();
+        Assert.Null(blank.Failure);
+        Assert.Equal((null, null), (blank.Import!.Invoice.Lines[1].VatExemptionReason, blank.Import.Invoice.Lines[1].VatExemptionReasonCode));
+        Assert.Empty(blank.Import.Findings);
+
         // The Factur-X profile EN 16931 marks both elements as not used.
         var other = invoice with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier };
         Assert.Equal(["BT-X-96", "BT-X-97"], CiiWriter.Preview(other).Findings.Where(f => f.Effect == ExportEffect.RejectedByWriter).Select(f => f.Field.Term));
