@@ -86,6 +86,28 @@ public static partial class CiiWriter
             End();
         }
 
+        private void Component(ItemComponent component)
+        {
+            Start("IncludedReferencedProduct");
+            Text("ID", component.Id);
+            foreach (var id in component.StandardIdentifiers)
+            {
+                Id("GlobalID", id);
+            }
+
+            Text("SellerAssignedID", component.SellerIdentifier);
+            Text("BuyerAssignedID", component.BuyerIdentifier);
+            Text("IndustryAssignedID", component.IndustryIdentifier);
+            Text("Name", component.Name);
+            Text("Description", component.Description);
+            if (component.Quantity is { } quantity)
+            {
+                Quantity("UnitQuantity", quantity, component.UnitCode);
+            }
+
+            End();
+        }
+
         private void ObjectReference(Identifier id, string typeCode)
         {
             Start("AdditionalReferencedDocument");

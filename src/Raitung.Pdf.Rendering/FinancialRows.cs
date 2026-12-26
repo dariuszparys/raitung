@@ -118,6 +118,16 @@ internal static partial class InvoiceDisplayMapper
             row.Missing("Item.StandardIdentifier.SchemeId");
         }
 
+        if (item.Instances.Count != 0)
+        {
+            row.Unsupported("Item.Instances");
+        }
+
+        if (item.Components.Count != 0)
+        {
+            row.Unsupported("Item.Components");
+        }
+
         row.Text("Item.OriginCountryCode", "Ursprungsland", "Country of origin", item.OriginCountryCode);
         for (var i = 0; i < item.Classifications.Count; i++)
         {

@@ -95,6 +95,27 @@ public static partial class InvoiceComparer
             s.Value("Name", "BT-160", a?.Name, b?.Name);
             s.Value("Value", "BT-161", a?.Value, b?.Value);
         });
+        s.Ordered("Instances", a?.Instances, b?.Instances, static (s, a, b) =>
+        {
+            s.Value("BatchId", "BT-X-306", a?.BatchId, b?.BatchId);
+            s.Value("SerialNumber", "BT-X-307", a?.SerialNumber, b?.SerialNumber);
+        });
+        s.Ordered("Components", a?.Components, b?.Components, static (s, a, b) =>
+        {
+            s.Value("Id", "BT-X-308", a?.Id, b?.Id);
+            s.Ordered("StandardIdentifiers", a?.StandardIdentifiers, b?.StandardIdentifiers, static (s, a, b) =>
+            {
+                s.Value("Value", "BT-X-15", a?.Value, b?.Value);
+                s.Value("SchemeId", "BT-X-15", a?.SchemeId, b?.SchemeId);
+            });
+            s.Value("SellerIdentifier", "BT-X-16", a?.SellerIdentifier, b?.SellerIdentifier);
+            s.Value("BuyerIdentifier", "BT-X-17", a?.BuyerIdentifier, b?.BuyerIdentifier);
+            s.Value("IndustryIdentifier", "BT-X-309", a?.IndustryIdentifier, b?.IndustryIdentifier);
+            s.Value("Name", "BT-X-18", a?.Name, b?.Name);
+            s.Value("Description", "BT-X-19", a?.Description, b?.Description);
+            s.Value("Quantity", "BT-X-20", a?.Quantity, b?.Quantity);
+            s.Value("UnitCode", "BT-X-20-1", a?.UnitCode, b?.UnitCode);
+        });
     }
 
     private static void Price(Scope s, PriceDetails? a, PriceDetails? b)

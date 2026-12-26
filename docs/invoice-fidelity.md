@@ -133,10 +133,12 @@ no finding, but a name, scheme or unit that it carries is `Omitted`. In a docume
 an empty repetition of a value is no loss either, even if it states a language, format or currency. For other values, such
 as a seller legal text (BT-33), the earlier occurrence is `Collapsed` even if it is empty.
 
-The model holds one item per line. In CII the report names each value of an included component
+EXTENDED keeps the [components, batches and serial numbers](#keep-components-batches-and-serial-numbers) of an item. In any
+other CII profile the report names each value of an included component
 (`IncludedReferencedProduct`) and each batch or serial number of a product instance (`IndividualTradeProductInstance`),
 with the scheme of an ID and the unit of a quantity. The field is the item of the line, such as `Lines[1].Item`, and the
-source index tells equal components apart. The line status (`LineStatusCode`) is reported on the line. It is not the line
+source index tells equal components apart. The same holds in EXTENDED for the parts that only D16B defines, such as a
+manufacturer ID. The line status (`LineStatusCode`) is reported on the line. It is not the line
 subtype (BT-X-8), which EXTENDED keeps. Other product details that the reader skips, such as a brand name, stay unassessed.
 
 `Invoice.CurrencyExchange` keeps the tax exchange record (`TaxApplicableTradeCurrencyExchange`, BG-X-41) of Factur-X EXTENDED: both
@@ -337,6 +339,21 @@ a line (BT-128). Factur-X EXTENDED permits more, and other files have them too. 
 - `CiiWriter` writes a quotation in EXTENDED only. The other profiles and UBL refuse it until `Quotation` is null.
 - The tender (BT-17), the project (BT-11) and the supporting documents (BG-24) keep their own properties.
 - `InvoicePdfRenderer` shows all objects and refuses a quotation.
+
+## Keep components, batches and serial numbers
+
+In Factur-X EXTENDED an item can list the products it consists of (BG-X-1) and the batches and serial numbers of the delivered
+pieces (BG-X-84). `Item.Components` and `Item.Instances` keep them in document order, and `CiiWriter` writes them back for
+1.09.2 and 1.10.
+
+- A component describes the item. It is no invoice line, and it changes no quantity, price, VAT or total. The quantity of a
+  component counts for one item, not for the line.
+- Raitung doesn't compare the number of serial numbers with the invoiced quantity.
+- Other CII profiles and UBL have no place for them. `Preview` names each one, and the writer refuses the invoice until both
+  lists are empty. Raitung never moves them into the item description or into lines of their own.
+- An incomplete component never stops the read. A missing name (BT-X-18) or unit stays empty. Validate the output, because
+  Factur-X requires them.
+- `InvoicePdfRenderer` refuses an invoice with either of them.
 
 ## Tell the net due date from a discount deadline
 

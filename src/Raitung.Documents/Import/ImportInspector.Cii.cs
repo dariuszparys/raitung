@@ -240,7 +240,8 @@ internal sealed partial class ImportInspector
         Omitted(note, s_ram + "SubjectCode");
         var item = One(element, s_ram + "SpecifiedTradeProduct", new(path + ".Item", "BG-31"));
         ItemFields(item, line.Item, path + ".Item");
-        // The model has neither the serial numbers nor the components of an item.
+        CiiItemParts(item, line.Item, path + ".Item");
+        // The rest: every serial number and component outside EXTENDED, and the parts that only D16B has.
         LostParts(item, ["IndividualTradeProductInstance", "IncludedReferencedProduct"], new(path + ".Item", "BG-31"));
         Value(item, s_ram + "Name", line.Item.Name, path + ".Item.Name", "BT-153");
         Value(item, s_ram + "Description", line.Item.Description, path + ".Item.Description", "BT-154");

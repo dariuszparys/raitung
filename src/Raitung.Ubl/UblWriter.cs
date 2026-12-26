@@ -672,6 +672,11 @@ public static partial class UblWriter
                 throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED terms (BT-X-330 / BT-X-304 / BT-X-8) outside the UBL binding.");
             }
 
+            if (line.Item.Instances.Count != 0 || line.Item.Components.Count != 0)
+            {
+                throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED serial numbers (BG-X-84) or components (BG-X-1). The UBL binding has no place for them.");
+            }
+
             if (line is InvoiceLine { VatExemptionReason: not null } or InvoiceLine { VatExemptionReasonCode: not null })
             {
                 throw new InvalidOperationException(
