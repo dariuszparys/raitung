@@ -15,6 +15,7 @@ public sealed class IssueTimeTests
         { "203", "202612031015" },
         { "204", "20261203101500" },
         { "205", "202612031015+0100" },
+        { "205", "202612031015" },
         { "208", "20261203101500+0100" },
     };
 
@@ -24,7 +25,9 @@ public sealed class IssueTimeTests
     {
         foreach (var release in new[] { FacturXRelease.V1092, FacturXRelease.V110 })
         {
-            Rejects(new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = release }), InvoiceProfiles.En16931, format, text);
+            var validator = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = release });
+            Rejects(validator, InvoiceProfiles.En16931, format, text);
+            Rejects(validator, InvoiceProfiles.Extended, format, text);
         }
     }
 

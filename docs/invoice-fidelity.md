@@ -110,7 +110,8 @@ with a populated `name` attribute. Check the two source locations separately. A 
 (BT-9) takes precedence over a date in a payment method.
 
 A CII issue date (BT-2) can include a time: UNTDID 2379 formats 203, 204, 205 and 208. EN 16931:2026 adds an issue time
-(BT-166), and its CII format is not confirmed yet. `IssueDate` is the date as written, without a time zone conversion. The
+(BT-166), and its CII format is not confirmed yet. Format 205 reads with or without the offset from UTC, because the
+Factur-X EXTENDED rules define it without one. `IssueDate` is the date as written, without a time zone conversion. The
 time must be valid but has no model property, so the report names the `DateTimeString` as `Omitted` without a field.
 `CiiWriter` writes the date only. Validation against the current rules still rejects these formats. A time in a date that
 the reader requires in format 102, such as a delivery, due or period date, still fails the read.

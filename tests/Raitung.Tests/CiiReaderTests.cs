@@ -289,6 +289,7 @@ public sealed class CiiReaderTests
         var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
 
         Assert.Contains("format '610'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("203, 204, 205 and 208", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -296,6 +297,7 @@ public sealed class CiiReaderTests
     [InlineData("204", "20261203234559")]
     [InlineData("205", "202612032345-0500")]
     [InlineData("205", "202612030015+1400")]
+    [InlineData("205", "202612032345")]
     [InlineData("208", "20261203001500+0100")]
     [InlineData(" 205 ", " 202612030015+0100 ")]
     public void An_issue_date_with_a_time_reads_as_the_date_written(string format, string text)
@@ -314,7 +316,6 @@ public sealed class CiiReaderTests
     [InlineData("204", "20261203101560")]
     [InlineData("204", "202612031015")]
     [InlineData("205", "202602301015+0100")]
-    [InlineData("205", "202612031015")]
     [InlineData("205", "2026120310150100")]
     [InlineData("205", "202612031015+1401")]
     [InlineData("205", "202612031015+0160")]

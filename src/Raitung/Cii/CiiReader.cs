@@ -19,7 +19,8 @@ namespace Raitung.Cii;
 /// <para>
 /// The issue date (BT-2) can include a time (UNTDID 2379 formats 203, 204, 205 and 208), as EN 16931:2026 may use for the
 /// issue time (BT-166). <see cref="Invoice.IssueDate"/> is the date as written, without a time zone conversion, and the
-/// time is not kept. Every other date must have format 102.
+/// time is not kept. The delivery, due, period, VAT point and preceding invoice dates must have format 102. An optional
+/// date that only Factur-X EXTENDED defines is <see langword="null"/> in another format.
 /// </para>
 /// <para>
 /// When a document has several payment terms, <see cref="Invoice.PaymentDueDate"/> and <see cref="Invoice.PaymentTerms"/>
@@ -1708,7 +1709,8 @@ public static partial class CiiReader
 
                     if (format != CiiFormat.DateFormatCode)
                     {
-                        throw Error($"Date format '{format}' is not supported; EN 16931 uses format 102 (YYYYMMDD).", valuePosition);
+                        var withTime = allowTime ? " With a time, the formats 203, 204, 205 and 208 can be read." : null;
+                        throw Error($"Date format '{format}' is not supported; EN 16931 uses format 102 (YYYYMMDD).{withTime}", valuePosition);
                     }
 
                     if (!CiiFormat.TryParseDate(text, out var date))

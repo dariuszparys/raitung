@@ -36,19 +36,21 @@ internal static class CiiFormat
     /// <summary>
     /// Parses a date with a time in one of the UNTDID 2379 formats 203, 204, 205 and 208. The date is the one written,
     /// without a time zone conversion. The whole text must be valid, although only the date is returned.
+    /// UNTDID 2379 defines 205 with an offset, but rule BR-FXEXT-CII-DT-097a of Factur-X EXTENDED defines it without one,
+    /// so the offset is optional there.
     /// </summary>
     public static bool TryParseDateWithTime(string? format, string text, out DateOnly value)
     {
         value = default;
+        var local = text.AsSpan().Trim();
         var (pattern, hasOffset) = format switch
         {
             "203" => (DatePattern + "HHmm", false),
             "204" => (DatePattern + "HHmmss", false),
-            "205" => (DatePattern + "HHmm", true),
+            "205" => (DatePattern + "HHmm", local.Length != (DatePattern + "HHmm").Length),
             "208" => (DatePattern + "HHmmss", true),
             _ => (null, false),
         };
-        var local = text.AsSpan().Trim();
         if (pattern is null || (hasOffset && !TryRemoveOffset(ref local)))
         {
             return false;
