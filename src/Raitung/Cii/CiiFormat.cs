@@ -34,6 +34,52 @@ internal static class CiiFormat
         DateOnly.TryParseExact(text.Trim(), DatePattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
 
     /// <summary>
+    /// Parses a date with a time in one of the UNTDID 2379 formats 203, 204, 205 and 208. The date is the one written,
+    /// without a time zone conversion. The whole text must be valid, although only the date is returned.
+    /// </summary>
+    public static bool TryParseDateWithTime(string? format, string text, out DateOnly value)
+    {
+        value = default;
+        var (pattern, hasOffset) = format switch
+        {
+            "203" => (DatePattern + "HHmm", false),
+            "204" => (DatePattern + "HHmmss", false),
+            "205" => (DatePattern + "HHmm", true),
+            "208" => (DatePattern + "HHmmss", true),
+            _ => (null, false),
+        };
+        var local = text.AsSpan().Trim();
+        if (pattern is null || (hasOffset && !TryRemoveOffset(ref local)))
+        {
+            return false;
+        }
+
+        if (!DateTime.TryParseExact(local, pattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateTime))
+        {
+            return false;
+        }
+
+        value = DateOnly.FromDateTime(dateTime);
+        return true;
+    }
+
+    public static bool IsDateWithTimeFormat(string? format) => format is "203" or "204" or "205" or "208";
+
+    /// <summary>Removes an offset from UTC such as +0100. XML Schema limits offsets to 14 hours too.</summary>
+    private static bool TryRemoveOffset(ref ReadOnlySpan<char> text)
+    {
+        if (text.Length < 5 || text[^5] is not ('+' or '-')
+            || !TimeOnly.TryParseExact(text[^4..], "HHmm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var offset)
+            || offset > new TimeOnly(14, 0))
+        {
+            return false;
+        }
+
+        text = text[..^5];
+        return true;
+    }
+
+    /// <summary>
     /// Tells whether a line's VAT exemption reason (BT-X-96, BT-X-97) belongs to the profile. EXTENDED defines it, and the
     /// D16B schema and rules of XRechnung permit it. The other Factur-X profiles mark it as not used.
     /// </summary>

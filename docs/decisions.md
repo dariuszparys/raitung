@@ -1163,3 +1163,6 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Refuse to write an XRechnung 3.0 invoice that holds data only EN 16931:2026 can carry, and name every affected field.**
   Leaving out a third party charge or a discount changes what the buyer owes or may deduct, and a caller may not read a
   report. `Preview` lists the fields before writing.
+- **Accept a time only in the CII issue date (BT-2), in UNTDID 2379 formats 203, 204, 205 and 208.** EN 16931:2026 adds an
+  issue time (BT-166) whose format is not confirmed yet, and the date is readable in each of them. The import report names
+  the lost time, and an invalid time still fails the read.
