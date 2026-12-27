@@ -9,6 +9,7 @@ public sealed partial class ImportTests
     [InlineData("203", "202612032345")]
     [InlineData("204", "20261203234559")]
     [InlineData("205", "202612030015+0100")]
+    [InlineData("205", "202612032345")]
     [InlineData("208", "20261203001500+0100")]
     public void A_time_in_the_CII_issue_date_is_reported_as_omitted(string format, string text)
     {
