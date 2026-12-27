@@ -17,6 +17,12 @@ namespace Raitung.Cii;
 /// date cannot be represented, or the supplied price groups are ambiguous.
 /// </para>
 /// <para>
+/// The issue date (BT-2) can include a time (UNTDID 2379 formats 203, 204, 205 and 208), as EN 16931:2026 may use for the
+/// issue time (BT-166). <see cref="Invoice.IssueDate"/> is the date as written, without a time zone conversion, and the
+/// time is not kept. The delivery, due, period, VAT point and preceding invoice dates must have format 102. An optional
+/// date that only Factur-X EXTENDED defines is <see langword="null"/> in another format.
+/// </para>
+/// <para>
 /// When a document has several payment terms, <see cref="Invoice.PaymentDueDate"/> and <see cref="Invoice.PaymentTerms"/>
 /// come from the net term, whatever the order. A term with a structured discount never supplies the due date in
 /// Factur-X EXTENDED. The date is <see langword="null"/> when the other terms disagree on it or when a term covers only
@@ -295,7 +301,7 @@ public static partial class CiiReader
                     _typeCode = Token();
                     break;
                 case "IssueDateTime":
-                    _issueDate = DateTimeValue();
+                    _issueDate = DateValue(Udt, "DateTimeString", allowTime: true);
                     break;
                 case "IncludedNote":
                     _notes.Add(NoteValue());
@@ -1678,8 +1684,11 @@ public static partial class CiiReader
 
         private DateOnly DateTimeValue() => DateValue(Udt, "DateTimeString");
 
-        /// <summary>Reads a date element whose single child (udt:DateTimeString and similar) has format 102.</summary>
-        private DateOnly DateValue(string childNamespace, string childName)
+        /// <summary>
+        /// Reads a date element whose single child (udt:DateTimeString and similar) has format 102. With
+        /// <paramref name="allowTime"/> the child can also hold a time, which is checked but not returned.
+        /// </summary>
+        private DateOnly DateValue(string childNamespace, string childName, bool allowTime = false)
         {
             var position = Position();
             DateOnly? value = null;
@@ -1690,9 +1699,18 @@ public static partial class CiiReader
                     var valuePosition = Position();
                     var format = r.GetAttribute("format")?.Trim();
                     var text = r.ReadElementContentAsString();
+                    if (allowTime && CiiFormat.IsDateWithTimeFormat(format))
+                    {
+                        value = CiiFormat.TryParseDateWithTime(format, text, out var written)
+                            ? written
+                            : throw Error($"'{text}' is not a date and time in format {format}.", valuePosition);
+                        return;
+                    }
+
                     if (format != CiiFormat.DateFormatCode)
                     {
-                        throw Error($"Date format '{format}' is not supported; EN 16931 uses format 102 (YYYYMMDD).", valuePosition);
+                        var withTime = allowTime ? " With a time, the formats 203, 204, 205 and 208 can be read." : null;
+                        throw Error($"Date format '{format}' is not supported; EN 16931 uses format 102 (YYYYMMDD).{withTime}", valuePosition);
                     }
 
                     if (!CiiFormat.TryParseDate(text, out var date))

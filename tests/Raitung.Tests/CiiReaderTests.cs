@@ -289,6 +289,78 @@ public sealed class CiiReaderTests
         var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(Encoding.UTF8.GetBytes(xml)));
 
         Assert.Contains("format '610'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("203, 204, 205 and 208", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("203", "202612032345")]
+    [InlineData("204", "20261203234559")]
+    [InlineData("205", "202612032345-0500")]
+    [InlineData("205", "202612030015+1400")]
+    [InlineData("205", "202612032345")]
+    [InlineData("208", "20261203001500+0100")]
+    [InlineData(" 205 ", " 202612030015+0100 ")]
+    public void An_issue_date_with_a_time_reads_as_the_date_written(string format, string text)
+    {
+        var expected = CiiReader.Read(Fixture);
+
+        Assert.Equal(expected, CiiReader.Read(WithDate("IssueDateTime", format, text)));
+    }
+
+    [Theory]
+    [InlineData("203", "202613031015")]
+    [InlineData("203", "202612032400")]
+    [InlineData("203", "202612031060")]
+    [InlineData("203", "20261203")]
+    [InlineData("203", "20261203101500")]
+    [InlineData("204", "20261203101560")]
+    [InlineData("204", "202612031015")]
+    [InlineData("205", "202602301015+0100")]
+    [InlineData("205", "2026120310150100")]
+    [InlineData("205", "202612031015+1401")]
+    [InlineData("205", "202612031015+0160")]
+    [InlineData("205", "202612031015+01:00")]
+    [InlineData("205", "202612031015 +0100")]
+    [InlineData("205", "202612031015Z")]
+    [InlineData("205", "20261203101500+0100")]
+    [InlineData("205", "+0100")]
+    [InlineData("205", "")]
+    [InlineData("208", "202612031015+0100")]
+    [InlineData("208", "20261203101500")]
+    public void An_invalid_time_in_the_issue_date_is_a_format_error_with_its_line(string format, string text)
+    {
+        var xml = WithDate("IssueDateTime", format, text);
+
+        var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(xml));
+
+        var issue = Assert.Single(exception.Issues);
+        Assert.Equal($"'{text}' is not a date and time in format {format}.", issue.Message);
+        Assert.Equal(LineOf(Encoding.UTF8.GetString(xml), $"format=\"{format}\""), issue.LineNumber);
+    }
+
+    [Theory]
+    [InlineData("OccurrenceDateTime")]
+    [InlineData("DueDateDateTime")]
+    [InlineData("StartDateTime")]
+    [InlineData("EndDateTime")]
+    public void Other_dates_accept_no_time(string element)
+    {
+        foreach (var (format, text) in new[] { ("203", "202612031015"), ("204", "20261203101500"), ("205", "202612031015+0100"), ("208", "20261203101500+0100") })
+        {
+            var exception = Assert.Throws<InvoiceReadException>(() => CiiReader.Read(WithDate(element, format, text)));
+
+            Assert.Contains($"Date format '{format}' is not supported", exception.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The fixture with another value in the first date element of this name.</summary>
+    private static byte[] WithDate(string element, string format, string text)
+    {
+        var document = XElement.Load(new MemoryStream(Fixture), LoadOptions.PreserveWhitespace);
+        var value = document.Descendants((XNamespace)CiiNamespaces.Ram + element).First().Elements().Single();
+        value.SetAttributeValue("format", format);
+        value.Value = text;
+        return Encoding.UTF8.GetBytes(document.ToString(SaveOptions.DisableFormatting));
     }
 
     /// <summary>D16B, the schema of XRechnung in CII, doesn't require these values, and no rule reports them missing.</summary>

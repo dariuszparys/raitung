@@ -22,7 +22,7 @@ internal sealed partial class ImportInspector
         var header = One(root, s_rsm + "ExchangedDocument");
         Value(header, s_ram + "ID", invoice.Number, "Number", "BT-1");
         Value(header, s_ram + "TypeCode", invoice.TypeCode, "TypeCode", "BT-3");
-        Value(One(header, s_ram + "IssueDateTime"), s_udt + "DateTimeString", invoice.IssueDate, "IssueDate", "BT-2");
+        CiiIssueDate(One(header, s_ram + "IssueDateTime"));
         Omitted(header, s_ram + "Name");
         Repeated(header?.Elements(s_ram + "IncludedNote") ?? [], invoice.Notes, "Notes", "BG-1", (element, note, path) =>
         {
@@ -63,6 +63,18 @@ internal sealed partial class ImportInspector
             var order = One(parent, s_ram + name, new(path, term));
             Value(order, s_ram + "IssuerAssignedID", value, path, term);
             Omitted(order, s_ram + "FormattedIssueDateTime");
+        }
+    }
+
+    // The reader accepts a time in this date only, in a format other than 102. The model has the date as written and no
+    // property for the time, so only the time is lost.
+    private void CiiIssueDate(XElement? element)
+    {
+        var source = Value(element, s_udt + "DateTimeString", invoice.IssueDate, "IssueDate", "BT-2");
+        if (source is not null && source.Attribute("format")?.Value.Trim() != "102")
+        {
+            _assessed[source] = new(null, ImportEffect.Omitted);
+            CoverAttributes(source);
         }
     }
 
