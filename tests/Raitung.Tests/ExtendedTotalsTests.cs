@@ -22,6 +22,12 @@ public sealed class ExtendedTotalsTests
         var right = added with { Totals = added.Totals with { LineNetTotal = added.Totals.LineNetTotal + 50m } };
         Assert.Contains("Line '2'", Assert.Single(TotalsVerifier.Verify(right), i => i.RuleId == "BR-CO-10").Message, StringComparison.Ordinal);
 
+        // The check of the prices including VAT names the missing amount and blames nothing else.
+        var inclusive = TestInvoices.Adjustments();
+        var missing = inclusive with { Lines = [inclusive.Lines[0] with { NetAmount = null }, .. inclusive.Lines.Skip(1)] };
+        Assert.Equal(FacturXPricing.VerifyVatInclusive(inclusive).Select(i => i.RuleId).Append("BR-FXEXT-CO-10").Order(),
+            FacturXPricing.VerifyVatInclusive(missing).Select(i => i.RuleId).Order());
+
         var heading = added.Lines[1] with { SubtypeCode = LineSubtypeCodes.Group };
         Assert.Empty(TotalsVerifier.Verify(added with { Lines = [invoice.Lines[0], heading] }));
     }

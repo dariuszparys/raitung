@@ -391,7 +391,8 @@ values, for 1.09.2 and 1.10.
 - **To supply a value, set it. To leave it out, set it to null.** A quantity unit needs a quantity, and the VAT of the net
   price needs the net price. The writer refuses one without the other, and `Preview` names the property.
 - **A detail line still needs all four.** Without them the read fails, and `InvoiceDocument.Xml` stays available. The writers
-  refuse a detail line with a null. `InvoiceCalculator` fills in the net amount and refuses a line without one of the others.
+  refuse a detail line with a null, or with the blank category that an empty XML element gives. `InvoiceCalculator` fills in
+  the net amount and refuses a line without one of the others.
 - UBL and other profiles have no such lines. `Preview` says so, and the writers refuse the invoice. So does `InvoicePdfRenderer`.
 
 A line VAT group without a category code keeps its rate and exemption reason. If it holds only a tax type or a

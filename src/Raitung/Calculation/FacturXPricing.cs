@@ -378,14 +378,16 @@ public static class FacturXPricing
                 {
                     Report("BR-FXEXT-25", $"{source} needs a VAT-inclusive amount.");
                 }
-                else if (ConversionRate(key.Category, key.Rate) is not { } percent || !ExcludingVat(inclusive.Value, percent).Matches(net))
+                else if (ConversionRate(key.Category, key.Rate) is not { } percent
+                    || (net is not null && !ExcludingVat(inclusive.Value, percent).Matches(net)))
                 {
                     Report(isLine ? "BR-FXEXT-19" : "BR-FXEXT-20", $"{source} does not reproduce the net amount at its VAT rate.");
                 }
             }
         }
 
-        public AmountSum LineTotal(Invoice invoice)
+        // Null if a billed line has no net amount. The sum is then unknown.
+        public AmountSum? LineTotal(Invoice invoice)
         {
             // CO-10 counts every line for its tolerance, even when only detail contributes to the sum.
             var lines = AmountSum.Sum(invoice.Lines, line => InvoiceCalculator.Contributes(line) ? line.NetAmount ?? 0m : 0m).RoundAsSchematron();
@@ -396,11 +398,12 @@ public static class FacturXPricing
                 Report("BR-FXEXT-CO-10", $"Line '{line.Id}' has no net amount (BT-131), so its share of BT-106 is unknown.");
             }
 
-            if (complete)
+            if (!complete)
             {
-                Check("BR-FXEXT-CO-10", "BT-106", invoice.Totals.LineNetTotal, lines, invoice.Lines.Count);
+                return null;
             }
 
+            Check("BR-FXEXT-CO-10", "BT-106", invoice.Totals.LineNetTotal, lines, invoice.Lines.Count);
             return lines;
         }
 
@@ -427,7 +430,11 @@ public static class FacturXPricing
             var allowances = AmountSum.Sum(invoice.Allowances, item => item.Amount).RoundAsSchematron();
             Check("BR-FXEXT-CO-11", "BT-107", totals.AllowanceTotal, allowances, invoice.Allowances.Count);
             var charges = ChargeTotal(invoice);
-            Check("BR-FXEXT-CO-13", "BT-109", totals.TaxExclusiveTotal, lines - allowances + charges, count);
+            if (lines is { } sum)
+            {
+                Check("BR-FXEXT-CO-13", "BT-109", totals.TaxExclusiveTotal, sum - allowances + charges, count);
+            }
+
             Check("BR-FXEXT-CO-15", "BT-109", totals.TaxExclusiveTotal, new AmountSum(totals.TaxInclusiveTotal) - (totals.VatTotal ?? 0m), count);
             if (invoice.VatBreakdown.Any(entry => entry.TaxAmount is null)
                 || !AmountSum.Sum(invoice.VatBreakdown, entry => entry.TaxAmount ?? 0m).Matches(totals.VatTotal))
