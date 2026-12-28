@@ -46,9 +46,10 @@ public static partial class CiiWriter
     /// <remarks>
     /// <para>Call <see cref="Preview(Invoice, FacturXRelease)"/> first to see what will go: the findings with
     /// <see cref="ExportEffect.RejectedByWriter"/>. Outside EXTENDED, <c>GROUP</c> and <c>INFORMATION</c> lines go as a whole,
-    /// because the target would bill them. Price adjustments take the gross price with them, and the net price stays.</para>
+    /// because the target would bill them. Price adjustments take the gross price with them, and the net price stays. In
+    /// EXTENDED 1.09.2, an attribute code goes with its code list. Sub invoice lines (BG-DEX-01) always go.</para>
     /// <para>What decides the amount due stays, and the writer still refuses it: logistics service charges, third party
-    /// payments, advance payments without a paid amount (BT-113) and lines with an unknown subtype. The same applies to several
+    /// payments, advance payments that the paid amount (BT-113) doesn't cover and lines with an unknown subtype. The same applies to several
     /// preceding invoices in an XRechnung and to invalid input. Values that the writer writes although the profile excludes
     /// them (<see cref="ExportEffect.UnsupportedByProfile"/>) stay too. Validate the written XML, because a removed value can be
     /// one that a rule asks for.</para>
@@ -64,7 +65,7 @@ public static partial class CiiWriter
 
         var extended = InvoiceProfiles.Find(invoice.SpecificationIdentifier) == InvoiceProfiles.Extended;
         return RejectedValues.Remove(invoice, new(extended, extended && release == FacturXRelease.V110,
-            CiiFormat.CarriesLineExemption(invoice.SpecificationIdentifier), SubLines: false));
+            CiiFormat.CarriesLineExemption(invoice.SpecificationIdentifier), SubLines: false, LoneDiscount: false));
     }
 
     private sealed partial class Previewer(Invoice invoice, FacturXRelease release)

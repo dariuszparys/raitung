@@ -49,6 +49,15 @@ public sealed class UblRejectedValueTests
     }
 
     [Fact]
+    public void Ubl_keeps_a_discount_without_a_gross_price()
+    {
+        var sample = TestInvoices.Simple();
+        var invoice = sample with { Lines = [sample.Lines[0] with { Price = sample.Lines[0].Price with { PriceDiscount = 5m } }] };
+        Assert.Equal(invoice, UblWriter.WithoutRejectedValues(invoice));
+        Assert.NotEmpty(UblWriter.ToBytes(invoice));
+    }
+
+    [Fact]
     public void A_third_party_payment_stays_and_is_refused()
     {
         var invoice = TestInvoices.Simple() with { ThirdPartyPayments = [new ThirdPartyPayment { Amount = 5m }] };

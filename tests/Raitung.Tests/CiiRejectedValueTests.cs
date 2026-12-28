@@ -75,6 +75,8 @@ public sealed class CiiRejectedValueTests
         [
             sample with { LogisticsServiceCharges = [new LogisticsServiceCharge { Description = "Fracht", Amount = 5m, Taxes = [new LogisticsChargeVat { CategoryCode = "S", Rate = 19m }] }] },
             sample with { AdvancePayments = [new AdvancePayment { Amount = 10m }] },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = 10m }], Totals = sample.Totals with { PrepaidAmount = 0m } },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = 6m }, new AdvancePayment { Amount = 6m }], Totals = sample.Totals with { PrepaidAmount = 10m } },
             sample with { Lines = [sample.Lines[0] with { SubtypeCode = "OTHER" }] },
         ];
         Assert.All(invoices, invoice =>
@@ -84,6 +86,21 @@ public sealed class CiiRejectedValueTests
             Assert.True(CiiWriter.Preview(result).HasWriteBlocker);
             Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(result));
         });
+    }
+
+    [Fact]
+    public void A_discount_without_a_gross_price_goes_and_one_beside_adjustments_stays_refused()
+    {
+        var sample = TestInvoices.Simple();
+        var line = sample.Lines[0];
+        Invoice With(PriceDetails price) => sample with { Lines = [line with { Price = price }] };
+
+        Assert.Equal(sample, CiiWriter.WithoutRejectedValues(With(line.Price with { PriceDiscount = 5m })));
+
+        var both = With(line.Price with { GrossPrice = 110m, PriceDiscount = 5m, Adjustments = [new PriceAdjustment { IsCharge = false, Amount = 5m }] });
+        var result = CiiWriter.WithoutRejectedValues(both);
+        Assert.Equal(both, result);
+        Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(result));
     }
 
     [Fact]

@@ -602,10 +602,14 @@ on the copy first.
 - `GROUP` and `INFORMATION` lines go as a whole, with their text. UBL and the other profiles would bill them.
 - Price adjustments take the gross price with them, because it would contradict the net price without them. The net price
   stays.
-- An item attribute that had only a code or a measure goes as a whole.
+- XRechnung sub-lines (BG-DEX-01) go with all their content, except in an XRechnung extension UBL Invoice.
+- CII has no place for a price discount without a gross price. The discount goes and the net price stays.
+- Factur-X 1.09.2 has no place for the code list of an item attribute. The code goes with it, because it could mean something
+  else without its list. An attribute that has no name or value left goes as a whole.
 - The method never recalculates an amount.
 - What decides the amount due stays, and the writer still refuses the invoice: logistics service charges, third party
-  payments, advance payments without a paid amount (BT-113) and lines with an unknown subtype. Decide these cases yourself.
+  payments (except in an XRechnung extension UBL Invoice), advance payments that the paid amount (BT-113) doesn't cover and
+  lines with an unknown subtype. Decide these cases yourself.
 - The writer also still refuses several preceding invoices in an XRechnung CII, a creditor identifier of a missing payee in
   UBL and invalid input.
 - EXTENDED permits several VAT breakdowns for one category with different exemption reasons. They stay as they are, although

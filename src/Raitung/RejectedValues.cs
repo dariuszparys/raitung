@@ -8,7 +8,8 @@ namespace Raitung;
 /// <param name="Extended110">The terms that Factur-X 1.10 added to EXTENDED.</param>
 /// <param name="LineExemption">A VAT exemption reason on a line (BT-X-96, BT-X-97).</param>
 /// <param name="SubLines">The sub invoice lines of the XRechnung extension (BG-DEX-01).</param>
-internal readonly record struct TargetTerms(bool Extended, bool Extended110, bool LineExemption, bool SubLines);
+/// <param name="LoneDiscount">A price discount (BT-147) without its gross price (BT-148).</param>
+internal readonly record struct TargetTerms(bool Extended, bool Extended110, bool LineExemption, bool SubLines, bool LoneDiscount);
 
 /// <summary>
 /// Removes what the writers refuse because the target has no place for it. A value that decides what the buyer owes stays, so
@@ -37,8 +38,9 @@ internal static class RejectedValues
             CurrencyExchange = null,
             Payee = result.Payee is { } payee ? payee with { Details = null } : null,
             Delivery = result.Delivery is { } delivery ? delivery with { Details = null } : null,
-            // Without BT-113 these payments are the only trace of what the buyer has already paid.
-            AdvancePayments = result.Totals.PrepaidAmount is null ? result.AdvancePayments : [],
+            // What BT-113 doesn't cover would leave no trace of money that the buyer has already paid.
+            AdvancePayments = result.Totals.PrepaidAmount is { } paid && result.AdvancePayments.Sum(item => item.Amount) <= paid
+                ? [] : result.AdvancePayments,
         };
     }
 
@@ -122,13 +124,16 @@ internal static class RejectedValues
 
     private static PriceDetails Price(PriceDetails price, TargetTerms target)
     {
-        var result = target.Extended110 ? price : price with
+        // CII puts these values inside the gross price.
+        var source = target.LoneDiscount || price.GrossPrice is not null ? price
+            : price with { PriceDiscount = null, Adjustments = [], GrossPriceIncludingVat = null };
+        var result = target.Extended110 ? source : source with
         {
             GrossPriceIncludingVat = null,
             GrossPriceVariations = [],
             NetPriceVariations = [],
             EffectiveNetPrice = null,
-            Adjustments = [.. price.Adjustments.Select(item => item with { AmountIncludingVat = null })],
+            Adjustments = [.. source.Adjustments.Select(item => item with { AmountIncludingVat = null })],
             NetPriceVat = price.NetPriceVat is { TaxAmount: not null, Rate: not null } vat && !string.IsNullOrWhiteSpace(vat.CategoryCode)
                 ? vat with { PriceIncludingVat = null }
                 : null,
@@ -138,12 +143,11 @@ internal static class RejectedValues
             return result;
         }
 
-        // Without its adjustments, the gross price would contradict the net price.
-        return result with
-        {
-            NetPriceVat = null,
-            Adjustments = [],
-            GrossPrice = price.Adjustments.Count == 0 || price.PriceDiscount is not null ? price.GrossPrice : null,
-        };
+        result = result with { NetPriceVat = null };
+
+        // Without its adjustments, the gross price would contradict the net price. Beside a discount they are invalid input,
+        // which the writer has to refuse.
+        return result.Adjustments.Count == 0 || result.PriceDiscount is not null ? result
+            : result with { Adjustments = [], GrossPrice = null };
     }
 }
