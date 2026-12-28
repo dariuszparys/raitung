@@ -138,8 +138,11 @@ public sealed partial class ImportTests
         }
 
         // A blank category is none.
-        Assert.Equal(CiiWriter.ToBytes(invoice, FacturXRelease.V110),
-            CiiWriter.ToBytes(invoice with { Lines = [group with { VatCategoryCode = "" }, .. invoice.Lines.Skip(1)] }, FacturXRelease.V110));
+        var blank = invoice with { Lines = [group with { VatCategoryCode = "" }, .. invoice.Lines.Skip(1)] };
+        Assert.Equal(CiiWriter.ToBytes(invoice, FacturXRelease.V110), CiiWriter.ToBytes(blank, FacturXRelease.V110));
+        Assert.Empty(InvoiceComparer.Compare(invoice, blank));
+        var omitted = Assert.Single(CiiWriter.Preview(blank, FacturXRelease.V110).Findings);
+        Assert.Equal((ExportEffect.Omitted, "Lines[0].VatCategoryCode"), (omitted.Effect, omitted.Field.Path));
 
         // Supplying a value is an addition, not a change from zero.
         var supplied = invoice with { Lines = [group with { Quantity = 0m }, .. invoice.Lines.Skip(1)] };
@@ -172,6 +175,7 @@ public sealed partial class ImportTests
             Price = new() { NetPrice = 100m, NetPriceVat = new() { CategoryCode = "S", Rate = 19m, PriceIncludingVat = 119m } },
         };
         Assert.Empty(FacturXPricing.VerifyPrices(heading));
+        Assert.Empty(FacturXPricing.VerifyPrices(heading with { VatCategoryCode = "" }));
         Assert.Empty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPriceVat = new() { PriceIncludingVat = 119m } } }));
         Assert.NotEmpty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPrice = 90m } }));
         InvoiceLine Rated(decimal rate, PriceVat vat) => heading with { VatRate = rate, Price = heading.Price with { NetPriceVat = vat } };

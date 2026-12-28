@@ -169,7 +169,7 @@ public static class InvoiceCalculator
 
     private static InvoiceLine CalculateLine(InvoiceLine line, int index, CalculationRecorder? trace)
     {
-        if (string.IsNullOrWhiteSpace(line.VatCategoryCode))
+        if (LineOmissions.Category(line) is null)
         {
             throw new ArgumentException($"Line '{line.Id}' leaves out the VAT category (BT-151).", nameof(line));
         }

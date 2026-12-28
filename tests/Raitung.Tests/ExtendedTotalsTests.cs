@@ -18,6 +18,10 @@ public sealed class ExtendedTotalsTests
         Assert.Equal("BR-FXEXT-CO-10", Assert.Single(FacturXPricing.VerifyLineAndChargeTotals(
             added with { SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier })).RuleId);
 
+        // The total can be right, so it isn't blamed for the missing amount.
+        var right = added with { Totals = added.Totals with { LineNetTotal = added.Totals.LineNetTotal + 50m } };
+        Assert.Contains("Line '2'", Assert.Single(TotalsVerifier.Verify(right), i => i.RuleId == "BR-CO-10").Message, StringComparison.Ordinal);
+
         var heading = added.Lines[1] with { SubtypeCode = LineSubtypeCodes.Group };
         Assert.Empty(TotalsVerifier.Verify(added with { Lines = [invoice.Lines[0], heading] }));
     }

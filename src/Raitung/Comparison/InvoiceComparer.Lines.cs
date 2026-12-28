@@ -49,7 +49,7 @@ public static partial class InvoiceComparer
         Price(s.Child("Price"), left?.Price ?? leftSub?.Price, right?.Price ?? rightSub?.Price);
         s.Value("PriceCurrencyCode", "BG-29", leftSub?.PriceCurrencyCode, rightSub?.PriceCurrencyCode);
         s.Value("TaxSchemeId", "BG-30", leftSub?.TaxSchemeId, rightSub?.TaxSchemeId);
-        s.Value("VatCategoryCode", "BT-151", a?.VatCategoryCode, b?.VatCategoryCode);
+        s.Value("VatCategoryCode", "BT-151", a is null ? null : LineOmissions.Category(a), b is null ? null : LineOmissions.Category(b));
         s.Value("VatRate", "BT-152", a?.VatRate, b?.VatRate);
         ItemFields(s.Child("Item"), a?.Item, b?.Item);
         if (a?.SubLines.Count > 0 || b?.SubLines.Count > 0)

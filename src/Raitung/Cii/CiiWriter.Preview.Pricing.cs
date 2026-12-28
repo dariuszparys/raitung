@@ -38,6 +38,11 @@ public static partial class CiiWriter
             Extended(line.ParentLineId, path + ".ParentLineId", "BT-X-304");
             Extended(line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
             Extended(line.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
+            if (LineOmissions.Permitted(line.SubtypeCode))
+            {
+                Blank(line.VatCategoryCode, path + ".VatCategoryCode", "BT-151");
+            }
+
             foreach (var problem in LineOmissions.Problems(line))
             {
                 Invalid($"{path}.{problem.Path}", problem.Term, problem.Reason);

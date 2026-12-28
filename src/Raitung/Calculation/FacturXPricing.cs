@@ -142,7 +142,7 @@ public static class FacturXPricing
             }
 
             // A heading can leave out its VAT category. The VAT of the price and the rate of the line are then all there is.
-            var lineCategory = line.VatCategoryCode;
+            var lineCategory = LineOmissions.Category(line);
             var rate = lineCategory is null ? VariationRate(price.NetPriceVat) : ConversionRate(lineCategory, line.VatRate);
             if (price.NetPrice is { } netPrice)
             {
@@ -387,14 +387,20 @@ public static class FacturXPricing
 
         public AmountSum LineTotal(Invoice invoice)
         {
-            foreach (var line in LineOmissions.WithoutNetAmount(invoice))
-            {
-                Report("BR-FXEXT-CO-10", $"Line '{line.Id}' has no net amount (BT-131).");
-            }
-
             // CO-10 counts every line for its tolerance, even when only detail contributes to the sum.
             var lines = AmountSum.Sum(invoice.Lines, line => InvoiceCalculator.Contributes(line) ? line.NetAmount ?? 0m : 0m).RoundAsSchematron();
-            Check("BR-FXEXT-CO-10", "BT-106", invoice.Totals.LineNetTotal, lines, invoice.Lines.Count);
+            var complete = true;
+            foreach (var line in LineOmissions.WithoutNetAmount(invoice))
+            {
+                complete = false;
+                Report("BR-FXEXT-CO-10", $"Line '{line.Id}' has no net amount (BT-131), so its share of BT-106 is unknown.");
+            }
+
+            if (complete)
+            {
+                Check("BR-FXEXT-CO-10", "BT-106", invoice.Totals.LineNetTotal, lines, invoice.Lines.Count);
+            }
+
             return lines;
         }
 

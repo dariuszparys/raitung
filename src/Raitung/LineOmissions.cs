@@ -8,15 +8,18 @@ internal static class LineOmissions
     /// <summary>Whether the subtype (BT-X-8) lets a line leave out values. The FeRD rules require them only on a detail line.</summary>
     public static bool Permitted(string? subtype) => subtype is LineSubtypeCodes.Group or LineSubtypeCodes.Information;
 
+    /// <summary>The VAT category (BT-151), or null if it is missing. A blank category is none.</summary>
+    public static string? Category(InvoiceLineBase line) => string.IsNullOrWhiteSpace(line.VatCategoryCode) ? null : line.VatCategoryCode;
+
     /// <summary>Whether the line has VAT information (BG-30). It can have a rate or a reason without a category.</summary>
-    public static bool HasVat(this InvoiceLine line) => !string.IsNullOrWhiteSpace(line.VatCategoryCode)
+    public static bool HasVat(this InvoiceLine line) => Category(line) is not null
         || line.VatRate is not null || line.VatExemptionReason is not null || line.VatExemptionReasonCode is not null;
 
     /// <summary>The billed lines whose net amount (BT-131) is missing.</summary>
     public static IEnumerable<InvoiceLine> WithoutNetAmount(Invoice invoice) =>
         invoice.Lines.Where(line => line.NetAmount is null && !Permitted(line.SubtypeCode));
 
-    /// <summary>The values that are missing. A blank category is none. Paths are relative to the line.</summary>
+    /// <summary>The values that are missing. Paths are relative to the line.</summary>
     public static IEnumerable<(string Path, string Term)> Missing(InvoiceLine line)
     {
         if (line.Quantity is null)
@@ -34,7 +37,7 @@ internal static class LineOmissions
             yield return ("NetAmount", "BT-131");
         }
 
-        if (string.IsNullOrWhiteSpace(line.VatCategoryCode))
+        if (Category(line) is null)
         {
             yield return ("VatCategoryCode", "BT-151");
         }
