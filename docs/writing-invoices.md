@@ -60,6 +60,7 @@ VAT groups still appear in the order of their first contribution.
 
 Give each allowance or charge an `Amount`, or both a `BaseAmount` and a `Percentage`. Without them its amount is
 unknown, so `Calculate` and the writers refuse it, and `Preview` names it. For an amount of zero, set `Amount = 0m`.
+On a heading, a remark or an XRechnung sub-line, `Calculate` fills in the percentage and leaves the check to the writers.
 
 Calculated fields must fit exactly in `decimal` after rounding. The calculator drops trailing zeros
 if needed to fit a large amount and throws `OverflowException` if it would have to discard a nonzero

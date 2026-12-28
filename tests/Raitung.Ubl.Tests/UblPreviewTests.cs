@@ -1,3 +1,4 @@
+using Raitung.Calculation;
 using Raitung.Tests;
 using Raitung.XRechnung;
 
@@ -145,6 +146,19 @@ public sealed class UblPreviewTests
         {
             Expect(Blocked(invoice, ExportEffect.InvalidInput), ExportEffect.InvalidInput, path, term);
         }
+
+        // The calculator doesn't add up sub-lines, but it fills in a percentage at any depth and keeps a supplied amount.
+        var extension = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
+        var top = extension.Lines[0];
+        var percentage = detail with { BaseAmount = 50m, Percentage = 10m };
+        var child = new SubInvoiceLine { Id = "a", Item = top.Item, NetAmount = 0m, VatCategoryCode = top.VatCategoryCode, Allowances = [percentage] };
+        child = child with { SubLines = [child with { Id = "b", Allowances = [], Charges = [percentage, percentage with { Amount = 7m }] }] };
+        var nested = extension with { Lines = [top with { SubLines = [child] }] };
+        Expect(UblWriter.Preview(nested), ExportEffect.InvalidInput, "Lines[0].SubLines[0].Allowances[0].Amount", "BT-136");
+        Expect(Blocked(nested, ExportEffect.InvalidInput), ExportEffect.InvalidInput, "Lines[0].SubLines[0].SubLines[0].Charges[0].Amount", "BT-141");
+        var returned = UblReader.Read(UblWriter.ToBytes(InvoiceCalculator.Calculate(nested))).Lines[0].SubLines[0];
+        Assert.Equal(5m, Assert.Single(returned.Allowances).Amount);
+        Assert.Equal([5m, 7m], returned.SubLines[0].Charges.Select(item => item.Amount));
     }
 
     [Fact]

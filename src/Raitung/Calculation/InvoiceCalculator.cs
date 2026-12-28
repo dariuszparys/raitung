@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Raitung.CodeLists;
 using Raitung.XRechnung;
 
@@ -76,7 +77,7 @@ public static class InvoiceCalculator
             throw new ArgumentException("Rebuilding a non-EXTENDED VAT breakdown would discard BT-X-629.", nameof(invoice));
         }
 
-        var lines = invoice.Lines.Select((line, index) => Contributes(line) ? CalculateLine(line, index, trace) : line).ToValueList();
+        var lines = invoice.Lines.Select((line, index) => Contributes(line) ? CalculateLine(line, index, trace) : WithPercentages(line)).ToValueList();
         var allowances = invoice.Allowances.Select(item => CalculateDocumentAdjustment(item, charge: false)).ToValueList();
         var charges = invoice.Charges.Select(item => CalculateDocumentAdjustment(item, charge: true)).ToValueList();
         var fees = invoice.LogisticsServiceCharges;
@@ -186,6 +187,7 @@ public static class InvoiceCalculator
         {
             Allowances = line.Allowances.Select(item => CalculateLineAdjustment(item, line.Id, charge: false)).ToValueList(),
             Charges = line.Charges.Select(item => CalculateLineAdjustment(item, line.Id, charge: true)).ToValueList(),
+            SubLines = WithPercentages(line.SubLines),
         };
         return completed with
         {
@@ -211,6 +213,35 @@ public static class InvoiceCalculator
         Amount = AdjustmentAmounts.Resolve(item.Amount, item.BaseAmount, item.Percentage)
             ?? throw MissingAmount($"A document level {(charge ? "charge" : "allowance")}", AdjustmentAmounts.DocumentTerm(charge)),
     };
+
+    // Headings, remarks and sub-lines add nothing to the totals, and their other amounts stay as supplied. A percentage
+    // still gives the amount of their allowances and charges if none was supplied, because the writers need it.
+    private static T WithPercentages<T>(T line)
+        where T : InvoiceLineBase => line with
+        {
+            Allowances = WithPercentages(line.Allowances),
+            Charges = WithPercentages(line.Charges),
+            SubLines = WithPercentages(line.SubLines),
+        };
+
+    private static ValueList<SubInvoiceLine> WithPercentages(ValueList<SubInvoiceLine> lines)
+    {
+        if (lines.Count == 0)
+        {
+            return lines;
+        }
+
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw new ArgumentException("The invoice line hierarchy (BG-DEX-01) is too deeply nested to calculate.", nameof(lines));
+        }
+
+        return lines.Select(WithPercentages).ToValueList();
+    }
+
+    private static ValueList<LineAllowanceCharge> WithPercentages(ValueList<LineAllowanceCharge> items) => items
+        .Select(item => item.Amount is null ? item with { Amount = AdjustmentAmounts.Resolve(null, item.BaseAmount, item.Percentage) } : item)
+        .ToValueList();
 
     private static ArgumentException MissingAmount(string subject, string term) =>
         new($"{subject} has no amount ({term}). Set it, or set a base amount and a percentage.");

@@ -104,6 +104,19 @@ public sealed class MissingAdjustmentAmountTests
             StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(LineSubtypeCodes.Group)]
+    [InlineData(LineSubtypeCodes.Information)]
+    public void A_percentage_on_a_heading_or_remark_is_filled_in_without_changing_the_totals(string subtype)
+    {
+        var invoice = TestInvoices.Extended();
+        var note = invoice.Lines[0] with { Id = "2", SubtypeCode = subtype, Allowances = [s_line with { BaseAmount = 50m, Percentage = 10m }] };
+        var calculated = InvoiceCalculator.Calculate(invoice with { Lines = [invoice.Lines[0], note] });
+
+        Assert.Equal(InvoiceCalculator.Calculate(invoice).Totals, calculated.Totals);
+        Assert.Equal(5m, CiiReader.Read(CiiWriter.ToBytes(calculated)).Lines[1].Allowances[0].Amount);
+    }
+
     private static Invoice With(string path, DocumentAllowanceCharge document, LineAllowanceCharge line)
     {
         var invoice = TestInvoices.Simple();
