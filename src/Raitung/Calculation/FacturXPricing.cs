@@ -109,11 +109,11 @@ public static class FacturXPricing
     {
         public List<ValidationIssue> Issues { get; } = [];
 
-        private void Report(string? rule, string message) => Issues.Add(new ValidationIssue
+        private void Report(string? rule, string message, IssueSeverity? severity = null) => Issues.Add(new ValidationIssue
         {
             Kind = IssueKind.BusinessRule,
-            Severity = rule is "BR-FX-01" or "BR-FX-02" or "BR-CO-14" || rule?.StartsWith("BR-FXEXT-CO-", StringComparison.Ordinal) == true
-                ? IssueSeverity.Error : IssueSeverity.Information,
+            Severity = severity ?? (rule is "BR-FX-01" or "BR-FX-02" or "BR-CO-14" || rule?.StartsWith("BR-FXEXT-CO-", StringComparison.Ordinal) == true
+                ? IssueSeverity.Error : IssueSeverity.Information),
             RuleId = rule,
             Message = message,
         });
@@ -123,14 +123,13 @@ public static class FacturXPricing
             var price = line.Price;
             var id = line.Id;
             var heading = LineOmissions.Permitted(line.SubtypeCode);
-            if (price.NetPrice is null && !heading)
+            if (!heading)
             {
-                Report(null, $"Line '{id}' has no net price (BT-146).");
-            }
-
-            if (line.Quantity is null && !heading)
-            {
-                Report(null, $"Line '{id}' has no quantity (BT-129).");
+                // The checks of the totals and of the effective price report a missing net amount.
+                foreach (var (path, term) in LineOmissions.Missing(line).Where(value => value.Term != "BT-131"))
+                {
+                    Report(null, $"Line '{id}' has no {path} ({term}).", IssueSeverity.Error);
+                }
             }
 
             Basis(price.BaseQuantity, price.BaseQuantityUnitCode, "BT-149");

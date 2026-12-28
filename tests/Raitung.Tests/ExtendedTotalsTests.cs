@@ -30,9 +30,18 @@ public sealed class ExtendedTotalsTests
 
         // Nor does a sale pass without a net price, or without the amount that its effective price is checked against.
         var line = inclusive.Lines[0];
-        Assert.Contains(FacturXPricing.VerifyVatInclusive(inclusive with { Lines = [line with { Price = line.Price with { NetPrice = null } }, .. inclusive.Lines.Skip(1)] }),
-            i => i.Message.Contains("no net price (BT-146)", StringComparison.Ordinal));
-        Assert.Contains(FacturXPricing.VerifyPrices(line with { Quantity = null }), i => i.Message.Contains("no quantity (BT-129)", StringComparison.Ordinal));
+        foreach (var (sale, term) in new[]
+        {
+            (line with { Price = line.Price with { NetPrice = null } }, "BT-146"),
+            (line with { Quantity = null }, "BT-129"),
+            (line with { VatCategoryCode = "" }, "BT-151"),
+        })
+        {
+            Assert.Contains(FacturXPricing.VerifyPrices(sale), i => i.Severity == IssueSeverity.Error && i.Message.Contains(term, StringComparison.Ordinal));
+            Assert.Contains(FacturXPricing.VerifyVatInclusive(inclusive with { Lines = [sale, .. inclusive.Lines.Skip(1)] }),
+                i => i.Severity == IssueSeverity.Error && i.Message.Contains(term, StringComparison.Ordinal));
+        }
+
         var effective = line with { NetAmount = null, Price = line.Price with { EffectiveNetPrice = new() { Amount = 1m, BaseQuantity = line.Price.BaseQuantity, BaseQuantityUnitCode = line.Price.BaseQuantityUnitCode } } };
         Assert.Contains(FacturXPricing.VerifyPrices(effective), i => i.RuleId == "BR-FXEXT-16");
         Assert.DoesNotContain(FacturXPricing.VerifyPrices(effective with { SubtypeCode = LineSubtypeCodes.Group }), i => i.RuleId == "BR-FXEXT-16");
