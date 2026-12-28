@@ -1132,6 +1132,12 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   that was refused or accepted before gets the same answer now.
 - **Refuse to write EXTENDED parties and references in a format without a place for them.** An error is safer than the
   silent loss that a conversion had before.
+- **Remove refused values only in a method of its own, `WithoutRejectedValues`.** The writers keep refusing, so nothing gets lost
+  unless the caller asks for it, and a conversion doesn't need one assignment per field. (user)
+- **Leave values that decide the amount due in that copy.** Without a logistics charge or a third party payment the totals would
+  no longer add up, so the writer keeps refusing them. Advance payments go only if BT-113 accounts for their sum, because
+  the target shows no other trace of that money. `GROUP` and `INFORMATION` lines go as a whole, because a target
+  without subtypes would bill them.
 - **Drop a scheme on the plain `ID` of a `TradeParty`, with an import finding.** The rules only warn about it there. Kept, it
   would be written as a `GlobalID`, where a scheme outside the code list makes the invoice invalid.
 - **Read a detail that older versions skipped leniently.** An unsupported date or number in such a detail becomes `null` with

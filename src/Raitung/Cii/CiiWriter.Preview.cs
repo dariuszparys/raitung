@@ -27,6 +27,48 @@ public static partial class CiiWriter
         return new Previewer(invoice, release).Inspect();
     }
 
+    /// <summary>
+    /// Returns a copy without the values that the writer refuses because the profile in BT-24 has no place for them, with the
+    /// default Factur-X release (1.09.2).
+    /// </summary>
+    /// <param name="invoice">The invoice with the target specification identifier. It doesn't change.</param>
+    /// <returns>The copy. No amount in it is recalculated.</returns>
+    /// <remarks>See <see cref="WithoutRejectedValues(Invoice, FacturXRelease)"/>.</remarks>
+    public static Invoice WithoutRejectedValues(Invoice invoice) => WithoutRejectedValues(invoice, FacturXRelease.V1092);
+
+    /// <summary>
+    /// Returns a copy without the values that the writer refuses because the profile in BT-24 and the release have no place
+    /// for them.
+    /// </summary>
+    /// <param name="invoice">The invoice with the target specification identifier. It doesn't change.</param>
+    /// <param name="release">The Factur-X release that the invoice will be written with.</param>
+    /// <returns>The copy. No amount in it is recalculated.</returns>
+    /// <remarks>
+    /// <para>Call <see cref="Preview(Invoice, FacturXRelease)"/> first to see what will go: the findings with
+    /// <see cref="ExportEffect.RejectedByWriter"/>. Outside EXTENDED, <c>GROUP</c> and <c>INFORMATION</c> lines go as a whole,
+    /// because the target would bill them. Price adjustments take the gross price with them, and the net price stays. In
+    /// EXTENDED 1.09.2, an attribute code goes with its code list. Sub invoice lines (BG-DEX-01) always go, and so do
+    /// a discount, adjustments and a VAT-inclusive gross price without the gross price (BT-148) that CII puts them in.</para>
+    /// <para>What decides the amount due stays, and the writer still refuses it: logistics service charges, third party
+    /// payments, advance payments whose sum the paid amount (BT-113) doesn't cover and lines with an unknown subtype. The same applies to several
+    /// preceding invoices in an XRechnung and to invalid input. Values that the writer writes although the profile excludes
+    /// them (<see cref="ExportEffect.UnsupportedByProfile"/>) stay too. Validate the written XML, because a removed value can be
+    /// one that a rule asks for.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The release is unknown.</exception>
+    public static Invoice WithoutRejectedValues(Invoice invoice, FacturXRelease release)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        if (release is not (FacturXRelease.V1092 or FacturXRelease.V110))
+        {
+            throw new ArgumentOutOfRangeException(nameof(release), release, "Unsupported Factur-X release.");
+        }
+
+        var extended = InvoiceProfiles.Find(invoice.SpecificationIdentifier) == InvoiceProfiles.Extended;
+        return RejectedValues.Remove(invoice, new(extended, extended && release == FacturXRelease.V110,
+            CiiFormat.CarriesLineExemption(invoice.SpecificationIdentifier), SubLines: false, LoneDiscount: false));
+    }
+
     private sealed partial class Previewer(Invoice invoice, FacturXRelease release)
     {
         private readonly InvoiceProfile? _profile = InvoiceProfiles.Find(invoice.SpecificationIdentifier);

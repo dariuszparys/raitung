@@ -581,6 +581,44 @@ that all mandatory fields are present or check every character, code list, cardi
 business rule or amount. For example, an invalid unit code can round-trip unchanged and
 fail the 1.10 schema. Validate the actual XML against the same target and release.
 
+## Remove what the target can't hold
+
+The writers refuse an invoice that holds a value without a place in the target, for example the payer of a Factur-X
+EXTENDED invoice in UBL. `WithoutRejectedValues` returns a copy without these values. The original invoice stays as it is.
+
+```csharp
+// BT-24 names the rules that the recipient applies. The method doesn't change it.
+var candidate = invoice with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier };
+foreach (var finding in UblWriter.Preview(candidate).Findings.Where(f => f.Effect == ExportEffect.RejectedByWriter))
+{
+    Console.WriteLine($"{finding.Field.Path} {finding.Reason}"); // Payer UBL has no payer of its own. ...
+}
+
+var target = UblWriter.WithoutRejectedValues(candidate);
+var ubl = UblWriter.ToBytes(target);
+```
+
+`CiiWriter.WithoutRejectedValues` does the same for the profile in BT-24 and the Factur-X release. Set the target profile
+on the copy first.
+
+- `GROUP` and `INFORMATION` lines go as a whole, with their text. UBL and the other profiles would bill them.
+- Price adjustments take the gross price with them, because it would contradict the net price without them. The net price
+  stays.
+- XRechnung sub-lines (BG-DEX-01) go with all their content, except in an XRechnung extension UBL Invoice.
+- CII has no place for a price discount, adjustments or a VAT-inclusive gross price without the gross price (BT-148). They go
+  in every profile, and the net price stays.
+- Factur-X 1.09.2 has no place for the code list of an item attribute. The code goes with it, because it could mean something
+  else without its list. An attribute that has no name or value left goes as a whole.
+- The method never recalculates an amount.
+- What decides the amount due stays, and the writer still refuses the invoice: logistics service charges, third party
+  payments (except in an XRechnung extension UBL Invoice), advance payments whose sum the paid amount (BT-113) doesn't cover and
+  lines with an unknown subtype. Decide these cases yourself.
+- The writer also still refuses several preceding invoices in an XRechnung CII, a creditor identifier of a missing payee in
+  UBL and invalid input, such as a price with both a discount and adjustments (in CII only beside a gross price) or a billed line with omitted values.
+- EXTENDED permits several VAT breakdowns for one category with different exemption reasons. They stay as they are, although
+  the EN 16931 rules reject them.
+- A removed value can be one that a business rule asks for, such as the only reason of a charge. Validate the XML.
+
 ## Check decimal places before sending
 
 Use `AmountPrecision` from the core package with the exact model you will give the writer.
