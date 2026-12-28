@@ -118,10 +118,13 @@ EmbeddedInvoice? embedded = HybridPdf.Extract(hybrid);       // null when there 
 Invoice fromPdf = embedded!.ReadInvoice();                    // fromPdf == invoice
 ```
 
-When a PDF carries several recognized invoice attachments, `HybridPdf.ExtractWithXmp(hybrid)`
-selects the one named by the Factur-X or ZUGFeRD XMP `DocumentFileName`. Read the selected
-attachment from `Invoice`. If XMP fails to name exactly one candidate, `Invoice` is null and
-`CompetingFileNames` lists one filename per candidate. A single candidate needs no XMP.
+When a PDF carries several recognized invoice attachments, every method selects the one named by
+the Factur-X or ZUGFeRD XMP `DocumentFileName`. A single candidate needs no XMP, and up to
+eight attachments with the same bytes count as one. If XMP fails to name exactly one candidate, `HybridPdf.Extract`
+throws `HybridPdfException` with the problem `AmbiguousInvoice`. To handle that case
+without an exception, call `HybridPdf.ExtractWithXmp(hybrid)`: `Invoice` is then null and
+`CompetingFileNames` lists one filename per candidate. Raitung 1.x preferred `factur-x.xml` in
+`Extract`, `ValidatePdf` and `CheckConsistency` and ignored the XMP there.
 
 `HybridPdf.Create` also takes the XML as bytes or streams. By default, BT-24 selects the
 profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`) and

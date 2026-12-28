@@ -1,8 +1,12 @@
+using System.Runtime.ExceptionServices;
+
 namespace Raitung.Pdf.Internal;
 
-/// <summary>Chooses an invoice by filename priority or by the XMP declaration among eligible files.</summary>
+/// <summary>Chooses the only embedded invoice, or the one that the XMP declares among several.</summary>
 internal static class InvoiceSelection
 {
+    private const int MaximumComparedFiles = 8;
+
     private sealed record Match(InvoiceAttachment File, string Name)
     {
         internal EmbeddedInvoice? Read() => File.ReadPayload() is { } bytes ? new EmbeddedInvoice
@@ -14,9 +18,6 @@ internal static class InvoiceSelection
         } : null;
     }
 
-    internal static EmbeddedInvoice? ByFileName(IEnumerable<InvoiceAttachment> files) =>
-        RankedNames(files).FirstOrDefault()?.Read();
-
     internal static InvoiceExtractionResult WithXmp(IEnumerable<InvoiceAttachment> files, Func<string?> readDocumentFileName)
     {
         var candidates = RankedNames(files).DistinctBy(match => match.File).ToArray();
@@ -26,16 +27,18 @@ internal static class InvoiceSelection
         }
 
         var embedded = new HashSet<InvoiceAttachment>();
+        var declaredFilesCompete = false;
         IEnumerable<Match> remaining = candidates;
         if (readDocumentFileName() is { Length: > 0 } declared)
         {
             var named = candidates.Select(candidate => MatchDeclaredName(candidate.File, declared))
                 .OfType<Match>().ToDictionary(match => match.File);
-            if (ReadUnique(named.Values) is { } selected)
+            if ((ReadUnique(named.Values) ?? ReadIdentical(EmbeddedOnly(named.Values))) is { } selected)
             {
                 return new InvoiceExtractionResult { Invoice = selected };
             }
 
+            declaredFilesCompete = embedded.Count > 0;
             remaining = candidates.Where(candidate => !named.ContainsKey(candidate.File));
         }
 
@@ -44,8 +47,13 @@ internal static class InvoiceSelection
             return new InvoiceExtractionResult { Invoice = only };
         }
 
-        var competingNames = candidates.Where(match => embedded.Contains(match.File)).Select(match => match.Name);
-        return new InvoiceExtractionResult { CompetingFileNames = [.. competingNames] };
+        // Embedded files with the declared name were compared above. They differ or could not be compared.
+        var competing = EmbeddedOnly(candidates);
+        return !declaredFilesCompete && ReadIdentical(competing) is { } same
+            ? new InvoiceExtractionResult { Invoice = same }
+            : new InvoiceExtractionResult { CompetingFileNames = [.. competing.Select(match => match.Name)] };
+
+        Match[] EmbeddedOnly(IEnumerable<Match> matches) => [.. matches.Where(match => embedded.Contains(match.File))];
 
         // Probe only files whose status is unknown. Keep at most one decoded invoice across the
         // two passes, and count all embedded files in the original ranking when reporting ambiguity.
@@ -66,6 +74,48 @@ internal static class InvoiceSelection
 
             return decoded ?? single?.Read();
         }
+    }
+
+    // A producer can register one invoice with two file specifications, for example one in the name tree and one in
+    // the catalog's /AF. Files with the same bytes hold the same invoice, so there is nothing to choose.
+    private static EmbeddedInvoice? ReadIdentical(Match[] matches)
+    {
+        if (matches.Length is 0 or > MaximumComparedFiles)
+        {
+            return null;
+        }
+
+        EmbeddedInvoice? first = null;
+        ExceptionDispatchInfo? failure = null;
+        foreach (var match in matches)
+        {
+            EmbeddedInvoice? invoice;
+            try
+            {
+                invoice = match.Read();
+            }
+            catch (Exception exception) when (exception is HybridPdfException or InvalidDataException or Blattkern.PdfException)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(exception);
+                continue;
+            }
+
+            // A file that cannot be read cannot be compared with one that can.
+            if (invoice is null || failure is not null || (first is not null && !invoice.Xml.Span.SequenceEqual(first.Xml.Span)))
+            {
+                return null;
+            }
+
+            first ??= invoice;
+        }
+
+        // Files that differ in name may still be different invoices.
+        if (first is null && matches.All(match => string.Equals(match.Name, matches[0].Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            failure?.Throw();
+        }
+
+        return failure is null ? first : null;
     }
 
     private static Match? MatchDeclaredName(InvoiceAttachment file, string declared)

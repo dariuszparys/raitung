@@ -99,7 +99,7 @@ public sealed class ExtractionTests
     }
 
     [Fact]
-    public void Factur_x_name_wins_over_older_names()
+    public void Several_invoices_without_xmp_are_refused_with_their_names()
     {
         var older = "<rsm:CrossIndustryDocument/>"u8.ToArray();
         var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
@@ -108,10 +108,27 @@ public sealed class ExtractionTests
             patch.Builder.AddEmbeddedFile("factur-x.xml", s_xml, new EmbeddedFileOptions { MimeType = "text/xml" });
         });
 
-        var extracted = HybridPdf.Extract(pdf);
+        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
+        Assert.Equal(PdfProblemKind.AmbiguousInvoice, Assert.Single(failure.Problems).Kind);
+        Assert.EndsWith(": factur-x.xml, ZUGFeRD-invoice.xml.", failure.Message, StringComparison.Ordinal);
+        Assert.False(failure.IsLimitExceeded);
+        Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(new MemoryStream(pdf)));
+        Assert.Equal(PdfConsistencyNotCheckableReason.AmbiguousInvoice, HybridPdf.CheckConsistency(pdf).NotCheckableReason);
+    }
 
-        Assert.Equal("factur-x.xml", extracted?.FileName);
-        Assert.Equal(s_xml, extracted?.Xml.ToArray());
+    [Fact]
+    public void One_invoice_registered_by_two_specifications_is_found()
+    {
+        var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            patch.Builder.AddEmbeddedFile(FacturX, s_xml, new EmbeddedFileOptions { MimeType = "text/xml" });
+            var associated = patch.Builder.AddObject(FileSpecification(patch, FacturX, s_xml));
+            patch.ChangeCatalog(catalog => catalog.With(NameToken.Af, new ArrayToken([associated])));
+        });
+
+        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
+        Assert.Empty(HybridPdf.ExtractWithXmp(pdf).CompetingFileNames);
+        Assert.NotEqual(PdfConsistencyNotCheckableReason.AmbiguousInvoice, HybridPdf.CheckConsistency(pdf).NotCheckableReason);
     }
 
     [Theory]
@@ -136,7 +153,8 @@ public sealed class ExtractionTests
         }
 
         Assert.Equal(0, stream.Position);
-        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
+        Assert.Equal(expectedName, HybridPdf.Extract(pdf)?.FileName);
+        Assert.Equal(expectedName == FacturX ? s_xml : s_otherXml, HybridPdf.Extract(pdf)?.Xml.ToArray());
     }
 
     [Theory]
@@ -187,7 +205,7 @@ public sealed class ExtractionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Only_xmp_selection_skips_a_preferred_external_reference(bool direct)
+    public void A_preferred_external_reference_is_skipped(bool direct)
     {
         var pdf = CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
         {
@@ -197,7 +215,7 @@ public sealed class ExtractionTests
                 .With(NameToken.Af, new ArrayToken([direct ? embedded : patch.Builder.AddObject(embedded), external])));
         });
 
-        Assert.Null(HybridPdf.Extract(pdf));
+        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
         var result = HybridPdf.ExtractWithXmp(pdf);
 
         Assert.Empty(result.CompetingFileNames);
@@ -223,7 +241,7 @@ public sealed class ExtractionTests
                 .With(NameToken.Af, new ArrayToken([later, earlier])));
         });
 
-        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
+        Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
         var result = HybridPdf.ExtractWithXmp(pdf);
         Assert.Null(result.Invoice);
         Assert.Equal(["FACTUR-X.XML", FacturX, "Factur-X.xml"], result.CompetingFileNames.ToArray());
@@ -235,9 +253,7 @@ public sealed class ExtractionTests
     public void Xmp_can_select_a_lower_ranked_file_without_decoding_the_broken_first_choice(bool direct)
     {
         var pdf = WithUnreadableCandidate(direct, unreadable: FacturX, declared: Zugferd);
-        var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
-        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
-        Assert.Equal(failure.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(pdf)).Problems);
+        Assert.Equal(s_otherXml, HybridPdf.Extract(pdf)?.Xml.ToArray());
 
         var result = HybridPdf.ExtractWithXmp(pdf);
         Assert.Empty(result.CompetingFileNames);
@@ -254,8 +270,8 @@ public sealed class ExtractionTests
     public void An_unreadable_xmp_choice_never_falls_back_to_the_default_invoice(bool direct)
     {
         var pdf = WithUnreadableCandidate(direct, unreadable: Zugferd, declared: Zugferd);
-        Assert.Equal(s_xml, HybridPdf.Extract(pdf)?.Xml.ToArray());
         var failure = Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(pdf));
+        Assert.Equal(failure.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf)).Problems);
         Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(failure.Problems).Kind);
         Assert.Equal(failure.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistencyWithXmp(pdf)).Problems);
     }

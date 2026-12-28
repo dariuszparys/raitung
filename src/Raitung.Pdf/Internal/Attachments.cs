@@ -4,7 +4,7 @@ namespace Raitung.Pdf.Internal;
 internal static class Attachments
 {
     /// <summary>
-    /// The file names of the invoice XML in hybrid PDFs, in order of preference when a PDF has several: Factur-X and
+    /// The file names of the invoice XML in hybrid PDFs, in the order in which competing files are listed: Factur-X and
     /// ZUGFeRD 2.1 and later, ZUGFeRD 2.0, ZUGFeRD 1.0 (the same name, compared without case), XRechnung.
     /// </summary>
     public static readonly string[] InvoiceFileNames = ["factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml"];

@@ -1,7 +1,7 @@
 namespace Raitung.Pdf;
 
 /// <summary>
-/// The kinds of <see cref="PdfProblem"/>. Except for <see cref="Unreadable"/> and <see cref="AlreadyHybridInvoice"/>,
+/// The kinds of <see cref="PdfProblem"/>. Except for <see cref="Unreadable"/>, <see cref="AlreadyHybridInvoice"/> and <see cref="AmbiguousInvoice"/>,
 /// each names a PDF/A-3b or carrier update requirement. Some findings can be addressed by enabling a dictionary
 /// repair in <see cref="HybridPdfOptions.Repairs"/>.
 /// </summary>
@@ -107,4 +107,10 @@ public enum PdfProblemKind
 
     /// <summary>The font encoding is missing, unsupported or contains a custom <c>/Differences</c> array.</summary>
     UnsupportedFontEncoding,
+
+    /// <summary>
+    /// The PDF has several invoice attachments that differ or could not be compared, and its XMP metadata does not
+    /// name exactly one of them. Only <see cref="HybridPdf.Extract(byte[])"/> reports it.
+    /// </summary>
+    AmbiguousInvoice,
 }

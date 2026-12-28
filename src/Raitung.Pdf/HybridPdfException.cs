@@ -1,7 +1,7 @@
 namespace Raitung.Pdf;
 
 /// <summary>
-/// Thrown when a PDF cannot be read, or when the pre-flight check rejects a carrier before anything is written. The
+/// Thrown when a PDF cannot be read, when <see cref="HybridPdf.Extract(byte[])"/> finds several competing invoices, or when the pre-flight check rejects a carrier before anything is written. The
 /// problems describe the original carrier and any additional findings from the selected repairs.
 /// </summary>
 public sealed class HybridPdfException : Exception

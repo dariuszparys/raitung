@@ -40,7 +40,7 @@ public sealed class OpeningTests
         var first = Fixtures.Read("cii/simple.xml");
         var selected = Fixtures.Read("ubl/credit-note.xml");
         var pdf = Fixtures.TwoInvoices(first, selected);
-        Assert.Equal(first, HybridPdf.Extract(pdf)!.Xml.ToArray());
+        Assert.Equal(selected, HybridPdf.Extract(pdf)!.Xml.ToArray());
         var extraction = HybridPdf.ExtractWithXmp(pdf).Invoice!;
         Assert.Equal(selected, extraction.Xml.ToArray());
 

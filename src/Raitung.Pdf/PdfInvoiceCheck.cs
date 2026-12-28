@@ -8,7 +8,7 @@ public sealed record PdfInvoiceCheck<TReport>
     public string? AttachmentName { get; init; }
 
     /// <summary>
-    /// One name per competing file specification in extraction order, including duplicates.
+    /// One name per competing file specification in a fixed listing order, including duplicates.
     /// Empty unless multiple invoices could not be distinguished.
     /// </summary>
     public ValueList<string> CompetingFileNames { get; init; } = [];
