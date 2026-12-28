@@ -19,6 +19,9 @@ namespace Raitung.Calculation;
 /// The verifier sums decimal inputs exactly. Official rules that sum values as <c>xs:double</c>
 /// (BR-CO-10, BR-CO-11, BR-CO-12, BR-CO-14) can give different verdicts for very large or sub-cent amounts.
 /// </para>
+/// <para>
+/// Line allowances and charges (BT-136, BT-141) are not part of these rules. The preview of a writer names one without an amount.
+/// </para>
 /// </remarks>
 public static class TotalsVerifier
 {

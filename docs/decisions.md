@@ -1095,6 +1095,8 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Use null for an allowance or charge amount that nobody supplied, and refuse to calculate or write it.** It used to
   become 0.00 in a valid invoice, so the buyer would pay without the discount. A base amount with a percentage still gives
   the amount, and an explicit zero stays a zero. (user)
+- **Fill in percentage amounts on headings, remarks and sub-lines only where none is stored.** The writers need them, but
+  nothing else on these lines is recalculated, so a stored amount stays the supplier's.
 - **Let INFORMATION lines leave out the same values as GROUP lines.** The FeRD rules require them only on a detail line.
 - **Refuse to calculate a line without a quantity, a net price or a VAT category.** A default would turn a missing value
   into a free or untaxed item.

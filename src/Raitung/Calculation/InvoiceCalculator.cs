@@ -14,6 +14,8 @@ namespace Raitung.Calculation;
 /// of rounded amounts. <see cref="TotalsVerifier"/> checks the ordinary EN 16931 rules BR-CO-10 to BR-CO-17.
 /// See <see cref="FacturXPricing"/> for EXTENDED checks. Only top-level detail lines contribute to document and VAT totals.
 /// XRechnung extension sub-lines and EXTENDED subtotal and informational lines retain their stored amounts.
+/// Their allowances and charges only get an amount where none is stored and a base amount and a percentage give it. To
+/// recalculate one after changing its percentage, reset its amount to <see langword="null"/> first.
 /// For XRechnung category O, the VAT breakdown carries a zero rate (BT-119) even though
 /// the invoice lines omit the rate (BT-152).
 /// This calculation always starts from BT-146. It does not derive prices from variations, reapply price
