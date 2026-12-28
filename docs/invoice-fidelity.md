@@ -581,6 +581,37 @@ that all mandatory fields are present or check every character, code list, cardi
 business rule or amount. For example, an invalid unit code can round-trip unchanged and
 fail the 1.10 schema. Validate the actual XML against the same target and release.
 
+## Remove what the target can't hold
+
+The writers refuse an invoice that holds a value without a place in the target, for example the payer of a Factur-X
+EXTENDED invoice in UBL. `WithoutRejectedValues` returns a copy without these values. The original invoice stays as it is.
+
+```csharp
+foreach (var finding in UblWriter.Preview(invoice).Findings.Where(f => f.Effect == ExportEffect.RejectedByWriter))
+{
+    Console.WriteLine($"{finding.Field.Path} {finding.Reason}"); // Payer UBL has no payer of its own. ...
+}
+
+var target = UblWriter.WithoutRejectedValues(invoice);
+var ubl = UblWriter.ToBytes(target);
+```
+
+`CiiWriter.WithoutRejectedValues` does the same for the profile in BT-24 and the Factur-X release. Set the target profile
+on the copy first.
+
+- `GROUP` and `INFORMATION` lines go as a whole, with their text. UBL and the other profiles would bill them.
+- Price adjustments take the gross price with them, because it would contradict the net price without them. The net price
+  stays.
+- An item attribute that had only a code or a measure goes as a whole.
+- The method never recalculates an amount.
+- What decides the amount due stays, and the writer still refuses the invoice: logistics service charges, third party
+  payments, advance payments without a paid amount (BT-113) and lines with an unknown subtype. Decide these cases yourself.
+- The writer also still refuses several preceding invoices in an XRechnung CII, a creditor identifier of a missing payee in
+  UBL and invalid input.
+- EXTENDED permits several VAT breakdowns for one category with different exemption reasons. They stay as they are, although
+  the EN 16931 rules reject them.
+- A removed value can be one that a business rule asks for, such as the only reason of a charge. Validate the XML.
+
 ## Check decimal places before sending
 
 Use `AmountPrecision` from the core package with the exact model you will give the writer.

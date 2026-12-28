@@ -26,6 +26,7 @@
     <!-- The sample invoices of the core tests: the same models are written as CII and as UBL. -->
     <Compile Include="../Raitung.Tests/TestInvoices.cs" Link="Shared/TestInvoices.cs" />
     <Compile Include="../Raitung.Tests/XRechnungInvoices.cs" Link="Shared/XRechnungInvoices.cs" />
+    <Compile Include="../Raitung.Tests/RejectedValueSamples.cs" Link="Shared/RejectedValueSamples.cs" />
     <Compile Include="../Raitung.Validation.Tests/TestInputs.cs" Link="Shared/TestInputs.cs" />
   </ItemGroup>
 

@@ -20,6 +20,30 @@ public static partial class UblWriter
         return new Previewer(invoice).Inspect();
     }
 
+    /// <summary>Returns a copy without the values that <see cref="ToBytes"/> refuses because UBL has no place for them.</summary>
+    /// <param name="invoice">The invoice. It doesn't change.</param>
+    /// <returns>The copy. No amount in it is recalculated.</returns>
+    /// <remarks>
+    /// <para>Call <see cref="Preview"/> first to see what will go: the findings with <see cref="ExportEffect.RejectedByWriter"/>.
+    /// <c>GROUP</c> and <c>INFORMATION</c> lines go as a whole, because UBL would bill them. Price adjustments take the gross
+    /// price with them, and the net price stays.</para>
+    /// <para>What decides the amount due stays, and the writer still refuses it: logistics service charges, third party
+    /// payments, advance payments without a paid amount (BT-113) and lines with an unknown subtype. The same applies to a creditor
+    /// identifier of a missing payee and to invalid input. Validate the written XML, because a removed value can be one
+    /// that a rule asks for.</para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The line hierarchy exceeds the available stack.</exception>
+    public static Invoice WithoutRejectedValues(Invoice invoice)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        return RejectedValues.Remove(invoice, new(Extended: false, Extended110: false, LineExemption: false, SubLines: CarriesSubLines(invoice)));
+    }
+
+    // The writer selects a credit note by the type code, except for type 81 in the XRechnung extension.
+    private static bool CarriesSubLines(Invoice invoice) =>
+        invoice.SpecificationIdentifier == XRechnungInvoice.ExtensionSpecificationIdentifier
+        && (!UblDocumentTypes.IsCreditNote(invoice.TypeCode) || invoice.TypeCode.Trim() == "81");
+
     private sealed class Previewer(Invoice invoice)
     {
         private readonly List<ExportFinding> _findings = [];
