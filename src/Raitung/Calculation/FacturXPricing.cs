@@ -128,6 +128,11 @@ public static class FacturXPricing
                 Report(null, $"Line '{id}' has no net price (BT-146).");
             }
 
+            if (line.Quantity is null && !heading)
+            {
+                Report(null, $"Line '{id}' has no quantity (BT-129).");
+            }
+
             Basis(price.BaseQuantity, price.BaseQuantityUnitCode, "BT-149");
             if (price.EffectiveNetPrice is { } effective)
             {
@@ -145,9 +150,9 @@ public static class FacturXPricing
                 {
                     Report("BR-FXEXT-16", $"Line '{id}' cannot reproduce BT-131 from its effective price (BT-X-623) and quantity.");
                 }
-                else if (!heading && (line.NetAmount is null || line.Quantity is null))
+                else if (!heading && line.NetAmount is null)
                 {
-                    Report("BR-FXEXT-16", $"Line '{id}' needs BT-131 and BT-129 to check its effective price (BT-X-623).");
+                    Report("BR-FXEXT-16", $"Line '{id}' needs BT-131 to check its effective price (BT-X-623).");
                 }
             }
 
@@ -224,7 +229,7 @@ public static class FacturXPricing
                     Report("BR-FX-07", $"Line '{id}' needs a positive price basis ({term}).");
                 }
 
-                if (quantity is not null && line.Quantity is not null && (string.IsNullOrWhiteSpace(unit) || unit != line.UnitCode))
+                if (quantity is not null && (line.Quantity is not null || !heading) && (string.IsNullOrWhiteSpace(unit) || unit != line.UnitCode))
                 {
                     Report("BR-FX-02", $"Line '{id}' needs the invoiced unit (BT-130) on the price basis ({term}).");
                 }
