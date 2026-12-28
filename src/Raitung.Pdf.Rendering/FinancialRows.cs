@@ -67,11 +67,6 @@ internal static partial class InvoiceDisplayMapper
             row.Unsupported("Quotation");
         }
 
-        if (line.OmittedValues != OmittedLineValues.None)
-        {
-            row.Unsupported("OmittedValues");
-        }
-
         row.Text("PurchaseOrderLineReference", "Bestellposition", "Purchase order line", line.PurchaseOrderLineReference);
         row.Text("BuyerAccountingReference", "Buchungsreferenz", "Buyer accounting reference", line.BuyerAccountingReference);
         if (line.Period is { } period)
@@ -80,7 +75,7 @@ internal static partial class InvoiceDisplayMapper
             row.Date("Period.End", "Leistungsende", "Period end", period.End);
         }
 
-        row.Number("Quantity", "Menge", "Quantity", line.Quantity);
+        row.Number("Quantity", "Menge", "Quantity", line.Quantity, required: true);
         row.Text("UnitCode", "Einheit", "Unit", line.UnitCode, required: true);
         row.Price("Price.NetPrice", "Einzelpreis (netto)", "Net unit price", line.Price?.NetPrice, currency, required: true);
         if (line.Price is { } price)
@@ -105,7 +100,7 @@ internal static partial class InvoiceDisplayMapper
 
         row.Text("VatCategoryCode", "USt.-Kategorie", "VAT category", line.VatCategoryCode, required: true);
         row.Percent("VatRate", "USt.-Satz", "VAT rate", line.VatRate, required: line.VatCategoryCode != VatCategoryCodes.OutsideScope);
-        row.Money("NetAmount", "Positionsnettobetrag", "Line net amount", line.NetAmount, currency);
+        row.Money("NetAmount", "Positionsnettobetrag", "Line net amount", line.NetAmount, currency, required: true);
         if (line.SubLines.Count > 0)
         {
             row.Unsupported("SubLines");

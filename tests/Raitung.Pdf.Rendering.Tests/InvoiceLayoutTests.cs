@@ -76,8 +76,8 @@ public sealed class InvoiceLayoutTests
             var id = SingleRun(all, line.Id);
             var page = pages[id.Page - 1];
             var row = RowAt(page, id);
-            var price = line.Price.NetPrice.ToString("N3", CultureInfo.InvariantCulture) + " GBP";
-            var amount = Money(line.NetAmount);
+            var price = line.Price.NetPrice!.Value.ToString("N3", CultureInfo.InvariantCulture) + " GBP";
+            var amount = Money(line.NetAmount!.Value);
             Assert.Contains(line.Item.Name, row);
             Assert.Contains("-2 pcs", row);
             Assert.Contains(price, row);

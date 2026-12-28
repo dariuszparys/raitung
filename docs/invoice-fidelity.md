@@ -382,15 +382,16 @@ of the name, and a measure with a unit instead of the value. `ItemProperty` keep
 ## Keep GROUP lines that leave out values
 
 In Factur-X EXTENDED a line can be a heading for the lines below it (`GROUP`) or a remark (`INFORMATION`). Such a line can
-leave out its quantity, net price, net amount and VAT category. `CiiReader` keeps the line in its place and says in
-`InvoiceLine.OmittedValues` what the supplier left out. `CiiWriter` leaves out the same values, for 1.09.2 and 1.10.
+leave out its quantity, net price, net amount and VAT category. `CiiReader` keeps the line in its place, and what the
+supplier left out is null: `Quantity`, `Price.NetPrice`, `NetAmount` or `VatCategoryCode`. `CiiWriter` leaves out the same
+values, for 1.09.2 and 1.10.
 
-- **The property of an omitted value says nothing.** `Quantity`, `NetAmount` and `Price.NetPrice` are 0 and
-  `VatCategoryCode` is empty, because the model can't hold null there. Check `OmittedValues` before you show or add up
-  such a line. The comparison treats an omitted value as absent, not as zero.
+- **Null is absent, zero is a value.** A free item has a net price of 0, a heading has none. The comparison keeps them apart.
 - **These lines are no sales.** `InvoiceCalculator` neither changes nor counts them.
-- **To supply a value, set it and clear its mark.** The writer refuses a line with both, and `Preview` names the property.
-- **A detail line still needs all four.** Without them the read fails, and `InvoiceDocument.Xml` stays available.
+- **To supply a value, set it. To leave it out, set it to null.** A quantity unit needs a quantity, and the VAT of the net
+  price needs the net price. The writer refuses one without the other, and `Preview` names the property.
+- **A detail line still needs all four.** Without them the read fails, and `InvoiceDocument.Xml` stays available. The writers
+  refuse a detail line with a null. `InvoiceCalculator` fills in the net amount and refuses a line without one of the others.
 - UBL and other profiles have no such lines. `Preview` says so, and the writers refuse the invoice. So does `InvoicePdfRenderer`.
 
 A line VAT group without a category code keeps its rate and exemption reason. If it holds only a tax type or a
@@ -614,7 +615,7 @@ on the copy first.
   payments (except in an XRechnung extension UBL Invoice), advance payments whose sum the paid amount (BT-113) doesn't cover and
   lines with an unknown subtype. Decide these cases yourself.
 - The writer also still refuses several preceding invoices in an XRechnung CII, a creditor identifier of a missing payee in
-  UBL and invalid input, such as a price with both a discount and adjustments (in CII only beside a gross price) or a billed line with omitted values.
+  UBL and invalid input, such as a price with both a discount and adjustments (in CII only beside a gross price) or a billed line without a net price.
 - EXTENDED permits several VAT breakdowns for one category with different exemption reasons. They stay as they are, although
   the EN 16931 rules reject them.
 - A removed value can be one that a business rule asks for, such as the only reason of a charge. Validate the XML.

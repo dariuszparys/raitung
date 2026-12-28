@@ -47,7 +47,7 @@ public static partial class CiiWriter
             LineExemption(line.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
             LineAdjustments(line.Allowances, path + ".Allowances", charge: false);
             LineAdjustments(line.Charges, path + ".Charges", charge: true);
-            Price(line.Price, path + ".Price", line.Omits(OmittedLineValues.NetPrice) ? 3 : 2);
+            Price(line.Price, path + ".Price", line.Price.NetPrice is null ? 3 : 2);
         }
 
         private void LineExemption(string? value, string path, string term)

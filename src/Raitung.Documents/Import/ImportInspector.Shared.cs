@@ -95,7 +95,7 @@ internal sealed partial class ImportInspector
         }
     }
 
-    private void Tax(XElement? category, string code, decimal? rate, string path, bool line)
+    private void Tax(XElement? category, string? code, decimal? rate, string path, bool line)
     {
         var cii = syntax == InvoiceXmlSyntax.Cii;
         Value(category, cii ? s_ram + "CategoryCode" : s_cbc + "ID", code, path + (line ? ".VatCategoryCode" : ".CategoryCode"), line ? "BT-151" : "BT-118");

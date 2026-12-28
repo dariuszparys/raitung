@@ -30,7 +30,7 @@ public sealed class ExactSumTests
             Assert.Equal(0.01m, result.Totals.TaxExclusiveTotal);
             Assert.Equal(0.01m, result.Totals.TaxInclusiveTotal);
             Assert.Equal(0.01m, result.Totals.AmountDue);
-            Assert.Equal(amounts, result.Lines.Select(line => line.NetAmount));
+            Assert.Equal(amounts, result.Lines.Select(line => line.NetAmount!.Value));
             Assert.Empty(TotalsVerifier.Verify(result));
             var wrong = result with { Totals = result.Totals with { LineNetTotal = 0m } };
             Assert.Contains(TotalsVerifier.Verify(wrong), issue => issue.RuleId == "BR-CO-10");

@@ -14,14 +14,13 @@ internal static class RejectedValueSamples
         {
             Id = "H",
             SubtypeCode = LineSubtypeCodes.Group,
-            Quantity = 0m,
+            Quantity = null,
             UnitCode = null,
-            NetAmount = 0m,
-            VatCategoryCode = "",
+            NetAmount = null,
+            VatCategoryCode = null,
             VatRate = null,
             Item = new Item { Name = "Heading" },
-            Price = new PriceDetails { NetPrice = 0m },
-            OmittedValues = OmittedLineValues.Quantity | OmittedLineValues.NetPrice | OmittedLineValues.NetAmount | OmittedLineValues.VatCategory,
+            Price = new PriceDetails { NetPrice = null },
         };
         return plain with
         {

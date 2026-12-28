@@ -276,7 +276,7 @@ public sealed partial class ImportTests
     {
         var model = XRechnungInvoices.Simple();
         var line = model.Lines[0];
-        var half = line.NetAmount / 2;
+        var half = line.NetAmount!.Value / 2;
         SubInvoiceLine Sub(string id, decimal amount, ValueList<SubInvoiceLine> children) => new()
         {
             Id = id,

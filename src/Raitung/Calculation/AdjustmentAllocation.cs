@@ -107,15 +107,17 @@ public sealed class AdjustmentAllocation
         for (var index = 0; index < calculated.Lines.Count; index++)
         {
             var line = calculated.Lines[index];
-            if (InvoiceCalculator.Contributes(line) && selected.TryGetValue(new(line.VatCategoryCode, line.VatRate), out var basis))
+            if (InvoiceCalculator.Contributes(line) && selected.TryGetValue(new(line.VatCategoryCode!, line.VatRate), out var basis))
             {
                 if (line.Price.BaseQuantityUnitCode is { } unit && unit != line.UnitCode)
                 {
                     throw new ArgumentException($"Line '{line.Id}' has incompatible quantity and price units.", nameof(invoice));
                 }
 
-                basis.Lines.Add(new(index, line.NetAmount));
-                basis.Cents += PriceMath.Scaled(line.NetAmount) / s_cent;
+                // The calculation sets the amount of every line that contributes.
+                var netAmount = line.NetAmount!.Value;
+                basis.Lines.Add(new(index, netAmount));
+                basis.Cents += PriceMath.Scaled(netAmount) / s_cent;
             }
         }
 

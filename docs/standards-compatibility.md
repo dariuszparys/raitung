@@ -80,7 +80,7 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
 - `CiiReader` reads the price group without a `TypeCode` as the applied price. Raitung 1.6.0 and earlier take the
   last net price group instead, so a variation that follows the applied price replaces BT-146.
 - A `GROUP` or `INFORMATION` line (BT-X-8) can leave out its quantity, net price, net amount and VAT category.
-  [`InvoiceLine.OmittedValues`](invoice-fidelity.md#keep-group-lines-that-leave-out-values) marks them.
+  [They are null](invoice-fidelity.md#keep-group-lines-that-leave-out-values) in the model.
 - If any other line lacks one of these, `ReadInvoice` throws `InvoiceReadException`. `InvoiceDocument.Xml` stays
   available for validation and storage. The schema allows this, but the rules of both releases don't.
 - A negative unit price is read as supplied.

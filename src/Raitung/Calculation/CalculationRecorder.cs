@@ -81,12 +81,12 @@ internal sealed class CalculationRecorder
             var line = _invoice.Lines[i];
             if (InvoiceCalculator.Contributes(line))
             {
-                if (line.Omits(OmittedLineValues.Quantity))
+                if (line.Quantity is null)
                 {
                     missing.Add(new(At("Lines", i) + ".Quantity", "BT-129"));
                 }
 
-                if (line.Omits(OmittedLineValues.NetPrice))
+                if (line.Price.NetPrice is null)
                 {
                     missing.Add(new(At("Lines", i) + ".Price.NetPrice", "BT-146"));
                 }
@@ -153,8 +153,8 @@ internal sealed class CalculationRecorder
     public void Line(int index, InvoiceLine line, decimal product, decimal result, bool rounded)
     {
         var path = At("Lines", index);
-        var price = new CalculationInput(new(path + ".Price.NetPrice", "BT-146"), line.Price.NetPrice);
-        var quantity = new CalculationInput(new(path + ".Quantity", "BT-129"), line.Quantity);
+        var price = new CalculationInput(new(path + ".Price.NetPrice", "BT-146"), line.Price.NetPrice!.Value);
+        var quantity = new CalculationInput(new(path + ".Quantity", "BT-129"), line.Quantity!.Value);
         var basis = new CalculationInput(new(path + ".Price.BaseQuantity", "BT-149"), line.Price.BaseQuantity ?? 1m,
             line.Price.BaseQuantity.HasValue ? CalculationOrigin.Supplied : CalculationOrigin.Default);
         var extended = Record(new(path + ".PriceProduct"), CalculationOperation.PriceProduct, [price, quantity, basis],
@@ -164,7 +164,7 @@ internal sealed class CalculationRecorder
         Add(true, line.Charges, _invoice.Lines[index].Charges);
         Add(false, line.Allowances, _invoice.Lines[index].Allowances);
         var field = new InvoiceField(path + ".NetAmount", "BT-131");
-        Lines[index] = Record(field, CalculationOperation.Sum, inputs.ToValueList(), result, rounded, new(field, line.NetAmount));
+        Lines[index] = Record(field, CalculationOperation.Sum, inputs.ToValueList(), result, rounded, line.NetAmount is { } supplied ? new(field, supplied) : null);
         _detail.Add(Lines[index]);
 
         void Add(bool charge, ValueList<LineAllowanceCharge> items, ValueList<LineAllowanceCharge> supplied)

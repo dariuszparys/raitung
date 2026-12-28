@@ -11,10 +11,6 @@ public static partial class InvoiceComparer
         line?.ObjectIdentifier is null || (other?.ObjectIdentifier is null && line.ObjectTypeCode == ReferencedDocumentTypeCodes.InvoicedObject)
             ? null : line.ObjectTypeCode;
 
-    // A value that the line leaves out is absent, not zero.
-    private static decimal? Supplied(InvoiceLine? line, OmittedLineValues value, decimal? amount) =>
-        line?.Omits(value) == true ? null : amount;
-
     private static void Line(Scope s, InvoiceLineBase? a, InvoiceLineBase? b, int depth)
     {
         s.Value("Id", "BT-126", a?.Id, b?.Id);
@@ -35,10 +31,9 @@ public static partial class InvoiceComparer
         s.Value("Quotation.IssueDate", "BT-X-312", left?.Quotation?.IssueDate, right?.Quotation?.IssueDate);
         var leftSub = a as SubInvoiceLine;
         var rightSub = b as SubInvoiceLine;
-        s.Value("Quantity", "BT-129", Supplied(left, OmittedLineValues.Quantity, left?.Quantity) ?? leftSub?.Quantity,
-            Supplied(right, OmittedLineValues.Quantity, right?.Quantity) ?? rightSub?.Quantity);
+        s.Value("Quantity", "BT-129", left?.Quantity ?? leftSub?.Quantity, right?.Quantity ?? rightSub?.Quantity);
         s.Value("UnitCode", "BT-130", a?.UnitCode, b?.UnitCode);
-        s.Value("NetAmount", "BT-131", Supplied(left, OmittedLineValues.NetAmount, a?.NetAmount), Supplied(right, OmittedLineValues.NetAmount, b?.NetAmount));
+        s.Value("NetAmount", "BT-131", a?.NetAmount, b?.NetAmount);
         s.Value("NetAmountCurrencyCode", "BT-131", leftSub?.NetAmountCurrencyCode, rightSub?.NetAmountCurrencyCode);
         s.Value("PurchaseOrderLineReference", "BT-132", a?.PurchaseOrderLineReference, b?.PurchaseOrderLineReference);
         s.Value("BuyerAccountingReference", "BT-133", a?.BuyerAccountingReference, b?.BuyerAccountingReference);
@@ -51,12 +46,10 @@ public static partial class InvoiceComparer
         s.Value("VatExemptionReasonCode", "BT-X-97", left?.VatExemptionReasonCode, right?.VatExemptionReasonCode);
         s.Ordered("Allowances", a?.Allowances, b?.Allowances, static (s, a, b) => LineAdjustment(s, a, b, charge: false));
         s.Ordered("Charges", a?.Charges, b?.Charges, static (s, a, b) => LineAdjustment(s, a, b, charge: true));
-        Price(s.Child("Price"), left?.Price ?? leftSub?.Price, right?.Price ?? rightSub?.Price,
-            left?.Omits(OmittedLineValues.NetPrice) == true, right?.Omits(OmittedLineValues.NetPrice) == true);
+        Price(s.Child("Price"), left?.Price ?? leftSub?.Price, right?.Price ?? rightSub?.Price);
         s.Value("PriceCurrencyCode", "BG-29", leftSub?.PriceCurrencyCode, rightSub?.PriceCurrencyCode);
         s.Value("TaxSchemeId", "BG-30", leftSub?.TaxSchemeId, rightSub?.TaxSchemeId);
-        s.Value("VatCategoryCode", "BT-151", left?.Omits(OmittedLineValues.VatCategory) == true ? null : a?.VatCategoryCode,
-            right?.Omits(OmittedLineValues.VatCategory) == true ? null : b?.VatCategoryCode);
+        s.Value("VatCategoryCode", "BT-151", a?.VatCategoryCode, b?.VatCategoryCode);
         s.Value("VatRate", "BT-152", a?.VatRate, b?.VatRate);
         ItemFields(s.Child("Item"), a?.Item, b?.Item);
         if (a?.SubLines.Count > 0 || b?.SubLines.Count > 0)
@@ -130,9 +123,9 @@ public static partial class InvoiceComparer
         });
     }
 
-    private static void Price(Scope s, PriceDetails? a, PriceDetails? b, bool omittedA, bool omittedB)
+    private static void Price(Scope s, PriceDetails? a, PriceDetails? b)
     {
-        s.Value("NetPrice", "BT-146", omittedA ? null : a?.NetPrice, omittedB ? null : b?.NetPrice);
+        s.Value("NetPrice", "BT-146", a?.NetPrice, b?.NetPrice);
         s.Value("PriceDiscount", "BT-147", a?.PriceDiscount, b?.PriceDiscount);
         s.Value("GrossPrice", "BT-148", a?.GrossPrice, b?.GrossPrice);
         s.Value("BaseQuantity", "BT-149", a?.BaseQuantity, b?.BaseQuantity);

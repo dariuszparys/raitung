@@ -83,7 +83,7 @@ public static class InvoiceCalculator
         trace?.Adjustments(allowances, charges);
         var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended, isXRechnung, trace);
 
-        var lineTotal = Total(106, AmountSum.Sum(lines, line => Contributes(line) ? line.NetAmount : 0m));
+        var lineTotal = Total(106, AmountSum.Sum(lines, line => Contributes(line) ? line.NetAmount!.Value : 0m));
         decimal? allowanceTotal = allowances.Count > 0 ? Total(107, AmountSum.Sum(allowances, a => a.Amount)) : null;
         decimal? chargeTotal = charges.Count + fees.Count > 0
             ? Total(108, AmountSum.Sum(charges, c => c.Amount) + AmountSum.Sum(fees, f => f.Amount)) : null;
@@ -134,13 +134,14 @@ public static class InvoiceCalculator
     /// </summary>
     /// <param name="line">The line. Percentage-based allowances and charges must already be computed.</param>
     /// <returns>The line net amount, rounded to two decimals.</returns>
+    /// <exception cref="ArgumentException">The line has no quantity or net price, or its price base quantity is not positive.</exception>
     /// <exception cref="OverflowException">The line amount cannot be represented exactly as a decimal.</exception>
     public static decimal CalculateLineNetAmount(InvoiceLine line) => LineNetAmount(line, 0, null);
 
     private static decimal LineNetAmount(InvoiceLine line, int index, CalculationRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(line);
-        if (line.Omits(OmittedLineValues.Quantity | OmittedLineValues.NetPrice))
+        if (line.Quantity is not { } quantity || line.Price.NetPrice is not { } netPrice)
         {
             throw new ArgumentException($"Line '{line.Id}' leaves out the quantity (BT-129) or the net price (BT-146).", nameof(line));
         }
@@ -153,12 +154,12 @@ public static class InvoiceCalculator
 
         if (line.Charges.Count == 0 && line.Allowances.Count == 0)
         {
-            var amount = PriceMath.Product(line.Price.NetPrice, line.Quantity, baseQuantity);
+            var amount = PriceMath.Product(netPrice, quantity, baseQuantity);
             trace?.Line(index, line, amount, amount, rounded: false);
             return amount;
         }
 
-        var product = PriceMath.CentProduct(line.Price.NetPrice, line.Quantity, new AmountSum(baseQuantity));
+        var product = PriceMath.CentProduct(netPrice, quantity, new AmountSum(baseQuantity));
         var sum = product + AmountSum.Sum(line.Charges, charge => charge.Amount)
             - AmountSum.Sum(line.Allowances, allowance => allowance.Amount);
         var result = sum.Round().ToDecimal();
@@ -168,7 +169,7 @@ public static class InvoiceCalculator
 
     private static InvoiceLine CalculateLine(InvoiceLine line, int index, CalculationRecorder? trace)
     {
-        if (line.Omits(OmittedLineValues.VatCategory))
+        if (line.VatCategoryCode is null)
         {
             throw new ArgumentException($"Line '{line.Id}' leaves out the VAT category (BT-151).", nameof(line));
         }
@@ -181,7 +182,6 @@ public static class InvoiceCalculator
         return completed with
         {
             NetAmount = LineNetAmount(completed, index, trace),
-            OmittedValues = completed.OmittedValues & ~OmittedLineValues.NetAmount,
         };
     }
 
@@ -225,7 +225,7 @@ public static class InvoiceCalculator
             {
                 // Outside EXTENDED a reason on one line is not the reason of the whole group (BT-120).
                 var group = Find(extended ? VatKey.Of(line) : new VatKey(line.VatCategoryCode, line.VatRate, null, null));
-                group.Taxable += line.NetAmount;
+                group.Taxable += line.NetAmount!.Value;
                 trace?.Contribute(group.Index, trace.Lines[i], i);
             }
         }

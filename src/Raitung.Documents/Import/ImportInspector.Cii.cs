@@ -279,7 +279,7 @@ internal sealed partial class ImportInspector
         Value(One(settlement, s_ram + "ReceivableSpecifiedTradeAccountingAccount"), s_ram + "ID", line.BuyerAccountingReference, path + ".BuyerAccountingReference", "BT-133");
         var tax = One(settlement, s_ram + "ApplicableTradeTax", new(path, "BG-30"));
         Tax(tax, line.VatCategoryCode, line.VatRate, path, line: true);
-        if ((line.OmittedValues & OmittedLineValues.VatCategory) != 0 && line is { VatRate: null, VatExemptionReason: null, VatExemptionReasonCode: null })
+        if (line is { VatCategoryCode: null, VatRate: null, VatExemptionReason: null, VatExemptionReasonCode: null })
         {
             // The line keeps nothing of this group, so the writer leaves its tax type out too.
             Values(tax?.Elements(s_ram + "TypeCode") ?? [], null, new(path, "BG-30"));

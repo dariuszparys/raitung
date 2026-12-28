@@ -35,7 +35,7 @@ public static class TotalsVerifier
         // BR-CO-10: Sum of Invoice line net amount (BT-106) = Σ Invoice line net amount (BT-131).
         if (!minimum && !CodeLists.InvoiceProfiles.BasicWl.Matches(invoice.SpecificationIdentifier))
         {
-            var lineSum = AmountSum.Sum(invoice.Lines, line => line.NetAmount).RoundAsSchematron();
+            var lineSum = AmountSum.Sum(invoice.Lines, line => line.NetAmount ?? 0m).RoundAsSchematron();
             Check(issues, "BR-CO-10", lineSum.Matches(totals.LineNetTotal), "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);
         }
 

@@ -84,6 +84,32 @@ public static partial class UblWriter
         return stream.ToArray();
     }
 
+    private const string MissingValue = "Every line of the UBL binding needs this value.";
+
+    // UBL has no lines without these values. A sub-line (BG-DEX-01) can lack the quantity and the price group.
+    private static IEnumerable<(string Path, string Term)> MissingValues(InvoiceLineBase line)
+    {
+        if (line is InvoiceLine { Quantity: null })
+        {
+            yield return ("Quantity", "BT-129");
+        }
+
+        if (line is InvoiceLine { Price.NetPrice: null } or SubInvoiceLine { Price.NetPrice: null, Price: not null })
+        {
+            yield return ("Price.NetPrice", "BT-146");
+        }
+
+        if (line.NetAmount is null)
+        {
+            yield return ("NetAmount", "BT-131");
+        }
+
+        if (line.VatCategoryCode is null)
+        {
+            yield return ("VatCategoryCode", "BT-151");
+        }
+    }
+
     private sealed class Writer(XmlWriter w, Invoice invoice)
     {
         private const string Cac = UblNamespaces.Cac;
@@ -672,9 +698,14 @@ public static partial class UblWriter
 
         private void Line(string element, InvoiceLineBase line, decimal? quantity, PriceDetails? price)
         {
-            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null || detail.OmittedValues != OmittedLineValues.None))
+            if (line is InvoiceLine detail && (detail.AmountIncludingVat is not null || detail.ParentLineId is not null || detail.SubtypeCode is not null))
             {
                 throw new InvalidOperationException($"Line '{line.Id}' has EXTENDED terms (BT-X-330 / BT-X-304 / BT-X-8) outside the UBL binding.");
+            }
+
+            foreach (var (path, term) in MissingValues(line))
+            {
+                throw new InvalidOperationException($"Line '{line.Id}', {path} ({term}): {MissingValue}");
             }
 
             if (line.Item.Instances.Count != 0 || line.Item.Components.Count != 0)
