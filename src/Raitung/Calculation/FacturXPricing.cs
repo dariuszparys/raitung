@@ -61,7 +61,14 @@ public static class FacturXPricing
 
     /// <summary>Checks an EXTENDED line's supplied bases, price changes, effective price and VAT price pairs.</summary>
     /// <param name="line">A line with its supplied amounts. One old and one new price denote a price difference.</param>
-    /// <returns>Findings for inconsistent prices. An isolated VAT-inclusive price does not select a calculation method.</returns>
+    /// <returns>
+    /// Findings for inconsistent prices, and errors for a billed line without a quantity, net price or VAT category. An isolated
+    /// VAT-inclusive price does not select a calculation method.
+    /// </returns>
+    /// <remarks>
+    /// Prices can be checked before the calculation, so a missing net amount (BT-131) matters only for an effective price.
+    /// <see cref="VerifyLineAndChargeTotals"/> reports it for the whole invoice.
+    /// </remarks>
     public static ValueList<ValidationIssue> VerifyPrices(InvoiceLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -125,7 +132,7 @@ public static class FacturXPricing
             var heading = LineOmissions.Permitted(line.SubtypeCode);
             if (!heading)
             {
-                // The checks of the totals and of the effective price report a missing net amount.
+                // Prices can be checked before the calculation, which supplies the net amount.
                 foreach (var (path, term) in LineOmissions.Missing(line).Where(value => value.Term != "BT-131"))
                 {
                     Report(null, $"Line '{id}' has no {path} ({term}).", IssueSeverity.Error);
