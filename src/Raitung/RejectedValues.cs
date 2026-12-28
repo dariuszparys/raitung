@@ -39,9 +39,31 @@ internal static class RejectedValues
             Payee = result.Payee is { } payee ? payee with { Details = null } : null,
             Delivery = result.Delivery is { } delivery ? delivery with { Details = null } : null,
             // What BT-113 doesn't cover would leave no trace of money that the buyer has already paid.
-            AdvancePayments = result.Totals.PrepaidAmount is { } paid && result.AdvancePayments.Sum(item => item.Amount) <= paid
-                ? [] : result.AdvancePayments,
+            AdvancePayments = Covers(result.Totals.PrepaidAmount, result.AdvancePayments) ? [] : result.AdvancePayments,
         };
+    }
+
+    // Payments with another sign than BT-113 count as not covered. Subtracting towards zero can't overflow.
+    private static bool Covers(decimal? prepaid, ValueList<AdvancePayment> payments)
+    {
+        var rest = prepaid ?? 0m;
+        var sign = Math.Sign(rest);
+        foreach (var payment in payments)
+        {
+            if (payment.Amount == 0m)
+            {
+                continue;
+            }
+
+            if (Math.Sign(payment.Amount) != sign || Math.Abs(payment.Amount) > Math.Abs(rest))
+            {
+                return false;
+            }
+
+            rest -= payment.Amount;
+        }
+
+        return prepaid is not null || payments.Count == 0;
     }
 
     private static LogisticsServiceCharge WithoutInclusiveTax(LogisticsServiceCharge fee) =>

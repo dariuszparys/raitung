@@ -47,7 +47,8 @@ public static partial class CiiWriter
     /// <para>Call <see cref="Preview(Invoice, FacturXRelease)"/> first to see what will go: the findings with
     /// <see cref="ExportEffect.RejectedByWriter"/>. Outside EXTENDED, <c>GROUP</c> and <c>INFORMATION</c> lines go as a whole,
     /// because the target would bill them. Price adjustments take the gross price with them, and the net price stays. In
-    /// EXTENDED 1.09.2, an attribute code goes with its code list. Sub invoice lines (BG-DEX-01) always go.</para>
+    /// EXTENDED 1.09.2, an attribute code goes with its code list. Sub invoice lines (BG-DEX-01) always go, and so do
+    /// a discount, adjustments and a VAT-inclusive gross price without the gross price (BT-148) that CII puts them in.</para>
     /// <para>What decides the amount due stays, and the writer still refuses it: logistics service charges, third party
     /// payments, advance payments that the paid amount (BT-113) doesn't cover and lines with an unknown subtype. The same applies to several
     /// preceding invoices in an XRechnung and to invalid input. Values that the writer writes although the profile excludes

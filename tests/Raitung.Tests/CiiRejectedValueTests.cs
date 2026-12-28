@@ -77,6 +77,9 @@ public sealed class CiiRejectedValueTests
             sample with { AdvancePayments = [new AdvancePayment { Amount = 10m }] },
             sample with { AdvancePayments = [new AdvancePayment { Amount = 10m }], Totals = sample.Totals with { PrepaidAmount = 0m } },
             sample with { AdvancePayments = [new AdvancePayment { Amount = 6m }, new AdvancePayment { Amount = 6m }], Totals = sample.Totals with { PrepaidAmount = 10m } },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = -20m }], Totals = sample.Totals with { PrepaidAmount = 0m } },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = -20m }], Totals = sample.Totals with { PrepaidAmount = -10m } },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = decimal.MaxValue }, new AdvancePayment { Amount = decimal.MaxValue }], Totals = sample.Totals with { PrepaidAmount = decimal.MaxValue } },
             sample with { Lines = [sample.Lines[0] with { SubtypeCode = "OTHER" }] },
         ];
         Assert.All(invoices, invoice =>
@@ -106,6 +109,15 @@ public sealed class CiiRejectedValueTests
     [Fact]
     public void An_invoice_without_rejected_values_stays_equal() =>
         Assert.All(TestInvoices.Generated.Values, create => Assert.Equal(create(), CiiWriter.WithoutRejectedValues(create())));
+
+    [Fact]
+    public void Negative_advance_payments_go_when_the_paid_amount_covers_them()
+    {
+        var sample = TestInvoices.Simple();
+        var invoice = sample with { Totals = sample.Totals with { PrepaidAmount = -20m } };
+        AdvancePayment[] payments = [new() { Amount = -15m }, new() { Amount = 0m }, new() { Amount = -5m }];
+        Assert.Equal(invoice, CiiWriter.WithoutRejectedValues(invoice with { AdvancePayments = [.. payments] }));
+    }
 
     [Fact]
     public void An_unknown_release_is_refused() =>

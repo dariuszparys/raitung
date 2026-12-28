@@ -592,7 +592,9 @@ foreach (var finding in UblWriter.Preview(invoice).Findings.Where(f => f.Effect 
     Console.WriteLine($"{finding.Field.Path} {finding.Reason}"); // Payer UBL has no payer of its own. ...
 }
 
-var target = UblWriter.WithoutRejectedValues(invoice);
+// BT-24 names the rules that the recipient applies. The method doesn't change it.
+var candidate = invoice with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier };
+var target = UblWriter.WithoutRejectedValues(candidate);
 var ubl = UblWriter.ToBytes(target);
 ```
 
@@ -603,7 +605,8 @@ on the copy first.
 - Price adjustments take the gross price with them, because it would contradict the net price without them. The net price
   stays.
 - XRechnung sub-lines (BG-DEX-01) go with all their content, except in an XRechnung extension UBL Invoice.
-- CII has no place for a price discount without a gross price. The discount goes and the net price stays.
+- CII has no place for a price discount, adjustments or a VAT-inclusive gross price without the gross price (BT-148). They go
+  in every profile, and the net price stays.
 - Factur-X 1.09.2 has no place for the code list of an item attribute. The code goes with it, because it could mean something
   else without its list. An attribute that has no name or value left goes as a whole.
 - The method never recalculates an amount.
@@ -611,7 +614,7 @@ on the copy first.
   payments (except in an XRechnung extension UBL Invoice), advance payments that the paid amount (BT-113) doesn't cover and
   lines with an unknown subtype. Decide these cases yourself.
 - The writer also still refuses several preceding invoices in an XRechnung CII, a creditor identifier of a missing payee in
-  UBL and invalid input.
+  UBL and invalid input, such as a price with both a discount and adjustments or a billed line with omitted values.
 - EXTENDED permits several VAT breakdowns for one category with different exemption reasons. They stay as they are, although
   the EN 16931 rules reject them.
 - A removed value can be one that a business rule asks for, such as the only reason of a charge. Validate the XML.
