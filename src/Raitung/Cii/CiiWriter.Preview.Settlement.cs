@@ -6,24 +6,24 @@ public static partial class CiiWriter
     {
         private void Parties()
         {
-            Party(invoice.Invoicee, "Invoicee", TradePartyTerms.Invoicee);
-            Party(invoice.Payer, "Payer", TradePartyTerms.Payer);
+            Party(invoice.Invoicee, "Invoicee", ExtendedPartyTerms.Invoicee);
+            Party(invoice.Payer, "Payer", ExtendedPartyTerms.Payer);
             Extended(invoice.InvoiceIssuerReference, "InvoiceIssuerReference", "BT-X-204");
             Blank(invoice.InvoiceIssuerReference, "InvoiceIssuerReference", "BT-X-204");
             if (invoice.Payee is { Details: { } payee })
             {
                 Extended(payee, "Payee.Details", "BG-10");
-                Details(payee.ToTradeParty(), "Payee", ".Identifier", invoice.Payee.Identifier, "BT-60", TradePartyTerms.Payee);
+                Details(payee.ToExtendedParty(), "Payee", ".Identifier", invoice.Payee.Identifier, "BT-60", ExtendedPartyTerms.Payee);
             }
 
             if (invoice.Delivery is { Details: { } delivery })
             {
                 Extended(delivery, "Delivery.Details", "BG-13");
-                Details(delivery.ToTradeParty(), "Delivery", ".LocationIdentifier", invoice.Delivery.LocationIdentifier, "BT-71", TradePartyTerms.Delivery);
+                Details(delivery.ToExtendedParty(), "Delivery", ".LocationIdentifier", invoice.Delivery.LocationIdentifier, "BT-71", ExtendedPartyTerms.Delivery);
             }
         }
 
-        private void Party(TradeParty? party, string path, TradePartyTerms terms)
+        private void Party(ExtendedParty? party, string path, ExtendedPartyTerms terms)
         {
             if (party is null)
             {
@@ -38,11 +38,11 @@ public static partial class CiiWriter
             }
 
             Identifiers(party.Identifiers, path + ".Identifiers", terms.Identifier);
-            Blank(party.Name, path + ".Name", TradePartyTerms.Term(terms.Name));
+            Blank(party.Name, path + ".Name", ExtendedPartyTerms.Term(terms.Name));
             Details(party, path, terms);
         }
 
-        private void Details(TradeParty details, string path, string first, Identifier? identifier, string term, TradePartyTerms terms)
+        private void Details(ExtendedParty details, string path, string first, Identifier? identifier, string term, ExtendedPartyTerms terms)
         {
             if (!Populated(details))
             {
@@ -73,20 +73,20 @@ public static partial class CiiWriter
             Details(details, path + ".Details", terms);
         }
 
-        private void Details(TradeParty party, string path, TradePartyTerms terms)
+        private void Details(ExtendedParty party, string path, ExtendedPartyTerms terms)
         {
-            Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", path + ".LegalRegistrationIdentifier", TradePartyTerms.Term(terms.LegalId));
+            Trimmed(party.LegalRegistrationIdentifier, path + ".LegalRegistrationIdentifier", path + ".LegalRegistrationIdentifier", ExtendedPartyTerms.Term(terms.LegalId));
             Address(party.Address, path + ".Address", terms.Group, terms.Address);
-            Blank(party.TradingName, path + ".TradingName", TradePartyTerms.Term(terms.TradingName));
-            Trimmed(party.RoleCode, path, path, ".RoleCode", TradePartyTerms.Term(terms.Role));
+            Blank(party.TradingName, path + ".TradingName", ExtendedPartyTerms.Term(terms.TradingName));
+            Trimmed(party.RoleCode, path, path, ".RoleCode", ExtendedPartyTerms.Term(terms.Role));
             Address(party.LegalAddress, path + ".LegalAddress", terms.Group, terms.LegalAddress);
-            Trimmed(party.ElectronicAddress, path + ".ElectronicAddress", path + ".ElectronicAddress", TradePartyTerms.Term(terms.ElectronicAddress));
+            Trimmed(party.ElectronicAddress, path + ".ElectronicAddress", path + ".ElectronicAddress", ExtendedPartyTerms.Term(terms.ElectronicAddress));
             var written = 0;
             for (var i = 0; i < party.TaxRegistrations.Count; i++)
             {
                 var registration = party.TaxRegistrations[i];
                 var target = At(path + ".TaxRegistrations", written);
-                Trimmed(registration, At(path + ".TaxRegistrations", i), target, TradePartyTerms.Term(terms.TaxRegistration));
+                Trimmed(registration, At(path + ".TaxRegistrations", i), target, ExtendedPartyTerms.Term(terms.TaxRegistration));
                 written += Populated(registration) ? 1 : 0;
             }
 
@@ -104,7 +104,7 @@ public static partial class CiiWriter
                 var target = At(path + ".Contacts", written++);
                 Blank(contact.Name, prefix + ".Name", terms.Contact(0));
                 Blank(contact.DepartmentName, prefix + ".DepartmentName", terms.Contact(1));
-                Trimmed(contact.TypeCode, prefix, target, ".TypeCode", TradePartyTerms.Term(terms.ContactType));
+                Trimmed(contact.TypeCode, prefix, target, ".TypeCode", ExtendedPartyTerms.Term(terms.ContactType));
                 Blank(contact.Telephone, prefix + ".Telephone", terms.Contact(2));
                 Blank(contact.Fax, prefix + ".Fax", terms.Contact(3));
                 Trimmed(contact.Email, prefix, target, ".Email", terms.Contact(4));
@@ -119,7 +119,7 @@ public static partial class CiiWriter
                 return;
             }
 
-            foreach (var (property, term, value) in TradePartyTerms.AddressParts(address, first))
+            foreach (var (property, term, value) in ExtendedPartyTerms.AddressParts(address, first))
             {
                 if (property is "PostCode" or "CountryCode")
                 {

@@ -24,18 +24,18 @@ public static partial class CiiWriter
             null => false,
             string text => !string.IsNullOrWhiteSpace(text),
             Identifier id => Populated(id.Value),
-            TradeParty p => Populated(p.Name) || Populated(p.TradingName) || Populated(p.RoleCode) || p.Identifiers.Any(id => Populated(id))
+            ExtendedParty p => Populated(p.Name) || Populated(p.TradingName) || Populated(p.RoleCode) || p.Identifiers.Any(id => Populated(id))
                 || Populated(p.LegalRegistrationIdentifier) || Populated(p.LegalAddress) || Populated(p.Address) || Populated(p.ElectronicAddress)
                 || p.TaxRegistrations.Any(id => Populated(id)) || p.Contacts.Any(c => Populated(c)),
-            TradeContact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.TypeCode) || Populated(c.Telephone)
+            ExtendedContact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.TypeCode) || Populated(c.Telephone)
                 || Populated(c.Fax) || Populated(c.Email),
             Contact c => Populated(c.Name) || Populated(c.DepartmentName) || Populated(c.Telephone) || Populated(c.Email),
             PostalAddress a => Populated(a.Line1) || Populated(a.Line2) || Populated(a.Line3) || Populated(a.City)
                 || Populated(a.PostCode) || Populated(a.CountrySubdivision) || Populated(a.CountryCode),
             Delivery d => d.ActualDeliveryDate.HasValue || Populated(d.Name) || Populated(d.LocationIdentifier) || Populated(d.Address)
-                || Populated(d.Details.ToTradeParty()),
+                || Populated(d.Details.ToExtendedParty()),
             Period p => p.Start.HasValue || p.End.HasValue,
-            Payee p => Populated(p.Name) || Populated(p.Identifier) || Populated(p.LegalRegistrationIdentifier) || Populated(p.Details.ToTradeParty()),
+            Payee p => Populated(p.Name) || Populated(p.Identifier) || Populated(p.LegalRegistrationIdentifier) || Populated(p.Details.ToExtendedParty()),
             TaxRepresentative t => Populated(t.Name) || Populated(t.VatIdentifier) || Populated(t.Address),
             DirectDebit d => Populated(d.MandateReference) || Populated(d.CreditorIdentifier) || Populated(d.DebitedAccountIdentifier),
             PaymentCard c => Populated(c.PrimaryAccountNumber) || Populated(c.HolderName),

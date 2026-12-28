@@ -2,7 +2,7 @@ namespace Raitung;
 
 /// <summary>A party in a role that only Factur-X EXTENDED knows, such as the invoicee (BG-X-36).</summary>
 /// <remarks>EN 16931 has no terms for these parties. The seller and buyer use <see cref="Party"/>.</remarks>
-public sealed record TradeParty
+public sealed record ExtendedParty
 {
     /// <summary>Name. Factur-X requires it.</summary>
     public string? Name { get; init; }
@@ -35,11 +35,14 @@ public sealed record TradeParty
     public PostalAddress? Address { get; init; }
 
     /// <summary>Contacts, in order.</summary>
-    public ValueList<TradeContact> Contacts { get; init; } = [];
+    public ValueList<ExtendedContact> Contacts { get; init; } = [];
 }
 
-/// <summary>A contact of a <see cref="TradeParty"/>.</summary>
-public sealed record TradeContact
+/// <summary>
+/// A contact that only Factur-X EXTENDED knows, of an <see cref="ExtendedParty"/>, the payee (<see cref="PayeeDetails"/>) or the
+/// delivery party (<see cref="DeliveryPartyDetails"/>).
+/// </summary>
+public sealed record ExtendedContact
 {
     /// <summary>Person name.</summary>
     public string? Name { get; init; }

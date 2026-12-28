@@ -26,8 +26,8 @@ internal static class RejectedValueSamples
         return plain with
         {
             SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier,
-            Payer = new TradeParty { Name = "Muster Zentrale GmbH" },
-            Invoicee = new TradeParty { Name = "Muster Rechnungsstelle GmbH" },
+            Payer = new ExtendedParty { Name = "Muster Zentrale GmbH" },
+            Invoicee = new ExtendedParty { Name = "Muster Rechnungsstelle GmbH" },
             InvoiceIssuerReference = "REF-1",
             Quotation = new QuotationReference { Id = "ANG-1" },
             CurrencyExchange = new CurrencyExchange { SourceCurrencyCode = "EUR", TargetCurrencyCode = "USD", Rate = 1.1m },

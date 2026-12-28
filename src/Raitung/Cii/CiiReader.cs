@@ -85,8 +85,8 @@ public static partial class CiiReader
         private readonly List<Note> _notes = [];
         private readonly List<InvoiceLine> _lines = [];
         private readonly List<AdvancePayment> _advancePayments = [];
-        private TradeParty? _invoicee;
-        private TradeParty? _payer;
+        private ExtendedParty? _invoicee;
+        private ExtendedParty? _payer;
         private CurrencyExchange? _exchange;
         private string? _issuerReference;
         private List<XElement>? _beforeProfile;
@@ -424,7 +424,7 @@ public static partial class CiiReader
         private void DeliveryElement()
         {
             Party? shipTo = null;
-            TradeParty? details = null;
+            ExtendedParty? details = null;
             DateOnly? actualDate = null;
             Children(Ram, name =>
             {
@@ -488,7 +488,7 @@ public static partial class CiiReader
                     _currency = Token();
                     break;
                 case "InvoiceeTradeParty" when _extended:
-                    _invoicee = TradePartyValue();
+                    _invoicee = ExtendedPartyValue();
                     break;
                 case "PayeeTradeParty":
                     var (party, details) = PartyWithDetails();
@@ -501,7 +501,7 @@ public static partial class CiiReader
                     };
                     break;
                 case "PayerTradeParty" when _extended:
-                    _payer = TradePartyValue();
+                    _payer = ExtendedPartyValue();
                     break;
                 case "TaxApplicableTradeCurrencyExchange" when _extended:
                     _exchange = CurrencyExchangeValue();

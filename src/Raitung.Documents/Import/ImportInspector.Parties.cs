@@ -23,14 +23,14 @@ internal sealed partial class ImportInspector
             "Payee.LegalRegistrationIdentifier", "BT-61");
         if (invoice.Payee?.Details is { } details)
         {
-            CiiPartyDetails(payee, details.ToTradeParty(), "Payee.Details", TradePartyTerms.Payee);
+            CiiPartyDetails(payee, details.ToExtendedParty(), "Payee.Details", ExtendedPartyTerms.Payee);
         }
 
         LostParts(payee, s_partyParts, s_payee);
     }
 
     // The reader takes the party in EXTENDED only. Any other profile loses it.
-    private void CiiTradeParty(XElement? parent, string name, TradeParty? party, string path, TradePartyTerms terms)
+    private void CiiExtendedParty(XElement? parent, string name, ExtendedParty? party, string path, ExtendedPartyTerms terms)
     {
         if (party is null)
         {
@@ -38,7 +38,7 @@ internal sealed partial class ImportInspector
             return;
         }
 
-        string T(int number) => TradePartyTerms.Term(number);
+        string T(int number) => ExtendedPartyTerms.Term(number);
         var group = new InvoiceField(path, terms.Group);
         var element = One(parent, s_ram + name, group);
         Value(element, s_ram + "Name", party.Name, path + ".Name", T(terms.Name));
@@ -60,9 +60,9 @@ internal sealed partial class ImportInspector
     }
 
     // A term of zero belongs to EN 16931 and is checked with its own group.
-    private void CiiPartyDetails(XElement? element, TradeParty party, string path, TradePartyTerms terms)
+    private void CiiPartyDetails(XElement? element, ExtendedParty party, string path, ExtendedPartyTerms terms)
     {
-        string T(int number) => TradePartyTerms.Term(number);
+        string T(int number) => ExtendedPartyTerms.Term(number);
         var organization = One(element, s_ram + "SpecifiedLegalOrganization");
         if (terms.LegalId != 0)
         {
@@ -105,7 +105,7 @@ internal sealed partial class ImportInspector
     {
         var element = One(parent, s_ram + "PostalTradeAddress");
         string[] names = ["PostcodeCode", "LineOne", "LineTwo", "LineThree", "CityName", "CountryID", "CountrySubDivisionName"];
-        foreach (var (name, part) in names.Zip(TradePartyTerms.AddressParts(address, first)))
+        foreach (var (name, part) in names.Zip(ExtendedPartyTerms.AddressParts(address, first)))
         {
             Value(element, s_ram + name, part.Value, path + "." + part.Property, part.Term);
         }
@@ -132,7 +132,7 @@ internal sealed partial class ImportInspector
         Address(One(party, s_ram + "PostalTradeAddress"), invoice.Delivery?.Address, "Delivery.Address", 75, "BT-165");
         if (invoice.Delivery?.Details is { } details)
         {
-            CiiPartyDetails(party, details.ToTradeParty(), "Delivery.Details", TradePartyTerms.Delivery);
+            CiiPartyDetails(party, details.ToExtendedParty(), "Delivery.Details", ExtendedPartyTerms.Delivery);
         }
 
         LostParts(party, s_partyParts, s_delivery);
