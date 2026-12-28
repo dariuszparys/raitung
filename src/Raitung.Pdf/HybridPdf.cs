@@ -122,16 +122,31 @@ public static class HybridPdf
     /// <remarks>
     /// The attachment is looked up in the embedded files name tree and in the catalog's associated files (<c>/AF</c>) by
     /// every historical file name, without regard to case: <c>factur-x.xml</c>, <c>zugferd-invoice.xml</c>,
-    /// <c>ZUGFeRD-invoice.xml</c> (ZUGFeRD 1.0) and <c>xrechnung.xml</c>. When a PDF has several, the first in that
-    /// order wins.
+    /// <c>ZUGFeRD-invoice.xml</c> (ZUGFeRD 1.0) and <c>xrechnung.xml</c>. When a PDF has several, the XMP metadata must
+    /// name one of them, as described for <see cref="ExtractWithXmp(byte[])"/>. That method reports the competing
+    /// file names instead of throwing.
     /// </remarks>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static EmbeddedInvoice? Extract(byte[] pdf) => ExtractionAdapter.Read(pdf, ExtractionAdapter.Extract);
+    /// <exception cref="HybridPdfException">
+    /// The bytes are not a readable PDF, it needs a password, or it has several invoice attachments and its XMP metadata
+    /// does not name exactly one of them.
+    /// </exception>
+    public static EmbeddedInvoice? Extract(byte[] pdf)
+    {
+        var selection = ExtractWithXmp(pdf);
+        return selection.CompetingFileNames.Count == 0
+            ? selection.Invoice
+            : throw new HybridPdfException([new PdfProblem(PdfProblemKind.AmbiguousInvoice,
+                "The PDF has several invoice attachments, and its XMP metadata does not name exactly one of them: "
+                + string.Join(", ", selection.CompetingFileNames) + ".")]);
+    }
 
     /// <summary>Finds the invoice XML of a hybrid PDF read from a stream.</summary>
     /// <param name="pdf">The PDF; read to its end.</param>
     /// <returns>The invoice, or <see langword="null"/> when the PDF has no invoice attachment.</returns>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, it needs a password, or it is longer than 512 MiB.</exception>
+    /// <remarks>See <see cref="Extract(byte[])"/> for the selection between several attachments.</remarks>
+    /// <exception cref="HybridPdfException">
+    /// The PDF is longer than 512 MiB, or <see cref="Extract(byte[])"/> would throw for its bytes.
+    /// </exception>
     public static EmbeddedInvoice? Extract(Stream pdf) => Extract(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
 
     /// <summary>Extracts a recognized invoice attachment, using XMP to choose between multiple candidates.</summary>
@@ -140,7 +155,7 @@ public static class HybridPdf
     /// <remarks>
     /// A single embedded file with a recognized name is selected directly. With several, the Factur-X or ZUGFeRD
     /// XMP property <c>DocumentFileName</c> must match a name-tree key, <c>/UF</c> or <c>/F</c> of exactly one
-    /// candidate, ignoring case.
+    /// candidate, ignoring case. Up to eight competing files with the same bytes count as one invoice.
     /// The name tree and catalog <c>/AF</c> can both refer to the same specification.
     /// </remarks>
     /// <exception cref="HybridPdfException">The PDF cannot be read or needs a password.</exception>
@@ -177,6 +192,10 @@ public static class HybridPdf
     /// <param name="pdf">The PDF.</param>
     /// <returns>The report: consistent, inconsistent with the findings, or not checkable with the reason.</returns>
     /// <remarks>
+    /// <para>
+    /// The invoice is selected as in <see cref="ExtractWithXmp(byte[])"/>. When several attachments compete, the report is
+    /// not checkable with reason <see cref="PdfConsistencyNotCheckableReason.AmbiguousInvoice"/>.
+    /// </para>
     /// <para>
     /// The invoice is read from the CII attachment with <see cref="CiiReader"/>, and these fields are searched in the
     /// visible text of every page: the invoice number (BT-1), the issue and due dates (BT-2, BT-9), the seller's and
@@ -218,9 +237,7 @@ public static class HybridPdf
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="pdf"/> is <see langword="null"/>.</exception>
     /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
-    public static PdfConsistencyReport CheckConsistency(byte[] pdf) =>
-        ExtractionAdapter.Read(pdf, static document =>
-            ConsistencyCheck.Run(ExtractionAdapter.Extract(document), () => PageTextReader.Read(document)));
+    public static PdfConsistencyReport CheckConsistency(byte[] pdf) => CheckConsistencyWithXmp(pdf).Report;
 
     /// <summary>Compares the visible text of a hybrid PDF read from a stream with its embedded invoice.</summary>
     /// <param name="pdf">The PDF; read to its end.</param>

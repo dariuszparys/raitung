@@ -279,12 +279,15 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 
 - **Extraction looks in the embedded files name tree and in the catalog's `/AF`**, matches the tree key, `/UF` and
   `/F` against `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) and `xrechnung.xml`
-  ignoring case, and prefers that order, then associated files. It returns the bytes; `ReadInvoice()` parses them
+  ignoring case, and lists several in that order, then associated files. It returns the bytes; `ReadInvoice()` parses them
   with the CII reader on demand.
-- **XMP selection is opt-in through `HybridPdf.ExtractWithXmp`.** Receivers can follow the declared
-  `DocumentFileName` or report one competing name per file specification, while existing callers keep filename priority.
+- **Every method selects the invoice by the declared XMP `DocumentFileName` (user).** With a filename priority in
+  some methods, one PDF could be opened as one invoice and validated as another. `Extract` throws when the XMP names
+  no unique file, because null means that there is no invoice. `ExtractWithXmp` reports the competing names instead.
   Only embedded payloads with a recognized name compete. XMP can identify one by any of its tree keys, `/UF` or
   `/F`, since the same file specification can carry several names.
+- **Attachments with the same bytes count as one invoice.** A PDF can register one invoice with two file
+  specifications, which 1.9.0 read. At most eight files are compared, which keeps the work small.
 
 ### Conformance gate
 
@@ -831,7 +834,7 @@ questions of its implementation plan (issue #13).
   conformance job checks it, and `eng/test_packages.py` checks the packed range and that no package depends on
   PdfPig. `Raitung.Pdf` and `Raitung.Validation.Pdf` stay prereleases while Blattkern is one.
 - **Raitung keeps the invoice semantics; Blattkern does the PDF work.** Raitung chooses the invoice among the
-  embedded files (name ranking, then catalog `/AF`, then tree order), builds and merges the XMP, chooses the profile,
+  embedded files (the only one, or the one that the XMP names), builds and merges the XMP, chooses the profile,
   file name, relationship and timestamp, supplies the fallback sRGB profile, groups glyphs into lines and compares the
   text. The adapters in `src/Raitung.Pdf/Internal` (`ExtractionAdapter`, `PreflightAdapter`, `WriterAdapter`,
   `PageTextReader`) are the only code that calls Blattkern.
@@ -913,8 +916,8 @@ questions of its implementation plan (issue #13).
 
 ## Incoming invoice processing
 
-- **Use the same opt-in XMP selector for extraction, validation and visible-text checks.** Returning the
-  selected name or competing names alongside each report keeps the original reports and filename order intact.
+- **Use the same XMP selector for opening, extraction, validation and visible-text checks.** The `WithXmp` methods
+  return the selected or competing names alongside the same report.
 - **Detect the container separately from the XML root and BT-24.** A PDF signature cannot establish the
   presence of an invoice. A forward-only XML scan checks well-formedness without requiring the model or rules.
 - **Use `InvoiceXmlSyntax` in the optional documents package.** Its values mirror the validator's syntax

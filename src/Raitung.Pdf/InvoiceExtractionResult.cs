@@ -7,8 +7,8 @@ public sealed record InvoiceExtractionResult
     public EmbeddedInvoice? Invoice { get; init; }
 
     /// <summary>
-    /// One recognized filename per competing file specification, in extraction preference order.
-    /// Distinct specifications can have the same name. Empty when a selection was made or no invoice was found.
+    /// One recognized filename per competing file specification, in a fixed listing order that
+    /// expresses no preference. Distinct specifications can have the same name. Empty when a selection was made or no invoice was found.
     /// </summary>
     public ValueList<string> CompetingFileNames { get; init; } = [];
 }

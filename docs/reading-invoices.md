@@ -39,7 +39,7 @@ the input array or dispose the stream. `ReadInvoice()` calls the CII or UBL read
 Use `ReadWithReport()` to [inspect what was lost on import](invoice-fidelity.md#review-a-read-against-the-suppliers-xml)
 or `AssessConversion()` to [compare a conversion with the original](invoice-fidelity.md#assess-a-conversion-against-the-original).
 
-For PDFs, `Open` uses `HybridPdf.ExtractWithXmp` and reports the chosen name in
+For PDFs, `Open` selects the attachment as `HybridPdf.ExtractWithXmp` does and reports the chosen name in
 `AttachmentName`. The XML root determines the syntax even inside a PDF. Standalone XML
 has no attachment name. Opening a PDF checks neither its visible text nor PDF/A conformance.
 
@@ -49,6 +49,7 @@ through the input. The maximum PDF size is 512 MiB and the standalone or decoded
 limit is 64 MiB. I/O exceptions propagate. Inspect `InvoiceDocumentException.Error`
 for [XML errors](#identify-an-incoming-document), `UnreadablePdf`, `MissingInvoice` or `AmbiguousInvoice`.
 For ambiguity, `CompetingFileNames` includes duplicate names from distinct file specifications.
+Up to eight attachments with the same bytes don't compete.
 
 ## Identify an incoming document
 

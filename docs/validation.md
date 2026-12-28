@@ -167,11 +167,11 @@ PDF/A conformance are separate operations.
 InvoiceValidationReport fromPdf = validator.ValidatePdf(hybrid);    // the embedded XML only
 ```
 
-`fromPdf.AttachmentName` is the file name of the attachment. A PDF that cannot be read or has no
-invoice attachment gives an invalid report with one format finding.
+`fromPdf.AttachmentName` is the file name of the attachment. A PDF that cannot be read, has no
+invoice attachment, or has several that XMP can't tell apart gives an invalid report with one format finding.
 
-To use the same attachment selection as `InvoiceReader.Open` and
-`HybridPdf.ExtractWithXmp`, import `Raitung.Pdf` and opt in for each check.
+Opening, extracting, validating and comparing select the same attachment. To get the names of
+competing attachments with a report, import `Raitung.Pdf` and use the `WithXmp` methods.
 
 ```csharp
 var validation = validator.ValidatePdfWithXmp(hybrid);
@@ -190,7 +190,7 @@ When XMP cannot choose between embedded invoices, neither check runs. Validation
 format error and comparison reports `NotCheckable` with reason `AmbiguousInvoice`. Both list
 the competing names, including duplicates. A missing invoice leaves both lists empty and gives
 `NoInvoice` for comparison. An unreadable PDF still gives a format error in validation and throws
-`HybridPdfException` in comparison. The original methods keep their filename priority.
+`HybridPdfException` in comparison. `ValidatePdf` and `CheckConsistency` give the same reports without the names.
 
 Applications upgrading from `1.0.0-alpha.1` need a reference to `Raitung.Validation.Pdf`
 for `ValidatePdf`. The method and namespace are unchanged.

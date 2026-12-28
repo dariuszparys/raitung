@@ -2,7 +2,7 @@ namespace Raitung.Pdf.Internal;
 
 /// <summary>
 /// One file specification in an open document. All aliases share this instance. Two specifications
-/// with identical names and content still have distinct identities.
+/// with identical names and content still have distinct identities; <see cref="InvoiceSelection"/> compares their content.
 /// </summary>
 internal sealed class InvoiceAttachment(Func<ReadOnlyMemory<byte>?> readEmbeddedFile)
 {

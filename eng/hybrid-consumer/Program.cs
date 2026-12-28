@@ -225,8 +225,8 @@ void CheckSelection(byte[] first, byte[] second)
 {
     const string other = "ZUGFeRD-invoice.xml";
     var pdf = Read("declared.pdf");
-    Check(HybridPdf.Extract(pdf)!.Xml.Span.SequenceEqual(first) &&
-        current.ValidatePdf(pdf) == (current.Validate(first) with { AttachmentName = Profile.FileName }), "ranked selection");
+    Check(!first.AsSpan().SequenceEqual(second) && HybridPdf.Extract(pdf)!.Xml.Span.SequenceEqual(second) &&
+        current.ValidatePdf(pdf) == (current.Validate(second) with { AttachmentName = other }), "declared selection by default");
     var selection = HybridPdf.ExtractWithXmp(pdf);
     var document = InvoiceReader.Open(pdf);
     var selected = current.ValidatePdfWithXmp(pdf);

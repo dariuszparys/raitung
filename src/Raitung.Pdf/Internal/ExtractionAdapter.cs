@@ -5,9 +5,6 @@ namespace Raitung.Pdf.Internal;
 /// <summary>Supplies document-scoped file specifications, embedded bytes and XMP from Blattkern.</summary>
 internal static class ExtractionAdapter
 {
-    internal static EmbeddedInvoice? Extract(PdfDocument document) =>
-        InvoiceSelection.ByFileName(Describe(document, document.ListFileSpecifications()));
-
     internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document) =>
         ExtractWithXmp(document, PdfStreamInput.MaximumAttachmentBytes, CancellationToken.None);
 
