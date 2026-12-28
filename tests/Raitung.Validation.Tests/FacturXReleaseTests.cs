@@ -7,8 +7,8 @@ using Raitung.Tests;
 namespace Raitung.Validation.Tests;
 
 /// <summary>
-/// The two bundled Factur-X releases side by side: 1.09.2 (ZUGFeRD 2.5), which calls without a release use, and 1.10
-/// (ZUGFeRD 2.6). Both use the same specification identifiers, so only the caller's selection tells them apart. The
+/// The two bundled Factur-X releases side by side: 1.09.2 (ZUGFeRD 2.5) and 1.10 (ZUGFeRD 2.6), which
+/// calls without a release use. Both use the same specification identifiers, so only the caller's selection tells them apart. The
 /// reference verdicts come from Mustang 2.26.0 (1.09.2) and Mustang 2.27.0 (1.10) through the oracle expectations.
 /// </summary>
 public sealed class FacturXReleaseTests
@@ -70,14 +70,14 @@ public sealed class FacturXReleaseTests
     }
 
     [Fact]
-    public void Calls_without_a_release_use_1_09_2()
+    public void Calls_without_a_release_use_1_10()
     {
-        Assert.Equal(FacturXRelease.V1092, new InvoiceValidatorOptions().FacturXRelease);
-        Assert.Equal(FacturXRelease.V1092, Default.Options.FacturXRelease);
+        Assert.Equal(FacturXRelease.V110, new InvoiceValidatorOptions().FacturXRelease);
+        Assert.Equal(FacturXRelease.V110, Default.Options.FacturXRelease);
         foreach (var file in Directory.GetFiles(TestInputs.CorpusDirectory("cii-facturx-1.10")!, "*.xml"))
         {
             var xml = File.ReadAllBytes(file);
-            Assert.Equal(Release1092.Validate(xml), Default.Validate(xml));
+            Assert.Equal(Release110.Validate(xml), Default.Validate(xml));
         }
     }
 
@@ -153,7 +153,7 @@ public sealed class FacturXReleaseTests
             var xml = CiiWriter.ToBytes(create(), FacturXRelease.V110);
             var report = Release110.Validate(xml);
             Assert.True(report.Status == ValidationStatus.Valid, $"{name}: {string.Join(", ", report.Errors)}");
-            Assert.Equal(name == "price-both-releases" ? ValidationStatus.Valid : ValidationStatus.Invalid, Default.Validate(xml).Status);
+            Assert.Equal(name == "price-both-releases" ? ValidationStatus.Valid : ValidationStatus.Invalid, Release1092.Validate(xml).Status);
         }
     }
 
@@ -177,7 +177,7 @@ public sealed class FacturXReleaseTests
     {
         var xml = CiiWriter.ToBytes(TestInvoices.Simple());
 
-        Assert.Equal([new RuleSetResult(En16931, "1.09.2", RuleSetState.Completed)], Default.Validate(xml).RuleSets);
+        Assert.Equal([new RuleSetResult(En16931, "1.09.2", RuleSetState.Completed)], Release1092.Validate(xml).RuleSets);
         Assert.Equal([new RuleSetResult(En16931, "1.10.0", RuleSetState.Completed)], Release110.Validate(xml).RuleSets);
         Assert.Same(ValidationScenarios.FacturXEn16931, Release110.Validate(xml).Scenario);
     }

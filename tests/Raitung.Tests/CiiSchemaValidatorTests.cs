@@ -107,13 +107,18 @@ public sealed class CiiSchemaValidatorTests
         var xml = WithoutHeaderDelivery(TestInvoices.Simple());
 
         Assert.False(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
-        Assert.Equal(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092), CiiSchemaValidator.Validate(xml));
-        Assert.Equal(CiiSchemaValidator.Validate(xml, InvoiceProfiles.En16931, FacturXRelease.V1092), CiiSchemaValidator.Validate(xml, InvoiceProfiles.En16931));
+        Assert.False(CiiSchemaValidator.Validate(xml, InvoiceProfiles.En16931, FacturXRelease.V1092).IsValid);
         var report = CiiSchemaValidator.Validate(xml, FacturXRelease.V110);
         Assert.True(report.IsValid, string.Join(Environment.NewLine, report.Issues));
         Assert.True(CiiSchemaValidator.Validate(xml, InvoiceProfiles.En16931, FacturXRelease.V110).IsValid);
         using var stream = new MemoryStream(xml);
         Assert.True(CiiSchemaValidator.Validate(stream, InvoiceProfiles.En16931, FacturXRelease.V110).IsValid);
+
+        // Calls without a release use 1.10.
+        Assert.True(CiiSchemaValidator.Validate(xml).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(xml, InvoiceProfiles.En16931).IsValid);
+        stream.Position = 0;
+        Assert.True(CiiSchemaValidator.Validate(stream, InvoiceProfiles.En16931).IsValid);
     }
 
     [Theory]

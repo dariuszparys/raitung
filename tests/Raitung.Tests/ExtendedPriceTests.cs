@@ -34,11 +34,11 @@ public sealed class ExtendedPriceTests
         {
             Assert.Equal(xml, CiiWriter.ToBytes(invoice));
             Assert.Equal(xml, CiiWriter.ToBytes(invoice, FacturXRelease.V1092));
-            Assert.True(CiiSchemaValidator.Validate(xml).IsValid);
+            Assert.True(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
         }
         else
         {
-            Assert.False(CiiSchemaValidator.Validate(xml).IsValid);
+            Assert.False(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
             Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(read));
             Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(read, FacturXRelease.V1092));
         }

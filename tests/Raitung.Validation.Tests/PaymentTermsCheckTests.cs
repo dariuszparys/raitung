@@ -19,7 +19,7 @@ public sealed class PaymentTermsCheckTests
     private const string CiiDate = "<ram:DueDateDateTime><udt:DateTimeString format=\"102\">20270102</udt:DateTimeString></ram:DueDateDateTime>";
 
     private static readonly InvoiceValidator KoSit = new(new InvoiceValidatorOptions { CenRules = TestInputs.Cen, Scenarios = ValidationScenarios.KoSit });
-    private static readonly InvoiceValidator Release1092 = new();
+    private static readonly InvoiceValidator Release1092 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 });
     private static readonly InvoiceValidator Release110 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
     /// <summary>Whether BT-9 and BT-20 are given, the amount due of the 1190.00 invoice and whether a finding is expected.</summary>

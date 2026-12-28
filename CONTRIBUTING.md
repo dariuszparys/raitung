@@ -53,8 +53,8 @@ The two fetch steps provide the rules for the UBL validations.
 
 ```bash
 just fetch-cen-rules
-just fetch-peppol-rules 3.1.0
-just publish-sample 3.1.0
+just fetch-peppol-rules
+just publish-sample
 ```
 
 To check the generated invoices with Mustang in Docker, run `just mustang`.

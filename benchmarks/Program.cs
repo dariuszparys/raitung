@@ -50,7 +50,7 @@ internal static class Program
         {
             var validator = scenario switch
             {
-                "factur-x" => new InvoiceValidator(),
+                "factur-x" => new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 }),
                 "xrechnung-cii" => Workload.WithCen("cii"),
                 _ => Workload.WithCen("ubl"),
             };

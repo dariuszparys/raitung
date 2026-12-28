@@ -50,7 +50,7 @@ public sealed class FacturX110ExampleCorpusTests
     {
         Assert.SkipUnless(Directory.Exists(corpus.Directory), $"Import the examples with {corpus.ImportCommand}.");
         Assert.SkipUnless(Directory.Exists(CenDirectory), "Run just fetch-test-inputs for the CEN rules.");
-        var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = CenRules.FromDirectory(CenDirectory) });
+        var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = CenRules.FromDirectory(CenDirectory), FacturXRelease = FacturXRelease.V1092 });
         var release110 = new InvoiceValidator(validator.Options with { FacturXRelease = FacturXRelease.V110 });
 
         var actual = new SortedDictionary<string, string>(StringComparer.Ordinal);

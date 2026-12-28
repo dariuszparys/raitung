@@ -22,7 +22,7 @@ public sealed class InvoiceValidatorTests
         Assert.Same(ValidationScenarios.FacturXEn16931, report.Scenario);
         Assert.Equal(InvoiceSyntax.Cii, report.Syntax);
         Assert.Equal(InvoiceProfiles.En16931.SpecificationIdentifier, report.SpecificationIdentifier);
-        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.09.2", RuleSetState.Completed)], report.RuleSets);
+        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.10.0", RuleSetState.Completed)], report.RuleSets);
         Assert.Empty(report.Notices);
     }
 
@@ -119,7 +119,7 @@ public sealed class InvoiceValidatorTests
         Assert.NotEmpty(report.FormatFindings);
         Assert.Empty(report.BusinessRuleFindings);
         Assert.All(report.FormatFindings, f => Assert.Equal("Factur-X EN 16931 XSD", f.Source));
-        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.09.2", RuleSetState.Skipped)], report.RuleSets);
+        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.10.0", RuleSetState.Skipped)], report.RuleSets);
     }
 
     [Fact]
@@ -208,7 +208,8 @@ public sealed class InvoiceValidatorTests
             .Append(UblTestData("01-valid.xml"))
             .Append(UblTestData("13-code-lists.xml"))
             .ToList();
-        var validator = new InvoiceValidator();
+        // The 1.10 schema already rejects the unit code of 13-code-lists.xml, so only 1.09.2 reaches the code list rules.
+        var validator = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 });
         var sequential = documents.Select(validator.Validate).ToList();
 
         var parallel = new InvoiceValidationReport[documents.Count * 8];

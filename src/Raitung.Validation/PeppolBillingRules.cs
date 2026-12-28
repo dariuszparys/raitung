@@ -17,7 +17,7 @@ public enum PeppolBillingRelease
 public sealed class PeppolBillingRules
 {
     /// <summary>The OpenPeppol BIS Billing release used by the overloads without a release argument.</summary>
-    public const string TestedVersion = "3.0.22";
+    public const string TestedVersion = "3.1.0";
 
     private const string CenFile = "CEN-EN16931-UBL.sch";
     private const string PeppolFile = "PEPPOL-EN16931-UBL.sch";
@@ -33,10 +33,10 @@ public sealed class PeppolBillingRules
         {
             PeppolBillingRelease.V3022 => (
                 "1.3.16", CenRules.Ubl1316Sha256,
-                TestedVersion, "f637444fab75a6da7e5004f94a6de8e71383ef5658dafe6c68925103b17ea148"),
+                "3.0.22", "f637444fab75a6da7e5004f94a6de8e71383ef5658dafe6c68925103b17ea148"),
             PeppolBillingRelease.V310 => (
                 "1.3.17", "a292cf3f33688432e37aa66da1d03aaacb4eaecbdd8ad6040f30e6310d4634d5",
-                "3.1.0", "6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6"),
+                TestedVersion, "6436303f7a2c1a4bf5eddd5c89fb0c60e2d563cd725f2ab12b2fd5ad98680ad6"),
             _ => throw new ArgumentOutOfRangeException(nameof(release), release, "Unsupported Peppol BIS Billing release."),
         };
         Cen = cen is null ? null : RuleFile.LoadPeppol(cen, CenFile, cenSha256, cenVersion);
@@ -47,12 +47,12 @@ public sealed class PeppolBillingRules
 
     internal RuleFile? Peppol { get; }
 
-    /// <summary>Loads the available layers of release 3.0.22 from a directory.</summary>
+    /// <summary>Loads the available layers of release 3.1.0 from a directory.</summary>
     /// <param name="directory">The local directory containing the unmodified OpenPeppol rule files.</param>
     /// <returns>The rules. A missing layer prevents a valid verdict.</returns>
     /// <exception cref="FileNotFoundException">Neither layer was found.</exception>
     /// <exception cref="InvalidDataException">A supplied file differs from the pinned release.</exception>
-    public static PeppolBillingRules FromDirectory(string directory) => FromDirectory(directory, PeppolBillingRelease.V3022);
+    public static PeppolBillingRules FromDirectory(string directory) => FromDirectory(directory, PeppolBillingRelease.V310);
 
     /// <summary>Loads the selected release's <c>CEN-EN16931-UBL.sch</c> and <c>PEPPOL-EN16931-UBL.sch</c> from one directory.</summary>
     /// <param name="directory">The local directory containing the unmodified OpenPeppol rule files.</param>
@@ -76,13 +76,13 @@ public sealed class PeppolBillingRules
         return new PeppolBillingRules(cenBytes, peppolBytes, release);
     }
 
-    /// <summary>Loads the rule files of release 3.0.22 from the current stream positions. Both streams remain open.</summary>
-    /// <param name="cen">The CEN UBL layer, or null. The preprocessed UBL file from CEN 1.3.16 has the same bytes.</param>
+    /// <summary>Loads the rule files of release 3.1.0 from the current stream positions. Both streams remain open.</summary>
+    /// <param name="cen">The CEN UBL layer, or null. The release uses CEN 1.3.17.</param>
     /// <param name="peppol">The Peppol UBL layer, or null.</param>
     /// <returns>The rules. A missing layer prevents a valid verdict.</returns>
     /// <exception cref="ArgumentException">Both streams are null.</exception>
     /// <exception cref="InvalidDataException">A supplied file differs from the pinned release.</exception>
-    public static PeppolBillingRules FromSchematron(Stream? cen, Stream? peppol) => FromSchematron(cen, peppol, PeppolBillingRelease.V3022);
+    public static PeppolBillingRules FromSchematron(Stream? cen, Stream? peppol) => FromSchematron(cen, peppol, PeppolBillingRelease.V310);
 
     /// <summary>Loads the selected release's rule files from the current stream positions. Both streams remain open.</summary>
     /// <param name="cen">The CEN UBL layer, or null.</param>

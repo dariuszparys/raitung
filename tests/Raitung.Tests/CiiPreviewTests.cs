@@ -255,7 +255,7 @@ public sealed class CiiPreviewTests
         var xml = CiiWriter.ToBytes(model, FacturXRelease.V110);
         var validation = CiiSchemaValidator.Validate(xml, FacturXRelease.V110);
         Assert.False(validation.IsValid);
-        Assert.True(CiiSchemaValidator.Validate(CiiWriter.ToBytes(model)).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(CiiWriter.ToBytes(model), FacturXRelease.V1092).IsValid);
         Assert.Empty(CiiWriter.Preview(model, FacturXRelease.V110).Findings);
         Assert.Empty(InvoiceComparer.Compare(model, CiiReader.Read(xml)));
         Assert.Equal(validation, CiiSchemaValidator.Validate(xml, FacturXRelease.V110));

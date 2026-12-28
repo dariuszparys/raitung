@@ -35,6 +35,7 @@ If you also reference Blattkern directly, align your reference with the version 
 For validation, keep the same scenario, rule release and any rule files you supply.
 For example, [the same invoice passes Peppol 3.0.22 and fails 3.1.0](standards-compatibility.md#what-changes-with-peppol-bis-billing-310).
 The [standards compatibility table](standards-compatibility.md) lists which rules each release supports.
+The default release can move to a newer one in a major version, so select the release explicitly to keep it.
 We add upstream rules on a best-effort basis, with no fixed adoption deadline or retention period
 for older rule sets.
 
