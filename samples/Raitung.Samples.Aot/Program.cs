@@ -91,11 +91,11 @@ foreach (var finding in validation.Findings.Where(f => f.Severity != IssueSeveri
     Console.WriteLine($"  {finding}");
 }
 
-// The same check with Factur-X 1.10 / ZUGFeRD 2.6. Both releases use the same BT-24, so the caller selects the
-// release; without a selection the validator applies 1.09.2. The report names the release it applied.
-var validation110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 }).Validate(xml);
-Console.WriteLine($"validation with Factur-X 1.10: {validation110} ({string.Join(", ", validation110.RuleSets)})");
-foreach (var finding in validation110.Findings.Where(f => f.Severity != IssueSeverity.Information))
+// The same check with Factur-X 1.09.2 / ZUGFeRD 2.5. Both releases use the same BT-24, so the caller selects the
+// release; without a selection the validator applies 1.10. The report names the release it applied.
+var validation1092 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 }).Validate(xml);
+Console.WriteLine($"validation with Factur-X 1.09.2: {validation1092} ({string.Join(", ", validation1092.RuleSets)})");
+foreach (var finding in validation1092.Findings.Where(f => f.Severity != IssueSeverity.Information))
 {
     Console.WriteLine($"  {finding}");
 }
@@ -171,7 +171,7 @@ if (pdfPath is not null)
 
 // A warning-free sample: findings of any severity but information fail the run.
 var validationOk = validation.IsValid && validation.Findings.All(f => f.Severity == IssueSeverity.Information)
-    && validation110.IsValid && validation110.Findings.All(f => f.Severity == IssueSeverity.Information);
+    && validation1092.IsValid && validation1092.Findings.All(f => f.Severity == IssueSeverity.Information);
 return report.IsValid && totals.Count == 0 && roundTrip && validationOk && ublOk && peppolOk && hybridOk ? 0 : 1;
 
 static bool ValidatePeppol(Invoice invoice, string path)
@@ -192,8 +192,8 @@ static bool ValidatePeppol(Invoice invoice, string path)
     var rules = Environment.GetEnvironmentVariable("RAITUNG_PEPPOL_RULES");
     var release = Environment.GetEnvironmentVariable("RAITUNG_PEPPOL_RELEASE") switch
     {
-        null or "3.0.22" => PeppolBillingRelease.V3022,
-        "3.1.0" => PeppolBillingRelease.V310,
+        "3.0.22" => PeppolBillingRelease.V3022,
+        null or "3.1.0" => PeppolBillingRelease.V310,
         var value => throw new ArgumentException($"Unsupported Peppol BIS Billing release '{value}'."),
     };
     var validator = new InvoiceValidator(new InvoiceValidatorOptions

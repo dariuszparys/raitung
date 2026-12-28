@@ -20,7 +20,7 @@ public sealed class FacturX110Tests
     private const string En16931 = "urn:cen.eu:en16931:2017";
     private const string Extended = "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended";
 
-    private static readonly InvoiceValidator Validator = new();
+    private static readonly InvoiceValidator Validator1092 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 });
     private static readonly InvoiceValidator Validator110 = new(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
 
     /// <summary>The profile and baseline verdict for each incoming invoice.</summary>
@@ -144,7 +144,7 @@ public sealed class FacturX110Tests
     {
         var expected = Expected[file];
 
-        var report = Validator.Validate(Read(file));
+        var report = Validator1092.Validate(Read(file));
 
         // The schema of the previous release rejects the new structure before its rules run.
         var ruleSet = Assert.Single(report.RuleSets);

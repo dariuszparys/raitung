@@ -22,7 +22,7 @@ stress: fetch-cen-rules
 
 # Publish the sample app with Native AOT and run it: writes the XML, a hybrid PDF and an XRechnung in UBL (fails on any
 # AOT or trimming warning); checks XRechnung and Peppol Billing when their rules are present in .tools
-publish-sample $RAITUNG_PEPPOL_RELEASE="3.0.22":
+publish-sample $RAITUNG_PEPPOL_RELEASE="3.1.0":
     dotnet publish samples/Raitung.Samples.Aot -c Release -o samples/Raitung.Samples.Aot/bin/publish -p:TreatWarningsAsErrors=true
     RAITUNG_CEN_RULES="$([ -d .tools/rules/cen-1.3.16 ] && echo .tools/rules/cen-1.3.16)" RAITUNG_PEPPOL_RULES="$([ -d ".tools/rules/peppol-$RAITUNG_PEPPOL_RELEASE" ] && echo ".tools/rules/peppol-$RAITUNG_PEPPOL_RELEASE")" ./samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot eng/out/aot-sample.xml eng/out/aot-sample.pdf
 
@@ -51,8 +51,8 @@ qualify-hybrids: pack
 fetch-cen-rules:
     sh eng/fetch-cen-rules.sh
 
-# Download the two pinned UBL Schematron files for Peppol BIS Billing (3.0.22 or 3.1.0)
-fetch-peppol-rules release="3.0.22":
+# Download the two pinned UBL Schematron files for Peppol BIS Billing (3.1.0 or 3.0.22)
+fetch-peppol-rules release="3.1.0":
     sh eng/fetch-peppol-rules.sh --release {{quote(release)}}
 
 # Download the test inputs that are not checked in (CEN rules, Factur-X 1.10 rules, XRechnung test suite, hybrid PDF samples) and build the fetched corpora

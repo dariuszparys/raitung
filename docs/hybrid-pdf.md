@@ -46,7 +46,7 @@ var report = check.Report;
 `check.AttachmentName` records the selection. For a unique invoice the report is
 the direct `validator.Validate(xml)` report with the attachment name added. Check
 `report.RuleSets` for the version and whether the rules ran. The default validator
-uses 1.09.2 and can reject a 1.10 document at the schema before running any rule.
+uses 1.10. A validator with 1.09.2 can reject a 1.10 document at the schema before running any rule.
 Embedding well-formed CII alone does not establish invoice validity.
 
 ### What the hybrid declares

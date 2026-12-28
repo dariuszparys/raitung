@@ -18,8 +18,8 @@ var profiles = new Dictionary<string, Profile>
     ["en16931"] = new(en, "EN 16931", Alternative),
     ["extended"] = new(en + "#conformant#urn:factur-x.eu:1p0:extended", "EXTENDED", Alternative),
 };
-var current = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
-var previous = new InvoiceValidator();
+var current = new InvoiceValidator();
+var previous = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 });
 var options = new HybridPdfOptions { Timestamp = Carrier.Stamp };
 string input = args[0], output = args[1];
 

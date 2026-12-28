@@ -16,14 +16,14 @@ to install. [Published packages][packages] · [Release history][releases]
 | Peppol BIS Billing 3.0.22 (OpenPeppol's CEN 1.3.16 layer) | UBL 2.1 Invoice and CreditNote | From [1.2.0][v120] |
 | Peppol BIS Billing 3.1.0 (OpenPeppol's CEN 1.3.17 layer) | UBL 2.1 Invoice and CreditNote | From 1.4.0 |
 
-Peppol validation is opt-in. The loader overloads without a release argument select 3.0.22.
-In the 1.4.0 source, pass `PeppolBillingRelease.V310` to select 3.1.0 or `PeppolBillingRelease.V3022`
+Peppol validation is opt-in. From 2.0.0, the loader overloads without a release argument select 3.1.0, which is
+mandatory from 22 February 2027. Earlier versions select 3.0.22. From 1.4.0, pass `PeppolBillingRelease.V310` to select 3.1.0 or `PeppolBillingRelease.V3022`
 to select 3.0.22 explicitly. [Usage example][peppol-usage]
 
-Factur-X 1.10 validation is opt-in too, because both Factur-X releases use the same specification identifiers.
-A validator without a release applies 1.09.2, as every version before 1.7.0 does. From 1.7.0, set
-`InvoiceValidatorOptions.FacturXRelease` to `FacturXRelease.V110` to apply the 1.10 schemas, rules and code lists,
-or to `FacturXRelease.V1092` to select 1.09.2 explicitly. The report's `RuleSets` names the applied release as
+Both Factur-X releases use the same specification identifiers, so the invoice doesn't select one. From 2.0.0, a
+validator without a release applies 1.10. Earlier versions apply 1.09.2. From 1.7.0, set
+`InvoiceValidatorOptions.FacturXRelease` to `FacturXRelease.V110` or `FacturXRelease.V1092` to select the schemas,
+rules and code lists explicitly. The report's `RuleSets` names the applied release as
 version `1.09.2` or `1.10.0`. [Usage example](validation.md#select-the-factur-x-release) ·
 [Verdict comparison](#what-changes-with-factur-x-110)
 
@@ -44,7 +44,7 @@ invoice, so the identifier doesn't tell you which release the sender used.
 The table shows what the source in this checkout does with a 1.10 invoice. Opening, recovering the XML, reading
 the model and validating are separate steps, and an invoice can pass one step and fail the next.
 
-| Profile | Detect and open | Recover the XML | Read the model | Validate with 1.09.2 (no release selected) | Validate with 1.10 (`FacturXRelease.V110`) |
+| Profile | Detect and open | Recover the XML | Read the model | Validate with 1.09.2 (`FacturXRelease.V1092`) | Validate with 1.10 (no release selected) |
 | --- | --- | --- | --- | --- | --- |
 | MINIMUM | Yes | Byte for byte | Yes | Same verdict as before if the invoice has the header delivery group. Invalid if it omits the group. | Yes, with the 1.10 schema, rules and code lists of the profile |
 | BASIC WL | Yes | Byte for byte | Yes | As for MINIMUM | As for MINIMUM |
@@ -88,14 +88,15 @@ These differences come from comparing the 1.09.2 and 1.10 schemas of each profil
 ### Limits when you validate
 
 - The invoice doesn't name its release, and Raitung doesn't guess it from the content or a date. A validator
-  without a release applies 1.09.2. Select `FacturXRelease.V110` for an invoice that follows ZUGFeRD 2.6.
+  without a release applies 1.10. Select `FacturXRelease.V1092` for an invoice that follows ZUGFeRD 2.5.
 - With 1.09.2, the schema rejects a structure that only 1.10 allows. The report is `Invalid` with schema findings,
   and the rule set is `Skipped`. Codes and rules that 1.10 adds, changes or removes aren't applied.
 - With 1.10, an invoice that 1.09.2 accepts can get another verdict or other findings.
   [What changes](#what-changes-with-factur-x-110)
 - Mustang adds checks of its own to the FeRD rules, for example a warning for the line hierarchy of a `GROUP`
   line. Raitung applies the schema and the published rules only.
-- Select the release separately on `CiiWriter`, `CiiSchemaValidator` and `InvoiceValidator`. The public
+- Select the release separately on `CiiWriter`, `CiiSchemaValidator` and `InvoiceValidator`. Without a
+  release, the writer uses 1.09.2 and the two checks use 1.10. The public
   lookup tables in `Raitung.CodeLists` still follow 1.09.2. The validator uses the selected release's lists.
 
 ### What is tested, and what isn't
@@ -221,8 +222,8 @@ lists of the two releases differ as follows. The list comes from comparing the f
 - **Code lists:** New ISO 6523 scheme identifiers, among them `0249` to `0251`, the electronic address scheme
   `9960`, and the Spanish VAT exemption reason codes `VATEX-ES-*`.
 
-The table shows the verdict and the rules with a warning or an error for each fixture, with no release selected
-and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verdict in each cell.
+The table shows the verdict and the rules with a warning or an error for each fixture, with
+`FacturXRelease.V1092` and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verdict in each cell.
 "Additional warning" stands for `RAITUNG-PAYMENT-TERMS-MISSING`, one of
 [Raitung's own checks](validation.md#checks-beyond-the-published-rules), which don't change the verdict.
 [Fixtures][fx110-changes] · [Recorded reference results][fx110-changes-oracle] · [Test][fx110-release-tests]
@@ -248,9 +249,8 @@ and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verd
 
 ### Reproduce a 1.09.2 verdict
 
-A validator without a release gives the 1.09.2 verdict in every Raitung version, so no code change is needed. To
-state the release in code, pass `FacturXRelease.V1092`. Save a [fixture][fx110-changes] such as
-`en16931-no-payment-terms.xml` and validate it with both releases:
+From 2.0.0, pass `FacturXRelease.V1092`, because a validator without a release applies 1.10. Save a
+[fixture][fx110-changes] such as `en16931-no-payment-terms.xml` and validate it with both releases:
 
 ```csharp
 using Raitung.Cii;

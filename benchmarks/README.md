@@ -62,7 +62,7 @@ for comparison. Real line counts, taxes, attachments and PDF content vary by ser
 
 - The CII writer uses Factur-X EN 16931. The UBL writer uses XRechnung 3.0.2 with a synthetic
   Leitweg-ID. Both writer measurements start with calculated invoices.
-- Factur-X validation uses the bundled FeRD 1.09.2 rules. XRechnung validation uses CEN 1.3.16
+- Factur-X validation selects the bundled FeRD 1.09.2 rules, so that results stay comparable. XRechnung validation uses CEN 1.3.16
   and XRechnung 2.6.0 in the indicated syntax.
 - `create-pdf` embeds ready-made Factur-X XML into the [352-byte blank carrier](https://github.com/dariuszparys/raitung/blob/main/samples/Raitung.Samples.Aot/carrier.pdf)
   with the timestamp fixed at 2026-12-03 12:00 UTC. `validate-pdf` extracts and validates the attachment.

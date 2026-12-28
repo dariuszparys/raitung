@@ -46,21 +46,34 @@ public sealed class PeppolBillingRulesTests
     }
 
     [Fact]
-    public void The_original_directory_overload_still_selects_3_0_22()
+    public void The_directory_overload_without_a_release_selects_3_1_0()
     {
-        var directory = Path.Combine(RulesDirectory, "peppol-3.0.22");
+        var directory = Path.Combine(RulesDirectory, "peppol-3.1.0");
         Assert.SkipUnless(File.Exists(Path.Combine(directory, CenFile)) && File.Exists(Path.Combine(directory, PeppolFile)),
             "Run just fetch-peppol-rules.");
         var xml = UblTestData("01-valid.xml");
-        var original = Validator(PeppolBillingRules.FromDirectory(directory)).Validate(xml);
-        var selected = Validator(PeppolBillingRules.FromDirectory(directory, PeppolBillingRelease.V3022)).Validate(xml);
+        var unselected = Validator(PeppolBillingRules.FromDirectory(directory)).Validate(xml);
+        var selected = Validator(PeppolBillingRules.FromDirectory(directory, PeppolBillingRelease.V310)).Validate(xml);
 
-        Assert.Equal(original, selected);
+        Assert.Equal(unselected, selected);
         Assert.Equal(
             [
-                new RuleSetResult("CEN EN 16931 UBL", "1.3.16", RuleSetState.Completed),
-                new RuleSetResult("Peppol BIS Billing UBL", "3.0.22", RuleSetState.Completed),
+                new RuleSetResult("CEN EN 16931 UBL", "1.3.17", RuleSetState.Completed),
+                new RuleSetResult("Peppol BIS Billing UBL", "3.1.0", RuleSetState.Completed),
             ], selected.RuleSets);
+        Assert.Equal("3.1.0", PeppolBillingRules.TestedVersion);
+    }
+
+    [Fact]
+    public void Files_of_3_0_22_need_the_release()
+    {
+        var directory = Path.Combine(RulesDirectory, "peppol-3.0.22");
+        Assert.SkipUnless(File.Exists(Path.Combine(directory, CenFile)) && File.Exists(Path.Combine(directory, PeppolFile)),
+            "Run just fetch-peppol-rules 3.0.22.");
+
+        Assert.Throws<InvalidDataException>(() => PeppolBillingRules.FromDirectory(directory));
+        var report = Validator(PeppolBillingRules.FromDirectory(directory, PeppolBillingRelease.V3022)).Validate(UblTestData("01-valid.xml"));
+        Assert.Equal(["1.3.16", "3.0.22"], report.RuleSets.Select(rules => rules.Version));
     }
 
     [Fact]

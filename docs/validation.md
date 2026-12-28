@@ -127,18 +127,19 @@ Factur-X 1.10 (ZUGFeRD 2.6) applies from 4 January 2027. It uses the same specif
 Factur-X 1.09.2 (ZUGFeRD 2.5), so the invoice doesn't tell the validator which release the sender used.
 `Raitung.Validation` embeds the schemas, rules and code lists of both releases for all five profiles.
 
-A validator without a release applies 1.09.2, so existing calls keep their verdict. Set `FacturXRelease`
-to apply 1.10:
+A validator without a release applies 1.10. Raitung 1.x applied 1.09.2, so the same call can give another
+verdict after the update to 2.0.0. `CiiWriter` still writes 1.09.2 by default. The test invoices it writes are
+valid with both releases. Set `FacturXRelease` to apply 1.09.2:
 
 ```csharp
 using Raitung.Cii;
 using Raitung.Validation;
 
-var validator110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
-InvoiceValidationReport report110 = validator110.Validate(xml);
-foreach (RuleSetResult rules in report110.RuleSets)
+var validator1092 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 });
+InvoiceValidationReport report1092 = validator1092.Validate(xml);
+foreach (RuleSetResult rules in report1092.RuleSets)
 {
-    Console.WriteLine($"{rules.Name} {rules.Version} {rules.State}");   // Factur-X EN16931 1.10.0 Completed
+    Console.WriteLine($"{rules.Name} {rules.Version} {rules.State}");   // Factur-X EN16931 1.09.2 Completed
 }
 ```
 
@@ -147,8 +148,9 @@ foreach (RuleSetResult rules in report110.RuleSets)
   check, the rule set has the state `Skipped` and still names the release.
 - The option applies to `Validate`, `ValidatePdf` and `ValidatePdfWithXmp`. It doesn't change the XRechnung,
   EN 16931 (KoSIT) and Peppol scenarios.
-- To reproduce a 1.09.2 verdict, leave the option unset or pass `FacturXRelease.V1092`.
-- To run the schema check of a release alone, call `CiiSchemaValidator.Validate(xml, FacturXRelease.V110)`.
+- To reproduce a verdict of Raitung 1.x, pass `FacturXRelease.V1092` unless you selected 1.10 there.
+- To run the schema check of a release alone, call `CiiSchemaValidator.Validate(xml, release)`.
+  Without a release it uses 1.10 too.
 - For the additional EXTENDED price relationships in sections 7.6.1 and 7.6.3, use
   [the pricing checks](extended-pricing.md#calculate-or-verify) alongside the published XML rules.
 
@@ -259,7 +261,8 @@ foreach (var rules in report.RuleSets)
 
 To reproduce a 3.0.22 verdict, run `just fetch-peppol-rules 3.0.22` and pass
 `".tools/rules/peppol-3.0.22"` with `PeppolBillingRelease.V3022`. The loader overloads without
-a release argument continue to select 3.0.22. The CEN layer is 1.3.16 for 3.0.22 and 1.3.17 for 3.1.0.
+a release argument select 3.1.0. In Raitung 1.x they selected 3.0.22, and loading those files without the
+release now throws `InvalidDataException`. The CEN layer is 1.3.16 for 3.0.22 and 1.3.17 for 3.1.0.
 
 The loader checks the SHA-256 of each file and throws `InvalidDataException` if it differs from
 the pinned release. The report lists each rule set's version and state. A format error stops

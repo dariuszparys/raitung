@@ -1,16 +1,16 @@
 #!/bin/sh
 # Fetches the paired UBL Schematron inputs of a Peppol BIS Billing release, verifying even cached files.
-# Usage: sh eng/fetch-peppol-rules.sh [--release 3.0.22|3.1.0] [directory]
+# Usage: sh eng/fetch-peppol-rules.sh [--release 3.1.0|3.0.22] [directory]
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-release=3.0.22
+release=3.1.0
 if [ "${1:-}" = "--release" ]; then
   release=${2:?Expected a Peppol BIS Billing release after --release}
   shift 2
 fi
 if [ "$#" -gt 1 ]; then
-  echo "Usage: $0 [--release 3.0.22|3.1.0] [directory]" >&2
+  echo "Usage: $0 [--release 3.1.0|3.0.22] [directory]" >&2
   exit 2
 fi
 case "$release" in

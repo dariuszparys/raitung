@@ -14,7 +14,7 @@ namespace Raitung.Cii;
 /// Every finding is an <see cref="IssueKind.Format"/> error with line and position: a document that is not
 /// well-formed, has a root other than a CII invoice, or violates the schema is not an e-invoice.
 /// The Factur-X profiles have one schema for each <see cref="FacturXRelease"/>. The overloads without a release use
-/// <see cref="FacturXRelease.V1092"/>. The release does not change the schema of the XRechnung profile.
+/// <see cref="FacturXRelease.V110"/>. The release does not change the schema of the XRechnung profile.
 /// </remarks>
 public static class CiiSchemaValidator
 {
@@ -38,7 +38,7 @@ public static class CiiSchemaValidator
     /// </summary>
     /// <param name="xml">The XML document.</param>
     /// <returns>The report; format errors only.</returns>
-    public static ValidationReport Validate(byte[] xml) => Validate(xml, FacturXRelease.V1092);
+    public static ValidationReport Validate(byte[] xml) => Validate(xml, FacturXRelease.V110);
 
     /// <summary>
     /// Validates a document against the schema of the profile its specification identifier (BT-24) names, in the
@@ -82,7 +82,7 @@ public static class CiiSchemaValidator
     /// <param name="xml">The XML document.</param>
     /// <param name="profile">The profile; it must bundle a CII schema.</param>
     /// <returns>The report; format errors only.</returns>
-    public static ValidationReport Validate(byte[] xml, InvoiceProfile profile) => Validate(xml, profile, FacturXRelease.V1092);
+    public static ValidationReport Validate(byte[] xml, InvoiceProfile profile) => Validate(xml, profile, FacturXRelease.V110);
 
     /// <summary>Validates a document against the schema of the given profile in the given Factur-X release.</summary>
     /// <param name="xml">The XML document.</param>
@@ -101,7 +101,7 @@ public static class CiiSchemaValidator
     /// <param name="xml">The stream with the XML document.</param>
     /// <param name="profile">The profile; it must bundle a CII schema.</param>
     /// <returns>The report; format errors only.</returns>
-    public static ValidationReport Validate(Stream xml, InvoiceProfile profile) => Validate(xml, profile, FacturXRelease.V1092);
+    public static ValidationReport Validate(Stream xml, InvoiceProfile profile) => Validate(xml, profile, FacturXRelease.V110);
 
     /// <summary>Validates a document against the schema of the given profile in the given Factur-X release.</summary>
     /// <param name="xml">The stream with the XML document.</param>

@@ -271,7 +271,7 @@ public sealed partial class ImportTests
         Assert.Contains(conversion.Export!.Findings, f => f.Field.Path.StartsWith("Lines[0].Price.GrossPriceVariations", StringComparison.Ordinal));
 
         // The price types belong to 1.10. The report does not depend on the release that a validator applies.
-        Assert.Equal(ValidationStatus.Invalid, new InvoiceValidator().Validate(bytes).Status);
+        Assert.Equal(ValidationStatus.Invalid, new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 }).Validate(bytes).Status);
         Assert.True(CiiSchemaValidator.Validate(bytes, FacturXRelease.V110).IsValid);
     }
 

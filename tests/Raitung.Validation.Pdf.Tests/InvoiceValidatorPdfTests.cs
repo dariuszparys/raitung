@@ -69,13 +69,13 @@ public sealed class InvoiceValidatorPdfTests
     public void The_selected_Factur_X_release_applies_to_the_embedded_invoice()
     {
         var pdf = HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple());
-        var release110 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V110 });
+        var release1092 = new InvoiceValidator(new InvoiceValidatorOptions { FacturXRelease = FacturXRelease.V1092 });
 
-        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.09.2", RuleSetState.Completed)], Validator.ValidatePdf(pdf).RuleSets);
-        var report = release110.ValidatePdf(pdf);
+        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.10.0", RuleSetState.Completed)], Validator.ValidatePdf(pdf).RuleSets);
+        var report = release1092.ValidatePdf(pdf);
         Assert.True(report.IsValid, Describe(report));
-        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.10.0", RuleSetState.Completed)], report.RuleSets);
-        Assert.Equal(report, release110.ValidatePdfWithXmp(pdf).Report);
+        Assert.Equal([new RuleSetResult("Factur-X EN16931", "1.09.2", RuleSetState.Completed)], report.RuleSets);
+        Assert.Equal(report, release1092.ValidatePdfWithXmp(pdf).Report);
     }
 
     [Fact]

@@ -442,7 +442,8 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Callers select `ValidationScenarios.PeppolBilling` for UBL Invoice and CreditNote.** Selecting by document
   root lets the published rules report an absent or incorrect specification or business process identifier.
 - **The caller selects the OpenPeppol release and supplies its two UBL Schematron files.** Pinning both hashes to
-  the selection prevents mixed releases. The original loader overloads select 3.0.22 to reproduce existing verdicts.
+  the selection prevents mixed releases. Without a selection the loader takes 3.1.0 (user), which is mandatory from 22 February 2027. Files of 3.0.22 then
+  fail to load instead of changing the verdict.
 - **The engine accepts literal ASCII decimal digit pictures for two-argument `format-integer`.** BIS Billing 3.1.0
   uses `'00'` for the Luxembourg VAT checksum. Other pictures fail when the schema is loaded.
 - **Peppol's Saxon-compatible mode records a notice when a match predicate raises a recoverable XPath error.**
@@ -941,8 +942,10 @@ questions of its implementation plan (issue #13).
   FeRD asks for a registration, so no script can fetch them. Both language editions hold the same files.
 - **Pin the French Factur-X 1.10 examples as a second local corpus, imported from a zip file or a folder.**
   They add sub-line cases that the ZUGFeRD 2.6 examples lack. Browsers unpack the download, so a folder is accepted.
-- **Let the caller select the Factur-X release, and apply 1.09.2 when none is selected.** Both releases use the
-  same specification identifiers, and existing calls must keep their verdict. Peppol release selection works alike.
+- **Let the caller select the Factur-X release, because both releases use the same specification identifiers.**
+  Without a selection the checks apply 1.10 and the writers use 1.09.2 (user). 1.10 applies from 4 January 2027 and
+  FeRD asks receivers to switch first. The generated 1.09.2 test invoices are valid with both releases, while a
+  receiver that still checks with 1.09.2 can reject 1.10 output.
 - **Select the Factur-X release in `InvoiceValidatorOptions`, not with a second set of scenarios.** A release
   replaces the schema, rules and code lists of all five profiles, and scenarios are matched by the identifier alone.
 - **Define `FacturXRelease` in the core package.** The profile schemas live there, and `CiiSchemaValidator` needs

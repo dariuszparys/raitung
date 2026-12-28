@@ -41,8 +41,8 @@ Invoice received = CiiReader.Read(bytes);
 ```
 
 For a stream use `CiiWriter.Write(calculated, output, FacturXRelease.V110)`. Select the same
-[validation release](validation.md#select-the-factur-x-release). The two original writer overloads and
-the default validator still use 1.09.2. The 1.10 writer omits an empty header delivery group for the
+[validation release](validation.md#select-the-factur-x-release). Without a release, the writer uses 1.09.2
+and the checks use 1.10. The 1.10 writer omits an empty header delivery group for the
 five Factur-X profiles. XRechnung keeps its D16B binding. When storing a writer method in a delegate,
 specify its type, for example `Func<Invoice, byte[]> write = CiiWriter.ToBytes;`. With more than one
 overload, C# can no longer infer a delegate from the method name alone.

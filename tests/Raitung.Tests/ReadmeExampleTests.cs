@@ -43,7 +43,7 @@ public sealed class ReadmeExampleTests
         });
 
         byte[] xml = CiiWriter.ToBytes(invoice);
-        ValidationReport report = CiiSchemaValidator.Validate(xml);
+        ValidationReport report = CiiSchemaValidator.Validate(xml, FacturXRelease.V1092);
         Invoice read = CiiReader.Read(xml);
 
         Assert.True(report.IsValid, string.Join("\n", report.Issues));

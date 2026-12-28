@@ -23,10 +23,14 @@ public sealed class CiiRoundTripTests
     {
         var xml = CiiWriter.ToBytes(TestInvoices.Generated[name]());
 
-        var report = CiiSchemaValidator.Validate(xml);
+        // The default writer uses 1.09.2, and the checks use 1.10 by default. Both must accept the output.
+        foreach (var release in new[] { FacturXRelease.V1092, FacturXRelease.V110 })
+        {
+            var report = CiiSchemaValidator.Validate(xml, release);
 
-        Assert.True(report.IsValid, string.Join(Environment.NewLine, report.Issues));
-        Assert.Empty(report.Issues);
+            Assert.True(report.IsValid, string.Join(Environment.NewLine, report.Issues));
+            Assert.Empty(report.Issues);
+        }
     }
 
     [Theory]

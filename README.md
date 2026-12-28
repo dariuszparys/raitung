@@ -106,8 +106,9 @@ The official KoSIT validator remains the reference for XRechnung.
 
 ## Validation and compatibility
 
-For ZUGFeRD 2.6 / Factur-X 1.10, [select the release](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/validation.md#select-the-factur-x-release)
-explicitly with `FacturXRelease.V110`. The default remains 1.09.2. Both releases use the same
+From 2.0.0 on, the checks use ZUGFeRD 2.6 / Factur-X 1.10 by default, which applies from 4 January 2027.
+With 1.9.0, [select the release](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/validation.md#select-the-factur-x-release)
+explicitly with `FacturXRelease.V110`. Both releases use the same
 profile identifiers. See [EXTENDED pricing](https://github.com/dariuszparys/raitung/blob/v1.9.0/docs/extended-pricing.md)
 for price changes, effective prices and VAT-inclusive amounts.
 

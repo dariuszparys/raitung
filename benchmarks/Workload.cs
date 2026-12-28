@@ -41,7 +41,7 @@ internal static class Workload
             throw new InvalidDataException("Missing or modified CEN 1.3.16 rules.");
         }
 
-        return new InvoiceValidator(new InvoiceValidatorOptions { CenRules = rules });
+        return new InvoiceValidator(new InvoiceValidatorOptions { CenRules = rules, FacturXRelease = FacturXRelease.V1092 });
     }
 
     public static byte[] Carrier { get; } = File.ReadAllBytes("samples/Raitung.Samples.Aot/carrier.pdf");
