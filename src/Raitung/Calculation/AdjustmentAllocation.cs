@@ -80,7 +80,7 @@ public sealed class AdjustmentAllocation
         ArgumentNullException.ThrowIfNull(groups);
         if (item.VatCategoryCode is not null || item.VatRate is not null || item.VatExemptionReason is not null
             || item.VatExemptionReasonCode is not null || item.BaseAmount is not null || item.Percentage is not null
-            || item.AmountIncludingVat is not null || item.Amount != Amounts.Round(item.Amount))
+            || item.AmountIncludingVat is not null || item.Amount is not { } supplied || supplied != Amounts.Round(supplied))
         {
             throw new ArgumentException("Supply an unassigned fixed net amount in whole cents.", nameof(item));
         }
@@ -155,7 +155,7 @@ public sealed class AdjustmentAllocation
             total += BigInteger.Abs(basis.Cents);
         }
 
-        var amount = BigInteger.Abs(PriceMath.Scaled(item.Amount)) / s_cent;
+        var amount = BigInteger.Abs(PriceMath.Scaled(supplied)) / s_cent;
         var remaining = amount;
         foreach (var basis in ordered)
         {

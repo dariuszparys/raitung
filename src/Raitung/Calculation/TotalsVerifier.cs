@@ -19,6 +19,9 @@ namespace Raitung.Calculation;
 /// The verifier sums decimal inputs exactly. Official rules that sum values as <c>xs:double</c>
 /// (BR-CO-10, BR-CO-11, BR-CO-12, BR-CO-14) can give different verdicts for very large or sub-cent amounts.
 /// </para>
+/// <para>
+/// Line allowances and charges (BT-136, BT-141) are not part of these rules. The preview of a writer names one without an amount.
+/// </para>
 /// </remarks>
 public static class TotalsVerifier
 {
@@ -57,10 +60,10 @@ public static class TotalsVerifier
         }
 
         // BR-CO-11: Sum of allowances on document level (BT-107) = Σ Document level allowance amount (BT-92).
-        CheckSum(issues, "BR-CO-11", "Sum of allowances on document level (BT-107)", totals.AllowanceTotal, invoice.Allowances);
+        CheckSum(issues, "BR-CO-11", "Sum of allowances on document level (BT-107)", totals.AllowanceTotal, invoice.Allowances, charge: false);
 
         // BR-CO-12: Sum of charges on document level (BT-108) = Σ Document level charge amount (BT-99).
-        CheckSum(issues, "BR-CO-12", "Sum of charges on document level (BT-108)", totals.ChargeTotal, invoice.Charges);
+        CheckSum(issues, "BR-CO-12", "Sum of charges on document level (BT-108)", totals.ChargeTotal, invoice.Charges, charge: true);
 
         // BR-CO-13: Invoice total amount without VAT (BT-109) = BT-106 - BT-107 + BT-108.
         if (totals.LineNetTotal is { } lineNetTotal && !minimum)
@@ -131,14 +134,27 @@ public static class TotalsVerifier
         string ruleId,
         string term,
         decimal? total,
-        ValueList<DocumentAllowanceCharge> items)
+        ValueList<DocumentAllowanceCharge> items,
+        bool charge)
     {
         if (items.Count == 0 && total is null)
         {
             return;
         }
 
-        var sum = AmountSum.Sum(items, item => item.Amount).RoundAsSchematron();
+        if (items.Any(item => item.Amount is null))
+        {
+            issues.Add(new ValidationIssue
+            {
+                Kind = IssueKind.BusinessRule,
+                Severity = IssueSeverity.Error,
+                RuleId = ruleId,
+                Message = $"{(charge ? "A charge" : "An allowance")} has no amount ({AdjustmentAmounts.DocumentTerm(charge)}), so the {term[..1].ToLowerInvariant()}{term[1..]} is unknown.",
+            });
+            return;
+        }
+
+        var sum = AmountSum.Sum(items, item => item.Amount!.Value).RoundAsSchematron();
         Check(issues, ruleId, sum.Matches(total), term, sum, total);
     }
 

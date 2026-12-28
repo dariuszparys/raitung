@@ -43,6 +43,18 @@ public sealed class InvoiceDisplayProblemTests
     }
 
     [Fact]
+    public void An_allowance_or_charge_without_an_amount_is_a_missing_value()
+    {
+        var source = TestInvoices.Simple();
+        var document = new DocumentAllowanceCharge { Reason = "Discount", VatCategoryCode = "S", VatRate = 19m };
+        var detail = new LineAllowanceCharge { Reason = "Discount" };
+        AssertMissing(source with { Allowances = [document], Totals = source.Totals with { AllowanceTotal = 0m } }, "Allowances[0].Amount");
+        AssertMissing(source with { Charges = [document], Totals = source.Totals with { ChargeTotal = 0m } }, "Charges[0].Amount");
+        AssertMissing(source with { Lines = [source.Lines[0] with { Allowances = [detail], Charges = [detail] }] },
+            "Lines[0].Allowances[0].Amount", "Lines[0].Charges[0].Amount");
+    }
+
+    [Fact]
     public void Missing_values_identify_the_affected_line_VAT_row_and_account()
     {
         var source = TestInvoices.Full();

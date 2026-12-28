@@ -92,6 +92,8 @@ internal sealed class CalculationRecorder
                 }
 
                 CheckVat(line.VatCategoryCode, line.VatRate, At("Lines", i), "BT-151", "BT-152");
+                CheckLineAdjustments(line.Allowances, At("Lines", i), charge: false);
+                CheckLineAdjustments(line.Charges, At("Lines", i), charge: true);
             }
         }
 
@@ -132,8 +134,25 @@ internal sealed class CalculationRecorder
             for (var i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
-                CheckVat(entry.VatCategoryCode, entry.VatRate, At(charge ? "Charges" : "Allowances", i),
+                var path = At(charge ? "Charges" : "Allowances", i);
+                if (AdjustmentAmounts.IsMissing(entry.Amount, entry.BaseAmount, entry.Percentage))
+                {
+                    missing.Add(new(path + ".Amount", AdjustmentAmounts.DocumentTerm(charge)));
+                }
+
+                CheckVat(entry.VatCategoryCode, entry.VatRate, path,
                     charge ? "BT-102" : "BT-95", charge ? "BT-103" : "BT-96");
+            }
+        }
+
+        void CheckLineAdjustments(ValueList<LineAllowanceCharge> entries, string line, bool charge)
+        {
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (AdjustmentAmounts.IsMissing(entries[i].Amount, entries[i].BaseAmount, entries[i].Percentage))
+                {
+                    missing.Add(new(At(line + (charge ? ".Charges" : ".Allowances"), i) + ".Amount", AdjustmentAmounts.LineTerm(charge)));
+                }
             }
         }
 
@@ -173,7 +192,7 @@ internal sealed class CalculationRecorder
             {
                 var item = items[i];
                 var term = charge ? 141 : 136;
-                var entry = Adjustment(At(path + (charge ? ".Charges" : ".Allowances"), i), term, item.Amount,
+                var entry = Adjustment(At(path + (charge ? ".Charges" : ".Allowances"), i), term, item.Amount!.Value,
                     supplied[i].Amount, item.BaseAmount, item.Percentage, null);
                 inputs.Add(charge ? entry : entry with { Subtract = true });
             }
@@ -191,13 +210,13 @@ internal sealed class CalculationRecorder
             for (var i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                target[i] = Adjustment(At(charge ? "Charges" : "Allowances", i), charge ? 99 : 92, item.Amount,
+                target[i] = Adjustment(At(charge ? "Charges" : "Allowances", i), charge ? 99 : 92, item.Amount!.Value,
                     supplied[i].Amount, item.BaseAmount, item.Percentage, _shares.GetValueOrDefault((charge, i)));
             }
         }
     }
 
-    private CalculationInput Adjustment(string path, int term, decimal amount, decimal stored,
+    private CalculationInput Adjustment(string path, int term, decimal amount, decimal? stored,
         decimal? basis, decimal? percentage, AllocationShare? share)
     {
         var field = new InvoiceField(path + ".Amount", Term(term));
@@ -208,7 +227,7 @@ internal sealed class CalculationRecorder
 
         return Record(field, CalculationOperation.Percentage,
             [new(new(path + ".BaseAmount", Term(term + 1)), value), new(new(path + ".Percentage", Term(term + 2)), rate)],
-            amount, Changed(value, rate, 100m, amount), new(field, stored));
+            amount, Changed(value, rate, 100m, amount), stored is { } supplied ? new(field, supplied) : null);
     }
 
     public void Contribute(int group, CalculationInput input, int index)

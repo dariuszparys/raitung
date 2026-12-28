@@ -146,9 +146,10 @@ public sealed record LineAllowanceCharge
 {
     /// <summary>
     /// BT-136 / BT-141 amount. Computed by <see cref="Calculation.InvoiceCalculator"/> when
-    /// <see cref="BaseAmount"/> and <see cref="Percentage"/> are given.
+    /// <see cref="BaseAmount"/> and <see cref="Percentage"/> are given. On a billed line the calculator refuses an
+    /// allowance or charge whose amount is still <see langword="null"/>. The writers refuse it on every line.
     /// </summary>
-    public decimal Amount { get; init; }
+    public decimal? Amount { get; init; }
 
     /// <summary>BT-137 / BT-142 base amount.</summary>
     public decimal? BaseAmount { get; init; }

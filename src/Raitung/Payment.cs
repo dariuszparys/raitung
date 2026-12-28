@@ -116,9 +116,11 @@ public sealed record DocumentAllowanceCharge
 {
     /// <summary>
     /// BT-92 / BT-99 amount. Computed by <see cref="Calculation.InvoiceCalculator"/> when
-    /// <see cref="BaseAmount"/> and <see cref="Percentage"/> are given.
+    /// <see cref="BaseAmount"/> and <see cref="Percentage"/> are given. The writers refuse an allowance or charge
+    /// whose amount is still <see langword="null"/>, and so does the calculator, except for MINIMUM and BASIC WL invoices,
+    /// which it returns unchanged.
     /// </summary>
-    public decimal Amount { get; init; }
+    public decimal? Amount { get; init; }
 
     /// <summary>BT-93 / BT-100 base amount.</summary>
     public decimal? BaseAmount { get; init; }

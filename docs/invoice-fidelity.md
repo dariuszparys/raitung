@@ -387,7 +387,8 @@ supplier left out is null: `Quantity`, `Price.NetPrice`, `NetAmount` or `VatCate
 values, for 1.09.2 and 1.10.
 
 - **Null is absent, zero is a value.** A free item has a net price of 0, a heading has none. The comparison keeps them apart.
-- **These lines are no sales.** `InvoiceCalculator` neither changes nor counts them.
+- **These lines are no sales.** `InvoiceCalculator` doesn't count them. It only fills in a missing allowance or charge amount
+  that a base amount and a percentage give.
 - **To supply a value, set it. To leave it out, set it to null.** A quantity unit needs a quantity, and the VAT of the net
   price needs the net price. The writer refuses one without the other, and `Preview` names the property.
 - **A detail line still needs all four.** Without them the read fails, and `InvoiceDocument.Xml` stays available. The writers
@@ -500,7 +501,7 @@ return in `Seller.Contact.Name`. Check with the sender before changing the conta
 | `Omitted` | A value disappears on the round trip, including an explicit zero discount beside a gross price. A zero without a gross price survives. |
 | `Normalized` | A value returns in a different form or property. `TargetField` identifies where to look. A project name returns as the default. The reader trims and classifies BT-84 by IBAN form, without checking its validity. |
 | `RejectedByWriter` | The writer cannot carry the supplied feature, such as EXTENDED pricing or an XRechnung sub-line in a credit note. |
-| `InvalidInput` | A structural requirement of this writer is missing or inconsistent, such as a missing line net total or both forms of BT-84 on one transfer. |
+| `InvalidInput` | A structural requirement of this writer is missing or inconsistent, such as a missing line net total, an allowance or charge without an amount, or both forms of BT-84 on one transfer. |
 
 The last two effects block writing. If blocked, other findings describe individual fields
 in isolation. Correct the input or choose a compatible target, then repeat the preview.

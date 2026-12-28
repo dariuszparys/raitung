@@ -131,7 +131,7 @@ public sealed class AdjustmentAllocationTests
 
             Assert.Equal(amount, allocation.Shares.Sum(s => s.Adjustment.Amount));
             Assert.Equal(amount, allocation.Invoice.Charges.Sum(c => c.Amount));
-            Assert.All(allocation.Shares, s => Assert.Equal(Amounts.Round(s.Adjustment.Amount), s.Adjustment.Amount));
+            Assert.All(allocation.Shares, s => Assert.Equal(Amounts.Round(s.Adjustment.Amount!.Value), s.Adjustment.Amount));
             if (amount == 0.02m)
             {
                 Assert.Equal([0.01m, 0.01m, 0m], allocation.Shares.Select(s => s.Adjustment.Amount));
@@ -183,7 +183,7 @@ public sealed class AdjustmentAllocationTests
             {
                 var allocation = AdjustmentAllocation.ForCharge(basket, new() { Amount = cents / 100m, Reason = "Shipping" },
                     [s_standard, new("E", 0m), s_reduced]);
-                var shares = allocation.Shares.Select(s => (int)(s.Adjustment.Amount * 100m)).ToArray();
+                var shares = allocation.Shares.Select(s => (int)(s.Adjustment.Amount!.Value * 100m)).ToArray();
                 var split = $"{cents} over {string.Join("/", bases)} gave {string.Join("/", shares)}";
 
                 Assert.True(shares.Sum() == cents, split);

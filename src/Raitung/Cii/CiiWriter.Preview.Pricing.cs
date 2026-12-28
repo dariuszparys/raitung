@@ -189,6 +189,11 @@ public static partial class CiiWriter
             for (var i = 0; i < items.Count; i++)
             {
                 var path = At(prefix, i);
+                if (items[i].Amount is null)
+                {
+                    Invalid(path + ".Amount", AdjustmentAmounts.LineTerm(charge), AdjustmentAmounts.MissingReason);
+                }
+
                 TaxCode(charge, items[i].ReasonCode, items[i].NonVatTaxCode, path, "BT-193");
                 Extended(items[i].AmountIncludingVat, path + ".AmountIncludingVat", charge ? "BT-X-626" : "BT-X-625", requires110: true);
             }
@@ -200,6 +205,11 @@ public static partial class CiiWriter
             {
                 var item = items[i];
                 var path = At(charge ? "Charges" : "Allowances", i);
+                if (item.Amount is null)
+                {
+                    Invalid(path + ".Amount", AdjustmentAmounts.DocumentTerm(charge), AdjustmentAmounts.MissingReason);
+                }
+
                 Extended(item.AmountIncludingVat, path + ".AmountIncludingVat", charge ? "BT-X-628" : "BT-X-627", requires110: true);
                 Extended(item.VatExemptionReason, path + ".VatExemptionReason", charge ? "BT-175" : "BT-173");
                 Extended(item.VatExemptionReasonCode, path + ".VatExemptionReasonCode", charge ? "BT-176" : "BT-174");

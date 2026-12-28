@@ -373,6 +373,11 @@ public static partial class UblWriter
             {
                 var item = items[i];
                 var path = At(charge ? "Charges" : "Allowances", i);
+                if (item.Amount is null)
+                {
+                    Invalid(path + ".Amount", charge ? "BT-99" : "BT-92", MissingAdjustmentAmount);
+                }
+
                 Extended(item.AmountIncludingVat, path + ".AmountIncludingVat", charge ? "BT-X-628" : "BT-X-627");
                 Extended(item.NonVatTaxCode, path + ".NonVatTaxCode", "BT-177");
                 Extended(item.VatExemptionReason, path + ".VatExemptionReason", charge ? "BT-175" : "BT-173");
@@ -561,8 +566,8 @@ public static partial class UblWriter
                 }
             }
 
-            LineAdjustments(line.Allowances, path + ".Allowances", "BT-X-625");
-            LineAdjustments(line.Charges, path + ".Charges", "BT-X-626");
+            LineAdjustments(line.Allowances, path + ".Allowances", charge: false);
+            LineAdjustments(line.Charges, path + ".Charges", charge: true);
             for (var i = 0; i < line.SubLines.Count; i++)
             {
                 var child = At(path + ".SubLines", i);
@@ -600,12 +605,17 @@ public static partial class UblWriter
             }
         }
 
-        private void LineAdjustments(ValueList<LineAllowanceCharge> items, string prefix, string term)
+        private void LineAdjustments(ValueList<LineAllowanceCharge> items, string prefix, bool charge)
         {
             for (var i = 0; i < items.Count; i++)
             {
                 var path = At(prefix, i);
-                Extended(items[i].AmountIncludingVat, path + ".AmountIncludingVat", term);
+                if (items[i].Amount is null)
+                {
+                    Invalid(path + ".Amount", charge ? "BT-141" : "BT-136", MissingAdjustmentAmount);
+                }
+
+                Extended(items[i].AmountIncludingVat, path + ".AmountIncludingVat", charge ? "BT-X-626" : "BT-X-625");
                 Extended(items[i].NonVatTaxCode, path + ".NonVatTaxCode", "BT-193");
             }
         }

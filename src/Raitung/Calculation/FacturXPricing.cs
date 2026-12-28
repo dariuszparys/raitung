@@ -428,12 +428,29 @@ public static class FacturXPricing
             return lines;
         }
 
-        public AmountSum ChargeTotal(Invoice invoice)
+        // Null if an adjustment has no amount. The sum is then unknown.
+        public AmountSum? ChargeTotal(Invoice invoice)
         {
-            var charges = AmountSum.Sum(invoice.Charges, item => item.Amount).RoundAsSchematron()
+            if (AdjustmentSum(invoice.Charges, "BR-FXEXT-CO-12", charge: true) is not { } sum)
+            {
+                return null;
+            }
+
+            var charges = sum
                 + AmountSum.Sum(invoice.LogisticsServiceCharges, item => item.Amount).RoundAsSchematron();
             Check("BR-FXEXT-CO-12", "BT-108", invoice.Totals.ChargeTotal, charges, invoice.Charges.Count + invoice.LogisticsServiceCharges.Count);
             return charges;
+        }
+
+        private AmountSum? AdjustmentSum(ValueList<DocumentAllowanceCharge> items, string rule, bool charge)
+        {
+            if (items.Any(item => item.Amount is null))
+            {
+                Report(rule, $"{(charge ? "A charge" : "An allowance")} has no amount ({AdjustmentAmounts.DocumentTerm(charge)}), so its share of {(charge ? "BT-108" : "BT-107")} is unknown.");
+                return null;
+            }
+
+            return AmountSum.Sum(items, item => item.Amount!.Value).RoundAsSchematron();
         }
 
         private void Check(string rule, string term, decimal? supplied, AmountSum expected, int components)
@@ -448,12 +465,16 @@ public static class FacturXPricing
         {
             var totals = invoice.Totals;
             var lines = LineTotal(invoice);
-            var allowances = AmountSum.Sum(invoice.Allowances, item => item.Amount).RoundAsSchematron();
-            Check("BR-FXEXT-CO-11", "BT-107", totals.AllowanceTotal, allowances, invoice.Allowances.Count);
-            var charges = ChargeTotal(invoice);
-            if (lines is { } sum)
+            var allowances = AdjustmentSum(invoice.Allowances, "BR-FXEXT-CO-11", charge: false);
+            if (allowances is { } allowanceSum)
             {
-                Check("BR-FXEXT-CO-13", "BT-109", totals.TaxExclusiveTotal, sum - allowances + charges, count);
+                Check("BR-FXEXT-CO-11", "BT-107", totals.AllowanceTotal, allowanceSum, invoice.Allowances.Count);
+            }
+
+            var charges = ChargeTotal(invoice);
+            if (lines - allowances + charges is { } taxExclusive)
+            {
+                Check("BR-FXEXT-CO-13", "BT-109", totals.TaxExclusiveTotal, taxExclusive, count);
             }
 
             Check("BR-FXEXT-CO-15", "BT-109", totals.TaxExclusiveTotal, new AmountSum(totals.TaxInclusiveTotal) - (totals.VatTotal ?? 0m), count);
