@@ -322,14 +322,14 @@ public sealed class ConversionTests
         Assert.Null(target.Failure);
         Assert.False(target.Export!.HasWriteBlocker);
         Assert.Equal(references, target.ReadBack!.PrecedingInvoices);
-        Assert.True(CiiSchemaValidator.Validate(target.TargetXml.ToArray()).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(target.TargetXml.ToArray(), FacturXRelease.V1092).IsValid);
 
         foreach (var count in new[] { 0, 1 })
         {
             var written = Both(UblWriter.ToBytes(simple with { PrecedingInvoices = [.. references.Take(count)] }));
             Assert.Null(written.Failure);
             Assert.Equal(references.Take(count), written.ReadBack!.PrecedingInvoices);
-            Assert.True(CiiSchemaValidator.Validate(written.TargetXml.ToArray()).IsValid);
+            Assert.True(CiiSchemaValidator.Validate(written.TargetXml.ToArray(), FacturXRelease.V1092).IsValid);
         }
     }
 

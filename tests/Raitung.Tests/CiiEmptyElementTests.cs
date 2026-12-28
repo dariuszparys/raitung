@@ -28,7 +28,7 @@ public sealed class CiiEmptyElementTests
         var xml = CiiWriter.ToBytes(invoice);
 
         Assert.Equal([RequiredDelivery], EmptyElements(xml));
-        Assert.True(CiiSchemaValidator.Validate(xml).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class CiiEmptyElementTests
         Assert.Empty(document.Descendants(Ram("BuyerTradeParty")).Descendants(Ram("DefinedTradeContact")));
         Assert.Single(document.Descendants(Ram("SellerTradeParty")).Descendants(Ram("DefinedTradeContact")));
         Assert.Single(document.Descendants(Ram("SpecifiedTradePaymentTerms")));
-        Assert.True(CiiSchemaValidator.Validate(xml).IsValid, string.Join(Environment.NewLine, CiiSchemaValidator.Validate(xml).Issues));
+        Assert.True(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid, string.Join(Environment.NewLine, CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).Issues));
     }
 
     private static XName Ram(string name) => XName.Get(name, CiiNamespaces.Ram);

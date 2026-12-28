@@ -47,9 +47,9 @@ var invoice = InvoiceCalculator.Calculate(new Invoice
     ],
 });
 
-byte[] xml = CiiWriter.ToBytes(invoice);                    // deterministic UTF-8 CII
-ValidationReport report = CiiSchemaValidator.Validate(xml); // XSD; the profile comes from BT-24
-Invoice read = CiiReader.Read(xml);                         // read == invoice
+byte[] xml = CiiWriter.ToBytes(invoice);   // deterministic UTF-8 CII, Factur-X 1.09.2
+ValidationReport report = CiiSchemaValidator.Validate(xml, FacturXRelease.V1092); // XSD; the profile comes from BT-24
+Invoice read = CiiReader.Read(xml);        // read == invoice
 ```
 
 `InvoiceCalculator.Calculate` fills in line net amounts, the VAT breakdown and the document totals.
@@ -126,7 +126,8 @@ validator for required fields and the calculator for a full comparison.
 The default writer uses Factur-X 1.09.2 (D22B). For Factur-X 1.10 (D25A-1), pass
 `FacturXRelease.V110` to `CiiWriter.ToBytes(invoice, release)` or `CiiWriter.Write(invoice, output, release)`.
 Both releases use the same BT-24 values. Select the [matching validation release](validation.md#select-the-factur-x-release)
-separately. The reader uses the supplied structure and profile.
+separately, because the checks use 1.10 by default. A recipient that still checks with 1.09.2 can reject an
+invoice that is valid with 1.10, for example because of a new code. The reader uses the supplied structure and profile.
 
 See [EXTENDED pricing](extended-pricing.md) to bill a price difference, preserve effective and VAT-inclusive
 amounts, and check supplied totals without recalculating the invoice.

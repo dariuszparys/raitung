@@ -129,7 +129,7 @@ public sealed class CiiPreviewTests
             Lines = [line with { Price = line.Price with { GrossPrice = 105m, Adjustments = [new PriceAdjustment { IsCharge = false, Amount = 5m }] } }],
         };
         var xml = CiiWriter.ToBytes(model);
-        Assert.True(CiiSchemaValidator.Validate(xml).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
         var result = CiiReader.Read(xml);
         var preview = CiiWriter.Preview(model);
         Assert.All(preview.Findings, f => Assert.Equal(ExportEffect.Normalized, f.Effect));
@@ -225,7 +225,7 @@ public sealed class CiiPreviewTests
             Assert.Single(preview.Findings, f => f.Effect == ExportEffect.RejectedByWriter).Field);
 
         var written = CiiWriter.ToBytes(sample with { PrecedingInvoices = [new(), first, new() { Number = " " }] });
-        Assert.True(CiiSchemaValidator.Validate(written).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(written, FacturXRelease.V1092).IsValid);
         Assert.Equal(first, Assert.Single(CiiReader.Read(written).PrecedingInvoices));
     }
 
@@ -238,7 +238,7 @@ public sealed class CiiPreviewTests
             PrecedingInvoices = [new PrecedingInvoiceReference(), new PrecedingInvoiceReference { Number = "A" }],
         };
         var xml = CiiWriter.ToBytes(model);
-        Assert.True(CiiSchemaValidator.Validate(xml).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
         var report = CiiWriter.Preview(model);
         Expect(report, ExportEffect.Omitted, "Delivery.LocationIdentifier", "BT-71");
         Assert.DoesNotContain(report.Findings, f => f.Effect == ExportEffect.UnsupportedByProfile);
@@ -334,7 +334,7 @@ public sealed class CiiPreviewTests
             Seller = model.Seller with { ElectronicAddress = new Identifier(" "), Identifiers = [new Identifier("")] },
             Delivery = new Delivery { LocationIdentifier = new Identifier(" ") },
         };
-        Assert.True(CiiSchemaValidator.Validate(CiiWriter.ToBytes(blank)).IsValid);
+        Assert.True(CiiSchemaValidator.Validate(CiiWriter.ToBytes(blank), FacturXRelease.V1092).IsValid);
         var report = CiiWriter.Preview(blank);
         Assert.Equal(3, report.Findings.Count);
         Assert.All(report.Findings, f => Assert.Equal(ExportEffect.Omitted, f.Effect));
@@ -356,7 +356,7 @@ public sealed class CiiPreviewTests
     {
         var header = TestInvoices.Minimum() with { TenderOrLotReference = " ", InvoicedObjectIdentifier = new Identifier("", "AB") };
         var xml = CiiWriter.ToBytes(header);
-        Assert.False(CiiSchemaValidator.Validate(xml).IsValid);
+        Assert.False(CiiSchemaValidator.Validate(xml, FacturXRelease.V1092).IsValid);
         var returned = CiiReader.Read(xml);
         Assert.Null(returned.TenderOrLotReference);
         Assert.Null(returned.InvoicedObjectIdentifier);

@@ -222,8 +222,8 @@ lists of the two releases differ as follows. The list comes from comparing the f
 - **Code lists:** New ISO 6523 scheme identifiers, among them `0249` to `0251`, the electronic address scheme
   `9960`, and the Spanish VAT exemption reason codes `VATEX-ES-*`.
 
-The table shows the verdict and the rules with a warning or an error for each fixture, with no release selected
-and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verdict in each cell.
+The table shows the verdict and the rules with a warning or an error for each fixture, with
+`FacturXRelease.V1092` and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verdict in each cell.
 "Additional warning" stands for `RAITUNG-PAYMENT-TERMS-MISSING`, one of
 [Raitung's own checks](validation.md#checks-beyond-the-published-rules), which don't change the verdict.
 [Fixtures][fx110-changes] · [Recorded reference results][fx110-changes-oracle] · [Test][fx110-release-tests]
@@ -249,8 +249,8 @@ and with `FacturXRelease.V110`. Mustang-CLI 2.26.0 and 2.27.0 give the same verd
 
 ### Reproduce a 1.09.2 verdict
 
-From 2.0.0, pass `FacturXRelease.V1092`, because a validator without a release applies 1.10. Save a [fixture][fx110-changes] such as
-`en16931-no-payment-terms.xml` and validate it with both releases:
+From 2.0.0, pass `FacturXRelease.V1092`, because a validator without a release applies 1.10. Save a
+[fixture][fx110-changes] such as `en16931-no-payment-terms.xml` and validate it with both releases:
 
 ```csharp
 using Raitung.Cii;

@@ -98,7 +98,7 @@ unpack "Mustang-CLI 2.27.0 resources" "$oracle/mustang/Mustang-CLI-2.27.0.jar" "
   'schematron/ZF_260/*' 'xslt/ZF_260/*' 'schema/ZF_260/*'
 download "XRechnung Schematron 2.6.0" "$xr_schematron_url" "$xr_schematron_sha256" "$oracle/downloads/xr-schematron.zip"
 unpack "XRechnung Schematron 2.6.0" "$oracle/downloads/xr-schematron.zip" "$xr_schematron_sha256" "$oracle/xr-schematron"
-sh "$root/eng/fetch-peppol-rules.sh"
+sh "$root/eng/fetch-peppol-rules.sh" --release 3.0.22
 sh "$root/eng/fetch-peppol-rules.sh" --release 3.1.0
 
 echo "Docker image $image"
