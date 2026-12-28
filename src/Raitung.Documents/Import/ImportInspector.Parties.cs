@@ -30,7 +30,7 @@ internal sealed partial class ImportInspector
     }
 
     // The reader takes the party in EXTENDED only. Any other profile loses it.
-    private void CiiTradeParty(XElement? parent, string name, ExtendedParty? party, string path, ExtendedPartyTerms terms)
+    private void CiiExtendedParty(XElement? parent, string name, ExtendedParty? party, string path, ExtendedPartyTerms terms)
     {
         if (party is null)
         {

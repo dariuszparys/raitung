@@ -38,7 +38,10 @@ public sealed record ExtendedParty
     public ValueList<ExtendedContact> Contacts { get; init; } = [];
 }
 
-/// <summary>A contact of an <see cref="ExtendedParty"/>.</summary>
+/// <summary>
+/// A contact that only Factur-X EXTENDED knows, of an <see cref="ExtendedParty"/>, the payee (<see cref="PayeeDetails"/>) or the
+/// delivery party (<see cref="DeliveryPartyDetails"/>).
+/// </summary>
 public sealed record ExtendedContact
 {
     /// <summary>Person name.</summary>
