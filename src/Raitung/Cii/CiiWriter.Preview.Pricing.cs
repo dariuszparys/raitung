@@ -38,6 +38,11 @@ public static partial class CiiWriter
             Extended(line.ParentLineId, path + ".ParentLineId", "BT-X-304");
             Extended(line.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
             Extended(line.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
+            if (LineOmissions.Permitted(line.SubtypeCode))
+            {
+                Blank(line.VatCategoryCode, path + ".VatCategoryCode", "BT-151");
+            }
+
             foreach (var problem in LineOmissions.Problems(line))
             {
                 Invalid($"{path}.{problem.Path}", problem.Term, problem.Reason);
@@ -47,7 +52,7 @@ public static partial class CiiWriter
             LineExemption(line.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");
             LineAdjustments(line.Allowances, path + ".Allowances", charge: false);
             LineAdjustments(line.Charges, path + ".Charges", charge: true);
-            Price(line.Price, path + ".Price", line.Omits(OmittedLineValues.NetPrice) ? 3 : 2);
+            Price(line.Price, path + ".Price", line.Price.NetPrice is null ? 3 : 2);
         }
 
         private void LineExemption(string? value, string path, string term)

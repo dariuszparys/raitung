@@ -1086,28 +1086,31 @@ public static partial class CiiReader
             });
 
             var optional = _extended && LineOmissions.Permitted(subtype);
-            var omitted = OmittedLineValues.None;
+            string? category = null;
             if (tax is null || (optional && string.IsNullOrEmpty(tax.CategoryCode)))
             {
-                Omitted(OmittedLineValues.VatCategory, "SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30)");
+                Omitted("SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30)");
+            }
+            else
+            {
+                category = tax.RequiredCategory;
             }
 
-            var category = omitted == OmittedLineValues.None ? tax!.RequiredCategory : "";
             var (lastObject, otherObjects) = LastObject(objects, o => o.Identifier);
             var lineId = id ?? throw Error("AssociatedDocumentLineDocument/LineID (BT-126) is missing.", position);
             if (quantity is null)
             {
-                Omitted(OmittedLineValues.Quantity, "BilledQuantity (BT-129)");
+                Omitted("BilledQuantity (BT-129)");
             }
 
             if (netAmount is null)
             {
-                Omitted(OmittedLineValues.NetAmount, "LineTotalAmount (BT-131)");
+                Omitted("LineTotalAmount (BT-131)");
             }
 
             if (prices?.HasNet(_extended) != true)
             {
-                Omitted(OmittedLineValues.NetPrice, "NetPriceProductTradePrice (BT-146)");
+                Omitted("NetPriceProductTradePrice (BT-146)");
             }
 
             _lines.Add(new InvoiceLine
@@ -1115,22 +1118,21 @@ public static partial class CiiReader
                 Id = lineId,
                 ParentLineId = parent,
                 SubtypeCode = subtype,
-                OmittedValues = omitted,
                 Note = note,
                 ObjectIdentifier = lastObject?.Identifier,
                 ObjectTypeCode = lastObject?.TypeCode ?? ReferencedDocumentTypeCodes.InvoicedObject,
                 AdditionalObjects = otherObjects,
                 Quotation = quotation,
-                Quantity = quantity ?? 0m,
+                Quantity = quantity,
                 UnitCode = unitCode,
-                NetAmount = netAmount ?? 0m,
+                NetAmount = netAmount,
                 AmountIncludingVat = includingVat,
                 PurchaseOrderLineReference = orderLine,
                 BuyerAccountingReference = accounting,
                 Period = period,
                 Allowances = allowances.ToValueList(),
                 Charges = charges.ToValueList(),
-                Price = prices?.Build(_extended) ?? new PriceDetails { NetPrice = 0m },
+                Price = prices?.Build(_extended) ?? new PriceDetails { NetPrice = null },
                 VatCategoryCode = category,
                 VatRate = tax?.Rate,
                 VatExemptionReason = LineExemption(tax?.ExemptionReason),
@@ -1138,8 +1140,13 @@ public static partial class CiiReader
                 Item = item ?? throw Error("SpecifiedTradeProduct (BG-31) is missing.", position),
             });
 
-            void Omitted(OmittedLineValues value, string element) =>
-                omitted |= optional ? value : throw Error(element + " is missing.", position);
+            void Omitted(string element)
+            {
+                if (!optional)
+                {
+                    throw Error(element + " is missing.", position);
+                }
+            }
         }
 
         // The last object is the single one of EN 16931. A reference with a blank ID refers to nothing, so it doesn't displace another.

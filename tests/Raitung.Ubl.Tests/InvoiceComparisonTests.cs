@@ -116,7 +116,7 @@ public sealed class InvoiceComparisonTests
         var invoice = TestInvoices.Simple();
         var a = new CreditTransfer { ProprietaryId = "A" };
         var b = new CreditTransfer { ProprietaryId = "B" };
-        var sub = new SubInvoiceLine { Id = "1", Item = new() { Name = "Item" }, VatCategoryCode = "S" };
+        var sub = new SubInvoiceLine { Id = "1", Item = new() { Name = "Item" }, NetAmount = 0m, VatCategoryCode = "S" };
         var first = invoice.Lines[0] with { SubLines = [sub] };
         var second = first with { Id = "2" };
         var before = invoice with { Lines = [first, second], PaymentInstructions = TestInvoices.SepaTransfer with { CreditTransfers = [a, b] } };

@@ -90,7 +90,8 @@ public sealed record VatInclusiveLine
             Allowances = Allowances.Select(Convert).ToValueList(),
             Charges = Charges.Select(Convert).ToValueList(),
         };
-        line = line with { NetAmount = InvoiceCalculator.CalculateLineNetAmount(line) };
+        var netAmount = InvoiceCalculator.CalculateLineNetAmount(line);
+        line = line with { NetAmount = netAmount };
 
         var extended = line with
         {
@@ -99,7 +100,7 @@ public sealed record VatInclusiveLine
             Charges = Include(line.Charges, Charges),
         };
         var quoted = FacturXPricing.CalculateLineAmountIncludingVat(extended);
-        return new VatInclusiveLineResult(line, extended with { AmountIncludingVat = quoted }, quoted, PriceMath.Product(line.NetAmount, rate, 100m));
+        return new VatInclusiveLineResult(line, extended with { AmountIncludingVat = quoted }, quoted, PriceMath.Product(netAmount, rate, 100m));
 
         LineAllowanceCharge Convert(VatInclusiveAdjustment item) => new()
         {
@@ -138,5 +139,5 @@ public sealed class VatInclusiveLineResult
 
     /// <summary>Quoted amount minus BT-131 and indicative VAT. Do not sum these differences to infer a checkout discrepancy.</summary>
     /// <exception cref="OverflowException">The exact difference does not fit in a decimal.</exception>
-    public decimal Difference => (new AmountSum(QuotedAmount) - Line.NetAmount - IndicativeVat).ToDecimal();
+    public decimal Difference => (new AmountSum(QuotedAmount) - Line.NetAmount!.Value - IndicativeVat).ToDecimal();
 }

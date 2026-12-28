@@ -152,6 +152,9 @@ public sealed class InvoiceReconciliationTests
         Assert.Equal(ReconciliationOutcome.InsufficientEvidence, missingVat.Outcome);
         Assert.Null(missingVat.Differences[0].Stored);
         Assert.Equal("BT-116", missingVat.Differences[0].Field.Term);
+        var draft = InvoiceCalculator.Trace(invoice with { Lines = [invoice.Lines[0] with { NetAmount = null }] }).Reconcile();
+        Assert.Equal(ReconciliationOutcome.InsufficientEvidence, draft.Outcome);
+        Assert.Equal((new InvoiceField("Lines[0].NetAmount", "BT-131"), null), (draft.Differences[0].Field, draft.Differences[0].Stored));
         var extra = invoice with { VatBreakdown = [.. invoice.VatBreakdown, new() { CategoryCode = "Z", Rate = 0m }] };
         Assert.Equal(ReconciliationOutcome.InsufficientEvidence, InvoiceCalculator.Trace(extra).Reconcile(1190m).Outcome);
         var stale = InvoiceCalculator.Trace(invoice with { Totals = invoice.Totals with { ChargeTotal = 1m } }).Reconcile();

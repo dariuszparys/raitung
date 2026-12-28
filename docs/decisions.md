@@ -1081,11 +1081,19 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   would look like the supplier's own words, and a nullable constructor parameter would warn every caller.
 - **Refuse the code list of an attribute in 1.09.2 output.** Its rules reject `listID`, and without the list the code can mean
   something else.
-- **Mark what a GROUP or INFORMATION line leaves out in `OmittedValues` beside the required properties.** Making `Quantity`,
-  `NetAmount`, `Price` or `VatCategoryCode` nullable would break every caller for the sake of headings. The mark keeps zero and
-  absence apart, and the writer refuses a value that contradicts it, so an edit can't vanish.
+- **Use null for a quantity, net price, net amount or VAT category that a GROUP or INFORMATION line leaves out (user).** A mark
+  beside a placeholder zero lets code show or add up a price of 0 without a warning. The change breaks callers of 1.9.0, which
+  is acceptable while there are few, so the next release is planned as 2.0.0.
+- **List the breaks on `main` in `CompatibilitySuppressions.xml` and keep the 1.9.0 baseline until the version bump.** Dropping
+  the baseline now would hide every other break until the release.
+- **Keep the quantity, net price and VAT category `required` although they can be null.** Every sale needs them, so leaving one
+  out has to be a decision. The net amount isn't required, because the calculator supplies it.
+- **Report a billed line without a net amount in the totals checks, even if the other lines add up.** Counting it as zero would
+  pass an invoice that the writers refuse.
+- **Refuse to write a billed line or a sub-line whose net amount is null.** Earlier versions wrote 0.00 for an amount that was
+  never calculated.
 - **Let INFORMATION lines leave out the same values as GROUP lines.** The FeRD rules require them only on a detail line.
-- **Refuse to calculate a line without a quantity, a net price or a VAT category.** The placeholders would turn a missing value
+- **Refuse to calculate a line without a quantity, a net price or a VAT category.** A default would turn a missing value
   into a free or untaxed item.
 - **Keep the exchange record of EXTENDED (BG-X-41) as evidence and never calculate with it.** The supplier's rate can't be
   recovered from two rounded VAT totals, and a total that differs from it is for the supplier to explain. A record without

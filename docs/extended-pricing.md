@@ -56,7 +56,7 @@ unrepresentable input raises `InvoiceReadException`, including a fraction that w
 | Terms | Model | Cardinality and meaning |
 | --- | --- | --- |
 | BT-148, BT-X-617 | `Price.GrossPrice` and `GrossPriceVariations` | 0–3 gross groups in total, before item adjustments and VAT. At most one applied. |
-| BT-146, BT-X-618 | `Price.NetPrice` and `NetPriceVariations` | 0–3 net groups in the schema. Each modeled line requires one applied net price after item adjustments, before VAT. |
+| BT-146, BT-X-618 | `Price.NetPrice` and `NetPriceVariations` | 0–3 net groups in the schema. Each billed line requires one applied net price after item adjustments, before VAT. |
 | BT-149, BT-150 and gross equivalents | `BaseQuantity` and `BaseQuantityUnitCode` | 0–1 basis per price. Applied gross and net share the basis. Variations keep their own. An omitted basis means one in calculations. |
 | BT-147, BT-X-302 | `PriceDiscount` or `Adjustments` | 0–n adjustments per gross price. Set `IsCharge` to add a charge or non-VAT tax. Otherwise the amount is a discount. |
 | BT-X-623, BT-X-624, BT-X-624-1 | `Price.EffectiveNetPrice` | 0–1 informational net price after line adjustments, with its own optional basis and unit. |

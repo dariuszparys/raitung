@@ -12,17 +12,10 @@ public sealed record InvoiceLine : InvoiceLineBase
     public string? SubtypeCode { get; init; }
 
     /// <summary>
-    /// The values that the line leaves out. Only a <c>GROUP</c> or <c>INFORMATION</c> line (<see cref="SubtypeCode"/>) can.
+    /// BT-129 Invoiced quantity. <see langword="null"/> only on a <c>GROUP</c> or <c>INFORMATION</c> line
+    /// (<see cref="SubtypeCode"/>) that leaves it out.
     /// </summary>
-    /// <remarks>
-    /// The property of a value that is marked here says nothing: a number is 0 and <see cref="InvoiceLineBase.VatCategoryCode"/>
-    /// is empty. Check the mark before you show or add up such a line. To supply the value, set it and clear its mark.
-    /// The CII writer refuses a line that has both.
-    /// </remarks>
-    public OmittedLineValues OmittedValues { get; init; }
-
-    /// <summary>BT-129 Invoiced quantity.</summary>
-    public required decimal Quantity { get; init; }
+    public required decimal? Quantity { get; init; }
 
     /// <summary>BT-X-330 supplied line total including VAT in Factur-X EXTENDED.</summary>
     public decimal? AmountIncludingVat { get; init; }
@@ -111,7 +104,11 @@ public abstract record InvoiceLineBase
     public string? UnitCode { get; init; }
 
     /// <summary>BT-131 Invoice line net amount. The calculator computes this for top-level invoice lines.</summary>
-    public decimal NetAmount { get; init; }
+    /// <remarks>
+    /// <see langword="null"/> before the calculation, and on a <c>GROUP</c> or <c>INFORMATION</c> line that leaves it out. The
+    /// writers refuse any other line without it.
+    /// </remarks>
+    public decimal? NetAmount { get; init; }
 
     /// <summary>BT-132 Referenced purchase order line reference.</summary>
     public string? PurchaseOrderLineReference { get; init; }
@@ -128,8 +125,11 @@ public abstract record InvoiceLineBase
     /// <summary>BG-28 Invoice line charges.</summary>
     public ValueList<LineAllowanceCharge> Charges { get; init; } = [];
 
-    /// <summary>BT-151 Invoiced item VAT category code (UNTDID 5305); part of BG-30.</summary>
-    public required string VatCategoryCode { get; init; }
+    /// <summary>
+    /// BT-151 Invoiced item VAT category code (UNTDID 5305); part of BG-30. <see langword="null"/> only on a <c>GROUP</c> or
+    /// <c>INFORMATION</c> line that leaves it out.
+    /// </summary>
+    public required string? VatCategoryCode { get; init; }
 
     /// <summary>BT-152 Invoiced item VAT rate; part of BG-30.</summary>
     public decimal? VatRate { get; init; }
@@ -172,8 +172,11 @@ public sealed record LineAllowanceCharge
 /// <summary>BG-29 Price details.</summary>
 public sealed record PriceDetails
 {
-    /// <summary>BT-146 applied item net price, after price discounts and charges and before VAT.</summary>
-    public required decimal NetPrice { get; init; }
+    /// <summary>
+    /// BT-146 applied item net price, after price discounts and charges and before VAT. <see langword="null"/> only on a
+    /// <c>GROUP</c> or <c>INFORMATION</c> line that leaves it out.
+    /// </summary>
+    public required decimal? NetPrice { get; init; }
 
     /// <summary>
     /// BT-147 single item price discount. CII requires <see cref="GrossPrice"/>. Use <see cref="Adjustments"/>

@@ -7,6 +7,49 @@ namespace Raitung.Tests;
 
 public sealed class ExtendedTotalsTests
 {
+    [Fact]
+    public void The_totals_checks_report_a_billed_line_without_a_net_amount()
+    {
+        var invoice = TestInvoices.Simple();
+        var added = invoice with { Lines = [.. invoice.Lines, invoice.Lines[0] with { Id = "2", NetAmount = null }] };
+        var issue = Assert.Single(TotalsVerifier.Verify(added));
+        Assert.Equal("BR-CO-10", issue.RuleId);
+        Assert.Contains("Line '2'", issue.Message, StringComparison.Ordinal);
+        Assert.Equal("BR-FXEXT-CO-10", Assert.Single(FacturXPricing.VerifyLineAndChargeTotals(
+            added with { SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier })).RuleId);
+
+        // The total can be right, so it isn't blamed for the missing amount.
+        var right = added with { Totals = added.Totals with { LineNetTotal = added.Totals.LineNetTotal + 50m } };
+        Assert.Contains("Line '2'", Assert.Single(TotalsVerifier.Verify(right), i => i.RuleId == "BR-CO-10").Message, StringComparison.Ordinal);
+
+        // The check of the prices including VAT names what needs the missing amount and blames nothing else.
+        var inclusive = TestInvoices.Adjustments();
+        var missing = inclusive with { Lines = [inclusive.Lines[0] with { NetAmount = null }, .. inclusive.Lines.Skip(1)] };
+        Assert.Equal(FacturXPricing.VerifyVatInclusive(inclusive).Select(i => i.RuleId).Concat(["BR-FXEXT-CO-10", "BR-FXEXT-16"]).Order(),
+            FacturXPricing.VerifyVatInclusive(missing).Select(i => i.RuleId).Order());
+
+        // Nor does a sale pass without a net price, or without the amount that its effective price is checked against.
+        var line = inclusive.Lines[0];
+        foreach (var (sale, term) in new[]
+        {
+            (line with { Price = line.Price with { NetPrice = null } }, "BT-146"),
+            (line with { Quantity = null }, "BT-129"),
+            (line with { VatCategoryCode = "" }, "BT-151"),
+        })
+        {
+            Assert.Contains(FacturXPricing.VerifyPrices(sale), i => i.Severity == IssueSeverity.Error && i.Message.Contains(term, StringComparison.Ordinal));
+            Assert.Contains(FacturXPricing.VerifyVatInclusive(inclusive with { Lines = [sale, .. inclusive.Lines.Skip(1)] }),
+                i => i.Severity == IssueSeverity.Error && i.Message.Contains(term, StringComparison.Ordinal));
+        }
+
+        var effective = line with { NetAmount = null, Price = line.Price with { EffectiveNetPrice = new() { Amount = 1m, BaseQuantity = line.Price.BaseQuantity, BaseQuantityUnitCode = line.Price.BaseQuantityUnitCode } } };
+        Assert.Contains(FacturXPricing.VerifyPrices(effective), i => i.RuleId == "BR-FXEXT-16");
+        Assert.DoesNotContain(FacturXPricing.VerifyPrices(effective with { SubtypeCode = LineSubtypeCodes.Group }), i => i.RuleId == "BR-FXEXT-16");
+
+        var heading = added.Lines[1] with { SubtypeCode = LineSubtypeCodes.Group };
+        Assert.Empty(TotalsVerifier.Verify(added with { Lines = [invoice.Lines[0], heading] }));
+    }
+
     [Theory]
     [InlineData(FacturXRelease.V1092)]
     [InlineData(FacturXRelease.V110)]

@@ -11,8 +11,13 @@ namespace Raitung.Documents.Tests;
 
 public sealed partial class ImportTests
 {
-    private const OmittedLineValues AllOmitted =
-        OmittedLineValues.Quantity | OmittedLineValues.NetPrice | OmittedLineValues.NetAmount | OmittedLineValues.VatCategory;
+    private const string AllMissing = "Quantity NetPrice NetAmount VatCategoryCode";
+
+    private static string Missing(InvoiceLine line) => string.Join(' ', new[]
+    {
+        line.Quantity is null ? "Quantity" : null, line.Price.NetPrice is null ? "NetPrice" : null,
+        line.NetAmount is null ? "NetAmount" : null, line.VatCategoryCode is null ? "VatCategoryCode" : null,
+    }.OfType<string>());
 
     // Synthetic equivalents of X18_01 (both releases: a settlement without VAT) and X03_01 (1.10: no settlement at all).
     [Theory]
@@ -29,11 +34,11 @@ public sealed partial class ImportTests
             var invoice = report.Invoice;
             Assert.Equal(
                 [
-                    ("G", null, LineSubtypeCodes.Group, AllOmitted), ("G.1", "G", LineSubtypeCodes.Group, settlement ? AllOmitted & ~OmittedLineValues.NetAmount : AllOmitted),
-                    ("1", "G.1", LineSubtypeCodes.Detail, OmittedLineValues.None), ("2", "G.1", LineSubtypeCodes.Detail, OmittedLineValues.None),
-                    ("I", "G", LineSubtypeCodes.Information, AllOmitted),
+                    ("G", null, LineSubtypeCodes.Group, AllMissing), ("G.1", "G", LineSubtypeCodes.Group, settlement ? "Quantity NetPrice VatCategoryCode" : AllMissing),
+                    ("1", "G.1", LineSubtypeCodes.Detail, ""), ("2", "G.1", LineSubtypeCodes.Detail, ""),
+                    ("I", "G", LineSubtypeCodes.Information, AllMissing),
                 ],
-                invoice.Lines.Select(l => (l.Id, l.ParentLineId, l.SubtypeCode, l.OmittedValues)));
+                invoice.Lines.Select(l => (l.Id, l.ParentLineId, l.SubtypeCode, Missing(l))));
 
             // The heading lines are no sales. Rebuilding the invoice changes nothing.
             Assert.Equal(TwoLineModel().Totals, invoice.Totals);
@@ -50,11 +55,11 @@ public sealed partial class ImportTests
     }
 
     [Theory]
-    [InlineData(OmittedLineValues.Quantity, "SpecifiedLineTradeDelivery", "BilledQuantity (BT-129) is missing.")]
-    [InlineData(OmittedLineValues.NetPrice, "SpecifiedLineTradeAgreement", "NetPriceProductTradePrice (BT-146) is missing.")]
-    [InlineData(OmittedLineValues.NetAmount, "SpecifiedTradeSettlementLineMonetarySummation", "LineTotalAmount (BT-131) is missing.")]
-    [InlineData(OmittedLineValues.VatCategory, "ApplicableTradeTax", "SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.")]
-    public void Each_value_can_be_left_out_on_its_own_but_never_on_a_detail_line(OmittedLineValues value, string element, string error)
+    [InlineData("Quantity", "SpecifiedLineTradeDelivery", "BilledQuantity (BT-129) is missing.")]
+    [InlineData("NetPrice", "SpecifiedLineTradeAgreement", "NetPriceProductTradePrice (BT-146) is missing.")]
+    [InlineData("NetAmount", "SpecifiedTradeSettlementLineMonetarySummation", "LineTotalAmount (BT-131) is missing.")]
+    [InlineData("VatCategoryCode", "ApplicableTradeTax", "SpecifiedLineTradeSettlement/ApplicableTradeTax (BG-30) is missing.")]
+    public void Each_value_can_be_left_out_on_its_own_but_never_on_a_detail_line(string value, string element, string error)
     {
         var xml = TwoLines();
         Line(xml, 0).Descendants(s_ram + element).Single().Remove();
@@ -68,7 +73,7 @@ public sealed partial class ImportTests
 
         Subtype(xml, 0, LineSubtypeCodes.Group);
         var invoice = ReadBoth(Bytes(xml)).Invoice;
-        Assert.Equal(value, invoice.Lines[0].OmittedValues);
+        Assert.Equal(value, Missing(invoice.Lines[0]));
         Assert.Equal(XmlCanonical.Lines(Bytes(xml)), XmlCanonical.Lines(CiiWriter.ToBytes(invoice)));
 
         Downgraded(xml);
@@ -98,7 +103,7 @@ public sealed partial class ImportTests
         Assert.Equal([(ImportEffect.Omitted, "Lines[1]", "TypeCode[1]"), (ImportEffect.Omitted, "Lines[1]", "DueDateTypeCode[1]")],
             report.Findings.Select(f => (f.Effect, f.Field!.Path, f.SourcePath.Split('/')[^1])));
         var lines = report.Invoice.Lines;
-        Assert.All(lines, l => Assert.Equal(OmittedLineValues.NetPrice | OmittedLineValues.VatCategory, l.OmittedValues));
+        Assert.All(lines, l => Assert.Equal("NetPrice VatCategoryCode", Missing(l)));
         Assert.Equal((120m, 2m, "C62", null, 19m), (lines[0].Price.GrossPrice, lines[0].Price.BaseQuantity, lines[0].Price.BaseQuantityUnitCode, lines[0].UnitCode, lines[0].VatRate));
         Assert.Empty(CiiWriter.Preview(report.Invoice).Findings);
         // A missing price is not a price of zero, so there is nothing to check it against.
@@ -113,19 +118,16 @@ public sealed partial class ImportTests
     }
 
     [Fact]
-    public void A_value_and_its_mark_contradict_each_other()
+    public void A_missing_value_needs_a_heading_and_takes_its_details_along()
     {
         var invoice = ReadBoth(Bytes(WithGroups(FacturXRelease.V110, settlement: true))).Invoice;
         var group = invoice.Lines[0];
         (InvoiceLine Line, string[] Paths)[] cases =
         [
-            (group with { Quantity = 1m }, ["Quantity"]),
             (group with { UnitCode = "C62" }, ["UnitCode"]),
-            (group with { NetAmount = 1m }, ["NetAmount"]),
-            (group with { VatCategoryCode = "S" }, ["VatCategoryCode"]),
-            (group with { Price = new() { NetPrice = 1m, BaseQuantity = 1m, NetPriceVat = new() } }, ["Price.NetPrice", "Price.NetPriceVat", "Price.BaseQuantity"]),
-            (group with { SubtypeCode = null }, ["OmittedValues"]),
-            (group with { OmittedValues = AllOmitted | (OmittedLineValues)16 }, ["OmittedValues"]),
+            (group with { Price = new() { NetPrice = null, BaseQuantity = 1m, NetPriceVat = new() } }, ["Price.NetPriceVat", "Price.BaseQuantity"]),
+            (group with { SubtypeCode = null }, ["Quantity", "Price.NetPrice", "NetAmount", "VatCategoryCode"]),
+            (group with { SubtypeCode = LineSubtypeCodes.Detail }, ["Quantity", "Price.NetPrice", "NetAmount", "VatCategoryCode"]),
         ];
         foreach (var (line, paths) in cases)
         {
@@ -135,8 +137,15 @@ public sealed partial class ImportTests
             Assert.Contains(paths[0], Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(changed, FacturXRelease.V110)).Message, StringComparison.Ordinal);
         }
 
-        // Supplying the value and clearing its mark is an addition, not a change from zero.
-        var supplied = invoice with { Lines = [group with { Quantity = 0m, OmittedValues = AllOmitted & ~OmittedLineValues.Quantity }, .. invoice.Lines.Skip(1)] };
+        // A blank category is none.
+        var blank = invoice with { Lines = [group with { VatCategoryCode = "" }, .. invoice.Lines.Skip(1)] };
+        Assert.Equal(CiiWriter.ToBytes(invoice, FacturXRelease.V110), CiiWriter.ToBytes(blank, FacturXRelease.V110));
+        Assert.Empty(InvoiceComparer.Compare(invoice, blank));
+        var omitted = Assert.Single(CiiWriter.Preview(blank, FacturXRelease.V110).Findings);
+        Assert.Equal((ExportEffect.Omitted, "Lines[0].VatCategoryCode"), (omitted.Effect, omitted.Field.Path));
+
+        // Supplying a value is an addition, not a change from zero.
+        var supplied = invoice with { Lines = [group with { Quantity = 0m }, .. invoice.Lines.Skip(1)] };
         var difference = Assert.Single(InvoiceComparer.Compare(invoice, ReadBoth(CiiWriter.ToBytes(supplied, FacturXRelease.V110)).Invoice));
         Assert.Equal((null, new InvoiceField("Lines[0].Quantity", "BT-129")), (difference.Before, difference.After));
     }
@@ -154,19 +163,19 @@ public sealed partial class ImportTests
         var changed = invoice with { Lines = [sale, .. invoice.Lines.Skip(1)] };
         Assert.Throws<ArgumentException>(() => InvoiceCalculator.Calculate(changed));
         Assert.Equal(["Lines[0].Quantity", "Lines[0].Price.NetPrice", "Lines[0].VatCategoryCode"], InvoiceCalculator.Trace(changed).MissingInputs.Select(f => f.Path));
-        var unassigned = sale with { Quantity = 2m, Price = new() { NetPrice = 5m }, OmittedValues = OmittedLineValues.VatCategory };
+        var unassigned = sale with { Quantity = 2m, Price = new() { NetPrice = 5m } };
         Assert.Throws<ArgumentException>(() => InvoiceCalculator.Calculate(invoice with { Lines = [unassigned, .. invoice.Lines.Skip(1)] }));
-        sale = sale with { Quantity = 2m, Price = new() { NetPrice = 5m }, VatCategoryCode = "S", VatRate = 19m, OmittedValues = OmittedLineValues.NetAmount };
+        sale = sale with { Quantity = 2m, Price = new() { NetPrice = 5m }, VatCategoryCode = "S", VatRate = 19m };
         sale = InvoiceCalculator.Calculate(invoice with { Lines = [sale, .. invoice.Lines.Skip(1)] }).Lines[0];
-        Assert.Equal((10m, OmittedLineValues.None), (sale.NetAmount, sale.OmittedValues));
+        Assert.Equal(10m, sale.NetAmount);
 
         // The checks use what a heading has and say nothing about the rest.
         var heading = invoice.Lines[0] with
         {
-            OmittedValues = AllOmitted & ~OmittedLineValues.NetPrice,
             Price = new() { NetPrice = 100m, NetPriceVat = new() { CategoryCode = "S", Rate = 19m, PriceIncludingVat = 119m } },
         };
         Assert.Empty(FacturXPricing.VerifyPrices(heading));
+        Assert.Empty(FacturXPricing.VerifyPrices(heading with { VatCategoryCode = "" }));
         Assert.Empty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPriceVat = new() { PriceIncludingVat = 119m } } }));
         Assert.NotEmpty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPrice = 90m } }));
         InvoiceLine Rated(decimal rate, PriceVat vat) => heading with { VatRate = rate, Price = heading.Price with { NetPriceVat = vat } };
@@ -174,14 +183,29 @@ public sealed partial class ImportTests
         Assert.Equal("BR-FXEXT-26", Assert.Single(FacturXPricing.VerifyPrices(Rated(19m, new() { PriceIncludingVat = 150m }))).RuleId);
         Assert.Equal("BR-FXEXT-26", Assert.Single(FacturXPricing.VerifyPrices(Rated(7m, new() { CategoryCode = "S", Rate = 19m, PriceIncludingVat = 119m }))).RuleId);
         Assert.NotEmpty(FacturXPricing.VerifyPrices(heading with { Price = heading.Price with { NetPriceVat = new() { CategoryCode = "S", Rate = -5m, PriceIncludingVat = 95m } } }));
-        Assert.Empty(FacturXPricing.VerifyPrices(invoice.Lines[0] with { Price = new() { NetPrice = 0m, EffectiveNetPrice = new() { Amount = 98.40m, BaseQuantity = 2m } } }));
+        Assert.Empty(FacturXPricing.VerifyPrices(invoice.Lines[0] with { Price = new() { NetPrice = null, EffectiveNetPrice = new() { Amount = 98.40m, BaseQuantity = 2m } } }));
 
         var plain = TwoLineModel();
-        var target = plain with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier, Lines = [plain.Lines[0] with { OmittedValues = OmittedLineValues.NetAmount, NetAmount = 0m }, plain.Lines[1]] };
-        Assert.Contains(UblWriter.Preview(target).Findings, f => f.Effect == ExportEffect.RejectedByWriter && f.Field.Path == "Lines[0].OmittedValues");
-        Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(target));
-        Assert.Contains(CiiWriter.Preview(target).Findings, f => f.Effect == ExportEffect.InvalidInput && f.Field.Path == "Lines[0].OmittedValues");
-        Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(target));
+        var line = plain.Lines[0];
+        (InvoiceLine Line, string Path)[] cases =
+        [
+            (line with { Quantity = null, UnitCode = null }, "Quantity"),
+            (line with { Price = line.Price with { NetPrice = null } }, "Price.NetPrice"),
+            (line with { NetAmount = null }, "NetAmount"),
+            (line with { VatCategoryCode = null }, "VatCategoryCode"),
+            (line with { VatCategoryCode = " " }, "VatCategoryCode"),
+        ];
+        foreach (var (incomplete, path) in cases)
+        {
+            var target = plain with { SpecificationIdentifier = InvoiceProfiles.En16931.SpecificationIdentifier, Lines = [incomplete, plain.Lines[1]] };
+            foreach (var findings in new[] { UblWriter.Preview(target).Findings, CiiWriter.Preview(target).Findings })
+            {
+                Assert.Contains(findings, f => f.Effect == ExportEffect.InvalidInput && f.Field.Path == "Lines[0]." + path);
+            }
+
+            Assert.Contains(path, Assert.Throws<InvalidOperationException>(() => UblWriter.ToBytes(target)).Message, StringComparison.Ordinal);
+            Assert.Contains(path, Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(target)).Message, StringComparison.Ordinal);
+        }
     }
 
     private static XElement Line(XElement xml, int index) => xml.Descendants(s_ram + "IncludedSupplyChainTradeLineItem").ElementAt(index);
@@ -198,7 +222,7 @@ public sealed partial class ImportTests
         var model = TwoLineModel();
         var details = model.Lines.Select(l => l with { ParentLineId = "G.1", SubtypeCode = LineSubtypeCodes.Detail }).ToArray();
         var xml = Parse(CiiWriter.ToBytes(model with { Lines = [.. details], BuyerReference = buyerReference ?? model.BuyerReference }, release));
-        var amount = details.Sum(l => l.NetAmount).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var amount = details.Sum(l => l.NetAmount)!.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         Line(xml, 0).AddBeforeSelf(Heading("G", null, LineSubtypeCodes.Group, settlement ? [] : null),
             Heading("G.1", "G", LineSubtypeCodes.Group, settlement
                 ? [new XElement(s_ram + "SpecifiedTradeSettlementLineMonetarySummation", new XElement(s_ram + "LineTotalAmount", amount))] : null));

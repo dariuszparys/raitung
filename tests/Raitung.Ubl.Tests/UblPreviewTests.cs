@@ -133,7 +133,7 @@ public sealed class UblPreviewTests
     {
         var sample = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
         var line = sample.Lines[0];
-        var child = new SubInvoiceLine { Id = "a", Item = line.Item, VatCategoryCode = line.VatCategoryCode };
+        var child = new SubInvoiceLine { Id = "a", Item = line.Item, NetAmount = 0m, VatCategoryCode = line.VatCategoryCode };
         var grandchild = child with { Id = "b", Price = line.Price with { PriceDiscount = 0m, GrossPrice = line.Price.NetPrice } };
         var invoice = sample with
         {
@@ -146,6 +146,9 @@ public sealed class UblPreviewTests
         Expect(report, ExportEffect.Omitted, "Lines[0].SubLines[0].SubLines[0].Price.PriceDiscount", "BT-147");
         Expect(report, ExportEffect.Omitted, "ThirdPartyPayments[0].CurrencyCode", "BT-DEX-002");
         AssertMatches(report, invoice, UblReader.Read(UblWriter.ToBytes(invoice)));
+        var incomplete = invoice with { Lines = [line with { SubLines = [child with { NetAmount = null, Price = new() { NetPrice = null } }] }] };
+        Expect(Blocked(incomplete, ExportEffect.InvalidInput), ExportEffect.InvalidInput, "Lines[0].SubLines[0].NetAmount", "BT-131");
+        Expect(UblWriter.Preview(incomplete), ExportEffect.InvalidInput, "Lines[0].SubLines[0].Price.NetPrice", "BT-146");
         foreach (var target in new[] { invoice with { TypeCode = "381" }, XRechnungInvoice.Prepare(invoice) })
         {
             var unsupported = Blocked(target, ExportEffect.RejectedByWriter);

@@ -63,6 +63,10 @@ public sealed class XRechnungInvoiceTests
 
         group = group with { SubLines = [leaf with { NetAmount = line.NetAmount }] };
         Assert.Empty(XRechnungInvoice.Check(invoice with { Lines = [line with { SubLines = [group] }] }));
+
+        // An amount that is missing is not zero.
+        group = group with { SubLines = [.. group.SubLines, leaf with { Id = "1.1.2", NetAmount = null }] };
+        Assert.Equal("BR-DEX-02", Assert.Single(XRechnungInvoice.Check(invoice with { Lines = [line with { SubLines = [group] }] })).RuleId);
     }
 
     [Theory]

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<!-- A line of Factur-X EXTENDED can leave out these values, so they are nullable from 2.0.0 (docs/decisions.md).
+     Delete this file together with PackageValidationBaselineVersion when the version becomes 2.0.0. -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Raitung.InvoiceLine.get_Quantity</Target>
+    <Left>lib/net10.0/Raitung.dll</Left>
+    <Right>lib/net10.0/Raitung.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Raitung.InvoiceLineBase.get_NetAmount</Target>
+    <Left>lib/net10.0/Raitung.dll</Left>
+    <Right>lib/net10.0/Raitung.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Raitung.PriceDetails.get_NetPrice</Target>
+    <Left>lib/net10.0/Raitung.dll</Left>
+    <Right>lib/net10.0/Raitung.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

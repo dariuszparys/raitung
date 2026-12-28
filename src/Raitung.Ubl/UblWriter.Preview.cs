@@ -31,7 +31,7 @@ public static partial class UblWriter
     /// payments outside an XRechnung extension invoice, advance payments whose sum the paid amount (BT-113) doesn't cover and lines
     /// with an unknown subtype. The same applies to a creditor
     /// identifier of a missing payee and to invalid input, such as a price with both a
-    /// discount and adjustments or a billed line with omitted values. Validate the written XML, because a removed value can be one
+    /// discount and adjustments or a billed line without a net price. Validate the written XML, because a removed value can be one
     /// that a rule asks for.</para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">The line hierarchy exceeds the available stack.</exception>
@@ -490,6 +490,12 @@ public static partial class UblWriter
 
         private void Line(InvoiceLineBase line, string path, bool allowExtension, int depth)
         {
+            var billed = line is not InvoiceLine { SubtypeCode: LineSubtypeCodes.Group or LineSubtypeCodes.Information };
+            foreach (var (property, term) in MissingValues(line))
+            {
+                _findings.Add(new(billed ? ExportEffect.InvalidInput : ExportEffect.RejectedByWriter, new($"{path}.{property}", term), MissingValue));
+            }
+
             Objects(line, path);
             Blank(line.Item.Description, path + ".Item.Description", "BT-154");
             Blank(line.Item.SellerIdentifier, path + ".Item.SellerIdentifier", "BT-155");
@@ -524,11 +530,6 @@ public static partial class UblWriter
                 Extended(detail.Quotation, path + ".Quotation", "BG-X-47");
                 Extended(detail.ParentLineId, path + ".ParentLineId", "BT-X-304");
                 Extended(detail.SubtypeCode, path + ".SubtypeCode", "BT-X-8");
-                if (detail.OmittedValues != OmittedLineValues.None)
-                {
-                    Reject(path + ".OmittedValues", "BT-X-8", "Every line of the UBL binding needs a quantity, a price, a net amount and a VAT category.");
-                }
-
                 Extended(detail.AmountIncludingVat, path + ".AmountIncludingVat", "BT-X-330");
                 LineExemption(detail.VatExemptionReason, path + ".VatExemptionReason", "BT-X-96");
                 LineExemption(detail.VatExemptionReasonCode, path + ".VatExemptionReasonCode", "BT-X-97");

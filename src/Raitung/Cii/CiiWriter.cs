@@ -17,8 +17,8 @@ namespace Raitung.Cii;
 /// The writer never writes an empty element: text that is empty or only white space counts as absent, and an
 /// optional group whose children are all absent is left out (EN 16931 rule PEPPOL-EN16931-R008). The exceptions are
 /// <c>ram:ApplicableHeaderTradeDelivery</c>, which the schema requires even when the invoice has no delivery
-/// information (BG-13, BT-16, BT-15), and <c>ram:SpecifiedLineTradeSettlement</c> on a line whose
-/// <see cref="InvoiceLine.OmittedValues"/> leave nothing for it. Factur-X 1.10 permits omitting both groups.
+/// information (BG-13, BT-16, BT-15), and <c>ram:SpecifiedLineTradeSettlement</c> on a line that
+/// leaves out all that it holds. Factur-X 1.10 permits omitting both groups.
 /// </para>
 /// <para>
 /// XRechnung uses the CII D16B schema, which has room for one preceding invoice (BG-3). The writer refuses an XRechnung
@@ -327,9 +327,9 @@ public static partial class CiiWriter
             End();
 
             Start("SpecifiedLineTradeDelivery");
-            if (!line.Omits(OmittedLineValues.Quantity))
+            if (line.Quantity is { } quantity)
             {
-                Quantity("BilledQuantity", line.Quantity, line.UnitCode);
+                Quantity("BilledQuantity", quantity, line.UnitCode);
             }
 
             End();
@@ -353,7 +353,7 @@ public static partial class CiiWriter
             }
 
             Start("SpecifiedTradeSettlementLineMonetarySummation");
-            Amount("LineTotalAmount", line.Omits(OmittedLineValues.NetAmount) ? null : line.NetAmount);
+            Amount("LineTotalAmount", line.NetAmount);
             if (line.AmountIncludingVat is { } total)
             {
                 RequireExtended("BT-X-330");
@@ -395,11 +395,7 @@ public static partial class CiiWriter
                 Text("ExemptionReason", line.VatExemptionReason);
             }
 
-            if (!line.Omits(OmittedLineValues.VatCategory))
-            {
-                Text("CategoryCode", line.VatCategoryCode);
-            }
-
+            Text("CategoryCode", line.VatCategoryCode);
             if (line.VatExemptionReasonCode is not null)
             {
                 Text("ExemptionReasonCode", line.VatExemptionReasonCode);

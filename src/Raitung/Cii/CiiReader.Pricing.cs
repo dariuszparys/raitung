@@ -210,7 +210,7 @@ public static partial class CiiReader
 
                 return new PriceDetails
                 {
-                    NetPrice = net?.Amount ?? 0m,
+                    NetPrice = net?.Amount,
                     GrossPrice = gross?.Amount,
                     PriceDiscount = discount,
                     Adjustments = adjustments,

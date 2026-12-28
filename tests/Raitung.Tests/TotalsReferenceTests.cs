@@ -427,9 +427,9 @@ public sealed class TotalsReferenceTests
                 {
                     // The quantity of a case is 1 or -1.
                     var path = $"Lines[{i}]";
-                    var product = Add(path + ".PriceProduct", null, CalculationOperation.PriceProduct, line.Quantity * line.Price.NetPrice,
+                    var product = Add(path + ".PriceProduct", null, CalculationOperation.PriceProduct, line.Quantity!.Value * line.Price.NetPrice!.Value,
                         [
-                            Supplied(path + ".Price.NetPrice", "BT-146", line.Price.NetPrice), Supplied(path + ".Quantity", "BT-129", line.Quantity),
+                            Supplied(path + ".Price.NetPrice", "BT-146", line.Price.NetPrice!.Value), Supplied(path + ".Quantity", "BT-129", line.Quantity!.Value),
                             Supplied(path + ".Price.BaseQuantity", "BT-149", 1m) with { Origin = CalculationOrigin.Default },
                         ]);
                     lines.Add(new(line.VatCategoryCode, line.VatRate, Sum(path + ".NetAmount", "BT-131", product.Value, [product]),

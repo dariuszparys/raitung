@@ -206,10 +206,10 @@ internal static class InvoiceCarrier
         {
             table.Cell().Text(line.Id).FontSize(9);
             table.Cell().Text(line.Item.Name).FontSize(9);
-            table.Cell().AlignRight().Text(Number(line.Quantity, style, "#,##0.####")).FontSize(9);
+            table.Cell().AlignRight().Text(Number(line.Quantity!.Value, style, "#,##0.####")).FontSize(9);
             table.Cell().PaddingLeft(4).Text(line.UnitCode ?? "-").FontSize(9);
-            table.Cell().AlignRight().Text(Amount(line.Price.NetPrice, printed.CurrencyCode, style, "#,##0.00##")).FontSize(9);
-            table.Cell().AlignRight().Text(Amount(line.NetAmount, printed.CurrencyCode, style)).FontSize(9);
+            table.Cell().AlignRight().Text(Amount(line.Price.NetPrice!.Value, printed.CurrencyCode, style, "#,##0.00##")).FontSize(9);
+            table.Cell().AlignRight().Text(Amount(line.NetAmount!.Value, printed.CurrencyCode, style)).FontSize(9);
             table.Cell().AlignRight().Text(line.VatRate is { } rate ? Number(rate, style, "0.##") + (german ? $"{NoBreakSpace}%" : "%") : "-").FontSize(9);
         }
     }

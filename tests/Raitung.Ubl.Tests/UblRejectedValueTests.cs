@@ -30,6 +30,7 @@ public sealed class UblRejectedValueTests
         var part = new SubInvoiceLine
         {
             Id = "1.1.1",
+            NetAmount = 0m,
             VatCategoryCode = "S",
             Item = new Item { Name = "Part" },
             Price = new PriceDetails { NetPrice = 1m },

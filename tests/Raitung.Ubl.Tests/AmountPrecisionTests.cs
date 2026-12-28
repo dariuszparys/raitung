@@ -83,7 +83,7 @@ public sealed class AmountPrecisionTests
             for (var index = 0; index < results.Count; index++)
             {
                 var finding = results[index];
-                var amount = invoice.Lines[index + 1].NetAmount;
+                var amount = invoice.Lines[index + 1].NetAmount!.Value;
                 Assert.Equal(new InvoiceField(FormattableString.Invariant($"Lines[{index + 1}].NetAmount"), "BT-131"), finding.Field);
                 Assert.Equal(amount, finding.Value);
                 Assert.Equal(amount.Scale, finding.EmittedDecimalPlaces);

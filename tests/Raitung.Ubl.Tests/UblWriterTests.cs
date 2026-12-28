@@ -27,7 +27,7 @@ public sealed class UblWriterTests
         var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
         var line = invoice.Lines[0];
         invoice = subLine
-            ? invoice with { Lines = [line with { SubLines = [new SubInvoiceLine { Id = "1.1", Item = line.Item, VatCategoryCode = line.VatCategoryCode }] }] }
+            ? invoice with { Lines = [line with { SubLines = [new SubInvoiceLine { Id = "1.1", Item = line.Item, NetAmount = 0m, VatCategoryCode = line.VatCategoryCode }] }] }
             : invoice with { ThirdPartyPayments = [new ThirdPartyPayment { Type = "Fee", Amount = 5m, Description = "Survey" }] };
 
         using var output = new MemoryStream();
@@ -44,7 +44,7 @@ public sealed class UblWriterTests
         var detail = sample.Lines[0];
         var invoice = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());
         var line = invoice.Lines[0];
-        var sub = new SubInvoiceLine { Id = "1.1", Item = line.Item, VatCategoryCode = line.VatCategoryCode };
+        var sub = new SubInvoiceLine { Id = "1.1", Item = line.Item, NetAmount = 0m, VatCategoryCode = line.VatCategoryCode };
         var change = TestInvoices.PriceDecrease().Lines[0].Price;
         foreach (var price in new[]
         {
@@ -61,6 +61,9 @@ public sealed class UblWriterTests
         }
 
         Reject(invoice with { Lines = [line with { SubLines = [sub with { Allowances = detail.Allowances }] }] }, "BT-X-625");
+        Reject(invoice with { Lines = [line with { SubLines = [sub with { NetAmount = null }] }] }, "BT-131");
+        Reject(invoice with { Lines = [line with { SubLines = [sub with { VatCategoryCode = null }] }] }, "BT-151");
+        Reject(invoice with { Lines = [line with { SubLines = [sub with { Price = new() { NetPrice = null } }] }] }, "BT-146");
         Reject(invoice with { Lines = [line with { AmountIncludingVat = 1190m }] }, "BT-X-330");
         Reject(invoice with { Lines = [line with { SubtypeCode = "GROUP" }] }, "BT-X-8");
         Reject(invoice with { Lines = [line with { ParentLineId = "G" }] }, "BT-X-304");
