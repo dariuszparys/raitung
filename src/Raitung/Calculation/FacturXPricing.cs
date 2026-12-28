@@ -122,6 +122,12 @@ public static class FacturXPricing
         {
             var price = line.Price;
             var id = line.Id;
+            var heading = LineOmissions.Permitted(line.SubtypeCode);
+            if (price.NetPrice is null && !heading)
+            {
+                Report(null, $"Line '{id}' has no net price (BT-146).");
+            }
+
             Basis(price.BaseQuantity, price.BaseQuantityUnitCode, "BT-149");
             if (price.EffectiveNetPrice is { } effective)
             {
@@ -138,6 +144,10 @@ public static class FacturXPricing
                     || !PriceMath.Matches(effective.Amount, netAmount, basis, new AmountSum(quantity), Precision(effective.Amount))))
                 {
                     Report("BR-FXEXT-16", $"Line '{id}' cannot reproduce BT-131 from its effective price (BT-X-623) and quantity.");
+                }
+                else if (!heading && (line.NetAmount is null || line.Quantity is null))
+                {
+                    Report("BR-FXEXT-16", $"Line '{id}' needs BT-131 and BT-129 to check its effective price (BT-X-623).");
                 }
             }
 

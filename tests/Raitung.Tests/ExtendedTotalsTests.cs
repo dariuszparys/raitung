@@ -28,6 +28,14 @@ public sealed class ExtendedTotalsTests
         Assert.Equal(FacturXPricing.VerifyVatInclusive(inclusive).Select(i => i.RuleId).Append("BR-FXEXT-CO-10").Order(),
             FacturXPricing.VerifyVatInclusive(missing).Select(i => i.RuleId).Order());
 
+        // Nor does a sale pass without a net price, or without the amount that its effective price is checked against.
+        var line = inclusive.Lines[0];
+        Assert.Contains(FacturXPricing.VerifyVatInclusive(inclusive with { Lines = [line with { Price = line.Price with { NetPrice = null } }, .. inclusive.Lines.Skip(1)] }),
+            i => i.Message.Contains("no net price (BT-146)", StringComparison.Ordinal));
+        var effective = line with { NetAmount = null, Price = line.Price with { EffectiveNetPrice = new() { Amount = 1m, BaseQuantity = line.Price.BaseQuantity, BaseQuantityUnitCode = line.Price.BaseQuantityUnitCode } } };
+        Assert.Contains(FacturXPricing.VerifyPrices(effective), i => i.RuleId == "BR-FXEXT-16");
+        Assert.DoesNotContain(FacturXPricing.VerifyPrices(effective with { SubtypeCode = LineSubtypeCodes.Group }), i => i.RuleId == "BR-FXEXT-16");
+
         var heading = added.Lines[1] with { SubtypeCode = LineSubtypeCodes.Group };
         Assert.Empty(TotalsVerifier.Verify(added with { Lines = [invoice.Lines[0], heading] }));
     }
