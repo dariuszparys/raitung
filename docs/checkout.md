@@ -153,7 +153,8 @@ rounds to cents half away from zero. The exempt operation yields zero. Noncontri
 lines stay on the invoice and have no steps.
 
 `trace.Supplied` preserves the input. `step.Stored` gives the corresponding supplied model
-value, including a non-nullable property's default zero. VAT groups are matched by grouping
+value, including a non-nullable property's default zero. A line net amount that was never set has
+none, so `Reconcile` returns `InsufficientEvidence` for such a draft. VAT groups are matched by grouping
 key, so a reordered group can have a different stored path. An ambiguous match has no
 stored operand. A fixed adjustment carries allocation evidence only when the caller
 provides it. Pass the same lines and assigned adjustments that produced the split.

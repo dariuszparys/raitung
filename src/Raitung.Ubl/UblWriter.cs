@@ -104,7 +104,7 @@ public static partial class UblWriter
             yield return ("NetAmount", "BT-131");
         }
 
-        if (line.VatCategoryCode is null)
+        if (string.IsNullOrWhiteSpace(line.VatCategoryCode))
         {
             yield return ("VatCategoryCode", "BT-151");
         }

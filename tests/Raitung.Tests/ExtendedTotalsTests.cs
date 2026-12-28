@@ -7,6 +7,21 @@ namespace Raitung.Tests;
 
 public sealed class ExtendedTotalsTests
 {
+    [Fact]
+    public void The_totals_checks_report_a_billed_line_without_a_net_amount()
+    {
+        var invoice = TestInvoices.Simple();
+        var added = invoice with { Lines = [.. invoice.Lines, invoice.Lines[0] with { Id = "2", NetAmount = null }] };
+        var issue = Assert.Single(TotalsVerifier.Verify(added));
+        Assert.Equal("BR-CO-10", issue.RuleId);
+        Assert.Contains("Line '2'", issue.Message, StringComparison.Ordinal);
+        Assert.Equal("BR-FXEXT-CO-10", Assert.Single(FacturXPricing.VerifyLineAndChargeTotals(
+            added with { SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier })).RuleId);
+
+        var heading = added.Lines[1] with { SubtypeCode = LineSubtypeCodes.Group };
+        Assert.Empty(TotalsVerifier.Verify(added with { Lines = [invoice.Lines[0], heading] }));
+    }
+
     [Theory]
     [InlineData(FacturXRelease.V1092)]
     [InlineData(FacturXRelease.V110)]

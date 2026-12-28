@@ -275,7 +275,8 @@ public static partial class XRechnungInvoice
         var parents = new Stack<InvoiceLineBase>(invoice.Lines.Where(line => line.SubLines.Count > 0));
         while (parents.TryPop(out var parent))
         {
-            if (!AmountSum.Sum(parent.SubLines, child => child.NetAmount ?? 0m).Matches(parent.NetAmount ?? 0m))
+            if (parent.SubLines.Any(child => child.NetAmount is null)
+                || !AmountSum.Sum(parent.SubLines, child => child.NetAmount ?? 0m).Matches(parent.NetAmount))
             {
                 return false;
             }

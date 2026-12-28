@@ -387,6 +387,11 @@ public static class FacturXPricing
 
         public AmountSum LineTotal(Invoice invoice)
         {
+            foreach (var line in LineOmissions.WithoutNetAmount(invoice))
+            {
+                Report("BR-FXEXT-CO-10", $"Line '{line.Id}' has no net amount (BT-131).");
+            }
+
             // CO-10 counts every line for its tolerance, even when only detail contributes to the sum.
             var lines = AmountSum.Sum(invoice.Lines, line => InvoiceCalculator.Contributes(line) ? line.NetAmount ?? 0m : 0m).RoundAsSchematron();
             Check("BR-FXEXT-CO-10", "BT-106", invoice.Totals.LineNetTotal, lines, invoice.Lines.Count);

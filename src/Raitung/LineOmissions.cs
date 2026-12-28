@@ -9,10 +9,14 @@ internal static class LineOmissions
     public static bool Permitted(string? subtype) => subtype is LineSubtypeCodes.Group or LineSubtypeCodes.Information;
 
     /// <summary>Whether the line has VAT information (BG-30). It can have a rate or a reason without a category.</summary>
-    public static bool HasVat(this InvoiceLine line) => line.VatCategoryCode is not null
+    public static bool HasVat(this InvoiceLine line) => !string.IsNullOrWhiteSpace(line.VatCategoryCode)
         || line.VatRate is not null || line.VatExemptionReason is not null || line.VatExemptionReasonCode is not null;
 
-    /// <summary>The values that are null. Paths are relative to the line.</summary>
+    /// <summary>The billed lines whose net amount (BT-131) is missing.</summary>
+    public static IEnumerable<InvoiceLine> WithoutNetAmount(Invoice invoice) =>
+        invoice.Lines.Where(line => line.NetAmount is null && !Permitted(line.SubtypeCode));
+
+    /// <summary>The values that are missing. A blank category is none. Paths are relative to the line.</summary>
     public static IEnumerable<(string Path, string Term)> Missing(InvoiceLine line)
     {
         if (line.Quantity is null)
@@ -30,7 +34,7 @@ internal static class LineOmissions
             yield return ("NetAmount", "BT-131");
         }
 
-        if (line.VatCategoryCode is null)
+        if (string.IsNullOrWhiteSpace(line.VatCategoryCode))
         {
             yield return ("VatCategoryCode", "BT-151");
         }
@@ -44,7 +48,7 @@ internal static class LineOmissions
             foreach (var (path, term) in Missing(line))
             {
                 yield return (path, term, path == "NetAmount"
-                    ? "The line has no net amount. InvoiceCalculator computes it."
+                    ? "The line has no net amount. Set it, or use InvoiceCalculator for a profile with invoice lines."
                     : "Only a GROUP or INFORMATION line can leave out this value.");
             }
         }

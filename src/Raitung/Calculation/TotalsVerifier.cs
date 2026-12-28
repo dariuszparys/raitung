@@ -35,6 +35,18 @@ public static class TotalsVerifier
         // BR-CO-10: Sum of Invoice line net amount (BT-106) = Σ Invoice line net amount (BT-131).
         if (!minimum && !CodeLists.InvoiceProfiles.BasicWl.Matches(invoice.SpecificationIdentifier))
         {
+            foreach (var line in LineOmissions.WithoutNetAmount(invoice))
+            {
+                issues.Add(new ValidationIssue
+                {
+                    Kind = IssueKind.BusinessRule,
+                    Severity = IssueSeverity.Error,
+                    RuleId = "BR-CO-10",
+                    Message = $"Line '{line.Id}' has no net amount (BT-131), so BT-106 can't be their sum.",
+                });
+            }
+
+            // Only a heading is left without an amount here. It adds nothing.
             var lineSum = AmountSum.Sum(invoice.Lines, line => line.NetAmount ?? 0m).RoundAsSchematron();
             Check(issues, "BR-CO-10", lineSum.Matches(totals.LineNetTotal), "Sum of invoice line net amounts (BT-106)", lineSum, totals.LineNetTotal);
         }

@@ -1088,6 +1088,8 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   the baseline now would hide every other break until the release.
 - **Keep the quantity, net price and VAT category `required` although they can be null.** Every sale needs them, so leaving one
   out has to be a decision. The net amount isn't required, because the calculator supplies it.
+- **Report a billed line without a net amount in the totals checks, even if the other lines add up.** Counting it as zero would
+  pass an invoice that the writers refuse.
 - **Refuse to write a billed line or a sub-line whose net amount is null.** Earlier versions wrote 0.00 for an amount that was
   never calculated.
 - **Let INFORMATION lines leave out the same values as GROUP lines.** The FeRD rules require them only on a detail line.

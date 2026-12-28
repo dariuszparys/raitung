@@ -137,6 +137,10 @@ public sealed partial class ImportTests
             Assert.Contains(paths[0], Assert.Throws<InvalidOperationException>(() => CiiWriter.ToBytes(changed, FacturXRelease.V110)).Message, StringComparison.Ordinal);
         }
 
+        // A blank category is none.
+        Assert.Equal(CiiWriter.ToBytes(invoice, FacturXRelease.V110),
+            CiiWriter.ToBytes(invoice with { Lines = [group with { VatCategoryCode = "" }, .. invoice.Lines.Skip(1)] }, FacturXRelease.V110));
+
         // Supplying a value is an addition, not a change from zero.
         var supplied = invoice with { Lines = [group with { Quantity = 0m }, .. invoice.Lines.Skip(1)] };
         var difference = Assert.Single(InvoiceComparer.Compare(invoice, ReadBoth(CiiWriter.ToBytes(supplied, FacturXRelease.V110)).Invoice));
@@ -185,6 +189,7 @@ public sealed partial class ImportTests
             (line with { Price = line.Price with { NetPrice = null } }, "Price.NetPrice"),
             (line with { NetAmount = null }, "NetAmount"),
             (line with { VatCategoryCode = null }, "VatCategoryCode"),
+            (line with { VatCategoryCode = " " }, "VatCategoryCode"),
         ];
         foreach (var (incomplete, path) in cases)
         {
