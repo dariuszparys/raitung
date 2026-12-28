@@ -142,7 +142,7 @@ public static partial class CiiReader
         /// Reads a party of EN 16931 and, in EXTENDED, everything else that it holds. The first reading is as strict as in every
         /// profile, the second one never fails.
         /// </summary>
-        private (Party Party, TradeParty? Details) PartyWithDetails()
+        private (Party Party, ExtendedParty? Details) PartyWithDetails()
         {
             if (!_extended)
             {
@@ -156,7 +156,7 @@ public static partial class CiiReader
             }
 
             var document = r;
-            var result = (Replay(PartyValue), Replay(TradePartyValue));
+            var result = (Replay(PartyValue), Replay(ExtendedPartyValue));
             r.Read();
             return result;
 
@@ -176,13 +176,13 @@ public static partial class CiiReader
             }
         }
 
-        private TradeParty? TradePartyValue()
+        private ExtendedParty? ExtendedPartyValue()
         {
             List<Identifier> ids = [];
             List<Identifier> globalIds = [];
             List<Identifier> taxes = [];
-            List<TradeContact> contacts = [];
-            var party = new TradeParty();
+            List<ExtendedContact> contacts = [];
+            var party = new ExtendedParty();
             Children(Ram, name =>
             {
                 switch (name)
@@ -221,7 +221,7 @@ public static partial class CiiReader
                         });
                         break;
                     case "DefinedTradeContact":
-                        contacts.Add(TradeContactValue());
+                        contacts.Add(ExtendedContactValue());
                         break;
                     case "PostalTradeAddress":
                         party = party with { Address = OptionalAddress() };
@@ -247,17 +247,17 @@ public static partial class CiiReader
             {
                 Identifiers = UnlessBlank(ids.Concat(globalIds), id => id.Value.Length == 0),
                 TaxRegistrations = UnlessBlank(taxes, id => id.Value.Length == 0),
-                Contacts = UnlessBlank(contacts, contact => contact == new TradeContact()),
+                Contacts = UnlessBlank(contacts, contact => contact == new ExtendedContact()),
             };
-            return party == new TradeParty() ? null : party;
+            return party == new ExtendedParty() ? null : party;
 
             // Empty elements must not make a party that no other format can carry. Beside others they keep the positions.
             static ValueList<T> UnlessBlank<T>(IEnumerable<T> items, Func<T, bool> blank) => items.All(blank) ? [] : items.ToValueList();
         }
 
-        private TradeContact TradeContactValue()
+        private ExtendedContact ExtendedContactValue()
         {
-            var contact = new TradeContact();
+            var contact = new ExtendedContact();
             Children(Ram, name =>
             {
                 switch (name)

@@ -31,7 +31,7 @@ public sealed record PayeeDetails
     public ValueList<Identifier> TaxRegistrations { get; init; } = [];
 
     /// <summary>BG-X-39 Contacts, in order.</summary>
-    public ValueList<TradeContact> Contacts { get; init; } = [];
+    public ValueList<ExtendedContact> Contacts { get; init; } = [];
 }
 
 /// <summary>
@@ -65,5 +65,5 @@ public sealed record DeliveryPartyDetails
     public ValueList<Identifier> TaxRegistrations { get; init; } = [];
 
     /// <summary>BG-X-26 Contacts, in order.</summary>
-    public ValueList<TradeContact> Contacts { get; init; } = [];
+    public ValueList<ExtendedContact> Contacts { get; init; } = [];
 }

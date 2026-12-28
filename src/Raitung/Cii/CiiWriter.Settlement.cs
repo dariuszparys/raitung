@@ -42,7 +42,7 @@ public static partial class CiiWriter
             End();
         }
 
-        private void TradeParty(string name, TradeParty party)
+        private void ExtendedParty(string name, ExtendedParty party)
         {
             Start(name);
             PartyIdentifiers(party.Identifiers);

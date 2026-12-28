@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Raitung/TradePartyTerms.cs" Link="Import/TradePartyTerms.cs" />
+    <Compile Include="../Raitung/ExtendedPartyTerms.cs" Link="Import/ExtendedPartyTerms.cs" />
     <Compile Include="../Raitung/PartyDetailsMapping.cs" Link="Import/PartyDetailsMapping.cs" />
   </ItemGroup>
 

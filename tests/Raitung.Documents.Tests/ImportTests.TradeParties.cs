@@ -117,7 +117,7 @@ public sealed partial class ImportTests
         var findings = CiiWriter.Preview(invoice).Findings;
         Assert.All(findings, f => Assert.Equal(ExportEffect.Omitted, f.Effect));
         Assert.Equal(["BG-X-36", "BT-X-225", "BT-X-228", "BT-X-232", "BT-X-237", "BT-X-242", "BT-X-554"], findings.Select(f => f.Field.Term).Order(StringComparer.Ordinal));
-        foreach (var empty in new[] { new TradeParty(), new() { Address = new() { CountryCode = "" }, Contacts = [new()] } })
+        foreach (var empty in new[] { new ExtendedParty(), new() { Address = new() { CountryCode = "" }, Contacts = [new()] } })
         {
             Assert.Equal("Invoicee", Assert.Single(CiiWriter.Preview(invoice with { Invoicee = empty }).Findings).Field.Path);
             Assert.Null(CiiReader.Read(CiiWriter.ToBytes(invoice with { Invoicee = empty })).Invoicee);
@@ -268,14 +268,14 @@ public sealed partial class ImportTests
     {
         var invoice = Raitung.Tests.XRechnungInvoices.Simple();
         var name = invoice.Buyer.Name!;
-        var party = TradePartyWithEverything(name, "PAYEE");
-        var ship = TradePartyWithEverything(name, "SHIP");
+        var party = ExtendedPartyWithEverything(name, "PAYEE");
+        var ship = ExtendedPartyWithEverything(name, "SHIP");
         return invoice with
         {
             SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier,
             PaymentInstructions = invoice.PaymentInstructions! with { RemittanceInformation = "REMITTANCE" },
             InvoiceIssuerReference = "ISSUER-REF",
-            Payer = TradePartyWithEverything(name, "PAYER"),
+            Payer = ExtendedPartyWithEverything(name, "PAYER"),
             Payee = new()
             {
                 Name = name, Identifier = new("PAYEE-1"), LegalRegistrationIdentifier = new("PAYEE-LEGAL", "0002"),
@@ -303,11 +303,11 @@ public sealed partial class ImportTests
         return invoice with
         {
             SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier,
-            Invoicee = TradePartyWithEverything(invoice.Buyer.Name!, "INVOICEE"),
+            Invoicee = ExtendedPartyWithEverything(invoice.Buyer.Name!, "INVOICEE"),
         };
     }
 
-    private static TradeParty TradePartyWithEverything(string name, string prefix) => new()
+    private static ExtendedParty ExtendedPartyWithEverything(string name, string prefix) => new()
     {
         Name = name,
         TradingName = prefix + " trading",

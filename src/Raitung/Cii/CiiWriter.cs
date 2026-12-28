@@ -494,7 +494,7 @@ public static partial class CiiWriter
                 if (delivery.Details is not null)
                 {
                     RequireExtended("BG-13 details");
-                    TradeParty("ShipToTradeParty", delivery.ToTradeParty());
+                    ExtendedParty("ShipToTradeParty", delivery.ToExtendedParty());
                 }
                 else if (delivery.Name is not null || delivery.LocationIdentifier is not null || delivery.Address is not null)
                 {
@@ -537,13 +537,13 @@ public static partial class CiiWriter
             if (invoice.Invoicee is { } invoicee)
             {
                 RequireExtended("BG-X-36");
-                TradeParty("InvoiceeTradeParty", invoicee);
+                ExtendedParty("InvoiceeTradeParty", invoicee);
             }
 
             if (invoice.Payee is { Details: not null } detailed)
             {
                 RequireExtended("BG-10 details");
-                TradeParty("PayeeTradeParty", detailed.ToTradeParty());
+                ExtendedParty("PayeeTradeParty", detailed.ToExtendedParty());
             }
             else if (invoice.Payee is { } payee)
             {
@@ -563,7 +563,7 @@ public static partial class CiiWriter
             if (invoice.Payer is { } payer)
             {
                 RequireExtended("BG-X-73");
-                TradeParty("PayerTradeParty", payer);
+                ExtendedParty("PayerTradeParty", payer);
             }
 
             if (invoice.CurrencyExchange is { } exchange)
