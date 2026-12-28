@@ -46,11 +46,7 @@ internal static class RejectedValues
     // Whether BT-113 accounts for the sum of the payments, in a corrective invoice with negative amounts too.
     private static bool Covers(decimal? prepaid, ValueList<AdvancePayment> payments)
     {
-        if (prepaid is not { } paid)
-        {
-            return payments.Count == 0;
-        }
-
+        var paid = prepaid ?? 0m;
         try
         {
             var sum = payments.Sum(payment => payment.Amount);
@@ -58,6 +54,7 @@ internal static class RejectedValues
         }
         catch (OverflowException)
         {
+            // The safe answer: the payments stay, and the writer refuses them.
             return false;
         }
     }

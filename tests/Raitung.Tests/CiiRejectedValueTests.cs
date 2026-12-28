@@ -78,6 +78,8 @@ public sealed class CiiRejectedValueTests
             sample with { AdvancePayments = [new AdvancePayment { Amount = 10m }], Totals = sample.Totals with { PrepaidAmount = 0m } },
             sample with { AdvancePayments = [new AdvancePayment { Amount = 6m }, new AdvancePayment { Amount = 6m }], Totals = sample.Totals with { PrepaidAmount = 10m } },
             sample with { AdvancePayments = [new AdvancePayment { Amount = -20m }], Totals = sample.Totals with { PrepaidAmount = 0m } },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = 120m }, new AdvancePayment { Amount = -20m }], Totals = sample.Totals with { PrepaidAmount = 50m } },
+            sample with { AdvancePayments = [new AdvancePayment { Amount = 20m }, new AdvancePayment { Amount = -120m }], Totals = sample.Totals with { PrepaidAmount = 100m } },
             sample with { AdvancePayments = [new AdvancePayment { Amount = -20m }], Totals = sample.Totals with { PrepaidAmount = -10m } },
             sample with { AdvancePayments = [new AdvancePayment { Amount = decimal.MaxValue }, new AdvancePayment { Amount = decimal.MaxValue }], Totals = sample.Totals with { PrepaidAmount = decimal.MaxValue } },
             sample with { Lines = [sample.Lines[0] with { SubtypeCode = "OTHER" }] },
@@ -114,7 +116,9 @@ public sealed class CiiRejectedValueTests
     [InlineData(-20, -15, -5)]
     [InlineData(100, 120, -20)]
     [InlineData(0, 100, -100)]
-    public void Advance_payments_go_when_the_paid_amount_covers_their_sum(int paid, int first, int second)
+    [InlineData(null, 100, -100)]
+    [InlineData(5, 5, 0)]
+    public void Advance_payments_go_when_the_paid_amount_covers_their_sum(int? paid, int first, int second)
     {
         var sample = TestInvoices.Simple();
         var invoice = sample with { Totals = sample.Totals with { PrepaidAmount = paid } };

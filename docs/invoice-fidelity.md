@@ -614,7 +614,7 @@ on the copy first.
   payments (except in an XRechnung extension UBL Invoice), advance payments whose sum the paid amount (BT-113) doesn't cover and
   lines with an unknown subtype. Decide these cases yourself.
 - The writer also still refuses several preceding invoices in an XRechnung CII, a creditor identifier of a missing payee in
-  UBL and invalid input, such as a gross price with both a discount and adjustments or a billed line with omitted values.
+  UBL and invalid input, such as a price with both a discount and adjustments (in CII only beside a gross price) or a billed line with omitted values.
 - EXTENDED permits several VAT breakdowns for one category with different exemption reasons. They stay as they are, although
   the EN 16931 rules reject them.
 - A removed value can be one that a business rule asks for, such as the only reason of a charge. Validate the XML.
