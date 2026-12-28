@@ -438,11 +438,11 @@ public sealed class TotalsReferenceTests
             }
 
             List<Source> allowances = [.. draft.Allowances.Select((item, i) => new Source(item.VatCategoryCode, item.VatRate,
-                Supplied($"Allowances[{i}].Amount", "BT-92", item.Amount), new($"Allowances[{i}].VatRate", "BT-96")))];
+                Supplied($"Allowances[{i}].Amount", "BT-92", item.Amount!.Value), new($"Allowances[{i}].VatRate", "BT-96")))];
             List<Source> charges =
             [
                 .. draft.Charges.Select((item, i) => new Source(item.VatCategoryCode, item.VatRate,
-                    Supplied($"Charges[{i}].Amount", "BT-99", item.Amount), new($"Charges[{i}].VatRate", "BT-103"))),
+                    Supplied($"Charges[{i}].Amount", "BT-99", item.Amount!.Value), new($"Charges[{i}].VatRate", "BT-103"))),
                 .. draft.LogisticsServiceCharges.Select((fee, i) => new Source(fee.Taxes[0].CategoryCode, fee.Taxes[0].Rate,
                     Supplied($"LogisticsServiceCharges[{i}].Amount", "BT-X-272", fee.Amount),
                     new($"LogisticsServiceCharges[{i}].Taxes[0].Rate", "BT-X-274"))),

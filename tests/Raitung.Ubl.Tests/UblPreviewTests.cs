@@ -129,6 +129,25 @@ public sealed class UblPreviewTests
     }
 
     [Fact]
+    public void An_allowance_or_charge_without_an_amount_blocks_writing_at_every_level()
+    {
+        var sample = TestInvoices.Simple();
+        var line = sample.Lines[0];
+        var document = new DocumentAllowanceCharge { Reason = "Discount", VatCategoryCode = "S", VatRate = 19m };
+        var detail = new LineAllowanceCharge { Reason = "Discount" };
+        foreach (var (invoice, path, term) in new[]
+        {
+            (sample with { Allowances = [document] }, "Allowances[0].Amount", "BT-92"),
+            (sample with { Charges = [document] }, "Charges[0].Amount", "BT-99"),
+            (sample with { Lines = [line with { Allowances = [detail] }] }, "Lines[0].Allowances[0].Amount", "BT-136"),
+            (sample with { Lines = [line with { Charges = [detail] }] }, "Lines[0].Charges[0].Amount", "BT-141"),
+        })
+        {
+            Expect(Blocked(invoice, ExportEffect.InvalidInput), ExportEffect.InvalidInput, path, term);
+        }
+    }
+
+    [Fact]
     public void Extension_terms_respect_document_type_and_nested_occurrences()
     {
         var sample = XRechnungInvoice.PrepareExtension(XRechnungInvoices.Simple());

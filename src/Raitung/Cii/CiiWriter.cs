@@ -879,6 +879,7 @@ public static partial class CiiWriter
 
         private void LineAllowanceCharge(LineAllowanceCharge item, bool isCharge)
         {
+            RequireAmount(item.Amount, AdjustmentAmounts.LineTerm(isCharge));
             Start("SpecifiedTradeAllowanceCharge");
             Indicator("ChargeIndicator", isCharge);
             Decimal("CalculationPercent", item.Percentage);
@@ -890,8 +891,17 @@ public static partial class CiiWriter
             End();
         }
 
+        private static void RequireAmount(decimal? amount, string term)
+        {
+            if (amount is null)
+            {
+                throw new InvalidOperationException($"{term}: {AdjustmentAmounts.MissingReason}");
+            }
+        }
+
         private void DocumentAllowanceCharge(DocumentAllowanceCharge item, bool isCharge)
         {
+            RequireAmount(item.Amount, AdjustmentAmounts.DocumentTerm(isCharge));
             Start("SpecifiedTradeAllowanceCharge");
             Indicator("ChargeIndicator", isCharge);
             Decimal("CalculationPercent", item.Percentage);

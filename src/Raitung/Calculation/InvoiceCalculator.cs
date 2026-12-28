@@ -34,7 +34,8 @@ public static class InvoiceCalculator
     /// these profiles omit the lines needed to derive totals.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// The invoice cannot be calculated, for example because a sales line leaves out its quantity, net price or VAT category.
+    /// The invoice cannot be calculated, for example because a sales line leaves out its quantity, net price or VAT category,
+    /// or an allowance or charge has neither an amount nor both a base amount and a percentage.
     /// </exception>
     /// <exception cref="OverflowException">A calculated amount cannot be represented exactly as a decimal.</exception>
     public static Invoice Calculate(Invoice invoice) => CalculateCore(invoice, null);
@@ -76,17 +77,17 @@ public static class InvoiceCalculator
         }
 
         var lines = invoice.Lines.Select((line, index) => Contributes(line) ? CalculateLine(line, index, trace) : line).ToValueList();
-        var allowances = invoice.Allowances.Select(CalculateAllowanceCharge).ToValueList();
-        var charges = invoice.Charges.Select(CalculateAllowanceCharge).ToValueList();
+        var allowances = invoice.Allowances.Select(item => CalculateDocumentAdjustment(item, charge: false)).ToValueList();
+        var charges = invoice.Charges.Select(item => CalculateDocumentAdjustment(item, charge: true)).ToValueList();
         var fees = invoice.LogisticsServiceCharges;
         var isXRechnung = XRechnungInvoice.IsXRechnung(invoice.SpecificationIdentifier);
         trace?.Adjustments(allowances, charges);
         var breakdown = CalculateVatBreakdown(lines, allowances, charges, fees, invoice.VatBreakdown, extended, isXRechnung, trace);
 
         var lineTotal = Total(106, AmountSum.Sum(lines, line => Contributes(line) ? line.NetAmount!.Value : 0m));
-        decimal? allowanceTotal = allowances.Count > 0 ? Total(107, AmountSum.Sum(allowances, a => a.Amount)) : null;
+        decimal? allowanceTotal = allowances.Count > 0 ? Total(107, AmountSum.Sum(allowances, a => a.Amount!.Value)) : null;
         decimal? chargeTotal = charges.Count + fees.Count > 0
-            ? Total(108, AmountSum.Sum(charges, c => c.Amount) + AmountSum.Sum(fees, f => f.Amount)) : null;
+            ? Total(108, AmountSum.Sum(charges, c => c.Amount!.Value) + AmountSum.Sum(fees, f => f.Amount)) : null;
         var taxExclusive = Total(109, new AmountSum(lineTotal) - (allowanceTotal ?? 0m) + (chargeTotal ?? 0m));
         var vatTotal = Total(110, AmountSum.Sum(breakdown, entry => entry.TaxAmount ?? 0m));
         var taxInclusive = Total(112, new AmountSum(taxExclusive) + vatTotal);
@@ -134,7 +135,9 @@ public static class InvoiceCalculator
     /// </summary>
     /// <param name="line">The line. Percentage-based allowances and charges must already be computed.</param>
     /// <returns>The line net amount, rounded to two decimals.</returns>
-    /// <exception cref="ArgumentException">The line has no quantity or net price, or its price base quantity is not positive.</exception>
+    /// <exception cref="ArgumentException">
+    /// The line has no quantity or net price, one of its allowances or charges has no amount, or its price base quantity is not positive.
+    /// </exception>
     /// <exception cref="OverflowException">The line amount cannot be represented exactly as a decimal.</exception>
     public static decimal CalculateLineNetAmount(InvoiceLine line) => LineNetAmount(line, 0, null);
 
@@ -152,6 +155,11 @@ public static class InvoiceCalculator
             throw new ArgumentException($"Line '{line.Id}' needs a positive price base quantity (BT-149).", nameof(line));
         }
 
+        if (line.Charges.Any(item => item.Amount is null) || line.Allowances.Any(item => item.Amount is null))
+        {
+            throw new ArgumentException($"Line '{line.Id}' has an allowance or charge without an amount (BT-136 / BT-141).", nameof(line));
+        }
+
         if (line.Charges.Count == 0 && line.Allowances.Count == 0)
         {
             var amount = PriceMath.Product(netPrice, quantity, baseQuantity);
@@ -160,8 +168,8 @@ public static class InvoiceCalculator
         }
 
         var product = PriceMath.CentProduct(netPrice, quantity, new AmountSum(baseQuantity));
-        var sum = product + AmountSum.Sum(line.Charges, charge => charge.Amount)
-            - AmountSum.Sum(line.Allowances, allowance => allowance.Amount);
+        var sum = product + AmountSum.Sum(line.Charges, charge => charge.Amount!.Value)
+            - AmountSum.Sum(line.Allowances, allowance => allowance.Amount!.Value);
         var result = sum.Round().ToDecimal();
         trace?.Line(index, line, product.ToDecimal(), result, !sum.Matches(result));
         return result;
@@ -176,8 +184,8 @@ public static class InvoiceCalculator
 
         var completed = line with
         {
-            Allowances = line.Allowances.Select(CalculateAllowanceCharge).ToValueList(),
-            Charges = line.Charges.Select(CalculateAllowanceCharge).ToValueList(),
+            Allowances = line.Allowances.Select(item => CalculateLineAdjustment(item, line.Id, charge: false)).ToValueList(),
+            Charges = line.Charges.Select(item => CalculateLineAdjustment(item, line.Id, charge: true)).ToValueList(),
         };
         return completed with
         {
@@ -192,15 +200,20 @@ public static class InvoiceCalculator
         _ => throw new ArgumentException($"Line '{line.Id}' has an unknown subtype (BT-X-8).", nameof(line)),
     };
 
-    private static LineAllowanceCharge CalculateAllowanceCharge(LineAllowanceCharge item) =>
-        item is { BaseAmount: { } baseAmount, Percentage: { } percentage }
-            ? item with { Amount = PriceMath.Product(baseAmount, percentage, 100m) }
-            : item;
+    private static LineAllowanceCharge CalculateLineAdjustment(LineAllowanceCharge item, string lineId, bool charge) => item with
+    {
+        Amount = AdjustmentAmounts.Resolve(item.Amount, item.BaseAmount, item.Percentage)
+            ?? throw MissingAmount($"A{(charge ? " charge" : "n allowance")} of line '{lineId}'", AdjustmentAmounts.LineTerm(charge)),
+    };
 
-    private static DocumentAllowanceCharge CalculateAllowanceCharge(DocumentAllowanceCharge item) =>
-        item is { BaseAmount: { } baseAmount, Percentage: { } percentage }
-            ? item with { Amount = PriceMath.Product(baseAmount, percentage, 100m) }
-            : item;
+    private static DocumentAllowanceCharge CalculateDocumentAdjustment(DocumentAllowanceCharge item, bool charge) => item with
+    {
+        Amount = AdjustmentAmounts.Resolve(item.Amount, item.BaseAmount, item.Percentage)
+            ?? throw MissingAmount($"A document level {(charge ? "charge" : "allowance")}", AdjustmentAmounts.DocumentTerm(charge)),
+    };
+
+    private static ArgumentException MissingAmount(string subject, string term) =>
+        new($"{subject} has no amount ({term}). Set it, or set a base amount and a percentage.");
 
     private static ValueList<VatBreakdown> CalculateVatBreakdown(
         ValueList<InvoiceLine> lines,
@@ -233,14 +246,14 @@ public static class InvoiceCalculator
         for (var i = 0; i < allowances.Count; i++)
         {
             var group = Find(VatKey.Of(allowances[i]));
-            group.Taxable -= allowances[i].Amount;
+            group.Taxable -= allowances[i].Amount!.Value;
             trace?.Contribute(group.Index, trace.Allowances[i] with { Subtract = true }, i);
         }
 
         for (var i = 0; i < charges.Count; i++)
         {
             var group = Find(VatKey.Of(charges[i]));
-            group.Taxable += charges[i].Amount;
+            group.Taxable += charges[i].Amount!.Value;
             trace?.Contribute(group.Index, trace.Charges[i], i);
         }
 

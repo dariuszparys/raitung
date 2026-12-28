@@ -58,6 +58,9 @@ fractions of a cent, until each rounding step. For example, a €0.01 line survi
 and their reversals even if the running total exceeds the range or precision of `decimal`.
 VAT groups still appear in the order of their first contribution.
 
+Give each allowance or charge an `Amount`, or both a `BaseAmount` and a `Percentage`. Without them its amount is
+unknown, so `Calculate` and the writers refuse it, and `Preview` names it. For an amount of zero, set `Amount = 0m`.
+
 Calculated fields must fit exactly in `decimal` after rounding. The calculator drops trailing zeros
 if needed to fit a large amount and throws `OverflowException` if it would have to discard a nonzero
 digit. A [trace](checkout.md#trace-the-calculation-to-the-amount-due) also needs to store each rounded

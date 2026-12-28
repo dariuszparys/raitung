@@ -85,6 +85,8 @@ public static partial class UblWriter
     }
 
     private const string MissingValue = "Every line of the UBL binding needs this value.";
+    private const string MissingAdjustmentAmount =
+        "The allowance or charge has no amount. Set it, or set a base amount and a percentage and use InvoiceCalculator.";
 
     // UBL has no lines without these values. A sub-line (BG-DEX-01) can lack the quantity and the price group.
     private static IEnumerable<(string Path, string Term)> MissingValues(InvoiceLineBase line)
@@ -583,8 +585,17 @@ public static partial class UblWriter
             }
         }
 
+        private static void RequireAmount(decimal? amount, string term)
+        {
+            if (amount is null)
+            {
+                throw new InvalidOperationException($"{term}: {MissingAdjustmentAmount}");
+            }
+        }
+
         private void DocumentAllowanceCharge(DocumentAllowanceCharge item, bool isCharge)
         {
+            RequireAmount(item.Amount, isCharge ? "BT-99" : "BT-92");
             if (item.AmountIncludingVat is not null || item.NonVatTaxCode is not null
                 || item.VatExemptionReason is not null || item.VatExemptionReasonCode is not null)
             {
@@ -612,6 +623,7 @@ public static partial class UblWriter
 
         private void LineAllowanceCharge(LineAllowanceCharge item, bool isCharge)
         {
+            RequireAmount(item.Amount, isCharge ? "BT-141" : "BT-136");
             if (item.AmountIncludingVat is not null || item.NonVatTaxCode is not null)
             {
                 throw new InvalidOperationException("The UBL binding cannot carry EXTENDED line adjustments (BT-X-625 / BT-X-626 / BT-193).");

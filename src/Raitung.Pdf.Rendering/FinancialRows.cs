@@ -165,10 +165,10 @@ internal static partial class InvoiceDisplayMapper
         row.Percent("VatRate", "USt.-Satz", "VAT rate", adjustment.VatRate, required: adjustment.VatCategoryCode != VatCategoryCodes.OutsideScope);
     }
 
-    private static void AddAdjustment(DisplayBuilder row, decimal amount, decimal? basis, decimal? percentage, string? reason,
+    private static void AddAdjustment(DisplayBuilder row, decimal? amount, decimal? basis, decimal? percentage, string? reason,
         string? reasonCode, string currency)
     {
-        row.Money("Amount", "Betrag", "Amount", amount, currency);
+        row.Money("Amount", "Betrag", "Amount", amount, currency, required: true);
         row.Money("BaseAmount", "Grundbetrag", "Base amount", basis, currency);
         row.Percent("Percentage", "Prozentsatz", "Percentage", percentage);
         row.Text("Reason", "Grund", "Reason", reason, required: string.IsNullOrWhiteSpace(reasonCode));
