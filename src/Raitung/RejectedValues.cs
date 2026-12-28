@@ -43,27 +43,23 @@ internal static class RejectedValues
         };
     }
 
-    // Payments with another sign than BT-113 count as not covered. Subtracting towards zero can't overflow.
+    // Whether BT-113 accounts for the sum of the payments, in a corrective invoice with negative amounts too.
     private static bool Covers(decimal? prepaid, ValueList<AdvancePayment> payments)
     {
-        var rest = prepaid ?? 0m;
-        var sign = Math.Sign(rest);
-        foreach (var payment in payments)
+        if (prepaid is not { } paid)
         {
-            if (payment.Amount == 0m)
-            {
-                continue;
-            }
-
-            if (Math.Sign(payment.Amount) != sign || Math.Abs(payment.Amount) > Math.Abs(rest))
-            {
-                return false;
-            }
-
-            rest -= payment.Amount;
+            return payments.Count == 0;
         }
 
-        return prepaid is not null || payments.Count == 0;
+        try
+        {
+            var sum = payments.Sum(payment => payment.Amount);
+            return sum == 0m || (Math.Sign(sum) == Math.Sign(paid) && Math.Abs(sum) <= Math.Abs(paid));
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
     }
 
     private static LogisticsServiceCharge WithoutInclusiveTax(LogisticsServiceCharge fee) =>

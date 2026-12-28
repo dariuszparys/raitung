@@ -110,12 +110,15 @@ public sealed class CiiRejectedValueTests
     public void An_invoice_without_rejected_values_stays_equal() =>
         Assert.All(TestInvoices.Generated.Values, create => Assert.Equal(create(), CiiWriter.WithoutRejectedValues(create())));
 
-    [Fact]
-    public void Negative_advance_payments_go_when_the_paid_amount_covers_them()
+    [Theory]
+    [InlineData(-20, -15, -5)]
+    [InlineData(100, 120, -20)]
+    [InlineData(0, 100, -100)]
+    public void Advance_payments_go_when_the_paid_amount_covers_their_sum(int paid, int first, int second)
     {
         var sample = TestInvoices.Simple();
-        var invoice = sample with { Totals = sample.Totals with { PrepaidAmount = -20m } };
-        AdvancePayment[] payments = [new() { Amount = -15m }, new() { Amount = 0m }, new() { Amount = -5m }];
+        var invoice = sample with { Totals = sample.Totals with { PrepaidAmount = paid } };
+        AdvancePayment[] payments = [new() { Amount = first }, new() { Amount = second }];
         Assert.Equal(invoice, CiiWriter.WithoutRejectedValues(invoice with { AdvancePayments = [.. payments] }));
     }
 

@@ -28,7 +28,7 @@ public static partial class UblWriter
     /// <c>GROUP</c> and <c>INFORMATION</c> lines go as a whole, because UBL would bill them. Price adjustments take the gross
     /// price with them, and the net price stays. Sub invoice lines (BG-DEX-01) stay only in an XRechnung extension invoice.</para>
     /// <para>What decides the amount due stays, and the writer still refuses it: logistics service charges, third party
-    /// payments outside an XRechnung extension invoice, advance payments that the paid amount (BT-113) doesn't cover and lines
+    /// payments outside an XRechnung extension invoice, advance payments whose sum the paid amount (BT-113) doesn't cover and lines
     /// with an unknown subtype. The same applies to a creditor
     /// identifier of a missing payee and to invalid input, such as a price with both a
     /// discount and adjustments or a billed line with omitted values. Validate the written XML, because a removed value can be one

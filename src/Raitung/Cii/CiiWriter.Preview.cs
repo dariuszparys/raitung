@@ -50,7 +50,7 @@ public static partial class CiiWriter
     /// EXTENDED 1.09.2, an attribute code goes with its code list. Sub invoice lines (BG-DEX-01) always go, and so do
     /// a discount, adjustments and a VAT-inclusive gross price without the gross price (BT-148) that CII puts them in.</para>
     /// <para>What decides the amount due stays, and the writer still refuses it: logistics service charges, third party
-    /// payments, advance payments that the paid amount (BT-113) doesn't cover and lines with an unknown subtype. The same applies to several
+    /// payments, advance payments whose sum the paid amount (BT-113) doesn't cover and lines with an unknown subtype. The same applies to several
     /// preceding invoices in an XRechnung and to invalid input. Values that the writer writes although the profile excludes
     /// them (<see cref="ExportEffect.UnsupportedByProfile"/>) stay too. Validate the written XML, because a removed value can be
     /// one that a rule asks for.</para>
