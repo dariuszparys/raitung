@@ -14,16 +14,20 @@ internal static class ExtractionAdapter
 
     internal static PdfMetadataReport CheckMetadata(PdfDocument document)
     {
-        var files = Describe(document, FilesForXmp(document, CancellationToken.None)).ToList();
-        var declared = ReadXmp(document, XmpPacket.Declared, CancellationToken.None);
-        var selection = InvoiceSelection.WithXmp(files, () => declared?.DocumentFileName is [var name] ? name : null);
-        var aliases = selection.Invoice is { } invoice
-            ? files.Select(Names).Where(names => names.Contains(invoice.FileName)).SelectMany(names => names.Select(name => name.Trim())).ToList()
-            : [];
-        return MetadataCheck.Run(selection, aliases, declared);
+        DeclaredMetadata? declared;
+        try
+        {
+            declared = ReadXmp(document, XmpPacket.Declared, CancellationToken.None);
+        }
+        catch (PdfException exception) when (exception.Code == PdfErrorCode.LimitExceeded)
+        {
+            // Extraction doesn't need the XMP of a single invoice, so oversized XMP must not hide that invoice here.
+            declared = null;
+        }
 
-        static List<string> Names(InvoiceAttachment file) =>
-            [.. file.NameTreeKeys.Select(key => key.Text).Append(file.UnicodeFileName).Append(file.FileName).OfType<string>()];
+        var (selection, file) = InvoiceSelection.Select(Describe(document, FilesForXmp(document, CancellationToken.None)),
+            () => declared?.DocumentFileName is [var name] ? name : null);
+        return MetadataCheck.Run(selection, file, declared);
     }
 
     private static IEnumerable<InvoiceAttachment> Describe(PdfDocument document, IReadOnlyList<PdfAttachment> files,
@@ -40,6 +44,7 @@ internal static class ExtractionAdapter
                 FileName = file.FileName,
                 IsAssociatedFile = file.Sources.HasFlag(PdfAttachmentSources.CatalogAf),
                 Relationship = Relationship(file.Relationship),
+                RelationshipName = file.Relationship,
                 // Only a resolved stream header supplies these properties. Their absence is inconclusive.
                 IsKnownEmbedded = file.MediaType is not null || file.DeclaredSize.HasValue,
             };

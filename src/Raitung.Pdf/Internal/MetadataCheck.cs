@@ -6,13 +6,14 @@ namespace Raitung.Pdf.Internal;
 internal static class MetadataCheck
 {
     private const string AssociatedFile = "/AF";
+    private const string ZugferdFileName = "zugferd-invoice.xml";
 
     /// <param name="selection">The selected invoice.</param>
-    /// <param name="aliases">Every name of the selected attachment.</param>
+    /// <param name="file">The file specification that supplied it.</param>
     /// <param name="declared">The invoice properties of the XMP, or <see langword="null"/> without readable XMP.</param>
-    internal static PdfMetadataReport Run(InvoiceExtractionResult selection, IReadOnlyCollection<string> aliases, DeclaredMetadata? declared)
+    internal static PdfMetadataReport Run(InvoiceExtractionResult selection, InvoiceAttachment? file, DeclaredMetadata? declared)
     {
-        if (selection.Invoice is not { } invoice)
+        if (selection.Invoice is not { } invoice || file is null)
         {
             return new PdfMetadataReport
             {
@@ -26,26 +27,26 @@ internal static class MetadataCheck
 
         var identifier = ReadIdentifier(invoice);
         var profile = InvoiceProfiles.Find(identifier);
-        var level = Single(declared?.ConformanceLevel);
-
-        // Without a known BT-24 the declared level still tells which file name and relationship belong together.
-        var basis = profile ?? InvoiceProfiles.All.FirstOrDefault(x => SameLevel(x.FacturXConformanceLevel, level));
-        var isFacturX = declared is null || declared.IsFacturX;
+        var levels = Present(declared?.ConformanceLevel).DistinctBy(Compact).ToList();
+        var level = levels is [var single] ? single : null;
+        var isFacturX = declared is { HasFacturX: true }
+            || (declared is not { HasZugferd: true } && !file.Names.Contains(ZugferdFileName, StringComparer.OrdinalIgnoreCase));
+        var basis = profile ?? Basis(identifier, level, file);
         ValueList<PdfMetadataCheck> checks =
         [
-            Level(declared, profile),
+            Level(Present(declared?.ConformanceLevel), profile, identifier),
             Xmp(PdfMetadataField.DocumentFileName, declared?.DocumentFileName, invoice.FileName,
-                value => aliases.Contains(value, StringComparer.OrdinalIgnoreCase),
+                value => file.Names.Contains(value, StringComparer.OrdinalIgnoreCase),
                 "The XMP metadata names another file than the invoice attachment."),
             Xmp(PdfMetadataField.DocumentType, declared?.DocumentType, "INVOICE", value => value == "INVOICE",
                 "The XMP metadata does not describe the attachment as an invoice."),
-            Version(declared, profile, basis),
-            Name(invoice, basis, isFacturX),
+            Version(declared, isFacturX, profile, basis),
+            Name(invoice, file, declared, basis, isFacturX),
             invoice.IsAssociatedFile
                 ? Matched(PdfMetadataField.AssociatedFile, AssociatedFile, AssociatedFile)
                 : Finding(PdfMetadataField.AssociatedFile, PdfMetadataOutcome.Missing, IssueSeverity.Warning, AssociatedFile, null,
                     "The document catalog does not list the attachment as an associated file, as PDF/A-3 requires."),
-            Relationship(invoice, basis, isFacturX),
+            Relationship(file, basis, isFacturX),
         ];
 
         var tier = checks.Where(x => x.Severity == IssueSeverity.Warning).ToList();
@@ -78,35 +79,63 @@ internal static class MetadataCheck
 
     private static bool IsXRechnung(string? identifier) => identifier?.Contains(":xrechnung", StringComparison.Ordinal) == true;
 
-    private static PdfMetadataCheck Level(DeclaredMetadata? declared, InvoiceProfile? profile)
+    /// <summary>
+    /// The profile whose file name and relationship an unknown BT-24 is compared with. ZUGFeRD 2.1 labelled an XRechnung as
+    /// EN 16931 in a <c>factur-x.xml</c>. Without an XRechnung identifier only the declared level is left to go by.
+    /// </summary>
+    private static InvoiceProfile? Basis(string? identifier, string? level, InvoiceAttachment file)
     {
-        const PdfMetadataField field = PdfMetadataField.ConformanceLevel;
-        if (profile is null)
+        if (!IsXRechnung(identifier))
         {
-            return declared?.ConformanceLevel is not { Count: > 0 } values
-                ? Absent(field, null)
-                : Finding(field, values.Count > 1 ? PdfMetadataOutcome.Mismatch : PdfMetadataOutcome.NotAssessed, IssueSeverity.Warning,
-                    null, Join(values), values.Count > 1
-                        ? SeveralValues
-                        : "The invoice XML has no specification identifier (BT-24) of a known profile, so the level cannot be compared.");
+            return InvoiceProfiles.All.FirstOrDefault(x => SameLevel(x.FacturXConformanceLevel, level));
         }
 
-        var expected = profile.FacturXConformanceLevel;
-        var check = Xmp(field, declared?.ConformanceLevel, expected, value => value == expected,
-            $"The XMP metadata names another profile than the invoice XML, whose specification identifier (BT-24) denotes {profile.Name}.");
-        return check.Outcome == PdfMetadataOutcome.Mismatch && SameLevel(expected, Single(declared?.ConformanceLevel))
-            ? check with { Severity = IssueSeverity.Information, Message = "The XMP metadata names the right profile but spells it differently." }
-            : check;
+        var inFacturXFile = file.Names.Contains(InvoiceProfiles.En16931.FacturXFileName, StringComparer.OrdinalIgnoreCase);
+        return inFacturXFile && (level is null || SameLevel(InvoiceProfiles.En16931.FacturXConformanceLevel, level))
+            ? InvoiceProfiles.En16931
+            : InvoiceProfiles.XRechnung;
     }
 
-    private static PdfMetadataCheck Version(DeclaredMetadata? declared, InvoiceProfile? profile, InvoiceProfile? basis)
+    private static PdfMetadataCheck Level(List<string> values, InvoiceProfile? profile, string? identifier)
+    {
+        const PdfMetadataField field = PdfMetadataField.ConformanceLevel;
+        var expected = profile?.FacturXConformanceLevel;
+        if (values.Count == 0)
+        {
+            return Absent(field, expected);
+        }
+
+        if (values.DistinctBy(Compact).Count() > 1)
+        {
+            return Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, Join(values), SeveralValues);
+        }
+
+        if (expected is not null)
+        {
+            return values is [var value] && value == expected ? Matched(field, expected, value)
+                : SameLevel(expected, values[0]) ? Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Information, expected, Join(values),
+                    "The XMP metadata names the right profile but spells it differently.")
+                : Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, Join(values),
+                    $"The XMP metadata names another profile than the invoice XML, whose specification identifier (BT-24) denotes {profile!.Name}.");
+        }
+
+        // How an older XRechnung, the extension or a CVD is labelled is not settled, but it is none of the other profiles.
+        return IsXRechnung(identifier) && !SameLevel(InvoiceProfiles.XRechnung.FacturXConformanceLevel, values[0])
+            && !SameLevel(InvoiceProfiles.En16931.FacturXConformanceLevel, values[0])
+            ? Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, InvoiceProfiles.XRechnung.FacturXConformanceLevel, Join(values),
+                "The XMP metadata names another profile than the invoice XML, which is an XRechnung.")
+            : Finding(field, PdfMetadataOutcome.NotAssessed, IssueSeverity.Warning, null, Join(values),
+                "The invoice XML has no specification identifier (BT-24) of a known profile, so the level cannot be compared.");
+    }
+
+    private static PdfMetadataCheck Version(DeclaredMetadata? declared, bool isFacturX, InvoiceProfile? profile, InvoiceProfile? basis)
     {
         // Only the Factur-X block has a documented value, and an older XRechnung has the version of its own release.
         const PdfMetadataField field = PdfMetadataField.Version;
         var known = basis == InvoiceProfiles.XRechnung ? profile : basis;
-        if (declared is { IsFacturX: false } || known is null)
+        if (!isFacturX || known is null)
         {
-            return declared?.Version is { Count: > 0 } values
+            return Present(declared?.Version) is { Count: > 0 } values
                 ? Finding(field, PdfMetadataOutcome.NotAssessed, IssueSeverity.Information, null, Join(values),
                     "The expected version is not known for this kind of invoice.")
                 : Absent(field, null) with { Severity = IssueSeverity.Information };
@@ -116,33 +145,39 @@ internal static class MetadataCheck
             "The XMP metadata states another version than expected. This does not affect the invoice XML.") with { Severity = IssueSeverity.Information };
     }
 
-    private static PdfMetadataCheck Name(EmbeddedInvoice invoice, InvoiceProfile? basis, bool isFacturX)
+    private static PdfMetadataCheck Name(
+        EmbeddedInvoice invoice, InvoiceAttachment file, DeclaredMetadata? declared, InvoiceProfile? basis, bool isFacturX)
     {
         const PdfMetadataField field = PdfMetadataField.AttachmentName;
-        var expected = isFacturX ? basis?.FacturXFileName : "zugferd-invoice.xml";
+        var expected = isFacturX ? basis?.FacturXFileName : declared is { HasZugferd: true } ? ZugferdFileName : null;
         if (expected is null)
         {
             return Finding(field, PdfMetadataOutcome.NotAssessed, IssueSeverity.Warning, null, invoice.FileName,
-                "The profile is not known, so the file name cannot be compared.");
+                "The PDF does not say which profile and standard it follows, so the file name cannot be compared.");
         }
 
-        return string.Equals(invoice.FileName.Trim(), expected, StringComparison.OrdinalIgnoreCase)
-            ? Matched(field, expected, invoice.FileName)
+        return file.Names.FirstOrDefault(name => string.Equals(name, expected, StringComparison.OrdinalIgnoreCase)) is { } match
+            ? Matched(field, expected, match)
             : Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, invoice.FileName,
                 "The attachment does not have the file name that its profile uses.");
     }
 
-    private static PdfMetadataCheck Relationship(EmbeddedInvoice invoice, InvoiceProfile? basis, bool isFacturX)
+    private static PdfMetadataCheck Relationship(InvoiceAttachment file, InvoiceProfile? basis, bool isFacturX)
     {
         const PdfMetadataField field = PdfMetadataField.Relationship;
         var expected = basis?.FacturXRelationship;
-        if (invoice.Relationship is not { } relationship)
+        if (file.RelationshipName is not { } actual)
         {
             return Finding(field, PdfMetadataOutcome.Missing, IssueSeverity.Warning, expected, null,
-                "The attachment has no known relationship to the PDF (/AFRelationship).");
+                "The attachment does not state its relationship to the PDF (/AFRelationship).");
         }
 
-        var actual = relationship.ToString();
+        if (file.Relationship is not { } relationship)
+        {
+            return Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, actual,
+                "The attachment states a relationship that PDF does not define.");
+        }
+
         if (actual == expected)
         {
             return Matched(field, expected, actual);
@@ -171,10 +206,10 @@ internal static class MetadataCheck
     private const string SeveralValues = "The XMP metadata states several different values.";
 
     private static PdfMetadataCheck Xmp(PdfMetadataField field, IReadOnlyList<string>? values, string expected, Func<string, bool> matches, string message) =>
-        values is not { Count: > 0 } ? Absent(field, expected)
-        : values.Count > 1 ? Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, Join(values), SeveralValues)
-        : matches(values[0]) ? Matched(field, expected, values[0])
-        : Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, values[0], message);
+        Present(values) is not { Count: > 0 } present ? Absent(field, expected)
+        : present.Count > 1 ? Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, Join(present), SeveralValues)
+        : matches(present[0]) ? Matched(field, expected, present[0])
+        : Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, present[0], message);
 
     private static PdfMetadataCheck Absent(PdfMetadataField field, string? expected) =>
         Finding(field, PdfMetadataOutcome.Missing, IssueSeverity.Warning, expected, null, "The PDF has no readable XMP metadata with this value.");
@@ -186,12 +221,13 @@ internal static class MetadataCheck
         PdfMetadataField field, PdfMetadataOutcome outcome, IssueSeverity severity, string? expected, string? actual, string message) =>
         new() { Field = field, Outcome = outcome, Severity = severity, Expected = expected, Actual = actual, Message = message };
 
-    private static string? Single(IReadOnlyList<string>? values) => values is { Count: 1 } ? values[0] : null;
+    /// <summary>The values without empty ones, which say no more than a missing property.</summary>
+    private static List<string> Present(IReadOnlyList<string>? values) => values?.Where(value => value.Length > 0).ToList() ?? [];
 
     private static string Join(IReadOnlyList<string> values) => string.Join(", ", values);
 
     private static bool SameLevel(string expected, string? actual) =>
-        actual is not null && string.Equals(Compact(expected), Compact(actual), StringComparison.OrdinalIgnoreCase);
+        actual is not null && Compact(expected) == Compact(actual);
 
-    private static string Compact(string level) => string.Concat(level.Where(char.IsAsciiLetterOrDigit));
+    private static string Compact(string level) => string.Concat(level.Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
 }

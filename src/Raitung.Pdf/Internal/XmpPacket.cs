@@ -13,13 +13,15 @@ internal sealed record FacturXMetadata(string DocumentType, string DocumentFileN
 /// <param name="DocumentFileName">The values of <c>DocumentFileName</c>, compared without case.</param>
 /// <param name="Version">The values of <c>Version</c>.</param>
 /// <param name="ConformanceLevel">The values of <c>ConformanceLevel</c>.</param>
-/// <param name="IsFacturX">False when the packet only has a ZUGFeRD 1.0 or 2.0 block.</param>
+/// <param name="HasFacturX">Whether the packet has a block of Factur-X or ZUGFeRD 2.1 and later.</param>
+/// <param name="HasZugferd">Whether the packet has a block of ZUGFeRD 1.0 or 2.0.</param>
 internal sealed record DeclaredMetadata(
     IReadOnlyList<string> DocumentType,
     IReadOnlyList<string> DocumentFileName,
     IReadOnlyList<string> Version,
     IReadOnlyList<string> ConformanceLevel,
-    bool IsFacturX);
+    bool HasFacturX,
+    bool HasZugferd);
 
 /// <summary>The document information dictionary entries mirrored into a new XMP packet.</summary>
 internal sealed record DocumentInfo(
@@ -223,7 +225,8 @@ internal static class XmpPacket
             Values("DocumentFileName", StringComparer.OrdinalIgnoreCase),
             Values("Version", StringComparer.Ordinal),
             Values("ConformanceLevel", StringComparer.Ordinal),
-            properties.Count == 0 || properties.Any(x => x.Name.NamespaceName == FacturXNamespace));
+            properties.Any(x => x.Name.NamespaceName == FacturXNamespace),
+            properties.Any(x => x.Name.NamespaceName != FacturXNamespace));
 
         IReadOnlyList<string> Values(string name, StringComparer comparer) =>
             [.. properties.Where(x => x.Name.LocalName == name).Select(x => x.Value.Trim()).Distinct(comparer)];

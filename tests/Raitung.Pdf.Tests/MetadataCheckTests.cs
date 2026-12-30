@@ -3,6 +3,7 @@ using Raitung.CodeLists;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
 using Raitung.XRechnung;
+using UglyToad.PdfPig.Tokens;
 using static Raitung.Pdf.PdfMetadataField;
 
 namespace Raitung.Pdf.Tests;
@@ -150,6 +151,93 @@ public sealed class MetadataCheckTests
         Assert.Equal(PdfMetadataOutcome.Mismatch, HybridPdf.CheckMetadata(other).Checks.Single(x => x.Field == DocumentFileName).Outcome);
     }
 
+    [Theory]
+    [InlineData("MINIMUM", "xrechnung.xml", PdfMetadataStatus.Contradictory, null)]
+    [InlineData("EN 16931", "factur-x.xml", PdfMetadataStatus.Incomplete, PdfMetadataOutcome.Match)]
+    [InlineData("EN 16931", "xrechnung.xml", PdfMetadataStatus.Incomplete, PdfMetadataOutcome.Match)]
+    [InlineData("XRECHNUNG", "factur-x.xml", PdfMetadataStatus.Contradictory, PdfMetadataOutcome.Mismatch)]
+    public void An_unknown_XRechnung_identifier_still_rules_out_other_labels(
+        string level, string fileName, PdfMetadataStatus status, PdfMetadataOutcome? name)
+    {
+        var xml = CiiWriter.ToBytes(Invoice("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_2.3"));
+        var report = HybridPdf.CheckMetadata(InvoiceAttachments.WithCandidates(s_carrier, xml, xml, Labelled(fileName, level),
+            secondName: null, treeName: fileName, firstName: fileName));
+
+        Assert.Equal(status, report.Status);
+        Assert.Equal(name ?? PdfMetadataOutcome.Match, report.Checks.Single(x => x.Field == AttachmentName).Outcome);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("<rdf:Description xmlns:dc=\"http://purl.org/dc/elements/1.1/\" dc:format=\"application/pdf\"/>")]
+    public void The_ZUGFeRD_2_0_name_without_a_label_is_not_a_contradiction(string? description)
+    {
+        var xml = CiiWriter.ToBytes(Invoice("urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"));
+        var report = HybridPdf.CheckMetadata(InvoiceAttachments.WithCandidates(s_carrier, xml, xml,
+            description is null ? null : InvoiceAttachments.Packet(description),
+            secondName: null, treeName: "zugferd-invoice.xml", firstName: "zugferd-invoice.xml"));
+
+        Assert.Equal(PdfMetadataStatus.Incomplete, report.Status);
+        Assert.Equal(PdfMetadataOutcome.NotAssessed, report.Checks.Single(x => x.Field == AttachmentName).Outcome);
+    }
+
+    [Fact]
+    public void Empty_labels_are_missing_and_two_spellings_of_the_level_are_information()
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var empty = HybridPdf.CheckMetadata(OneInvoice(xml, InvoiceAttachments.Packet(
+            "<rdf:Description><fx:ConformanceLevel/><fx:DocumentFileName/><fx:DocumentType/><fx:Version/></rdf:Description>")));
+        var spellings = HybridPdf.CheckMetadata(OneInvoice(xml, InvoiceAttachments.Packet(
+            Labels("factur-x.xml", "EN 16931") + "<rdf:Description zf:ConformanceLevel=\"EN16931\"/>")));
+
+        Assert.Equal(PdfMetadataStatus.Incomplete, empty.Status);
+        Assert.Equal(4, empty.Checks.Count(x => x.Outcome == PdfMetadataOutcome.Missing));
+        Assert.Equal(PdfMetadataStatus.Consistent, spellings.Status);
+        Assert.Equal(IssueSeverity.Information, spellings.Checks.Single(x => x.Field == ConformanceLevel).Severity);
+    }
+
+    [Fact]
+    public void Only_the_names_of_the_selected_attachment_count()
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var pdf = CarrierPatch.Apply(s_carrier, patch =>
+        {
+            var embedded = patch.Builder.AddObject(InvoiceAttachments.FileSpecification(patch, "factur-x.xml", xml));
+            var external = patch.Builder.AddObject(InvoiceAttachments.FileSpecification(patch, "factur-x.xml", null, "RE-2.xml"));
+            patch.ChangeCatalog(catalog => patch.WithMetadata(catalog.With(NameToken.Af, new ArrayToken([embedded, external])), Labelled("RE-2.xml", "EN 16931"), false));
+        });
+
+        Assert.Equal(PdfMetadataOutcome.Mismatch, HybridPdf.CheckMetadata(pdf).Checks.Single(x => x.Field == DocumentFileName).Outcome);
+    }
+
+    [Fact]
+    public void Any_name_of_the_attachment_can_be_the_one_of_its_profile()
+    {
+        var xml = CiiWriter.ToBytes(Invoice(InvoiceProfiles.XRechnung.SpecificationIdentifier));
+        var report = HybridPdf.CheckMetadata(InvoiceAttachments.WithCandidates(s_carrier, xml, xml, Labelled("xrechnung.xml", "XRECHNUNG"),
+            secondName: null, treeName: "factur-x.xml", firstName: "xrechnung.xml"));
+
+        Assert.Equal(PdfMetadataStatus.Consistent, report.Status);
+        Assert.Equal("xrechnung.xml", report.Checks.Single(x => x.Field == AttachmentName).Actual);
+    }
+
+    [Theory]
+    [InlineData("alternative", PdfMetadataOutcome.Mismatch)]
+    [InlineData(null, PdfMetadataOutcome.Missing)]
+    public void An_undefined_relationship_differs_from_none(string? value, PdfMetadataOutcome outcome)
+    {
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple());
+        var pdf = CarrierPatch.Apply(s_carrier, patch =>
+        {
+            var file = InvoiceAttachments.FileSpecification(patch, "factur-x.xml", xml).Without(NameToken.AfRelationship);
+            file = value is null ? file : file.With(NameToken.AfRelationship, NameToken.Create(value));
+            patch.ChangeCatalog(catalog => catalog.With(NameToken.Af, new ArrayToken([patch.Builder.AddObject(file)])));
+        });
+
+        var check = HybridPdf.CheckMetadata(pdf).Checks.Single(x => x.Field == Relationship);
+        Assert.Equal((outcome, value), (check.Outcome, check.Actual));
+    }
+
     [Fact]
     public void An_ambiguous_or_missing_invoice_is_not_checkable()
     {
@@ -177,7 +265,7 @@ public sealed class MetadataCheckTests
     public void An_attachment_outside_the_associated_files_is_incomplete()
     {
         var hybrid = HybridPdf.Create(s_carrier, TestInvoices.Simple(), s_options);
-        var pdf = CarrierPatch.Apply(hybrid, patch => patch.ChangeCatalog(catalog => catalog.Without(UglyToad.PdfPig.Tokens.NameToken.Af)));
+        var pdf = CarrierPatch.Apply(hybrid, patch => patch.ChangeCatalog(catalog => catalog.Without(NameToken.Af)));
 
         var report = HybridPdf.CheckMetadata(pdf);
 

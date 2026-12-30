@@ -18,12 +18,20 @@ internal static class InvoiceSelection
         } : null;
     }
 
-    internal static InvoiceExtractionResult WithXmp(IEnumerable<InvoiceAttachment> files, Func<string?> readDocumentFileName)
+    private sealed record Decoded(InvoiceAttachment File, EmbeddedInvoice Invoice);
+
+    internal static InvoiceExtractionResult WithXmp(IEnumerable<InvoiceAttachment> files, Func<string?> readDocumentFileName) =>
+        Select(files, readDocumentFileName).Result;
+
+    /// <summary>The selection with the file specification that supplied the invoice.</summary>
+    internal static (InvoiceExtractionResult Result, InvoiceAttachment? File) Select(
+        IEnumerable<InvoiceAttachment> files, Func<string?> readDocumentFileName)
     {
         var candidates = RankedNames(files).DistinctBy(match => match.File).ToArray();
         if (candidates.Length <= 1)
         {
-            return new InvoiceExtractionResult { Invoice = candidates.FirstOrDefault()?.Read() };
+            var invoice = candidates.FirstOrDefault()?.Read();
+            return (new InvoiceExtractionResult { Invoice = invoice }, invoice is null ? null : candidates[0].File);
         }
 
         var embedded = new HashSet<InvoiceAttachment>();
@@ -35,7 +43,7 @@ internal static class InvoiceSelection
                 .OfType<Match>().ToDictionary(match => match.File);
             if ((ReadUnique(named.Values) ?? ReadIdentical(EmbeddedOnly(named.Values))) is { } selected)
             {
-                return new InvoiceExtractionResult { Invoice = selected };
+                return Selected(selected);
             }
 
             declaredFilesCompete = embedded.Count > 0;
@@ -44,20 +52,23 @@ internal static class InvoiceSelection
 
         if (ReadUnique(remaining) is { } only)
         {
-            return new InvoiceExtractionResult { Invoice = only };
+            return Selected(only);
         }
 
         // Embedded files with the declared name were compared above. They differ or could not be compared.
         var competing = EmbeddedOnly(candidates);
         return !declaredFilesCompete && ReadIdentical(competing) is { } same
-            ? new InvoiceExtractionResult { Invoice = same }
-            : new InvoiceExtractionResult { CompetingFileNames = [.. competing.Select(match => match.Name)] };
+            ? Selected(same)
+            : (new InvoiceExtractionResult { CompetingFileNames = [.. competing.Select(match => match.Name)] }, null);
+
+        static (InvoiceExtractionResult, InvoiceAttachment?) Selected(Decoded decoded) =>
+            (new InvoiceExtractionResult { Invoice = decoded.Invoice }, decoded.File);
 
         Match[] EmbeddedOnly(IEnumerable<Match> matches) => [.. matches.Where(match => embedded.Contains(match.File))];
 
         // Probe only files whose status is unknown. Keep at most one decoded invoice across the
         // two passes, and count all embedded files in the original ranking when reporting ambiguity.
-        EmbeddedInvoice? ReadUnique(IEnumerable<Match> matches)
+        Decoded? ReadUnique(IEnumerable<Match> matches)
         {
             Match? single = null;
             EmbeddedInvoice? decoded = null;
@@ -72,20 +83,20 @@ internal static class InvoiceSelection
                 }
             }
 
-            return decoded ?? single?.Read();
+            return single is not null && (decoded ?? single.Read()) is { } unique ? new Decoded(single.File, unique) : null;
         }
     }
 
     // A producer can register one invoice with two file specifications, for example one in the name tree and one in
     // the catalog's /AF. Files with the same bytes hold the same invoice, so there is nothing to choose.
-    private static EmbeddedInvoice? ReadIdentical(Match[] matches)
+    private static Decoded? ReadIdentical(Match[] matches)
     {
         if (matches.Length is 0 or > MaximumComparedFiles)
         {
             return null;
         }
 
-        EmbeddedInvoice? first = null;
+        Decoded? first = null;
         ExceptionDispatchInfo? failure = null;
         foreach (var match in matches)
         {
@@ -101,12 +112,12 @@ internal static class InvoiceSelection
             }
 
             // A file that cannot be read cannot be compared with one that can.
-            if (invoice is null || failure is not null || (first is not null && !invoice.Xml.Span.SequenceEqual(first.Xml.Span)))
+            if (invoice is null || failure is not null || (first is not null && !invoice.Xml.Span.SequenceEqual(first.Invoice.Xml.Span)))
             {
                 return null;
             }
 
-            first ??= invoice;
+            first ??= new Decoded(match.File, invoice);
         }
 
         // Files that differ in name may still be different invoices.

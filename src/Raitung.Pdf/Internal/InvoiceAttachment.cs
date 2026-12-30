@@ -12,6 +12,13 @@ internal sealed class InvoiceAttachment(Func<ReadOnlyMemory<byte>?> readEmbedded
     internal bool IsAssociatedFile { get; init; }
     internal AttachmentRelationship? Relationship { get; init; }
 
+    /// <summary>The PDF name of the relationship as written, also when it is not a known one.</summary>
+    internal string? RelationshipName { get; init; }
+
+    /// <summary>The name-tree keys, <c>/UF</c> and <c>/F</c>, trimmed.</summary>
+    internal IEnumerable<string> Names =>
+        NameTreeKeys.Select(key => key.Text).Append(UnicodeFileName).Append(FileName).OfType<string>().Select(name => name.Trim());
+
     /// <summary>True when the reader can confirm an embedded stream without decoding it.</summary>
     internal bool IsKnownEmbedded { get; init; }
 
