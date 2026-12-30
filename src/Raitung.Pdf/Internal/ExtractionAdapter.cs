@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Blattkern;
 
 namespace Raitung.Pdf.Internal;
@@ -14,19 +15,24 @@ internal static class ExtractionAdapter
 
     internal static PdfMetadataReport CheckMetadata(PdfDocument document)
     {
-        DeclaredMetadata? declared;
+        DeclaredMetadata? declared = null;
+        ExceptionDispatchInfo? oversized = null;
         try
         {
             declared = ReadXmp(document, XmpPacket.Declared, CancellationToken.None);
         }
         catch (PdfException exception) when (exception.Code == PdfErrorCode.LimitExceeded)
         {
-            // Extraction doesn't need the XMP of a single invoice, so oversized XMP must not hide that invoice here.
-            declared = null;
+            // Extraction reads the XMP only when invoices compete, so a single one is reported here too.
+            oversized = ExceptionDispatchInfo.Capture(exception);
         }
 
         var (selection, file) = InvoiceSelection.Select(Describe(document, FilesForXmp(document, CancellationToken.None)),
-            () => declared?.DocumentFileName is [var name] ? name : null);
+            () =>
+            {
+                oversized?.Throw();
+                return declared?.DocumentFileName is [var name] ? name : null;
+            });
         return MetadataCheck.Run(selection, file, declared);
     }
 

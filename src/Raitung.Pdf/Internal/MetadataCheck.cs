@@ -58,7 +58,7 @@ internal static class MetadataCheck
             AttachmentName = invoice.FileName,
             SpecificationIdentifier = identifier,
             Checks = checks,
-            Notices = basis == InvoiceProfiles.XRechnung || IsXRechnung(identifier)
+            Notices = IsXRechnung(identifier)
                 ? ["The PDF carries an XRechnung but is not one itself. The specification accepts only the XML file on its own."]
                 : [],
         };
@@ -172,12 +172,6 @@ internal static class MetadataCheck
                 "The attachment does not state its relationship to the PDF (/AFRelationship).");
         }
 
-        if (file.Relationship is not { } relationship)
-        {
-            return Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, actual,
-                "The attachment states a relationship that PDF does not define.");
-        }
-
         if (actual == expected)
         {
             return Matched(field, expected, actual);
@@ -187,6 +181,18 @@ internal static class MetadataCheck
         {
             return Finding(field, PdfMetadataOutcome.NotAssessed, IssueSeverity.Information, expected, actual,
                 "The expected relationship is not known for this kind of invoice.");
+        }
+
+        if (file.Relationship is not { } relationship)
+        {
+            return Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, actual,
+                "The attachment states a relationship that PDF does not define.");
+        }
+
+        if (relationship == AttachmentRelationship.Unspecified)
+        {
+            return Finding(field, PdfMetadataOutcome.NotAssessed, IssueSeverity.Warning, expected, actual,
+                "The attachment leaves its relationship to the PDF open.");
         }
 
         // MINIMUM and BASIC WL are always data. The other profiles have more than one accepted relationship.

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Raitung.Cii;
 using Raitung.CodeLists;
 using Raitung.Pdf.Tests.Carriers;
@@ -112,6 +113,23 @@ public sealed class MetadataCheckTests
         Assert.Equal(PdfMetadataStatus.Incomplete, report.Status);
         Assert.Null(report.SpecificationIdentifier);
         Assert.Equal([ConformanceLevel, Relationship], report.Findings.Select(x => x.Field));
+
+        // The label alone doesn't make the attachment an XRechnung.
+        Assert.Empty(HybridPdf.CheckMetadata(OneInvoice("<Invoice/>"u8.ToArray(), Labelled("factur-x.xml", "XRECHNUNG"))).Notices);
+    }
+
+    [Fact]
+    public void Oversized_xmp_hides_the_labels_of_one_invoice_and_fails_when_invoices_compete()
+    {
+        var first = CiiWriter.ToBytes(TestInvoices.Simple());
+        var second = CiiWriter.ToBytes(TestInvoices.MultiRate());
+        var one = WithOversizedXmp(OneInvoice(first, packet: null));
+        var two = WithOversizedXmp(InvoiceAttachments.WithCandidates(s_carrier, first, second, packet: null));
+
+        Assert.Equal(first, HybridPdf.Extract(one)!.Xml.ToArray());
+        Assert.Equal(PdfMetadataStatus.Incomplete, HybridPdf.CheckMetadata(one).Status);
+        Assert.True(Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(two)).IsLimitExceeded);
+        Assert.True(Assert.Throws<HybridPdfException>(() => HybridPdf.CheckMetadata(two)).IsLimitExceeded);
     }
 
     [Theory]
@@ -223,6 +241,7 @@ public sealed class MetadataCheckTests
 
     [Theory]
     [InlineData("alternative", PdfMetadataOutcome.Mismatch)]
+    [InlineData("Unspecified", PdfMetadataOutcome.NotAssessed)]
     [InlineData(null, PdfMetadataOutcome.Missing)]
     public void An_undefined_relationship_differs_from_none(string? value, PdfMetadataOutcome outcome)
     {
@@ -277,6 +296,24 @@ public sealed class MetadataCheckTests
 
     private static PdfMetadataReport Check(HybridPdfOptions options, string identifier = "urn:cen.eu:en16931:2017") =>
         HybridPdf.CheckMetadata(HybridPdf.Create(s_carrier, Invoice(identifier), options));
+
+    private static byte[] WithOversizedXmp(byte[] pdf) => CarrierPatch.Apply(pdf, patch =>
+    {
+        using var data = new MemoryStream();
+        using (var zlib = new ZLibStream(data, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            var block = new byte[1024 * 1024];
+            for (var i = 0; i < 65; i++)
+            {
+                zlib.Write(block);
+            }
+        }
+
+        var header = DictionaryToken.Empty.With(NameToken.Type, NameToken.Metadata).With(NameToken.Subtype, NameToken.Xml)
+            .With(NameToken.Filter, NameToken.FlateDecode);
+        var metadata = patch.Builder.AddObject(new StreamToken(header, data.ToArray()));
+        patch.ChangeCatalog(catalog => catalog.With(NameToken.Metadata, metadata));
+    });
 
     private static string Labelled(string fileName, string level) => InvoiceAttachments.Packet(Labels(fileName, level));
 
