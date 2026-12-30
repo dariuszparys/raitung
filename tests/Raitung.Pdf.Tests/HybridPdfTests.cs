@@ -300,7 +300,7 @@ public sealed class HybridPdfTests
         var basicWl = HybridPdf.Create(carrier, simple with { SpecificationIdentifier = InvoiceProfiles.BasicWl.SpecificationIdentifier }, s_options);
         var extended = HybridPdf.Create(carrier, simple with { SpecificationIdentifier = InvoiceProfiles.Extended.SpecificationIdentifier }, s_options);
 
-        AssertAttachment(xrechnung, "xrechnung.xml", AttachmentRelationship.Alternative, "XRECHNUNG");
+        AssertAttachment(xrechnung, "xrechnung.xml", AttachmentRelationship.Alternative, "XRECHNUNG", "3.0");
         AssertAttachment(minimum, "factur-x.xml", AttachmentRelationship.Data, "MINIMUM");
         AssertAttachment(basicWl, "factur-x.xml", AttachmentRelationship.Data, "BASIC WL");
         AssertAttachment(extended, "factur-x.xml", AttachmentRelationship.Alternative, "EXTENDED");
@@ -370,7 +370,7 @@ public sealed class HybridPdfTests
         var adjusted = InvoiceProfiles.XRechnung with { FacturXFileName = "factur-x.xml" };
         var hybrid = HybridPdf.Create(carrier, TestInvoices.Simple() with { SpecificationIdentifier = adjusted.SpecificationIdentifier },
             s_options with { Profile = adjusted });
-        AssertAttachment(hybrid, "factur-x.xml", AttachmentRelationship.Alternative, "XRECHNUNG");
+        AssertAttachment(hybrid, "factur-x.xml", AttachmentRelationship.Alternative, "XRECHNUNG", "3.0");
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class HybridPdfTests
             var invoice = TestInvoices.Simple() with { SpecificationIdentifier = identifier };
             Assert.Throws<ArgumentException>(() => HybridPdf.Create(carrier, invoice, s_options));
             AssertAttachment(HybridPdf.Create(carrier, invoice, s_options with { Profile = InvoiceProfiles.XRechnung }),
-                "xrechnung.xml", AttachmentRelationship.Alternative, "XRECHNUNG");
+                "xrechnung.xml", AttachmentRelationship.Alternative, "XRECHNUNG", "3.0");
         }
     }
 
@@ -435,7 +435,7 @@ public sealed class HybridPdfTests
         Assert.Null(HybridPdf.Extract(CarrierFactory.ExistingAttachment()));
     }
 
-    private static void AssertAttachment(byte[] hybrid, string fileName, AttachmentRelationship relationship, string conformanceLevel)
+    private static void AssertAttachment(byte[] hybrid, string fileName, AttachmentRelationship relationship, string conformanceLevel, string version = "1.0")
     {
         var extracted = HybridPdf.Extract(hybrid);
         Assert.NotNull(extracted);
@@ -444,6 +444,7 @@ public sealed class HybridPdfTests
         var xmp = Metadata(hybrid);
         Assert.Equal(fileName, Property(xmp, s_fx + "DocumentFileName"));
         Assert.Equal(conformanceLevel, Property(xmp, s_fx + "ConformanceLevel"));
+        Assert.Equal(version, Property(xmp, s_fx + "Version"));
     }
 
     private static XDocument Metadata(byte[] pdf)

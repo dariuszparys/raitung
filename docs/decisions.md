@@ -236,9 +236,13 @@ second half of `/ID`.*
 - **`/AFRelationship` defaults to `Data` for MINIMUM and BASIC WL and to `Alternative` for the others**, as Mustang
   2.26 writes it: those two profiles are not complete invoices, so the XML is not an alternative representation of
   the PDF. The value is configurable.
-- **XRECHNUNG uses ConformanceLevel "XRECHNUNG", the file name `xrechnung.xml` and `fx:Version` "1.0"**, as Mustang
-  writes it. These values were checked against Mustang's source rather than the ZUGFeRD 2.5 specification, which is
-  behind a download form that is not to be submitted.
+- **XRECHNUNG uses ConformanceLevel "XRECHNUNG", the file name `xrechnung.xml`, `Alternative` and `fx:Version` "3.0".**
+  All four XRechnung PDFs in the official ZUGFeRD 2.6 package have exactly these values. The older official samples
+  for XRechnung 2.1 say "2.1", so the value names the XRechnung version. Mustang 2.27.0 accepts "3.0". Raitung 1.x wrote
+  "1.0", so this comes with 2.0.0. The "2p1" of one example in the Factur-X 1.10 text is not used, because Mustang rejects it
+  and no official PDF has it.
+- **The caller chooses the profile for the XRechnung extension and CVD.** No official example or rule that we found says
+  how a PDF with one of them is labelled, so Raitung doesn't pick a label for them.
 
 ### Pre-flight check
 

@@ -27,7 +27,10 @@ public sealed record InvoiceProfile
     /// <summary>The document type written into the XMP metadata of a hybrid PDF (<c>fx:DocumentType</c>).</summary>
     public string FacturXDocumentType { get; init; } = "INVOICE";
 
-    /// <summary>The version of the Factur-X XMP schema written into a hybrid PDF (<c>fx:Version</c>).</summary>
+    /// <summary>
+    /// The version written into the XMP metadata of a hybrid PDF (<c>fx:Version</c>): <c>1.0</c> for the Factur-X
+    /// profiles in every release, and the version of the XRechnung standard for XRECHNUNG.
+    /// </summary>
     public string FacturXVersion { get; init; } = "1.0";
 
     /// <summary>
@@ -139,6 +142,7 @@ public static class InvoiceProfiles
         BusinessProcessType = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
         FacturXConformanceLevel = "XRECHNUNG",
         FacturXFileName = "xrechnung.xml",
+        FacturXVersion = "3.0",
         CiiSchemaResource = "Raitung/Schemas/UNCEFACT/D16B/CrossIndustryInvoice_100pD16B.xsd",
     };
 
