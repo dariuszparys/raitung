@@ -8,7 +8,8 @@ public static class InvoiceValidatorPdfExtensions
 {
     /// <summary>
     /// Validates the invoice embedded in a hybrid PDF (Factur-X, ZUGFeRD, XRechnung attachment). Only the XML is
-    /// validated; the PDF/A conformance of the container is not checked. When the PDF has several invoice attachments,
+    /// validated; the PDF/A conformance of the container is not checked, nor its labels
+    /// (<see cref="HybridPdf.CheckMetadata(byte[])"/>). A valid XRechnung attachment does not make the PDF an XRechnung. When the PDF has several invoice attachments,
     /// its XMP metadata selects one, as in <see cref="HybridPdf.ExtractWithXmp(byte[])"/>.
     /// </summary>
     /// <param name="validator">The validator for the embedded XML.</param>

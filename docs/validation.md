@@ -212,8 +212,10 @@ foreach (RuleSetResult rules in report1092.RuleSets)
 
 Use `Raitung.Validation.Pdf` with the same validator and a hybrid PDF in `hybrid`.
 The extension lives in the `Raitung.Validation` namespace. It checks the embedded XML.
-[Comparing the visible text](hybrid-pdf.md#consistency-of-a-hybrid-pdf) and checking
-PDF/A conformance are separate operations.
+[Checking the labels of the PDF](hybrid-pdf.md#check-the-labels-of-a-hybrid-pdf),
+[comparing the visible text](hybrid-pdf.md#consistency-of-a-hybrid-pdf) and checking
+PDF/A conformance are separate operations. A valid `xrechnung.xml` doesn't make the PDF an
+[XRechnung](hybrid-pdf.md#embed-an-xrechnung).
 
 ```csharp
 InvoiceValidationReport fromPdf = validator.ValidatePdf(hybrid);    // the embedded XML only

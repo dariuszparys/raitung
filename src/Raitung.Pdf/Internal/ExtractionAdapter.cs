@@ -12,6 +12,20 @@ internal static class ExtractionAdapter
         InvoiceSelection.WithXmp(Describe(document, FilesForXmp(document, cancellationToken), maximumXmlBytes, cancellationToken),
             () => ReadDocumentFileName(document, cancellationToken));
 
+    internal static PdfMetadataReport CheckMetadata(PdfDocument document)
+    {
+        var files = Describe(document, FilesForXmp(document, CancellationToken.None)).ToList();
+        var declared = ReadXmp(document, XmpPacket.Declared, CancellationToken.None);
+        var selection = InvoiceSelection.WithXmp(files, () => declared?.DocumentFileName is [var name] ? name : null);
+        var aliases = selection.Invoice is { } invoice
+            ? files.Select(Names).Where(names => names.Contains(invoice.FileName)).SelectMany(names => names.Select(name => name.Trim())).ToList()
+            : [];
+        return MetadataCheck.Run(selection, aliases, declared);
+
+        static List<string> Names(InvoiceAttachment file) =>
+            [.. file.NameTreeKeys.Select(key => key.Text).Append(file.UnicodeFileName).Append(file.FileName).OfType<string>()];
+    }
+
     private static IEnumerable<InvoiceAttachment> Describe(PdfDocument document, IReadOnlyList<PdfAttachment> files,
         int maximumXmlBytes = PdfStreamInput.MaximumAttachmentBytes, CancellationToken cancellationToken = default)
     {
@@ -62,7 +76,11 @@ internal static class ExtractionAdapter
         return document.ListFileSpecifications(cancellationToken);
     }
 
-    private static string? ReadDocumentFileName(PdfDocument document, CancellationToken cancellationToken)
+    private static string? ReadDocumentFileName(PdfDocument document, CancellationToken cancellationToken) =>
+        ReadXmp(document, XmpPacket.DocumentFileName, cancellationToken);
+
+    private static T? ReadXmp<T>(PdfDocument document, Func<Stream, T?> read, CancellationToken cancellationToken)
+        where T : class
     {
         using var buffer = new MemoryStream();
         try
@@ -78,7 +96,7 @@ internal static class ExtractionAdapter
         }
 
         buffer.Position = 0;
-        return XmpPacket.DocumentFileName(buffer);
+        return read(buffer);
     }
 
     internal static T Read<T>(byte[] pdf, Func<PdfDocument, T> extract)
