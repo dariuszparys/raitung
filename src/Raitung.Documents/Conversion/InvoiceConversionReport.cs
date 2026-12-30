@@ -171,12 +171,13 @@ public sealed class InvoiceConversionReport
     private static InvoiceExportReport PreviewUbl(Invoice candidate)
     {
         var preview = UblWriter.Preview(candidate);
-        if (InvoiceProfiles.En16931.Matches(candidate.SpecificationIdentifier) || XRechnungInvoice.IsXRechnung(candidate.SpecificationIdentifier))
+        if (InvoiceProfiles.Find(candidate.SpecificationIdentifier) is not null || XRechnungInvoice.IsXRechnung(candidate.SpecificationIdentifier))
         {
+            // The preview itself reports a profile that exists only in CII.
             return preview;
         }
 
-        // The UBL writer accepts arbitrary customization IDs, including identifiers specific to CII.
+        // The UBL writer accepts arbitrary customization IDs.
         var unknown = new ExportFinding(ExportEffect.Unassessed, new("SpecificationIdentifier", "BT-24"),
             "The UBL assessment covers EN 16931 and XRechnung identifiers only.");
         return preview with { Findings = [.. preview.Findings, unknown] };

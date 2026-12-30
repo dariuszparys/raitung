@@ -274,6 +274,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Errors are typed**: `HybridPdfException` with the list of `PdfProblem`s for the carrier, `ArgumentException`
   for XML that is not a CII invoice or whose profile is unknown. `HybridPdf.Check` returns the problems without
   throwing.
+- **Refuse a selected profile that contradicts a known BT-24.** The PDF would be labelled as something its XML is not,
+  and XML validation can't notice. An unknown identifier still needs the option, so the XRechnung extension and CVD can be
+  embedded. It breaks callers that relabelled a PDF, so it comes with 2.0.0. (user)
 
 ### Extraction
 
@@ -1174,6 +1177,9 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
   A sender can inspect all known incompatibilities before writing, even when the first one would stop the writer.
 - **Report CII profile restrictions separately from writer outcomes.** A detailed line can survive a
   write and read even when the selected profile excludes that line.
+- **Report a CII-only profile in the UBL preview, but let the writer write it.** UBL accepts any identifier, and a
+  sender may replace it later. An identifier outside the known profiles isn't reported, because Peppol and national
+  specifications use their own. (user)
 - **Refuse an XRechnung CII with several preceding invoices (BG-3) instead of writing what D16B rejects.** Dropping or
   combining references would change which invoices a correction applies to. The caller can choose UBL, which has
   room for all of them.

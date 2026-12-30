@@ -131,6 +131,12 @@ profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`
 `/AFRelationship` (`Data` for MINIMUM and BASIC WL, `Alternative` otherwise).
 `HybridPdfOptions` lets you set the profile, file name, relationship and timestamp.
 
+Set `HybridPdfOptions.Profile` when BT-24 is not one of the identifiers in `InvoiceProfiles`. The
+XRechnung extension and CVD need it, for example. From 2.0.0, `Create` throws an `ArgumentException`
+if BT-24 denotes a known profile and the selected one is different. Raitung 1.x labelled the PDF
+with the selected profile, so an XRechnung could be marked as MINIMUM. Leave the option unset, or
+change BT-24 before writing the XML.
+
 A carrier the pre-flight check rejects raises a `HybridPdfException`
 whose `Problems` say why. `HybridPdf.Check` returns them without creating anything. The
 exception's `IsLimitExceeded` is true if the PDF or a font from your `FontResolver` exceeded a

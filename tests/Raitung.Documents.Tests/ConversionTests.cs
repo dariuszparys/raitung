@@ -402,6 +402,9 @@ public sealed class ConversionTests
         var unknown = source.AssessConversion("urn:example:unknown");
         Assert.Equal(ConversionStatus.Incomplete, unknown.Status);
         Assert.Contains(unknown.Export!.Findings, f => f.Effect == ExportEffect.Unassessed && f.Field.Term == "BT-24");
+        var ciiOnly = source.AssessConversion(InvoiceProfiles.Extended.SpecificationIdentifier);
+        Assert.Equal(ConversionStatus.Incomplete, ciiOnly.Status);
+        Assert.Equal(ExportEffect.UnsupportedByProfile, Assert.Single(ciiOnly.Export!.Findings, f => f.Field.Term == "BT-24").Effect);
     }
 
     [Theory]

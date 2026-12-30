@@ -33,8 +33,8 @@ public static class HybridPdf
     /// <param name="options">Options; <see langword="null"/> for the defaults.</param>
     /// <returns>The carrier's bytes followed by the update.</returns>
     /// <exception cref="ArgumentException">
-    /// The XML is not well-formed or not a CII invoice, or its profile is unknown and <see cref="HybridPdfOptions.Profile"/>
-    /// is not set.
+    /// The XML is not well-formed or not a CII invoice, its profile is unknown and <see cref="HybridPdfOptions.Profile"/>
+    /// is not set, or <see cref="HybridPdfOptions.Profile"/> contradicts its known specification identifier (BT-24).
     /// </exception>
     /// <exception cref="HybridPdfException">
     /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
@@ -53,7 +53,10 @@ public static class HybridPdf
     /// <param name="invoice">The invoice; it is written as it is, so calculate its totals before.</param>
     /// <param name="options">Options; <see langword="null"/> for the defaults.</param>
     /// <returns>The carrier's bytes followed by the update.</returns>
-    /// <exception cref="ArgumentException">The invoice's profile is unknown and <see cref="HybridPdfOptions.Profile"/> is not set.</exception>
+    /// <exception cref="ArgumentException">
+    /// The invoice's profile is unknown and <see cref="HybridPdfOptions.Profile"/> is not set, or
+    /// <see cref="HybridPdfOptions.Profile"/> contradicts its known specification identifier (BT-24).
+    /// </exception>
     /// <exception cref="HybridPdfException">
     /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would alter).
     /// </exception>
@@ -75,8 +78,8 @@ public static class HybridPdf
     /// <param name="output">The stream the hybrid invoice is written to; it stays open.</param>
     /// <param name="options">Options; <see langword="null"/> for the defaults.</param>
     /// <exception cref="ArgumentException">
-    /// The XML is not well-formed or not a CII invoice, or its profile is unknown and <see cref="HybridPdfOptions.Profile"/>
-    /// is not set.
+    /// The XML is not well-formed or not a CII invoice, its profile is unknown and <see cref="HybridPdfOptions.Profile"/>
+    /// is not set, or <see cref="HybridPdfOptions.Profile"/> contradicts its known specification identifier (BT-24).
     /// </exception>
     /// <exception cref="HybridPdfException">
     /// The carrier cannot be read, or the pre-flight check rejects it (for example a signed PDF, which an update would
@@ -307,6 +310,13 @@ public static class HybridPdf
                 ?? throw new ArgumentException(
                     $"The specification identifier (BT-24) '{identifier}' is not a known profile; set {nameof(HybridPdfOptions)}.{nameof(HybridPdfOptions.Profile)}.",
                     nameof(invoiceXml));
+        }
+        else if (InvoiceProfiles.Find(identifier) is { } declared && !profile.Matches(identifier))
+        {
+            throw new ArgumentException(
+                $"The profile '{profile.Name}' contradicts the specification identifier (BT-24) of the invoice XML, which denotes the profile '{declared.Name}'. "
+                + $"Leave {nameof(HybridPdfOptions)}.{nameof(HybridPdfOptions.Profile)} unset, or change BT-24.",
+                nameof(options));
         }
 
         var fileName = options.FileName ?? profile.FacturXFileName;

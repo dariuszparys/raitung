@@ -4,6 +4,7 @@ using Raitung.Cii;
 using Raitung.CodeLists;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
+using Raitung.XRechnung;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Tokens;
 
@@ -315,9 +316,74 @@ public sealed class HybridPdfTests
             Relationship = AttachmentRelationship.Source,
         };
 
-        var hybrid = HybridPdf.Create(CarrierFactory.Simple(), TestInvoices.Simple(), options);
+        var invoice = TestInvoices.Simple() with { SpecificationIdentifier = "urn:example:unknown" };
+        var hybrid = HybridPdf.Create(CarrierFactory.Simple(), invoice, options);
 
         AssertAttachment(hybrid, "zugferd-invoice.xml", AttachmentRelationship.Source, "BASIC");
+    }
+
+    public static TheoryData<string, string> ContradictingProfiles()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var declared in InvoiceProfiles.All)
+        {
+            foreach (var selected in InvoiceProfiles.All.Where(p => p != declared))
+            {
+                data.Add(declared.Name, selected.Name);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ContradictingProfiles))]
+    public void A_profile_that_contradicts_a_known_identifier_is_refused(string declared, string selected)
+    {
+        var profile = InvoiceProfiles.All.Single(p => p.Name == selected);
+        var identifier = InvoiceProfiles.All.Single(p => p.Name == declared).SpecificationIdentifier;
+        var xml = CiiWriter.ToBytes(TestInvoices.Simple() with { SpecificationIdentifier = identifier });
+        using var output = new MemoryStream();
+
+        var exception = Assert.Throws<ArgumentException>(() => HybridPdf.Create(
+            new MemoryStream(CarrierFactory.Simple()), new MemoryStream(xml), output, s_options with { Profile = profile }));
+
+        Assert.Equal("options", exception.ParamName);
+        Assert.Contains($"'{selected}'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains($"'{declared}'", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public void A_profile_that_matches_the_identifier_can_be_selected_and_adjusted()
+    {
+        var carrier = CarrierFactory.Simple();
+        foreach (var profile in InvoiceProfiles.All)
+        {
+            foreach (var identifier in profile.AlternativeIdentifiers.Prepend(profile.SpecificationIdentifier))
+            {
+                var invoice = TestInvoices.Simple() with { SpecificationIdentifier = identifier };
+                Assert.Equal(HybridPdf.Create(carrier, invoice, s_options), HybridPdf.Create(carrier, invoice, s_options with { Profile = profile }));
+            }
+        }
+
+        var adjusted = InvoiceProfiles.XRechnung with { FacturXFileName = "factur-x.xml" };
+        var hybrid = HybridPdf.Create(carrier, TestInvoices.Simple() with { SpecificationIdentifier = adjusted.SpecificationIdentifier },
+            s_options with { Profile = adjusted });
+        AssertAttachment(hybrid, "factur-x.xml", AttachmentRelationship.Alternative, "XRECHNUNG");
+    }
+
+    [Fact]
+    public void An_XRechnung_extension_or_cvd_invoice_needs_a_selected_profile()
+    {
+        var carrier = CarrierFactory.Simple();
+        foreach (var identifier in new[] { XRechnungInvoice.ExtensionSpecificationIdentifier, XRechnungInvoice.CvdSpecificationIdentifier })
+        {
+            var invoice = TestInvoices.Simple() with { SpecificationIdentifier = identifier };
+            Assert.Throws<ArgumentException>(() => HybridPdf.Create(carrier, invoice, s_options));
+            AssertAttachment(HybridPdf.Create(carrier, invoice, s_options with { Profile = InvoiceProfiles.XRechnung }),
+                "xrechnung.xml", AttachmentRelationship.Alternative, "XRECHNUNG");
+        }
     }
 
     [Fact]
@@ -351,7 +417,7 @@ public sealed class HybridPdfTests
     [InlineData(false)]
     public void Invalid_xml_is_rejected_before_writing_with_or_without_a_profile(bool overrideProfile)
     {
-        var options = overrideProfile ? s_options with { Profile = InvoiceProfiles.Basic } : s_options;
+        var options = overrideProfile ? s_options with { Profile = InvoiceProfiles.En16931 } : s_options;
         var carrier = CarrierFactory.Simple();
         var xml = CiiWriter.ToBytes(TestInvoices.Simple());
         foreach (var invalid in new[] { xml[..^5], "<other/>"u8.ToArray() })
