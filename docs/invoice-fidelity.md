@@ -502,8 +502,9 @@ return in `Seller.Contact.Name`. Check with the sender before changing the conta
 | `Normalized` | A value returns in a different form or property. `TargetField` identifies where to look. A project name returns as the default. The reader trims and classifies BT-84 by IBAN form, without checking its validity. |
 | `RejectedByWriter` | The writer cannot carry the supplied feature, such as EXTENDED pricing or an XRechnung sub-line in a credit note. |
 | `InvalidInput` | A structural requirement of this writer is missing or inconsistent, such as a missing line net total, an allowance or charge without an amount, or both forms of BT-84 on one transfer. |
+| `UnsupportedByProfile` | The writer writes the value, but the target doesn't allow it. That is a further invoiced object, a line type code other than 130, or a specification identifier (BT-24) of a Factur-X profile that exists only in CII: MINIMUM, BASIC WL, BASIC or EXTENDED. |
 
-The last two effects block writing. If blocked, other findings describe individual fields
+`RejectedByWriter` and `InvalidInput` block writing. If blocked, other findings describe individual fields
 in isolation. Correct the input or choose a compatible target, then repeat the preview.
 
 **Scope.** The preview checks the documented round-trip exceptions for both parties,
@@ -552,8 +553,8 @@ omits the stored totals BT-106 through BT-108. It still emits invoice lines, whi
 MINIMUM schema excludes. The reader can recover the lines even when the XML fails the
 schema. A sender should choose a compatible profile or resolve the mismatch explicitly.
 
-The report uses the UBL preview's four effects and two further classifications.
-`UnsupportedByProfile` means a populated field or occurrence lies outside a checked
+The report uses the UBL preview's effects and one further classification.
+For CII, `UnsupportedByProfile` means a populated field or occurrence lies outside a checked
 binding. It can coexist with `RejectedByWriter` when a release-specific pricing feature
 also stops the writer. `Unassessed` marks an unknown profile. A negative
 `HasWriteBlocker` alone does not mean the target is appropriate.
@@ -733,8 +734,8 @@ accepting the result. A new identifier alone cannot make data comply with anothe
 For a CII target, use `document.AssessConversion(targetRelease: FacturXRelease.V110)`
 with `using Raitung.Cii;` to select Factur-X 1.10. The default is 1.09.2. XRechnung
 keeps D16B. A source BT-24 cannot establish which Factur-X release the supplier used.
-For UBL the assessment recognizes EN 16931 and XRechnung identifiers. It flags other
-target identifiers as unassessed, including those specific to Factur-X.
+For UBL the assessment recognizes EN 16931 and XRechnung identifiers. It flags the
+Factur-X profiles that exist only in CII as unsupported, and every other identifier as unassessed.
 
 | Status | What to do |
 | --- | --- |

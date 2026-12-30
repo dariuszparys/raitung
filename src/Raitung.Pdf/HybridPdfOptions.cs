@@ -43,7 +43,8 @@ public sealed record HybridPdfOptions
 
     /// <summary>
     /// The profile of the invoice. <see langword="null"/> (the default) takes it from the specification identifier (BT-24)
-    /// of the invoice XML.
+    /// of the invoice XML. Set it when the identifier is not one of <see cref="InvoiceProfiles"/>. When the identifier is
+    /// known, a profile that does not match it is refused, because the PDF would be labelled as something its XML is not.
     /// </summary>
     public InvoiceProfile? Profile { get; init; }
 

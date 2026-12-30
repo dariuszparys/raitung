@@ -11,7 +11,7 @@ public static partial class UblWriter
     /// <param name="invoice">The model that would be passed to <see cref="ToBytes"/>.</param>
     /// <returns>Predictions for the selected binding, without writing XML or recalculating amounts.</returns>
     /// <remarks>Checks contact and project names, account classification, discounts, selected empty fields,
-    /// extensions and the writer's structural requirements. Does not check validity, arbitrary text or XML
+    /// extensions, specification identifiers that exist only in CII and the writer's structural requirements. Does not check validity, arbitrary text or XML
     /// characters. If writing is blocked, other predictions describe the individual fields in isolation.</remarks>
     /// <exception cref="InvalidOperationException">The line hierarchy exceeds 256 levels or the available stack.</exception>
     public static InvoiceExportReport Preview(Invoice invoice)
@@ -240,6 +240,14 @@ public static partial class UblWriter
             for (var i = 0; i < invoice.Lines.Count; i++)
             {
                 Line(invoice.Lines[i], At("Lines", i), allowExtension, 1);
+            }
+
+            // The writer accepts every identifier, but the other Factur-X profiles are defined for CII only.
+            if (InvoiceProfiles.Find(invoice.SpecificationIdentifier) is { } profile
+                && profile != InvoiceProfiles.En16931 && profile != InvoiceProfiles.XRechnung)
+            {
+                _findings.Add(new(ExportEffect.UnsupportedByProfile, new("SpecificationIdentifier", "BT-24"),
+                    $"The profile {profile.Name} exists only in CII. Select EN 16931 or XRechnung for UBL."));
             }
 
             return new(invoice.SpecificationIdentifier, _findings.ToValueList());

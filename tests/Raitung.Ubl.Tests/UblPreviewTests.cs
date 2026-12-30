@@ -1,4 +1,5 @@
 using Raitung.Calculation;
+using Raitung.CodeLists;
 using Raitung.Tests;
 using Raitung.XRechnung;
 
@@ -79,6 +80,38 @@ public sealed class UblPreviewTests
         var prediction = UblWriter.Preview(model);
         Assert.False(prediction.HasWriteBlocker);
         AssertMatches(prediction, model, UblReader.Read(UblWriter.ToBytes(model)));
+    }
+
+    [Fact]
+    public void An_identifier_that_exists_only_in_CII_is_reported()
+    {
+        foreach (var profile in InvoiceProfiles.All)
+        {
+            foreach (var identifier in profile.AlternativeIdentifiers.Prepend(profile.SpecificationIdentifier))
+            {
+                var report = UblWriter.Preview(TestInvoices.Simple() with { SpecificationIdentifier = identifier });
+                Assert.False(report.HasWriteBlocker);
+                if (profile == InvoiceProfiles.En16931 || profile == InvoiceProfiles.XRechnung)
+                {
+                    Assert.Empty(report.Findings);
+                }
+                else
+                {
+                    Assert.Single(report.Findings);
+                    Expect(report, ExportEffect.UnsupportedByProfile, "SpecificationIdentifier", "BT-24");
+                }
+            }
+        }
+
+        // Identifiers outside the known profiles, such as Peppol's, stay the caller's choice.
+        foreach (var identifier in new[]
+        {
+            XRechnungInvoice.ExtensionSpecificationIdentifier, XRechnungInvoice.CvdSpecificationIdentifier,
+            "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0",
+        })
+        {
+            Assert.Empty(UblWriter.Preview(TestInvoices.Simple() with { SpecificationIdentifier = identifier }).Findings);
+        }
     }
 
     [Fact]
