@@ -195,7 +195,7 @@ void NegativeControls(byte[] carrier, byte[] xml, Profile profile)
     // A valid XML report alone cannot detect an incorrect level, association or page.
     foreach (var (settings, field) in new[]
     {
-        (options with { Profile = InvoiceProfiles.Extended }, "ConformanceLevel"),
+        (options with { Profile = InvoiceProfiles.En16931 with { FacturXConformanceLevel = "EXTENDED" } }, "ConformanceLevel"),
         (options with { Relationship = Data }, "AFRelationship"),
         (options with { Profile = InvoiceProfiles.En16931 with { FacturXVersion = "1.1" } }, "Version"),
     })
@@ -204,6 +204,7 @@ void NegativeControls(byte[] carrier, byte[] xml, Profile profile)
         Validate(current, mismatch, xml, profile);
         Reject<InvalidDataException>(() => profile.CheckCatalog(mismatch, xml, activity: true), field);
     }
+    Reject<ArgumentException>(() => HybridPdf.Create(carrier, xml, options with { Profile = InvoiceProfiles.Extended }), "contradicts");
     var missing = HybridPdf.Create(carrier, xml, options with { FileName = "statement.xml" });
     Check(HybridPdf.ExtractWithXmp(missing).Invoice is null &&
         current.ValidatePdf(missing).FormatFindings is [{ Severity: IssueSeverity.Error }], "unknown attachment name");

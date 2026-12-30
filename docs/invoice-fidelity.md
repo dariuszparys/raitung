@@ -502,8 +502,7 @@ return in `Seller.Contact.Name`. Check with the sender before changing the conta
 | `Normalized` | A value returns in a different form or property. `TargetField` identifies where to look. A project name returns as the default. The reader trims and classifies BT-84 by IBAN form, without checking its validity. |
 | `RejectedByWriter` | The writer cannot carry the supplied feature, such as EXTENDED pricing or an XRechnung sub-line in a credit note. |
 | `InvalidInput` | A structural requirement of this writer is missing or inconsistent, such as a missing line net total, an allowance or charge without an amount, or both forms of BT-84 on one transfer. |
-
-| `UnsupportedByProfile` | The specification identifier (BT-24) belongs to a Factur-X profile that exists only in CII: MINIMUM, BASIC WL, BASIC or EXTENDED. The writer still writes it. |
+| `UnsupportedByProfile` | The writer writes the value, but the target doesn't allow it. That is a further invoiced object, a line type code other than 130, or a specification identifier (BT-24) of a Factur-X profile that exists only in CII: MINIMUM, BASIC WL, BASIC or EXTENDED. |
 
 `RejectedByWriter` and `InvalidInput` block writing. If blocked, other findings describe individual fields
 in isolation. Correct the input or choose a compatible target, then repeat the preview.
