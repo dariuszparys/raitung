@@ -36,16 +36,29 @@ public sealed class XRechnungInterpretationTests
         Assert.Equal(withoutPrice, read.Count(x => x.Price is null));
     }
 
-    [Fact]
-    public void A_sub_line_without_an_item_name_validates_but_cannot_be_read()
+    [Theory]
+    [InlineData("Name", "BT-153")]
+    [InlineData("ClassifiedTaxCategory/ID", "BT-151")]
+    public void A_sub_line_without_a_field_the_model_needs_is_valid_but_cannot_be_read(string field, string term)
     {
-        var document = XDocument.Load(new MemoryStream(Official("ubl-xr-testsuite", "04.04a-INVOICE_ubl.xml")));
-        document.Descendants(s_cac + "SubInvoiceLine").First().Element(s_cac + "Item")!.Element(s_cbc + "Name")!.Remove();
-        var xml = Encoding.UTF8.GetBytes(document.ToString());
+        var xml = WithoutSubLineField(item => field == "Name"
+            ? item.Element(s_cbc + "Name")!
+            : item.Element(s_cac + "ClassifiedTaxCategory")!.Element(s_cbc + "ID")!);
 
-        var report = Validator().Validate(xml);
-        Assert.True(report.Status == ValidationStatus.Valid, string.Join("\n", report.Findings));
-        Assert.Contains("Name", Assert.Throws<InvoiceReadException>(() => UblReader.Read(xml)).Message, StringComparison.Ordinal);
+        Assert.Equal(ValidationStatus.Valid, Validator().Validate(xml).Status);
+        Assert.Contains(term, Assert.Throws<InvoiceReadException>(() => UblReader.Read(xml)).Message, StringComparison.Ordinal);
+        Assert.Equal(xml, InvoiceReader.Open(xml).Xml.ToArray());
+    }
+
+    [Fact]
+    public void A_sub_line_quantity_without_a_unit_is_valid_and_readable()
+    {
+        var xml = WithoutSubLineField(item => item.Parent!.Element(s_cbc + "InvoicedQuantity")!.Attribute("unitCode")!);
+
+        Assert.Equal(ValidationStatus.Valid, Validator().Validate(xml).Status);
+        var line = Flatten(UblReader.Read(xml).Lines.SelectMany(x => x.SubLines)).First();
+        Assert.NotNull(line.Quantity);
+        Assert.Null(line.UnitCode);
     }
 
     [Fact]
@@ -66,6 +79,23 @@ public sealed class XRechnungInterpretationTests
         Assert.Equal(EmptyElement, Assert.Single(report.Errors).RuleId);
 
         Assert.Equal(ValidationStatus.Valid, validator.Validate(CiiWriter.ToBytes(CiiReader.Read(renamed))).Status);
+    }
+
+    /// <summary>The official example 04.04 without one element or attribute of its first sub-line.</summary>
+    private static byte[] WithoutSubLineField(Func<XElement, XObject> select)
+    {
+        var document = XDocument.Load(new MemoryStream(Official("ubl-xr-testsuite", "04.04a-INVOICE_ubl.xml")));
+        var field = select(document.Descendants(s_cac + "SubInvoiceLine").First().Element(s_cac + "Item")!);
+        if (field is XAttribute attribute)
+        {
+            attribute.Remove();
+        }
+        else
+        {
+            ((XElement)field).Remove();
+        }
+
+        return Encoding.UTF8.GetBytes(document.ToString());
     }
 
     private static InvoiceValidator Validator()
