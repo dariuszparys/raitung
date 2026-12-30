@@ -56,7 +56,8 @@ embedded-files name tree with matching `/F` and `/UF` and the media type `text/x
 For both releases the extension namespace is
 `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`. Its four external text properties
 declare the file name, document type `INVOICE` (also for credit notes), version `1.0`
-and the level in the table. Keep `fx:Version` at `1.0` when selecting `V110`.
+and the level in the table. Keep `fx:Version` at `1.0` when selecting `V110`. Only an
+[XRechnung](#embed-an-xrechnung) has another version.
 
 The defaults follow the German table in the [Factur-X 1.10 specification][ferd]
 (sections 6.2.2, 6.3.1 and 6.6.1, BR-HYBRID-03 through -15). In France BASIC, EN 16931
@@ -64,7 +65,7 @@ and EXTENDED can also use `Source` for XML from which the pages were created or
 `Data` for a subset of the visible information. Choose an override only when it
 describes the actual representations. BR-HYBRID-DE-01 and -02 exclude MINIMUM
 and BASIC WL as German E-Rechnungen. Technical support for embedding these profiles
-does not determine their suitability for a transaction. XRechnung has separate conventions.
+does not determine their suitability for a transaction. XRechnung has [separate conventions](#embed-an-xrechnung).
 
 The text pages must convey the XML's business information without contradictions,
 including quantities, price changes, adjustments and VAT (BR-HYBRID-17, -18 and -21).
@@ -132,7 +133,7 @@ profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`
 `HybridPdfOptions` lets you set the profile, file name, relationship and timestamp.
 
 Set `HybridPdfOptions.Profile` when BT-24 is not one of the identifiers in `InvoiceProfiles`. The
-XRechnung extension and CVD need it, for example. From 2.0.0, `Create` throws an `ArgumentException`
+[XRechnung extension and CVD](#embed-an-xrechnung) need it, for example. From 2.0.0, `Create` throws an `ArgumentException`
 if BT-24 denotes a known profile and the selected one is different. Raitung 1.x labelled the PDF
 with the selected profile, so an XRechnung could be marked as MINIMUM. Leave the option unset, or
 change BT-24 before writing the XML.
@@ -164,6 +165,36 @@ file with the document. With a fixed timestamp, the same input produces the same
 For a signed or encrypted carrier, an existing invoice, missing fonts used for painting
 or clipping, or incompatible device colours, check `HybridPdfException.Problems`.
 Some problems allow [opt-in repairs](#repair-a-carrier-before-embedding-the-invoice).
+
+### Embed an XRechnung
+
+For an XRechnung 3.0 in CII, `HybridPdf.Create` writes these values together:
+
+| Value | XRechnung 3.0 | The five Factur-X profiles |
+| --- | --- | --- |
+| File name | `xrechnung.xml` | `factur-x.xml` |
+| `/AFRelationship` | `Alternative` | [As in the table above](#choose-the-factur-x-release) |
+| XMP conformance level | `XRECHNUNG` | The name of the profile |
+| XMP `fx:Version` | `3.0` | `1.0` |
+
+Raitung 1.x wrote `1.0` as the version of an XRechnung. The four XRechnung PDFs in the official ZUGFeRD 2.6 package
+use `3.0`, and official samples for XRechnung 2.1 use `2.1`. Mustang 2.27.0 accepts both `1.0` and `3.0`, so existing
+PDFs still pass it. It rejects `2p1`, which one example in the Factur-X 1.10 text shows. The invoice XML and its
+validation are the same as before. If a recipient still expects `1.0`, set the profile to
+`InvoiceProfiles.XRechnung with { FacturXVersion = "1.0" }`.
+
+`InvoiceProfiles` doesn't know the identifiers of older XRechnung versions, so you set the profile for them. Set
+`FacturXVersion` to the version in BT-24 as well, for example `"2.3"`, or the PDF says `3.0`.
+
+These values only describe the PDF. They don't say that the XML is valid, and the version in the XML is the one in BT-24.
+A PDF isn't an XRechnung itself: section 6.1 of the [XRechnung 3.0.2 specification][xr-302] says that invoices in hybrid
+formats don't conform to it. If the recipient asks for an XRechnung, send the XML file on its own.
+
+We found no published rule or official example that says how to label a PDF with the XRechnung extension or CVD. Raitung
+doesn't choose for you: `Create` throws an `ArgumentException` until you set `HybridPdfOptions.Profile`. With
+`InvoiceProfiles.XRechnung` you get the values above. Agree on them with the recipient.
+
+[xr-302]: https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf
 
 ### Embed an existing invoice XML file
 
