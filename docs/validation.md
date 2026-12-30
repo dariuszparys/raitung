@@ -79,6 +79,58 @@ var published = result.Findings.Where(finding => finding.Source != AdditionalChe
   know the formats of other countries, so no finding doesn't mean that the postcode is right there.
 - **Missing or blank:** the published rule BR-DE-11 reports it.
 
+## Where the XRechnung specification and the KoSIT rules differ
+
+Raitung reports some gaps in the published rules [itself](#checks-beyond-the-published-rules). It doesn't report the two
+cases below. There the KoSIT rules differ from the XRechnung 3.0.2 text or from how XML works, and Raitung gives the
+same verdict as the KoSIT validator. The results below come from the KoSIT validator 1.6.3 with the
+configuration of 2026-08-31, which contains the XRechnung rules 2.6.0. A later release can change them.
+
+### Sub-lines without a quantity or price
+
+The [specification][xr-302] requires more of a sub-line (`SUB INVOICE LINE`, BG-DEX-01) than the rules check:
+
+| Sub-line field | Specification | [UBL Extension binding][xr-302-ubl], table 1.1 | KoSIT rules | `UblReader` |
+| --- | --- | --- | --- | --- |
+| Quantity (BT-129) and its unit (BT-130) | Exactly one (section 16.1) | Not listed | Not checked | Optional, `null` when absent |
+| Price details (BG-DEX-07) with the net price (BT-146) | Exactly one (sections 16.1 and 16.7) | Exactly one, but the UBL element is optional | Not checked | Optional, `null` when absent |
+| VAT category code (BT-151) | Exactly one (section 16.8) | Not listed, only its group BG-DEX-06 | Not checked, only that there is one VAT group (BR-DEX-03) | Required, throws `InvoiceReadException` |
+| Item name (BT-153) | Exactly one (section 16.5) | Not listed, only its group BG-DEX-02 | Not checked | Required, throws `InvoiceReadException` |
+
+The official test suite of 2026-08-31 leaves these fields out itself. Of the 80 sub-lines in its examples 04.01 to 04.04,
+11 lack a quantity or a price: ten in `04.03a-INVOICE_ubl.xml` and one in `04.04a-INVOICE_ubl.xml`. Both examples are
+valid, and Raitung reads them. So `Valid` doesn't tell you that every sub-line has a quantity, a unit and a price. Check
+`SubInvoiceLine.Quantity`, `UnitCode` and `Price` if you need them.
+
+A sub-line without an item name or VAT category code is different. The validator still reports `Valid`, as KoSIT does,
+but the model needs both and reading fails. That is a limit of the model, not a finding about the invoice. The original XML stays available
+in `InvoiceDocument.Xml`.
+
+### The prefix of an empty delivery group in CII
+
+The CII schema requires `ApplicableHeaderTradeDelivery` even when there is nothing to put into it. Rule PEPPOL-EN16931-R008
+forbids empty elements and makes an exception for this one, but it looks for the literal name
+`ram:ApplicableHeaderTradeDelivery`. In XML a prefix is only an abbreviation for a namespace, so `agg:` can stand for the
+same thing. The rule doesn't recognize that:
+
+| Document | KoSIT and Raitung |
+| --- | --- |
+| Official example `01.01a-INVOICE_uncefact.xml`, prefix `ram` | Valid |
+| The same example with the prefix `agg` | Invalid, PEPPOL-EN16931-R008 |
+| The `agg` version after `CiiReader` and `CiiWriter`, which writes `ram` | Valid |
+
+All three documents hold the same invoice. The second verdict follows from how the rule is written. It isn't a reading
+error or a fault in the rule engine. If you send CII, use the usual prefixes `rsm`, `ram`, `udt` and `qdt`, as `CiiWriter` does.
+
+### Validate the bytes you received
+
+Validate and store the original bytes before you read the invoice into the model or write it again. A rewrite can turn an
+invalid document into a valid one, as the table shows, and then the report no longer describes what the sender sent.
+`InvoiceDocument.Xml` holds the [original XML](invoice-fidelity.md).
+
+[xr-302]: https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf
+[xr-302-ubl]: https://xeinkauf.de/app/uploads/2024/06/XRechnung302-Syntaxbinding-UBL2.1-2024-06-20.pdf
+
 ## Explain a failed amount rule
 
 Call `ValidateWithExplanations` with the original XML bytes. The validator runs once.
