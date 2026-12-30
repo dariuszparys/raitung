@@ -8,6 +8,21 @@ namespace Raitung.Pdf.Internal;
 /// <summary>The values of the Factur-X XMP block (<c>fx</c> prefix).</summary>
 internal sealed record FacturXMetadata(string DocumentType, string DocumentFileName, string Version, string ConformanceLevel);
 
+/// <summary>The distinct values of each invoice property in a PDF's XMP; more than one when the packet contradicts itself.</summary>
+/// <param name="DocumentType">The values of <c>DocumentType</c>.</param>
+/// <param name="DocumentFileName">The values of <c>DocumentFileName</c>, compared without case.</param>
+/// <param name="Version">The values of <c>Version</c>.</param>
+/// <param name="ConformanceLevel">The values of <c>ConformanceLevel</c>.</param>
+/// <param name="HasFacturX">Whether the packet has a block of Factur-X or ZUGFeRD 2.1 and later.</param>
+/// <param name="HasZugferd">Whether the packet has a block of ZUGFeRD 1.0 or 2.0.</param>
+internal sealed record DeclaredMetadata(
+    IReadOnlyList<string> DocumentType,
+    IReadOnlyList<string> DocumentFileName,
+    IReadOnlyList<string> Version,
+    IReadOnlyList<string> ConformanceLevel,
+    bool HasFacturX,
+    bool HasZugferd);
+
 /// <summary>The document information dictionary entries mirrored into a new XMP packet.</summary>
 internal sealed record DocumentInfo(
     string? Title,
@@ -187,7 +202,11 @@ internal static class XmpPacket
     }
 
     /// <summary>The declared invoice filename, when the packet's invoice properties agree on one value.</summary>
-    public static string? DocumentFileName(Stream packet)
+    public static string? DocumentFileName(Stream packet) =>
+        Declared(packet)?.DocumentFileName is [var name] ? name : null;
+
+    /// <summary>The distinct values of the packet's invoice properties, or <see langword="null"/> when it is not readable XMP.</summary>
+    public static DeclaredMetadata? Declared(Stream packet)
     {
         var root = ReadPacket(packet)?.Root;
         var rdf = root?.Name == s_rdf + "RDF" ? root : root?.Element(s_rdf + "RDF");
@@ -196,15 +215,22 @@ internal static class XmpPacket
             return null;
         }
 
-        var descriptions = rdf.Elements(s_rdf + "Description");
-        var attributes = descriptions.Attributes().Where(x => IsDocumentFileName(x.Name)).Select(x => x.Value);
-        var elements = descriptions.Elements().Where(x => IsDocumentFileName(x.Name)).Select(x => x.HasElements ? string.Empty : x.Value);
-        var names = attributes.Concat(elements).Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
-        return names.Length == 1 ? names[0] : null;
-    }
+        var descriptions = rdf.Elements(s_rdf + "Description").ToList();
+        var properties = descriptions.Attributes().Where(x => s_invoiceNamespaces.Contains(x.Name.NamespaceName)).Select(x => (x.Name, x.Value))
+            .Concat(descriptions.Elements().Where(x => s_invoiceNamespaces.Contains(x.Name.NamespaceName))
+                .Select(x => (x.Name, Value: x.HasElements ? string.Empty : x.Value)))
+            .ToList();
+        return new DeclaredMetadata(
+            Values("DocumentType", StringComparer.Ordinal),
+            Values("DocumentFileName", StringComparer.OrdinalIgnoreCase),
+            Values("Version", StringComparer.Ordinal),
+            Values("ConformanceLevel", StringComparer.Ordinal),
+            properties.Any(x => x.Name.NamespaceName == FacturXNamespace),
+            properties.Any(x => x.Name.NamespaceName != FacturXNamespace));
 
-    private static bool IsDocumentFileName(XName name) =>
-        name.LocalName == "DocumentFileName" && s_invoiceNamespaces.Contains(name.NamespaceName);
+        IReadOnlyList<string> Values(string name, StringComparer comparer) =>
+            [.. properties.Where(x => x.Name.LocalName == name).Select(x => x.Value.Trim()).Distinct(comparer)];
+    }
 
     private static XDocument? ReadPacket(Stream stream)
     {

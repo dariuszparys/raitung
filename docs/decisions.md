@@ -296,6 +296,19 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **Attachments with the same bytes count as one invoice.** A PDF can register one invoice with two file
   specifications, which 1.9.0 read. At most eight files are compared, which keeps the work small.
 
+### Labels of a received PDF
+
+- **`HybridPdf.CheckMetadata` is a report of its own.** A wrong label doesn't make the XML invalid, so the validation
+  verdict stays as it is, like the comparison with the visible text.
+- **Report a relationship that only France accepts as not assessed.** The PDF doesn't say which country's rules apply. 32 of
+  the 104 public samples with EN 16931, BASIC or EXTENDED use `Data`, so a warning would mostly be noise.
+- **A different `fx:Version` is only information.** Raitung 1.x and Mustang write "1.0" for an XRechnung, and the value
+  doesn't affect the invoice.
+- **Treat the relationship `Unspecified` as an open question, not as a contradiction.** It claims nothing that could be wrong.
+- **Fail on oversized XMP only when invoices compete.** `ExtractWithXmp` does the same, because it doesn't read the XMP of a
+  single invoice.
+- **Keep the PDF's own values out of the messages.** They come from the sender. `Actual` holds them for a caller that wants them.
+
 ### Conformance gate
 
 - **`eng/conformance-gate.sh` (`just conformance`) checks every hybrid with veraPDF `--flavour 3b` and Mustang

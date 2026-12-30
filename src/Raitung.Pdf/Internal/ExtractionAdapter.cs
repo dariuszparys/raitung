@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Blattkern;
 
 namespace Raitung.Pdf.Internal;
@@ -11,6 +12,29 @@ internal static class ExtractionAdapter
     internal static InvoiceExtractionResult ExtractWithXmp(PdfDocument document, int maximumXmlBytes, CancellationToken cancellationToken) =>
         InvoiceSelection.WithXmp(Describe(document, FilesForXmp(document, cancellationToken), maximumXmlBytes, cancellationToken),
             () => ReadDocumentFileName(document, cancellationToken));
+
+    internal static PdfMetadataReport CheckMetadata(PdfDocument document)
+    {
+        DeclaredMetadata? declared = null;
+        ExceptionDispatchInfo? oversized = null;
+        try
+        {
+            declared = ReadXmp(document, XmpPacket.Declared, CancellationToken.None);
+        }
+        catch (PdfException exception) when (exception.Code == PdfErrorCode.LimitExceeded)
+        {
+            // Extraction reads the XMP only when invoices compete, so a single one is reported here too.
+            oversized = ExceptionDispatchInfo.Capture(exception);
+        }
+
+        var (selection, file) = InvoiceSelection.Select(Describe(document, FilesForXmp(document, CancellationToken.None)),
+            () =>
+            {
+                oversized?.Throw();
+                return declared?.DocumentFileName is [var name] ? name : null;
+            });
+        return MetadataCheck.Run(selection, file, declared);
+    }
 
     private static IEnumerable<InvoiceAttachment> Describe(PdfDocument document, IReadOnlyList<PdfAttachment> files,
         int maximumXmlBytes = PdfStreamInput.MaximumAttachmentBytes, CancellationToken cancellationToken = default)
@@ -26,6 +50,7 @@ internal static class ExtractionAdapter
                 FileName = file.FileName,
                 IsAssociatedFile = file.Sources.HasFlag(PdfAttachmentSources.CatalogAf),
                 Relationship = Relationship(file.Relationship),
+                RelationshipName = file.Relationship,
                 // Only a resolved stream header supplies these properties. Their absence is inconclusive.
                 IsKnownEmbedded = file.MediaType is not null || file.DeclaredSize.HasValue,
             };
@@ -62,7 +87,11 @@ internal static class ExtractionAdapter
         return document.ListFileSpecifications(cancellationToken);
     }
 
-    private static string? ReadDocumentFileName(PdfDocument document, CancellationToken cancellationToken)
+    private static string? ReadDocumentFileName(PdfDocument document, CancellationToken cancellationToken) =>
+        ReadXmp(document, XmpPacket.DocumentFileName, cancellationToken);
+
+    private static T? ReadXmp<T>(PdfDocument document, Func<Stream, T?> read, CancellationToken cancellationToken)
+        where T : class
     {
         using var buffer = new MemoryStream();
         try
@@ -78,7 +107,7 @@ internal static class ExtractionAdapter
         }
 
         buffer.Position = 0;
-        return XmpPacket.DocumentFileName(buffer);
+        return read(buffer);
     }
 
     internal static T Read<T>(byte[] pdf, Func<PdfDocument, T> extract)

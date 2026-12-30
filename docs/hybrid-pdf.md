@@ -72,6 +72,7 @@ including quantities, price changes, adjustments and VAT (BR-HYBRID-17, -18 and 
 They may show more detail. XML validation, PDF/A validation and the
 [visible field checks](#consistency-of-a-hybrid-pdf) each cover only part of this.
 For example, a valid XML report is possible even if an override sets the wrong XMP level.
+[Check the labels](#check-the-labels-of-a-hybrid-pdf) to find that.
 Preserving an existing supporting file in the PDF does not add a BG-24 reference to
 the XML. Check the German requirements for supporting evidence in BR-FX-DE-01 and -02.
 [Packed hybrid checks](../CONTRIBUTING.md#verify-packed-hybrids)
@@ -248,6 +249,48 @@ protects existing files from being overwritten.
 ```sh
 dotnet run --file HybridInvoice.cs -- existing.pdf invoice.xml hybrid.pdf
 ```
+
+## Check the labels of a hybrid PDF
+
+A PDF can say that it carries a MINIMUM invoice while the XML inside is EN 16931. The XML is still valid, so
+`ValidatePdf` reports `Valid`. `HybridPdf.CheckMetadata` compares the labels of the PDF with the invoice it carries:
+
+```csharp
+PdfMetadataReport labels = HybridPdf.CheckMetadata(hybrid);
+Console.WriteLine($"{labels.AttachmentName}: {labels.Status}");
+foreach (PdfMetadataCheck finding in labels.Findings)
+{
+    Console.WriteLine($"{finding.Field} {finding.Outcome}: {finding.Message}");
+}
+```
+
+| `labels.Status` | How to interpret it |
+| --- | --- |
+| `Consistent` | No label contradicts the invoice. `Findings` can still hold information. |
+| `Contradictory` | A label says something else than the invoice or the attachment. |
+| `Incomplete` | Nothing contradicts the invoice, but a label is missing or can't be judged, for example because BT-24 isn't a known profile. |
+| `NotCheckable` | The PDF has no invoice, or several that can't be told apart. `CompetingFileNames` then lists them. |
+
+| Field | Compared with |
+| --- | --- |
+| `ConformanceLevel` | The profile that BT-24 in the XML denotes |
+| `DocumentFileName` | The names of the attachment |
+| `DocumentType` | `INVOICE` |
+| `Version` | `1.0`, or `3.0` for an XRechnung 3.0. A difference is only information. |
+| `AttachmentName` | The file name of the profile |
+| `AssociatedFile` | Whether the catalog lists the attachment under `/AF` |
+| `Relationship` | `Data` for MINIMUM and BASIC WL, `Alternative` otherwise |
+
+- **Countries:** Germany requires `Alternative` for BASIC, EN 16931 and EXTENDED. France also allows `Source` and `Data`.
+  Raitung doesn't know which rules apply to you, so these two are `NotAssessed` and only information.
+- **Releases:** Factur-X 1.09.2 and 1.10 use the same labels, so there is no release to select. For PDFs with a ZUGFeRD 1.0
+  or 2.0 label the version and an unusual relationship aren't judged, unless PDF doesn't define the relationship at all.
+- **`Unspecified`:** A relationship with this value makes no claim, so it is `NotAssessed` and the report `Incomplete`.
+- **XRechnung:** If BT-24 of a CII invoice says that it is an XRechnung, `Notices` says that the PDF
+  [isn't one itself](#embed-an-xrechnung).
+
+This check, XML validation, the visible text and PDF/A conformance answer four different questions, and none of them
+replaces another. A blank page with a valid invoice attached can have consistent labels.
 
 ## Consistency of a hybrid PDF
 

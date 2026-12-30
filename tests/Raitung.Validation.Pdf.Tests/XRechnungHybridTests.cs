@@ -1,3 +1,4 @@
+using Raitung.CodeLists;
 using Raitung.Pdf;
 using Raitung.Pdf.Tests.Carriers;
 using Raitung.Tests;
@@ -24,6 +25,19 @@ public sealed class XRechnungHybridTests
         Assert.Equal("xrechnung.xml", report.AttachmentName);
         Assert.Same(ValidationScenarios.XRechnungCii, report.Scenario);
         Assert.DoesNotContain(report.Findings, finding => finding.Severity == IssueSeverity.Warning);
+    }
+
+    [Fact]
+    public void Contradictory_labels_leave_the_verdict_on_the_xml_unchanged()
+    {
+        var invoice = TestInvoices.Simple();
+        var mislabelled = InvoiceProfiles.En16931 with { FacturXConformanceLevel = "MINIMUM" };
+        var pdf = HybridPdf.Create(CarrierFactory.Simple(), invoice, new HybridPdfOptions { Profile = mislabelled });
+        var validator = new InvoiceValidator();
+
+        Assert.Equal(PdfMetadataStatus.Contradictory, HybridPdf.CheckMetadata(pdf).Status);
+        Assert.Equal(ValidationStatus.Valid, validator.ValidatePdf(pdf).Status);
+        Assert.Equal(validator.ValidatePdf(HybridPdf.Create(CarrierFactory.Simple(), invoice)), validator.ValidatePdf(pdf));
     }
 
     [Fact]

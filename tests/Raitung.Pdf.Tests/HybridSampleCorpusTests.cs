@@ -25,6 +25,20 @@ public sealed class HybridSampleCorpusTests(ITestOutputHelper output)
     private static string OutputFile => Path.Combine(s_repositoryRoot, "eng", "out", "hybrid-samples.tsv");
 
     [Fact]
+    public void The_metadata_of_public_hybrid_samples_never_contradicts_their_invoice()
+    {
+        Assert.SkipWhen(!Directory.Exists(CorpusDirectory), $"The hybrid PDF sample corpus is not in {CorpusDirectory}; run eng/fetch-test-inputs.sh (just fetch-test-inputs).");
+
+        var statuses = Directory.GetFiles(CorpusDirectory, "*.pdf", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive })
+            .ToDictionary(path => Path.GetFileName(path), path => HybridPdf.CheckMetadata(File.ReadAllBytes(path)).Status);
+
+        // Eight files have an identifier outside InvoiceProfiles: seven XRechnung 1.2 and 2.1, one early Factur-X BASIC.
+        Assert.Equal(ExpectedFileCount, statuses.Count);
+        Assert.Equal(8, statuses.Values.Count(x => x == PdfMetadataStatus.Incomplete));
+        Assert.Equal(ExpectedFileCount - 8, statuses.Values.Count(x => x == PdfMetadataStatus.Consistent));
+    }
+
+    [Fact]
     public void Check_consistency_of_public_hybrid_samples()
     {
         Assert.SkipWhen(!Directory.Exists(CorpusDirectory), $"The hybrid PDF sample corpus is not in {CorpusDirectory}; run eng/fetch-test-inputs.sh (just fetch-test-inputs).");

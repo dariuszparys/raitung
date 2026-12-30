@@ -287,6 +287,37 @@ public static class HybridPdf
         return CheckConsistencyWithXmp(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
     }
 
+    /// <summary>Compares how a hybrid PDF labels its invoice attachment with the invoice XML.</summary>
+    /// <param name="pdf">The PDF.</param>
+    /// <returns>The report: consistent, contradictory, incomplete, or not checkable without a unique invoice.</returns>
+    /// <remarks>
+    /// <para>
+    /// The invoice is selected as in <see cref="ExtractWithXmp(byte[])"/>. The check compares the profile, file name,
+    /// document type and version in the XMP metadata, the attachment's name, its registration as an associated file and
+    /// its relationship with the specification identifier (BT-24) of the XML and the attachment itself.
+    /// </para>
+    /// <para>
+    /// This is separate from the other checks. A consistent report does not mean that the XML is valid, that the pages
+    /// show the invoice (<see cref="CheckConsistency(byte[])"/>) or that the PDF conforms to PDF/A-3. The labels are the
+    /// same in Factur-X 1.09.2 and 1.10, so the report does not depend on the release. A relationship that only some
+    /// countries accept is reported as not assessed.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="HybridPdfException">
+    /// The bytes are not a readable PDF, it needs a password, or it exceeded a resource limit. XMP metadata over the limit
+    /// only fails the check when several invoice attachments compete; otherwise its labels count as missing.
+    /// </exception>
+    public static PdfMetadataReport CheckMetadata(byte[] pdf) => ExtractionAdapter.Read(pdf, ExtractionAdapter.CheckMetadata);
+
+    /// <summary>Compares how a hybrid PDF read from a stream labels its invoice attachment with the invoice XML.</summary>
+    /// <param name="pdf">The PDF; read to its end.</param>
+    /// <returns>The report, as <see cref="CheckMetadata(byte[])"/> gives it.</returns>
+    /// <remarks>See <see cref="CheckMetadata(byte[])"/> for what is compared.</remarks>
+    /// <exception cref="HybridPdfException">
+    /// The PDF is longer than 512 MiB, or <see cref="CheckMetadata(byte[])"/> would throw for its bytes.
+    /// </exception>
+    public static PdfMetadataReport CheckMetadata(Stream pdf) => CheckMetadata(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
+
     /// <summary>Creates the hybrid invoice, optionally without the pre-flight check (for tests that probe the validators).</summary>
     internal static byte[] CreateCore(byte[] carrier, byte[] invoiceXml, HybridPdfOptions? options, bool checkCarrier)
         => CreateWithReportCore(carrier, invoiceXml, options, checkCarrier).Pdf;
