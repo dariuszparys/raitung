@@ -56,7 +56,8 @@ embedded-files name tree with matching `/F` and `/UF` and the media type `text/x
 For both releases the extension namespace is
 `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`. Its four external text properties
 declare the file name, document type `INVOICE` (also for credit notes), version `1.0`
-and the level in the table. Keep `fx:Version` at `1.0` when selecting `V110`.
+and the level in the table. Keep `fx:Version` at `1.0` when selecting `V110`. Only an
+[XRechnung](#embed-an-xrechnung) has another version.
 
 The defaults follow the German table in the [Factur-X 1.10 specification][ferd]
 (sections 6.2.2, 6.3.1 and 6.6.1, BR-HYBRID-03 through -15). In France BASIC, EN 16931
@@ -181,6 +182,9 @@ use `3.0`, and official samples for XRechnung 2.1 use `2.1`. Mustang 2.27.0 acce
 PDFs still pass it. It rejects `2p1`, which one example in the Factur-X 1.10 text shows. The invoice XML and its
 validation are the same as before. If a recipient still expects `1.0`, set the profile to
 `InvoiceProfiles.XRechnung with { FacturXVersion = "1.0" }`.
+
+`InvoiceProfiles` doesn't know the identifiers of older XRechnung versions, so you set the profile for them. Set
+`FacturXVersion` to the version in BT-24 as well, for example `"2.3"`, or the PDF says `3.0`.
 
 These values only describe the PDF. They don't say that the XML is valid, and the version in the XML is the one in BT-24.
 A PDF isn't an XRechnung itself: section 6.1 of the [XRechnung 3.0.2 specification][xr-302] says that invoices in hybrid

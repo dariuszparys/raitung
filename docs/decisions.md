@@ -232,7 +232,7 @@ second half of `/ID`.*
 ### Profile data
 
 - **The XMP and attachment values are profile data in `InvoiceProfile`**: `FacturXDocumentType` "INVOICE",
-  `FacturXVersion` "1.0", `FacturXConformanceLevel`, `FacturXFileName`, `FacturXRelationship`.
+  `FacturXVersion` ("1.0" except for XRECHNUNG), `FacturXConformanceLevel`, `FacturXFileName`, `FacturXRelationship`.
 - **`/AFRelationship` defaults to `Data` for MINIMUM and BASIC WL and to `Alternative` for the others**, as Mustang
   2.26 writes it: those two profiles are not complete invoices, so the XML is not an alternative representation of
   the PDF. The value is configurable.
