@@ -253,8 +253,14 @@ public sealed class MetadataCheckTests
             patch.ChangeCatalog(catalog => catalog.With(NameToken.Af, new ArrayToken([patch.Builder.AddObject(file)])));
         });
 
-        var check = HybridPdf.CheckMetadata(pdf).Checks.Single(x => x.Field == Relationship);
-        Assert.Equal((outcome, value), (check.Outcome, check.Actual));
+        // The verdict doesn't depend on the labels: neither without XMP nor with an older ZUGFeRD block.
+        var packet = InvoiceAttachments.Packet("<rdf:Description zf:ConformanceLevel=\"EN 16931\"/>");
+        var older = CarrierPatch.Apply(pdf, patch => patch.ChangeCatalog(catalog => patch.WithMetadata(catalog, packet, false)));
+        foreach (var bytes in value == "Unspecified" ? [pdf] : new[] { pdf, older })
+        {
+            var check = HybridPdf.CheckMetadata(bytes).Checks.Single(x => x.Field == Relationship);
+            Assert.Equal((outcome, IssueSeverity.Warning, value), (check.Outcome, check.Severity, check.Actual));
+        }
     }
 
     [Fact]

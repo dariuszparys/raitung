@@ -304,6 +304,9 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   the 104 public samples with EN 16931, BASIC or EXTENDED use `Data`, so a warning would mostly be noise.
 - **A different `fx:Version` is only information.** Raitung 1.x and Mustang write "1.0" for an XRechnung, and the value
   doesn't affect the invoice.
+- **Treat the relationship `Unspecified` as an open question, not as a contradiction.** It claims nothing that could be wrong.
+- **Fail on oversized XMP only when invoices compete.** `ExtractWithXmp` does the same, because it doesn't read the XMP of a
+  single invoice.
 - **Keep the PDF's own values out of the messages.** They come from the sender. `Actual` holds them for a caller that wants them.
 
 ### Conformance gate

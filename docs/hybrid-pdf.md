@@ -284,8 +284,10 @@ foreach (PdfMetadataCheck finding in labels.Findings)
 - **Countries:** Germany requires `Alternative` for BASIC, EN 16931 and EXTENDED. France also allows `Source` and `Data`.
   Raitung doesn't know which rules apply to you, so these two are `NotAssessed` and only information.
 - **Releases:** Factur-X 1.09.2 and 1.10 use the same labels, so there is no release to select. For PDFs with a ZUGFeRD 1.0
-  or 2.0 label the version and an unusual relationship aren't judged.
-- **XRechnung:** `Notices` says that the PDF carries an XRechnung but [isn't one itself](#embed-an-xrechnung).
+  or 2.0 label the version and an unusual relationship aren't judged, unless PDF doesn't define the relationship at all.
+- **`Unspecified`:** A relationship with this value makes no claim, so it is `NotAssessed` and the report `Incomplete`.
+- **XRechnung:** If BT-24 of a CII invoice says that it is an XRechnung, `Notices` says that the PDF
+  [isn't one itself](#embed-an-xrechnung).
 
 This check, XML validation, the visible text and PDF/A conformance answer four different questions, and none of them
 replaces another. A blank page with a valid invoice attached can have consistent labels.

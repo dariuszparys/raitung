@@ -172,6 +172,12 @@ internal static class MetadataCheck
                 "The attachment does not state its relationship to the PDF (/AFRelationship).");
         }
 
+        if (file.Relationship is not { } relationship)
+        {
+            return Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, actual,
+                "The attachment states a relationship that PDF does not define.");
+        }
+
         if (actual == expected)
         {
             return Matched(field, expected, actual);
@@ -183,19 +189,13 @@ internal static class MetadataCheck
                 "The expected relationship is not known for this kind of invoice.");
         }
 
-        if (file.Relationship is not { } relationship)
-        {
-            return Finding(field, PdfMetadataOutcome.Mismatch, IssueSeverity.Warning, expected, actual,
-                "The attachment states a relationship that PDF does not define.");
-        }
-
         if (relationship == AttachmentRelationship.Unspecified)
         {
             return Finding(field, PdfMetadataOutcome.NotAssessed, IssueSeverity.Warning, expected, actual,
                 "The attachment leaves its relationship to the PDF open.");
         }
 
-        // MINIMUM and BASIC WL are always data. The other profiles have more than one accepted relationship.
+        // MINIMUM and BASIC WL accept only data. The other profiles have more than one accepted relationship.
         if (expected == nameof(AttachmentRelationship.Alternative)
             && relationship is AttachmentRelationship.Source or AttachmentRelationship.Data)
         {

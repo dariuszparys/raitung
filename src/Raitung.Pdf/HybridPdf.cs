@@ -303,14 +303,19 @@ public static class HybridPdf
     /// countries accept is reported as not assessed.
     /// </para>
     /// </remarks>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, or it needs a password.</exception>
+    /// <exception cref="HybridPdfException">
+    /// The bytes are not a readable PDF, it needs a password, or it exceeded a resource limit. XMP metadata over the limit
+    /// only fails the check when several invoice attachments compete; otherwise its labels count as missing.
+    /// </exception>
     public static PdfMetadataReport CheckMetadata(byte[] pdf) => ExtractionAdapter.Read(pdf, ExtractionAdapter.CheckMetadata);
 
     /// <summary>Compares how a hybrid PDF read from a stream labels its invoice attachment with the invoice XML.</summary>
     /// <param name="pdf">The PDF; read to its end.</param>
     /// <returns>The report, as <see cref="CheckMetadata(byte[])"/> gives it.</returns>
     /// <remarks>See <see cref="CheckMetadata(byte[])"/> for what is compared.</remarks>
-    /// <exception cref="HybridPdfException">The bytes are not a readable PDF, it needs a password, or it is longer than 512 MiB.</exception>
+    /// <exception cref="HybridPdfException">
+    /// The PDF is longer than 512 MiB, or <see cref="CheckMetadata(byte[])"/> would throw for its bytes.
+    /// </exception>
     public static PdfMetadataReport CheckMetadata(Stream pdf) => CheckMetadata(PdfStreamInput.Read(pdf, PdfStreamInput.MaximumPdfBytes));
 
     /// <summary>Creates the hybrid invoice, optionally without the pre-flight check (for tests that probe the validators).</summary>
