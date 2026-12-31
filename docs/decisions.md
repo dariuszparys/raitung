@@ -832,7 +832,7 @@ questions of its implementation plan (issue #13).
 ### PDF backend: Blattkern
 
 - **Qualify Blattkern upgrades independently of upstream releases.** Keeping the tested pin until Raitung needs a change preserves reproducible output and lets both projects ship independently.
-- **Pin both PDF packages to [Blattkern 0.12.0](blattkern-0.12.0.md) from Raitung 2.0.0.** Senders often restrict an invoice PDF without a password to open it, and the older pin read only one kind of that encryption. (user)
+- **Pin both PDF packages to [Blattkern 0.12.1](blattkern-0.12.1.md) from Raitung 2.0.0.** Senders often restrict an invoice PDF without a password to open it, and the older pin read only one kind of that encryption. It also opens PDFs from ZUGFeRD-csharp, which leaves out the checksum after the compressed invoice. (user)
 - **A PDF that forbids copying its text is not checkable instead of an error.** Its invoice stays readable, and the caller still gets the name of the attachment.
 - **Raitung takes no password for a PDF.** No caller has asked for it, and it would need a new parameter on every reading method.
 - **Keep the partial page evidence of [Blattkern 0.8.1](blattkern-0.8.1.md).** Opt into partial page evidence only during consistency checks so malformed Unicode destinations preserve surrounding text and the position of each gap.
@@ -871,7 +871,7 @@ questions of its implementation plan (issue #13).
   text. The adapters in `src/Raitung.Pdf/Internal` (`ExtractionAdapter`, `PreflightAdapter`, `WriterAdapter`,
   `PageTextReader`) are the only code that calls Blattkern.
 - **Reading accepts encrypted PDFs with an empty user password** (`OpenReadOnlyWithEmptyPassword`; since
-  [Blattkern 0.12.0](blattkern-0.12.0.md) RC4, AES-128 and AES-256, before that AES-256 only). Extraction, the pre-flight check and the consistency check therefore read such a PDF;
+  [Raitung 2.0.0](blattkern-0.12.1.md) RC4, AES-128 and AES-256, before that AES-256 only). Extraction, the pre-flight check and the consistency check therefore read such a PDF;
   the pre-flight check still reports it as `Encrypted`, as PDF/A forbids encryption.
 - **The stream overloads refuse a PDF above 512 MiB and invoice XML above 64 MiB before buffering it**
   (`PdfStreamInput`); a seekable stream is refused by its length without being read. Refusing early bounds the
@@ -1228,4 +1228,5 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Accept a time only in the CII issue date (BT-2), in UNTDID 2379 formats 203, 204, 205 and 208.** EN 16931:2026 adds an
   issue time (BT-166) whose format is not confirmed yet, and the date is readable in each of them. The import report names
   the lost time, and an invalid time still fails the read. In format 205 the offset is optional, because rule
-  BR-FXEXT-CII-DT-097a defines the format without the offset that UNTDID 2379 gives it.
+  BR-FXEXT-CII-DT-097a defines the format without the offset that UNTDID 2379 gives it. The time 24:00 counts as invalid,
+  because the same rule allows the hours 00 to 23 only and .NET 11 would move the date to the next day.

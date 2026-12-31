@@ -56,7 +56,8 @@ internal static class CiiFormat
             return false;
         }
 
-        if (!DateTime.TryParseExact(local, pattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateTime))
+        if (IsHour24(local[Math.Min(DatePattern.Length, local.Length)..])
+            || !DateTime.TryParseExact(local, pattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateTime))
         {
             return false;
         }
@@ -67,10 +68,17 @@ internal static class CiiFormat
 
     public static bool IsDateWithTimeFormat(string? format) => format is "203" or "204" or "205" or "208";
 
+    /// <summary>
+    /// .NET 10 refuses 2400. .NET 11 reads it as midnight, which moves a date to the next day and turns an offset of 24
+    /// hours into none, so that it would pass the 14-hour limit.
+    /// </summary>
+    private static bool IsHour24(ReadOnlySpan<char> time) => time.StartsWith("24", StringComparison.Ordinal);
+
     /// <summary>Removes an offset from UTC such as +0100. XML Schema limits offsets to 14 hours too.</summary>
     private static bool TryRemoveOffset(ref ReadOnlySpan<char> text)
     {
         if (text.Length < 5 || text[^5] is not ('+' or '-')
+            || IsHour24(text[^4..])
             || !TimeOnly.TryParseExact(text[^4..], "HHmm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var offset)
             || offset > new TimeOnly(14, 0))
         {

@@ -1,8 +1,8 @@
-# Blattkern 0.12.0 and encrypted invoices
+# Blattkern 0.12.1, encrypted invoices and missing checksums
 
 ## Changes for existing callers
 
-From Raitung 2.0.0, `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern `[0.12.0]`.
+From Raitung 2.0.0, `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern `[0.12.1]`.
 Align any direct reference with that exact version. Raitung 1.6.0 to 1.9.0 used
 [`[0.8.1]`](blattkern-0.8.1.md).
 
@@ -26,6 +26,11 @@ the message that they need a password.
 
 Other changes also concern PDFs without encryption:
 
+- An invoice whose compressed data ends without its checksum now opens. ZUGFeRD-csharp writes all its PDFs like this
+  (tested with 17.4.0 and 18.0.1), and Raitung 1.x refused them with "Truncated FlateDecode data". An invoice that is cut
+  off, or whose checksum is wrong or incomplete, is still refused.
+  Version 17.4.0 leaves the checksum out of the page content too, so `HybridPdf.CheckConsistency` still reports
+  `NotCheckable` with `PageNotReadable` for its PDFs.
 - With a `FontResolver`, a TrueType font with a `/Differences` array is now embedded if every name in the array
   is a known character. It was refused as `UnsupportedFontEncoding` before.
 - `HybridPdf.CheckConsistency` reads more text, so a PDF that was `NotCheckable` before can become `Consistent` or
@@ -40,6 +45,8 @@ text, checked the labels, ran the pre-flight check and validated the XML.
 
 - The 104 [public hybrid samples](../eng/hybrid-samples.sha256) gave the same results, including all findings and notices.
 - All 174 invoices in the checked-in CII corpora that the renderer supports gave the same bytes.
+- Five PDFs written by ZUGFeRD-csharp 17.4.0 and 18.0.1 from invented invoices were all refused before. Now all five give
+  their XML. Four of them are valid, and the fifth holds a ZUGFeRD 1.0 invoice, which Raitung doesn't support.
 - One rendered invoice was encrypted with qpdf in eight ways: RC4 with 40 and 128 bits, AES-128 and AES-256, two of them
   also with copying forbidden, one with a password, and Acrobat 9's AES-256 (revision 5). The first six gave the original
   XML, and the last two were refused with the matching message.

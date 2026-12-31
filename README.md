@@ -122,7 +122,7 @@ lists the supported rule versions.
 invoice values with the visible text. PDF/A conformance requires a separate check.
 
 If you reference Blattkern directly alongside the 2.0.0 PDF packages, use exactly
-`0.12.0`. See the [release notes](https://github.com/dariuszparys/raitung/releases/tag/v2.0.0)
+`0.12.1`. See the [release notes](https://github.com/dariuszparys/raitung/releases/tag/v2.0.0)
 and [support policy](https://github.com/dariuszparys/raitung/blob/v2.0.0/docs/versioning.md) before upgrading.
 
 ## The name
