@@ -30,11 +30,21 @@ then the CI Release build and test commands. Use the same checkout and normal pi
 )
 ```
 
+Then repeat the packed consumers on .NET 11. This needs the .NET 10 and .NET 11 SDKs in one directory. Without them,
+report the gap and rely on CI.
+
+```bash
+python3 -I -B eng/qualify_documents.py artifacts/packages --isolated --framework net11.0 &&
+    python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered-net11.0 --aot --framework net11.0 &&
+    cmp artifacts/rendered/SHA256SUMS artifacts/rendered-net11.0/SHA256SUMS
+```
+
 The hybrid check verifies both Mustang JARs before the copy. If the destination already exists,
 compare it with the verified JAR and stop on a mismatch. Check symbols, archive digests and repository
 commits for all eight packages alongside eng/test_packages.py.
-Inspect the actual tag CI, Linux packages, Windows and Linux test jobs, offline document and hybrid
-consumers, three renderer hosts, cross-host byte comparison and conformance including the sample.
+Inspect the actual tag CI, Linux packages, Windows and Linux test jobs with their .NET 11 runs, offline document and
+hybrid consumers, three renderer hosts, the byte comparison across hosts and .NET versions, and conformance including
+the sample. The document and renderer consumers run on .NET 10 and .NET 11.
 Compare the version, file counts and validator versions under "Checked against the reference validators"
 in README.md with tests/oracle/expected/ and the conformance output of the candidate, and report differences.
 Distinguish local evidence from hosted and published-package evidence. Record skips, unknown rules,

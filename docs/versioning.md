@@ -37,7 +37,8 @@ For example, [the same invoice passes Peppol 3.0.22 and fails 3.1.0](standards-c
 The [standards compatibility table](standards-compatibility.md) lists which rules each release supports.
 The default release can move to a newer one in a major version, so select the release explicitly to keep it.
 We add upstream rules on a best-effort basis, with no fixed adoption deadline or retention period
-for older rule sets.
+for older rule sets. The wording of schema messages comes from .NET and can differ between .NET 10 and .NET 11,
+so compare the status, rule and location of a finding instead of its text.
 
 ## PDF engine upgrades
 
