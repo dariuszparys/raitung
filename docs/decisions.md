@@ -294,7 +294,7 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
   Only embedded payloads with a recognized name compete. XMP can identify one by any of its tree keys, `/UF` or
   `/F`, since the same file specification can carry several names.
 - **Attachments with the same bytes count as one invoice.** A PDF can register one invoice with two file
-  specifications, which 1.9.0 read. At most eight files are compared, which keeps the work small.
+  specifications, which 1.9.0 read. At most eight files are decoded to find the embedded ones and at most eight to compare them, which keeps the work small.
 
 ### Labels of a received PDF
 

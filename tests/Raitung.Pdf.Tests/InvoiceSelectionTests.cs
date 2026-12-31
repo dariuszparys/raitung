@@ -136,8 +136,10 @@ public sealed class InvoiceSelectionTests
         Assert.Same(failure, Assert.Throws<InvalidDataException>(() => InvoiceSelection.WithXmp(files, () => null)));
     }
 
-    [Fact]
-    public void Many_competing_files_are_not_compared()
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 8)]
+    public void Only_a_few_of_many_competing_files_are_decoded(bool known, int expected)
     {
         var reads = 0;
         var files = Enumerable.Range(0, 9).Select(_ => new InvoiceAttachment(() =>
@@ -145,10 +147,25 @@ public sealed class InvoiceSelectionTests
             reads++;
             return s_first;
         })
-        { FileName = FacturX, IsKnownEmbedded = true });
+        { FileName = FacturX, IsKnownEmbedded = known });
 
         Assert.Equal(9, InvoiceSelection.WithXmp(files, () => null).CompetingFileNames.Count);
-        Assert.Equal(0, reads);
+        Assert.Equal(expected, reads);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public void External_references_never_compete_with_the_only_embedded_invoice(int position)
+    {
+        var files = Enumerable.Range(0, 13).Select(index =>
+            new InvoiceAttachment(() => index == position ? s_first : default(ReadOnlyMemory<byte>?)) { FileName = FacturX }).ToArray();
+
+        Assert.Equal(s_first, InvoiceSelection.WithXmp(files, () => null).Invoice?.Xml.ToArray());
+        Assert.Equal(s_first, InvoiceSelection.WithXmp(files, () => FacturX).Invoice?.Xml.ToArray());
+        var none = InvoiceSelection.WithXmp(files.Where((_, index) => index != position), () => null);
+        Assert.Null(none.Invoice);
+        Assert.Empty(none.CompetingFileNames);
     }
 
     [Fact]

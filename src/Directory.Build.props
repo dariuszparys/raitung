@@ -1,10 +1,10 @@
 <Project>
   <Import Project="../Directory.Build.props" />
 
-  <!-- Compare the shipped libraries with the latest stable NuGet packages in this major version. -->
+  <!-- Compare the shipped libraries with the latest stable NuGet packages in this major version.
+       2.0.0 has no baseline yet. Set PackageValidationBaselineVersion to 2.0.0 after its publication. -->
   <PropertyGroup>
     <EnablePackageValidation>true</EnablePackageValidation>
     <ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
-    <PackageValidationBaselineVersion>1.9.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 </Project>
