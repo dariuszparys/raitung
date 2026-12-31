@@ -100,7 +100,7 @@ also cover rejections.
 The KoSIT and Mustang verdicts on XML are [recorded in the repository](https://github.com/dariuszparys/raitung/blob/v2.0.0/tests/oracle/expected),
 and the tests compare Raitung with them. The KoSIT comparison uses `ValidationScenarios.KoSit` and the separately
 downloaded [CEN rules](https://github.com/dariuszparys/raitung/blob/v2.0.0/docs/validation.md#cen-rules). veraPDF and Mustang check the PDFs again
-[before each release](https://github.com/dariuszparys/raitung/actions/runs/51926461324).
+[before each release](https://github.com/dariuszparys/raitung/actions/runs/52917274180).
 Matching verdicts on these files doesn't guarantee the same verdict on every invoice.
 The official KoSIT validator remains the reference for XRechnung.
 

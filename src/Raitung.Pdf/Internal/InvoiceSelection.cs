@@ -5,7 +5,8 @@ namespace Raitung.Pdf.Internal;
 /// <summary>Chooses the only embedded invoice, or the one that the XMP declares among several.</summary>
 internal static class InvoiceSelection
 {
-    private const int MaximumComparedFiles = 8;
+    // The number of files decoded at most to find out whether they are embedded, and at most to compare them.
+    private const int MaximumDecodedFiles = 8;
 
     private sealed record Match(InvoiceAttachment File, string Name)
     {
@@ -36,6 +37,7 @@ internal static class InvoiceSelection
 
         var embedded = new HashSet<InvoiceAttachment>();
         var declaredFilesCompete = false;
+        var decodedFiles = 0;
         IEnumerable<Match> remaining = candidates;
         if (readDocumentFileName() is { Length: > 0 } declared)
         {
@@ -68,15 +70,19 @@ internal static class InvoiceSelection
 
         // Probe only files whose status is unknown. Keep at most one decoded invoice across the
         // two passes, and count all embedded files in the original ranking when reporting ambiguity.
+        // An external reference has no content to decode, so it doesn't count towards the limit. Once the limit is
+        // reached, several invoices compete anyway, and each further file counts as embedded without a probe.
         Decoded? ReadUnique(IEnumerable<Match> matches)
         {
             Match? single = null;
             EmbeddedInvoice? decoded = null;
             foreach (var match in matches)
             {
-                var invoice = match.File.IsKnownEmbedded ? null : match.Read();
-                if (match.File.IsKnownEmbedded || invoice is not null)
+                var known = match.File.IsKnownEmbedded || decodedFiles >= MaximumDecodedFiles;
+                var invoice = known ? null : match.Read();
+                if (known || invoice is not null)
                 {
+                    decodedFiles += known ? 0 : 1;
                     embedded.Add(match.File);
                     single = embedded.Count == 1 ? match : null;
                     decoded = single is null ? null : invoice;
@@ -91,7 +97,7 @@ internal static class InvoiceSelection
     // the catalog's /AF. Files with the same bytes hold the same invoice, so there is nothing to choose.
     private static Decoded? ReadIdentical(Match[] matches)
     {
-        if (matches.Length is 0 or > MaximumComparedFiles)
+        if (matches.Length is 0 or > MaximumDecodedFiles)
         {
             return null;
         }
