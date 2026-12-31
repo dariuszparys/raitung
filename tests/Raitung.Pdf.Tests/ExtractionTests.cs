@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using Raitung.Cii;
 using Raitung.Pdf.Tests.Carriers;
@@ -52,6 +53,41 @@ public sealed class ExtractionTests
         Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(error.Problems).Kind);
         Assert.Equal(error.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.ExtractWithXmp(pdf)).Problems);
         Assert.Equal(error.Problems, Assert.Throws<HybridPdfException>(() => HybridPdf.CheckConsistency(pdf)).Problems);
+    }
+
+    /// <summary>ZUGFeRD-csharp ends the compressed invoice without its four-byte checksum.</summary>
+    [Fact]
+    public void A_compressed_invoice_without_its_checksum_is_read()
+    {
+        var pdf = WithCompressedInvoice(data => data[..^4]);
+
+        var extracted = HybridPdf.Extract(pdf);
+
+        Assert.NotNull(extracted);
+        Assert.Equal(s_xml, extracted.Xml.ToArray());
+        Assert.Equal(s_xml, HybridPdf.ExtractWithXmp(pdf).Invoice?.Xml.ToArray());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(100)]
+    public void A_compressed_invoice_that_is_cut_off_elsewhere_is_unreadable(int missingBytes)
+    {
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(WithCompressedInvoice(data => data[..^missingBytes])));
+
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(error.Problems).Kind);
+    }
+
+    [Fact]
+    public void A_compressed_invoice_with_a_wrong_checksum_is_unreadable()
+    {
+        var pdf = WithCompressedInvoice(data => [.. data[..^1], (byte)(data[^1] ^ 1)]);
+
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
+
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(error.Problems).Kind);
     }
 
     [Fact]
@@ -389,6 +425,23 @@ public sealed class ExtractionTests
         var token = new CancellationToken(canceled: true);
         var error = Assert.Throws<OperationCanceledException>(() => HybridPdf.ExtractWithXmp(input, 1, token));
         Assert.Equal(token, error.CancellationToken);
+    }
+
+    private static byte[] WithCompressedInvoice(Func<byte[], byte[]> change)
+    {
+        using var data = new MemoryStream();
+        using (var zlib = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            zlib.Write(s_xml);
+        }
+
+        return CarrierPatch.Apply(CarrierFactory.Simple(), patch =>
+        {
+            var header = DictionaryToken.Empty.With("Type", NameToken.EmbeddedFile).With("Filter", NameToken.Create("FlateDecode"));
+            var stream = patch.Builder.AddObject(new StreamToken(header, change(data.ToArray())));
+            var specification = FileSpecification(patch, FacturX, null).With("EF", DictionaryToken.Empty.With("F", stream));
+            patch.ChangeCatalog(catalog => catalog.With("AF", new ArrayToken([patch.Builder.AddObject(specification)])));
+        });
     }
 
     private static byte[] WithUnreadableCandidate(bool direct, string unreadable, string? declared, bool includeMediaType = true) =>

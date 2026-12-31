@@ -4,7 +4,7 @@ Use `Raitung.Pdf.Rendering` to generate both the visible pages and the embedded 
 from one invoice. With an existing PDF, use `Raitung.Pdf` to
 [embed an invoice or extract its XML](#use-an-existing-pdf).
 Both packages support Native AOT. If you also reference Blattkern, use the exact
-[version required by the PDF packages](blattkern-0.12.0.md#changes-for-existing-callers).
+[version required by the PDF packages](blattkern-0.12.1.md#changes-for-existing-callers).
 
 ## Choose the Factur-X release
 
@@ -104,7 +104,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.12.0/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.12.1/docs/PAGE-WRITING.md)
 
 ## Use an existing PDF
 
@@ -130,7 +130,7 @@ without an exception, call `HybridPdf.ExtractWithXmp(hybrid)`: `Invoice` is then
 
 An encrypted PDF is read if it opens without a password and uses RC4, AES-128 or AES-256 (revision 6). Otherwise
 every method refuses it with the problem `Encrypted`. If it forbids copying its text, the invoice is still read, but `CheckConsistency` reports
-`NotCheckable` with `TextExtractionNotPermitted`. See [what changed for encrypted invoices](blattkern-0.12.0.md).
+`NotCheckable` with `TextExtractionNotPermitted`. See [what changed for encrypted invoices](blattkern-0.12.1.md).
 
 `HybridPdf.Create` also takes the XML as bytes or streams. By default, BT-24 selects the
 profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`) and
