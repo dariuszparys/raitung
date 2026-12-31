@@ -1,3 +1,4 @@
+using System.Globalization;
 using Raitung.Calculation;
 using Raitung.Cii;
 using Raitung.CodeLists;
@@ -73,6 +74,21 @@ public sealed class ReadmeExampleTests
         Invoice fromUbl = UblReader.Read(ubl);                          // fromUbl == xrechnung
         byte[] cii = CiiWriter.ToBytes(xrechnung);                      // the same XRechnung in CII
 
+        var withSkonto = xrechnung with
+        {
+            PaymentTerms = XRechnungSkonto.Format(
+                [
+                    new() { Days = 7, Percentage = 3m },
+                    new() { Days = 14, Percentage = 2m, BaseAmount = 500.00m },   // only a part of the amount due
+                ],
+                "Zahlbar innerhalb von 30 Tagen ab Rechnungsdatum."),
+        };
+
+        XRechnungSkontoResult skonto = XRechnungSkonto.Parse(withSkonto.PaymentTerms);
+
+        Assert.Equal(["3 % within 7 days", "2 % within 14 days"], skonto.Discounts.Select(discount => string.Create(CultureInfo.InvariantCulture, $"{discount.Percentage:0.##} % within {discount.Days} days")));
+        Assert.Empty(skonto.Problems);
+        Assert.Empty(XRechnungInvoice.Check(withSkonto));
         Assert.Equal("04011000-12345-03", xrechnung.BuyerReference);
         Assert.Empty(missing);
         Assert.Equal(xrechnung, fromUbl);
@@ -84,7 +100,7 @@ public sealed class ReadmeExampleTests
 
         Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
         var validator = new InvoiceValidator(new InvoiceValidatorOptions { CenRules = TestInputs.Cen });
-        foreach (var xml in new[] { ubl, cii })
+        foreach (var xml in new[] { ubl, cii, UblWriter.ToBytes(withSkonto), CiiWriter.ToBytes(withSkonto) })
         {
             var report = validator.Validate(xml);
             Assert.True(report.IsValid, report.ToString());
