@@ -1219,4 +1219,5 @@ The [evidence page](totals-evidence.md) lists what is proved, compared, tested a
 - **Accept a time only in the CII issue date (BT-2), in UNTDID 2379 formats 203, 204, 205 and 208.** EN 16931:2026 adds an
   issue time (BT-166) whose format is not confirmed yet, and the date is readable in each of them. The import report names
   the lost time, and an invalid time still fails the read. In format 205 the offset is optional, because rule
-  BR-FXEXT-CII-DT-097a defines the format without the offset that UNTDID 2379 gives it.
+  BR-FXEXT-CII-DT-097a defines the format without the offset that UNTDID 2379 gives it. The time 24:00 counts as invalid,
+  because the same rule allows the hours 00 to 23 only and .NET 11 would move the date to the next day.
