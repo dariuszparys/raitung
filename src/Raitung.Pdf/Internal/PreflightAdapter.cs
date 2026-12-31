@@ -77,7 +77,7 @@ internal static class PreflightAdapter
             PdfFontEmbeddingStatus.EmbeddingForbidden => (PdfProblemKind.FontEmbeddingForbidden, "the font permissions forbid embedding"),
             PdfFontEmbeddingStatus.UnsupportedFont => (PdfProblemKind.UnsupportedFont, "the font type or program is unsupported"),
             PdfFontEmbeddingStatus.NameMismatch => (PdfProblemKind.FontNameMismatch, "the font name or style does not match unambiguously"),
-            PdfFontEmbeddingStatus.UnsupportedEncoding => (PdfProblemKind.UnsupportedFontEncoding, "expected WinAnsi or MacRoman encoding without /Differences"),
+            PdfFontEmbeddingStatus.UnsupportedEncoding => (PdfProblemKind.UnsupportedFontEncoding, "expected WinAnsi or MacRoman encoding, optionally with /Differences that name known characters"),
             PdfFontEmbeddingStatus.IncompatibleMapping => (PdfProblemKind.IncompatibleFontMapping, "a used character code has no matching character or glyph"),
             PdfFontEmbeddingStatus.IncompatibleMetrics => (PdfProblemKind.IncompatibleFontMetrics, "the glyph widths are missing or incompatible"),
             _ => throw new ArgumentOutOfRangeException(nameof(font)),
@@ -190,7 +190,7 @@ internal static class PreflightAdapter
 
         return exception.Code switch
         {
-            PdfErrorCode.ProtectedDocument => new PdfProblem(PdfProblemKind.Encrypted, "The PDF is encrypted and needs a password to open."),
+            PdfErrorCode.ProtectedDocument => ExtractionAdapter.Protected(exception),
             PdfErrorCode.UnsupportedFeature => new PdfProblem(PdfProblemKind.Unreadable,
                 $"The PDF cannot be used as a PDF/A-3 carrier ({exception.Code}): {exception.Message}"),
             _ => new PdfProblem(PdfProblemKind.Unreadable, $"The PDF cannot be read ({exception.Code}): {exception.Message}"),

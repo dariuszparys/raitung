@@ -48,10 +48,9 @@ internal static partial class CarrierFactory
 
     /// <summary>A placeholder page followed by one visible A per face, as in issue #71.</summary>
     public static byte[] TrueTypePair(string regular = "Lato", string bold = "Lato,Bold", double boldWidth = 694.5,
-        bool differences = false, string? boldDescriptorName = null)
+        string? differences = null, string? boldDescriptorName = null)
     {
         const string winAnsi = "/WinAnsiEncoding";
-        const string remapped = "<< /BaseEncoding /WinAnsiEncoding /Differences [65 /B] >>";
         const string content = "BT 0 Tr /F0 24 Tf 72 720 Td (A) Tj /F1 24 Tf (A) Tj ET";
         return ClassicPdf(
         [
@@ -61,7 +60,7 @@ internal static partial class CarrierFactory
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F0 5 0 R /F1 7 0 R >> >> /Contents 9 0 R >>",
             Font(regular, 6, 677, winAnsi),
             Descriptor(regular),
-            Font(bold, 8, boldWidth, differences ? remapped : winAnsi),
+            Font(bold, 8, boldWidth, differences is null ? winAnsi : $"<< /BaseEncoding /WinAnsiEncoding /Differences [{differences}] >>"),
             Descriptor(boldDescriptorName ?? bold),
             FormattableString.Invariant($"<< /Length {content.Length} >>\nstream\n{content}\nendstream"),
         ]);

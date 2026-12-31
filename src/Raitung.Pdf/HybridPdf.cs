@@ -217,6 +217,8 @@ public static class HybridPdf
     /// <item><description>A PDF whose text is all scanned, converted to outlines, or in fonts without a Unicode
     /// mapping is not checkable. When a warning-tier value is missing and a page shows images without text, the report
     /// is not checkable, because the value may stand on that page.</description></item>
+    /// <item><description>An encrypted PDF that does not permit copying its text is not checkable, with reason
+    /// <see cref="PdfConsistencyNotCheckableReason.TextExtractionNotPermitted"/>.</description></item>
     /// <item><description><see cref="PdfConsistencyReport.UnresolvedGlyphPages"/> lists pages with visible glyphs
     /// that could not be decoded, even for a consistent result. A match cannot cross or rely on such a glyph.
     /// A second, fully readable printing can establish the value. If a warning-tier value remains unconfirmed,

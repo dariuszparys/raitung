@@ -46,7 +46,16 @@ internal static class PageTextReader
         ArgumentNullException.ThrowIfNull(document);
         // Keep the positions of glyphs with invalid ToUnicode text. ReadPage still rejects page errors
         // and checks each glyph's visibility before treating it as a gap in the comparison.
-        var evidence = document.ReadPageEvidence(allowInvalidToUnicodeText: true);
+        IReadOnlyList<PdfPageEvidence> evidence;
+        try
+        {
+            evidence = document.ReadPageEvidence(allowInvalidToUnicodeText: true);
+        }
+        catch (PdfException exception) when (exception.ProtectionReason == PdfProtectionReason.ExtractionNotPermitted)
+        {
+            return new DocumentText([], TextReadability.NotPermitted);
+        }
+
         return Read(evidence.Count, number => evidence[number - 1]);
     }
 

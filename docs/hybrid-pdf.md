@@ -4,7 +4,7 @@ Use `Raitung.Pdf.Rendering` to generate both the visible pages and the embedded 
 from one invoice. With an existing PDF, use `Raitung.Pdf` to
 [embed an invoice or extract its XML](#use-an-existing-pdf).
 Both packages support Native AOT. If you also reference Blattkern, use the exact
-[version required by the PDF packages](blattkern-0.8.1.md#changes-for-existing-callers).
+[version required by the PDF packages](blattkern-0.12.0.md#changes-for-existing-callers).
 
 ## Choose the Factur-X release
 
@@ -104,7 +104,7 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.8.1/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.12.0/docs/PAGE-WRITING.md)
 
 ## Use an existing PDF
 
@@ -127,6 +127,10 @@ throws `HybridPdfException` with the problem `AmbiguousInvoice`. To handle that 
 without an exception, call `HybridPdf.ExtractWithXmp(hybrid)`: `Invoice` is then null and
 `CompetingFileNames` lists one filename per candidate. Raitung 1.x preferred `factur-x.xml` in
 `Extract`, `ValidatePdf` and `CheckConsistency` and ignored the XMP there.
+
+An encrypted PDF is read if it opens without a password. If it needs one, every method refuses it with the
+problem `Encrypted`. If it forbids copying its text, the invoice is still read, but `CheckConsistency` reports
+`NotCheckable` with `TextExtractionNotPermitted`. See [the supported kinds of encryption](blattkern-0.12.0.md).
 
 `HybridPdf.Create` also takes the XML as bytes or streams. By default, BT-24 selects the
 profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`) and
@@ -326,7 +330,7 @@ Findings have identifiers such as `PDF-BT-112-NOTFOUND` and `PDF-BT-84-MISMATCH`
 | --- | --- |
 | `Consistent` | All warning-level values were confirmed. The check cannot establish full equality between the PDF and XML. |
 | `Inconsistent` | A warning-level value is missing or the page shows a different IBAN or seller VAT identifier. A `Mismatch` includes both values and the page. |
-| `NotCheckable` | Inspect `NotCheckableReason`. Possible causes include a missing attachment, unreadable CII, insufficient or unreliable text and a page the parser cannot read. |
+| `NotCheckable` | Inspect `NotCheckableReason`. Possible causes include a missing attachment, unreadable CII, insufficient or unreliable text, a page the parser cannot read and a PDF that forbids copying its text. |
 
 ### Limits of the comparison
 
@@ -430,7 +434,7 @@ entry retains the carrier's original `BaseFont`, object number, generation and f
 the font paints or clips text.
 
 Embedding supports simple, nonsymbolic TrueType fonts in indirect dictionaries with WinAnsi or
-MacRoman encoding and no `/Differences`. Blattkern checks embedding permissions and the mapping
+MacRoman encoding. A `/Differences` array may name only known characters. Blattkern checks embedding permissions and the mapping
 and advance of each character used with that font, including invisible ones.
 
 On refusal, `HybridPdf.Check` and `HybridPdfException.Problems` identify the affected font
@@ -442,6 +446,6 @@ dictionary and give a typed reason.
 | `FontEmbeddingForbidden` | The font's permissions forbid full outline embedding. |
 | `IncompatibleFontMetrics` | The width table is missing or malformed, or a used glyph's advance differs by more than 0.5 units on the PDF's 1000-unit scale. |
 | `FontNameMismatch` | The name or style conflicts with the carrier or the metadata cannot establish the match. |
-| `UnsupportedFontEncoding` | The encoding is missing, unsupported or contains `/Differences`. |
+| `UnsupportedFontEncoding` | The encoding is missing, unsupported or has a `/Differences` array that cannot be verified. |
 | `IncompatibleFontMapping` | A used code has no matching character or glyph. |
 | `UnsupportedFont` | The font type or program is unsupported or malformed. |

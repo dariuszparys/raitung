@@ -175,6 +175,19 @@ public sealed class FontEmbeddingTests
         Assert.Equal(problems, error.Problems);
     }
 
+    [Fact]
+    public void A_custom_encoding_with_known_glyph_names_is_embedded_and_kept()
+    {
+        // Code 65 draws B in the bold font, so its width is that of B.
+        var carrier = CarrierFactory.TrueTypePair(boldWidth: 658.5, differences: "65 /B");
+
+        var result = HybridPdf.CreateWithReport(carrier, TestInvoices.Simple(), s_options);
+
+        Assert.Equal(["Lato", "Lato,Bold"], result.AppliedRepairs.Select(r => r.BaseFont));
+        using var pdf = Blattkern.PdfDocument.Open(result.Pdf, TestContext.Current.CancellationToken);
+        Assert.Equal("AB", string.Concat(pdf.ReadPageEvidence(TestContext.Current.CancellationToken)[1].Glyphs.Select(g => g.Unicode)));
+    }
+
     [Theory]
     [InlineData(PdfProblemKind.FontNameMismatch, 677)] // Match the supplied Regular face's advance exactly.
     [InlineData(PdfProblemKind.UnsupportedFontEncoding, 694.5)]
@@ -183,7 +196,7 @@ public sealed class FontEmbeddingTests
     public void A_refused_bold_alias_blocks_both_repairs(PdfProblemKind kind, double width)
     {
         var carrier = CarrierFactory.TrueTypePair(boldWidth: width,
-            differences: kind == PdfProblemKind.UnsupportedFontEncoding);
+            differences: kind == PdfProblemKind.UnsupportedFontEncoding ? "65 /NoSuchGlyph" : null);
         var regular = CarrierFactory.ResolveLato("Lato")!;
         var bold = kind == PdfProblemKind.FontNameMismatch ? regular : CarrierFactory.ResolveLato("Lato,Bold")!;
         if (kind == PdfProblemKind.FontEmbeddingForbidden)

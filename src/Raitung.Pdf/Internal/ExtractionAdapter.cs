@@ -134,7 +134,16 @@ internal static class ExtractionAdapter
 
     internal static HybridPdfException Failure(PdfException exception) => new(
         [exception.Code == PdfErrorCode.ProtectedDocument
-            ? new PdfProblem(PdfProblemKind.Encrypted, "The PDF is encrypted and needs a password to open.")
+            ? Protected(exception)
             : new PdfProblem(PdfProblemKind.Unreadable, $"The PDF cannot be read ({exception.Code}): {exception.Message}")],
         exception);
+
+    /// <summary>Tells a PDF that needs a password from one that no password opens.</summary>
+    internal static PdfProblem Protected(PdfException exception) => new(PdfProblemKind.Encrypted, exception.ProtectionReason switch
+    {
+        PdfProtectionReason.IncorrectPassword => "The PDF is encrypted and needs a password to open.",
+        PdfProtectionReason.UnsupportedEncryption =>
+            "The PDF is encrypted in a way that cannot be read, such as with a certificate, or its encryption settings are damaged.",
+        _ => $"The PDF is protected: {exception.Message}",
+    });
 }

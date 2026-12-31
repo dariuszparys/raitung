@@ -221,7 +221,34 @@ internal static partial class CarrierFactory
     /// <summary>Encrypted with AES-256 and the given user password.</summary>
     public static byte[] Encrypted(string userPassword) => Encrypt(Simple(), userPassword);
 
-    internal static byte[] Encrypt(byte[] pdf, string userPassword)
+    internal static byte[] Encrypt(byte[] pdf, string userPassword) => Encrypt(pdf, operation =>
+        operation.Encrypt(new DocumentOperation.Encryption256Bit { OwnerPassword = "owner", UserPassword = userPassword }));
+
+    /// <summary>Encrypted so that it opens without a password, with RC4 (40 or 128 bits) or AES-256.</summary>
+    internal static byte[] EncryptWithoutPassword(byte[] pdf, int bits, bool allowCopying = true) => Encrypt(pdf, operation => bits switch
+    {
+        40 => operation.Encrypt(new DocumentOperation.Encryption40Bit
+        {
+            OwnerPassword = "owner",
+            UserPassword = string.Empty,
+            AllowContentExtraction = allowCopying,
+        }),
+        128 => operation.Encrypt(new DocumentOperation.Encryption128Bit
+        {
+            OwnerPassword = "owner",
+            UserPassword = string.Empty,
+            AllowContentExtraction = allowCopying,
+        }),
+        256 => operation.Encrypt(new DocumentOperation.Encryption256Bit
+        {
+            OwnerPassword = "owner",
+            UserPassword = string.Empty,
+            AllowContentExtraction = allowCopying,
+        }),
+        _ => throw new ArgumentOutOfRangeException(nameof(bits)),
+    });
+
+    private static byte[] Encrypt(byte[] pdf, Func<DocumentOperation, DocumentOperation> encrypt)
     {
         var folder = Directory.CreateTempSubdirectory("raitung-carrier-");
         try
@@ -229,9 +256,7 @@ internal static partial class CarrierFactory
             var source = Path.Combine(folder.FullName, "source.pdf");
             var target = Path.Combine(folder.FullName, "encrypted.pdf");
             File.WriteAllBytes(source, pdf);
-            DocumentOperation.LoadFile(source)
-                .Encrypt(new DocumentOperation.Encryption256Bit { OwnerPassword = "owner", UserPassword = userPassword })
-                .Save(target);
+            encrypt(DocumentOperation.LoadFile(source)).Save(target);
             return File.ReadAllBytes(target);
         }
         finally
