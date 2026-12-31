@@ -591,6 +591,15 @@ rejects what it cannot fix, each with a `PdfProblemKind`; the veraPDF rule each 
 - **An empty payment card or a single empty credit transfer doesn't break BR-DE-23-b, BR-DE-24-b or BR-DE-25-b in
   `Check`**, because nothing is written for it. Several empty transfers are still reported, since each gets a payment
   means of its own.
+- **Cash discounts (Skonto) stay text in `Invoice.PaymentTerms`, and `XRechnungSkonto` writes and reads that text only
+  when called**: existing invoices keep their bytes, and hand-written lines, even malformed ones, are never changed.
+- **The value is called `XRechnungCashDiscount`, not `CashDiscount`**: the `#SKONTO#` form knows only days, a percentage
+  and a base amount. Factur-X EXTENDED and EN 16931:2026 describe discounts with dates and amounts and need a type of
+  their own.
+- **`XRechnungSkonto.Format` refuses `#` in the ordinary text and puts that text before the discounts**: section 11 of the
+  XRechnung specification rules `#` out there, and BR-DE-18 rejects some texts with `#` after a discount.
+- **`XRechnungSkonto.Parse` leaves a line it can't read in the remaining text and reports it**: a caller that shows only the
+  discounts and the text still shows everything the seller wrote.
 
 ### Tests and oracle
 

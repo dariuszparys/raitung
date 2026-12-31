@@ -195,6 +195,39 @@ Reading and rewriting an extension invoice preserves these terms and embedded XM
 The CII and UBL CreditNote writers reject a model with sub-lines or third party payments because
 the XRechnung 3.0.2 binding for those groups is specific to UBL Invoice.
 
+### Offer cash discounts (Skonto)
+
+XRechnung 3.0 carries discounts for early payment as lines such as `#SKONTO#TAGE=14#PROZENT=2.00#` in the
+payment terms (BT-20). `XRechnungSkonto` writes and reads these lines, for CII and UBL alike:
+
+```csharp
+var withSkonto = xrechnung with
+{
+    PaymentTerms = XRechnungSkonto.Format(
+        [
+            new() { Days = 7, Percentage = 3m },
+            new() { Days = 14, Percentage = 2m, BaseAmount = 500.00m },   // only a part of the amount due
+        ],
+        "Zahlbar innerhalb von 30 Tagen ab Rechnungsdatum."),
+};
+
+XRechnungSkontoResult skonto = XRechnungSkonto.Parse(withSkonto.PaymentTerms);
+foreach (XRechnungCashDiscount discount in skonto.Discounts)
+{
+    Console.WriteLine($"{discount.Percentage:0.##} % within {discount.Days} days");
+}
+```
+
+- `Format` puts the text first and refuses what the form can't hold, such as a percentage with three decimal
+  places or a `#` in the text. It never rounds.
+- `Parse` returns the discounts, the remaining text and `Problems` with line numbers. A line that it can't read
+  stays in the text. It doesn't guess discounts from prose.
+- The specification doesn't say from which date the days count, so say it in the text.
+- Both only work on the text. The amount due stays the same, and nothing is calculated.
+
+This is the form of XRechnung 3.0. Factur-X EXTENDED has XML fields of its own for discounts, which Raitung doesn't
+write. When it reads such an invoice, [the import report](invoice-fidelity.md#review-a-read-against-the-suppliers-xml) names them.
+
 ## Model and format details
 
 `Raitung` represents EN 16931 invoices (380) and credit notes (381) with immutable records.
