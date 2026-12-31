@@ -30,6 +30,13 @@ approach can be agreed before you write the code.
    just test
    ```
 
+   CI also runs these builds on .NET 11. To do that locally, install a .NET 11 runtime next to the .NET 10 SDK and
+   start a test project directly, with the version that `dotnet --list-runtimes` shows:
+
+   ```bash
+   dotnet --fx-version 11.0.1 tests/Raitung.Tests/bin/Debug/net10.0/Raitung.Tests.dll
+   ```
+
 3. Optional: If you changed the hybrid PDF code, run the conformance gate in Docker:
 
    ```bash
@@ -115,7 +122,8 @@ a read-only Docker container without networking on Linux (as in CI) or `sandbox-
 macOS. Fetching inputs, restoring packages and preparing the runtime image can require network
 access. For a local comparison without isolation, including on Windows, run
 `python eng/qualify_documents.py artifacts/packages` after `just fetch-test-inputs` and
-`just pack`.
+`just pack`. To build the consumer for .NET 11, add `--framework net11.0`. This needs both SDKs in one
+directory. Use a separate directory for them, because Blattkern's checks take the newest SDK they find.
 
 ### Oracle
 

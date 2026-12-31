@@ -1,6 +1,6 @@
 # ![Raitung](https://raw.githubusercontent.com/dariuszparys/raitung/v2.0.0/assets/raitung.svg)
 
-Read, write and validate German and European e-invoices in C# on .NET 10.
+Read, write and validate German and European e-invoices in C# on .NET 10 and .NET 11.
 Raitung supports CII and UBL XML, XRechnung, and ZUGFeRD / Factur-X PDFs.
 It runs offline, supports Native AOT and needs no Java runtime.
 
@@ -10,14 +10,14 @@ It runs offline, supports Native AOT and needs no Java runtime.
 
 ## Is Raitung right for you?
 
-Raitung fits if your application runs on .NET 10 and works with CII, UBL, XRechnung or ZUGFeRD / Factur-X
+Raitung fits if your application runs on .NET 10 or .NET 11 and works with CII, UBL, XRechnung or ZUGFeRD / Factur-X
 invoices. Everything runs inside your process, without a Java runtime or an online service. If a required rule
 is missing or can't be evaluated, Raitung never reports the invoice as valid.
 
 Choose something else, or plan for extra work, in these cases:
 
-- **Your project can't use .NET 10.** The packages target `net10.0` only. Projects on .NET Framework,
-  .NET Standard or earlier .NET versions can't reference them.
+- **Your project can't use .NET 10 or later.** The packages target `net10.0`, which .NET 11 projects can use too.
+  Projects on .NET Framework, .NET Standard or earlier .NET versions can't reference them.
 - **You need XRechnung 4.0.** Raitung validates [XRechnung 3.0.2](https://github.com/dariuszparys/raitung/blob/v2.0.0/docs/standards-compatibility.md).
 - **You need another national XML format.** Raitung reads and writes CII and UBL only.
 - **You want to send invoices.** Raitung can validate Peppol BIS Billing documents, but it doesn't connect to
@@ -44,7 +44,7 @@ Choose something else, or plan for extra work, in these cases:
 
 ## Open your first invoice
 
-In a .NET 10 console project, install the reader.
+In a .NET 10 or .NET 11 console project, install the reader.
 
 ```sh
 dotnet add package Raitung.Documents --version 2.0.0

@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
-from qualify_renderer import renderer_requirements, verify_pdf_engine
+from qualify_renderer import ROOT, renderer_requirements, select_framework, verify_pdf_engine, verify_runtime
 
 
 def target(engine="1.2.3"):
@@ -17,6 +18,35 @@ def target(engine="1.2.3"):
         "Raitung.Pdf/2.0.0": {"type": "package", "dependencies": {"Blattkern": f"[{engine}]"}},
         "Raitung.Pdf.Rendering/2.0.0": {"type": "package", "dependencies": {"Blattkern": f"[{engine}]"}},
     }
+
+
+class ConsumerFrameworkTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.project = self.root / "Consumer.csproj"
+        self.project.write_text("<TargetFramework>net10.0</TargetFramework>", encoding="utf-8")
+
+    def test_the_consumer_and_its_sdk_follow_the_framework(self):
+        copied = self.root / "global.json"
+        select_framework(self.root, "net10.0")
+        self.assertEqual(copied.read_bytes(), (ROOT / "global.json").read_bytes())
+        self.assertEqual(self.project.read_text(encoding="utf-8"), "<TargetFramework>net10.0</TargetFramework>")
+        select_framework(self.root, "net11.0")
+        self.assertEqual(json.loads(copied.read_bytes())["sdk"]["version"], "11.0.100")
+        self.assertEqual(self.project.read_text(encoding="utf-8"), "<TargetFramework>net11.0</TargetFramework>")
+        with self.assertRaises(SystemExit):
+            select_framework(self.root, "net11.0")
+
+    def test_a_consumer_built_for_another_version_is_refused(self):
+        options = {"tfm": "net11.0", "framework": {"name": "Microsoft.NETCore.App", "version": "11.0.0"}}
+        (self.root / "Consumer.runtimeconfig.json").write_text(json.dumps({"runtimeOptions": options}), encoding="utf-8")
+        verify_runtime(self.root, "Consumer", "net11.0")
+        with self.assertRaises(SystemExit):
+            verify_runtime(self.root, "Consumer", "net10.0")
+        with patch.dict("os.environ", DOTNET_ROLL_FORWARD="LatestMajor"), self.assertRaises(SystemExit):
+            verify_runtime(self.root, "Consumer", "net11.0")
 
 
 class RendererRestoreTests(unittest.TestCase):

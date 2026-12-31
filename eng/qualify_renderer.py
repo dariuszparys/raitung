@@ -18,6 +18,30 @@ PDFS = ("rendered-invoice-de.pdf", "rendered-invoice-de-long.pdf",
         "rendered-credit-note-en.pdf", "rendered-credit-note-en-short.pdf")
 
 
+def select_framework(project, framework):
+    """Set the target framework and the SDK of a copied consumer. The packages contain net10.0 only."""
+    if framework == "net10.0":
+        shutil.copy2(ROOT / "global.json", project)
+        return
+    sdk = {"version": framework.removeprefix("net") + ".100", "rollForward": "latestFeature"}
+    (project / "global.json").write_text(json.dumps({"sdk": sdk}), encoding="utf-8")
+    [file] = project.glob("*.csproj")
+    content = file.read_text(encoding="utf-8")
+    default = "<TargetFramework>net10.0</TargetFramework>"
+    if content.count(default) != 1:
+        sys.exit(f"{file.name} must contain {default} once.")
+    file.write_text(content.replace(default, f"<TargetFramework>{framework}</TargetFramework>"), encoding="utf-8")
+
+
+def verify_runtime(jit, name, framework):
+    """The JIT consumer must run on the .NET version that it was built for."""
+    if any(key.upper().startswith("DOTNET_ROLL_FORWARD") for key in os.environ):
+        sys.exit("Unset DOTNET_ROLL_FORWARD, or the consumer can run on another .NET version.")
+    config = json.loads((jit / f"{name}.runtimeconfig.json").read_bytes())["runtimeOptions"]
+    if config["tfm"] != framework or not config["framework"]["version"].startswith(framework.removeprefix("net") + "."):
+        sys.exit(f"Expected a {name} for {framework}, got {config}")
+
+
 def configure_feed(project, packages, engine=None):
     """Use only the supplied feed for Raitung, even when a released copy is cached."""
     cache_line = subprocess.check_output(
@@ -157,12 +181,12 @@ def fontless_run(binary, output):
     ], check=True)
 
 
-def qualify(packages, output, aot, fontless, baseline, engine=None):
+def qualify(packages, output, aot, fontless, baseline, engine=None, framework="net10.0"):
     with tempfile.TemporaryDirectory(prefix="raitung-renderer-") as directory:
         work = Path(directory)
         project = work / "consumer"
         shutil.copytree(ROOT / "eng/renderer-consumer", project)
-        shutil.copy2(ROOT / "global.json", project)
+        select_framework(project, framework)
         shutil.copy2(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
         configure_feed(project, packages, engine)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
@@ -173,6 +197,7 @@ def qualify(packages, output, aot, fontless, baseline, engine=None):
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
         verify_pdf_engine(project, packages, version, engine_pin, engine)
+        verify_runtime(jit, "RendererConsumer", framework)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
         second = work / "jit-second"
@@ -211,7 +236,10 @@ if __name__ == "__main__":
     parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
     parser.add_argument("--compare-with", type=Path, help="compare against a previous output directory using Poppler")
     parser.add_argument("--fontless", action="store_true", help="run Native AOT in a Linux Docker container without fonts")
+    parser.add_argument("--framework", choices=("net10.0", "net11.0"), default="net10.0",
+                        help="target framework of the consumer; its SDK must be installed next to the .NET 10 SDK")
     args = parser.parse_args()
     if args.fontless and (not args.aot or not sys.platform.startswith("linux")):
         parser.error("--fontless requires --aot on Linux")
-    qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with, args.blattkern)
+    qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with, args.blattkern,
+            args.framework)
