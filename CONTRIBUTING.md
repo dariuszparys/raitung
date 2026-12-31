@@ -184,9 +184,8 @@ against the [versioning and support policy](docs/versioning.md).
 Keep `PackageValidationBaselineVersion` in [src/Directory.Build.props](src/Directory.Build.props)
 at the latest stable release in the same major version. Update it after publication on NuGet.
 For the first release of a new major, remove the baseline when bumping the major version.
-Until then, `CompatibilitySuppressions.xml` beside a project lists the breaking changes that `main` already
-has, so that `just pack` still reports any other. Remove it together with the baseline. The next release of
-`main` is 2.0.0, because of the changes listed for `Raitung`.
+If `main` already has breaking changes before that, list them in `CompatibilitySuppressions.xml` beside the
+project, so that `just pack` still reports any other. Remove it together with the baseline.
 The release workflow checks the baseline against the previous stable tag.
 
 Include a **Changes for existing callers** section in every GitHub release. Describe changes
