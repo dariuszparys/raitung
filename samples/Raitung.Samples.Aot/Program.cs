@@ -101,13 +101,19 @@ foreach (var finding in validation1092.Findings.Where(f => f.Severity != IssueSe
 }
 
 // The same invoice as an XRechnung in UBL: the Leitweg-ID as buyer reference, BT-24 and BT-23 set by Prepare, the
-// BR-DE data checked before writing.
-var xrechnung = XRechnungInvoice.Prepare(invoice with { BuyerReference = LeitwegId.Create("04011000", "12345") });
+// BR-DE data checked before writing, and two cash discounts (Skonto) in the payment terms.
+ValueList<XRechnungCashDiscount> discounts = [new() { Days = 7, Percentage = 3m }, new() { Days = 14, Percentage = 2m, BaseAmount = 500m }];
+var xrechnung = XRechnungInvoice.Prepare(invoice with
+{
+    BuyerReference = LeitwegId.Create("04011000", "12345"),
+    PaymentTerms = XRechnungSkonto.Format(discounts, "Payable within 30 days."),
+});
 var xrechnungIssues = XRechnungInvoice.Check(xrechnung);
 var ubl = UblWriter.ToBytes(xrechnung);
 var ublPath = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Path.GetFileNameWithoutExtension(path) + "-xrechnung-ubl.xml");
 File.WriteAllBytes(ublPath, ubl);
-var ublRoundTrip = UblReader.Read(ubl) == xrechnung;
+var ublRead = UblReader.Read(ubl);
+var ublRoundTrip = ublRead == xrechnung && XRechnungSkonto.Parse(ublRead.PaymentTerms).Discounts == discounts;
 var cenDirectory = Environment.GetEnvironmentVariable("RAITUNG_CEN_RULES");
 var cenValidator = string.IsNullOrEmpty(cenDirectory)
     ? validator

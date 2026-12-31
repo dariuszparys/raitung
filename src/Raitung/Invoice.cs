@@ -82,7 +82,9 @@ public sealed record Invoice
     /// <summary>BT-19 Buyer accounting reference.</summary>
     public string? BuyerAccountingReference { get; init; }
 
-    /// <summary>BT-20 Payment terms.</summary>
+    /// <summary>
+    /// BT-20 Payment terms. <see cref="XRechnung.XRechnungSkonto"/> writes and reads the cash discounts of an XRechnung in this text.
+    /// </summary>
     public string? PaymentTerms { get; init; }
 
     /// <summary>BG-1 Invoice notes.</summary>
