@@ -65,6 +65,10 @@ internal static class ConsistencyCheck
     {
         switch (text.Readability)
         {
+            case TextReadability.NotPermitted:
+                return NotCheckable(
+                    PdfConsistencyNotCheckableReason.TextExtractionNotPermitted,
+                    "The PDF does not permit copying its text.");
             case TextReadability.PageNotReadable:
                 return NotCheckable(
                     PdfConsistencyNotCheckableReason.PageNotReadable,

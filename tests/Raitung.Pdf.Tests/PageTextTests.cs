@@ -120,6 +120,16 @@ public sealed class PageTextTests(ITestOutputHelper output)
         => Assert.Equal(Read(CarrierFactory.PagesImagesTransparency()), Read(CarrierFactory.PagesImagesTransparency()));
 
     [Fact]
+    public void Text_is_read_from_character_names_on_a_page_box_with_indirect_numbers()
+    {
+        var text = Read(CarrierFactory.NamedCharacters());
+
+        Assert.Equal(TextReadability.Readable, text.Readability);
+        Assert.Equal(["Société Exemple, remise de 20 %"], Assert.Single(text.Pages).Lines);
+        Assert.Empty(text.UnresolvedGlyphPages);
+    }
+
+    [Fact]
     public void Page_that_cannot_be_read_is_reported_and_the_others_are_read()
     {
         using var carrier = PdfDocument.Open(CarrierFactory.PagesImagesTransparency(), TestContext.Current.CancellationToken);

@@ -105,7 +105,7 @@ public enum PdfProblemKind
     /// <summary>The supplied font's name or style conflicts with the carrier or cannot be verified unambiguously.</summary>
     FontNameMismatch,
 
-    /// <summary>The font encoding is missing, unsupported or contains a custom <c>/Differences</c> array.</summary>
+    /// <summary>The font encoding is missing, unsupported or has a <c>/Differences</c> array that cannot be verified.</summary>
     UnsupportedFontEncoding,
 
     /// <summary>

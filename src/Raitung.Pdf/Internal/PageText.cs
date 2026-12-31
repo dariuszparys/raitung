@@ -16,6 +16,9 @@ internal enum TextReadability
 
     /// <summary>A page's content could not be read.</summary>
     PageNotReadable,
+
+    /// <summary>The PDF does not permit copying its text, so no page was read.</summary>
+    NotPermitted,
 }
 
 /// <summary>A letter as the line building sees it: its text, where it starts and ends on its baseline, and its size.</summary>

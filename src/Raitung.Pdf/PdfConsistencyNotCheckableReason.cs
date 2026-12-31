@@ -2,8 +2,8 @@ namespace Raitung.Pdf;
 
 /// <summary>
 /// Why a PDF could not be compared with its invoice. When several apply, one is reported, in this order: the invoice
-/// reasons (<see cref="NoInvoice"/>, <see cref="AmbiguousInvoice"/>, <see cref="InvoiceNotReadable"/>), then <see cref="PageNotReadable"/>,
-/// <see cref="NoText"/> and <see cref="UnreliableText"/>.
+/// reasons (<see cref="NoInvoice"/>, <see cref="AmbiguousInvoice"/>, <see cref="InvoiceNotReadable"/>), then <see cref="TextExtractionNotPermitted"/>,
+/// <see cref="PageNotReadable"/>, <see cref="NoText"/> and <see cref="UnreliableText"/>.
 /// </summary>
 public enum PdfConsistencyNotCheckableReason
 {
@@ -33,4 +33,9 @@ public enum PdfConsistencyNotCheckableReason
 
     /// <summary>Several invoice attachments compete and XMP does not uniquely identify one of them.</summary>
     AmbiguousInvoice,
+
+    /// <summary>
+    /// The PDF is encrypted and does not permit copying its text. The invoice attachment stays readable.
+    /// </summary>
+    TextExtractionNotPermitted,
 }
