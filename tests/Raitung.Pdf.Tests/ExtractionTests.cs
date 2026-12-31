@@ -66,18 +66,24 @@ public sealed class ExtractionTests
         Assert.NotNull(extracted);
         Assert.Equal(s_xml, extracted.Xml.ToArray());
         Assert.Equal(s_xml, HybridPdf.ExtractWithXmp(pdf).Invoice?.Xml.ToArray());
+        Assert.Equal(s_xml, HybridPdf.ExtractWithXmp(pdf, s_xml.Length, TestContext.Current.CancellationToken).Invoice?.Xml.ToArray());
     }
 
     [Theory]
     [InlineData(1)]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(5)]
     [InlineData(100)]
     public void A_compressed_invoice_that_is_cut_off_elsewhere_is_unreadable(int missingBytes)
     {
-        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(WithCompressedInvoice(data => data[..^missingBytes])));
+        var pdf = WithCompressedInvoice(data => data[..^missingBytes]);
 
+        var error = Assert.Throws<HybridPdfException>(() => HybridPdf.Extract(pdf));
         Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(error.Problems).Kind);
+        var limited = Assert.Throws<HybridPdfException>(() =>
+            HybridPdf.ExtractWithXmp(pdf, s_xml.Length, TestContext.Current.CancellationToken));
+        Assert.Equal(PdfProblemKind.Unreadable, Assert.Single(limited.Problems).Kind);
     }
 
     [Fact]

@@ -862,7 +862,7 @@ questions of its implementation plan (issue #13).
   text. The adapters in `src/Raitung.Pdf/Internal` (`ExtractionAdapter`, `PreflightAdapter`, `WriterAdapter`,
   `PageTextReader`) are the only code that calls Blattkern.
 - **Reading accepts encrypted PDFs with an empty user password** (`OpenReadOnlyWithEmptyPassword`; since
-  [Blattkern 0.12.1](blattkern-0.12.1.md) RC4, AES-128 and AES-256, before that AES-256 only). Extraction, the pre-flight check and the consistency check therefore read such a PDF;
+  [Raitung 2.0.0](blattkern-0.12.1.md) RC4, AES-128 and AES-256, before that AES-256 only). Extraction, the pre-flight check and the consistency check therefore read such a PDF;
   the pre-flight check still reports it as `Encrypted`, as PDF/A forbids encryption.
 - **The stream overloads refuse a PDF above 512 MiB and invoice XML above 64 MiB before buffering it**
   (`PdfStreamInput`); a seekable stream is refused by its length without being read. Refusing early bounds the
