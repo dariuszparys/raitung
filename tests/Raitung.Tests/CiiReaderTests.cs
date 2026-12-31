@@ -314,10 +314,13 @@ public sealed class CiiReaderTests
     [InlineData("203", "20261203")]
     [InlineData("203", "20261203101500")]
     [InlineData("204", "20261203101560")]
+    [InlineData("204", "20261203240000")]
     [InlineData("204", "202612031015")]
     [InlineData("205", "202602301015+0100")]
     [InlineData("205", "2026120310150100")]
     [InlineData("205", "202612031015+1401")]
+    [InlineData("205", "202612031015+2400")]
+    [InlineData("205", "202612032400+0100")]
     [InlineData("205", "202612031015+0160")]
     [InlineData("205", "202612031015+01:00")]
     [InlineData("205", "202612031015 +0100")]
@@ -327,6 +330,7 @@ public sealed class CiiReaderTests
     [InlineData("205", "")]
     [InlineData("208", "202612031015+0100")]
     [InlineData("208", "20261203101500")]
+    [InlineData("208", "20261203240000+0100")]
     public void An_invalid_time_in_the_issue_date_is_a_format_error_with_its_line(string format, string text)
     {
         var xml = WithDate("IssueDateTime", format, text);
