@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Render Factur-X EN 16931 invoices and credit notes as German or English A4 PDF/A-3b documents with embedded CII XML.</Description>
+    <Description>Render Factur-X EN 16931 invoices and credit notes as German or English A4 PDF/A-3b documents with embedded CII XML. Works on .NET 10 and .NET 11.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>einvoice;en16931;cii;facturx;zugferd;pdfa</PackageTags>

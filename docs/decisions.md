@@ -7,6 +7,9 @@ marked "(user)"; everything else was decided while planning or implementing a mi
 
 - Build a new library instead of extending an existing one. (user)
 - Apache-2.0 licence; single target `net10.0`; the core package has no dependencies. (user)
+- **Support .NET 11 with the `net10.0` packages.** CI runs the tests and the packed document and renderer
+  consumers on both versions. A separate `net11.0` build would only make the packages larger until Raitung needs
+  something that .NET 10 lacks. (user)
 - Immutable records for the model; hand-written `XmlWriter`/`XmlReader`, no `XmlSerializer`, no reflection, so
   the package is trimming- and AOT-compatible. (user)
 - Profiles, URNs and code lists are data; output is deterministic; format errors (XSD/syntax) are reported apart
@@ -123,7 +126,9 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   uses the compiled set without adding schemas from the document. The
   [parallel check for #60](../benchmarks/README.md#parallel-check) matched serial results on eight workers
   for valid CII and UBL documents, schema errors and Schematron failures on incorrect totals.
-  This is evidence for this read-only use on .NET 10.
+  This is evidence for this read-only use on .NET 10. The
+  [.NET 11 validator](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Private.Xml/src/System/Xml/Schema/XmlSchemaValidator.cs)
+  differs only in the wording of two messages, and CI repeats the check there too.
   The [API reference](https://learn.microsoft.com/en-us/dotnet/api/system.xml.schema.xmlschemaset?view=net-10.0)
   gives no general thread-safety guarantee. CI repeats the check on Linux and Windows.
 - **`ReportValidationWarnings` is on and every schema event is an error, plus an explicit root element check.**

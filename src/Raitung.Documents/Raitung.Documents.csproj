@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Open CII, UBL and hybrid PDF invoices, preserve the original XML and read the invoice model without installing validation rules.</Description>
+    <Description>Open CII, UBL and hybrid PDF invoices, preserve the original XML and read the invoice model without installing validation rules. Works on .NET 10 and .NET 11.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageTags>einvoice;en16931;cii;ubl;facturx;zugferd;xrechnung;pdf</PackageTags>
