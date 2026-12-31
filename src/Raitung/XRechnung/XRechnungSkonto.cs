@@ -18,15 +18,16 @@ public static partial class XRechnungSkonto
     /// <summary>Writes payment terms (BT-20) with cash discounts.</summary>
     /// <param name="discounts">The discounts, written in this order.</param>
     /// <param name="text">
-    /// Ordinary text to put before the discounts, for example the net payment term. A line break is added after it if it has
-    /// none. It must not contain <c>#</c>.
+    /// Ordinary text to put before the discounts, for example the net payment term. If a discount follows and the text
+    /// doesn't end with a line break, one is added. It must not contain <c>#</c>.
     /// </param>
-    /// <returns>The text and one line for each discount, each with a line feed at the end.</returns>
+    /// <returns>The text and one line for each discount, each with a line feed at the end; <see langword="null"/> when there
+    /// is neither, as for an invoice without payment terms.</returns>
     /// <exception cref="ArgumentException">
     /// The text contains <c>#</c>, or the form has no place for a value: negative days, a negative percentage, or a
     /// percentage or base amount with more than two decimal places. Nothing is rounded.
     /// </exception>
-    public static string Format(IEnumerable<XRechnungCashDiscount> discounts, string? text = null)
+    public static string? Format(IEnumerable<XRechnungCashDiscount> discounts, string? text = null)
     {
         ArgumentNullException.ThrowIfNull(discounts);
         if (text is not null && text.Contains('#', StringComparison.Ordinal))
@@ -81,7 +82,7 @@ public static partial class XRechnungSkonto
             index++;
         }
 
-        return result.ToString();
+        return result.Length == 0 ? null : result.ToString();
     }
 
     /// <summary>Reads the cash discounts in payment terms (BT-20).</summary>

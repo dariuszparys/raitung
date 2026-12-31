@@ -31,8 +31,11 @@ public sealed class XRechnungSkontoValidationTests
             Assert.Equal(Discounts, result.Discounts);
             Assert.Equal(expectedText, result.Text);
             Assert.Empty(result.Problems);
+        }
 
-            Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        Assert.SkipWhen(TestInputs.Cen is null, TestInputs.CenMissingMessage);
+        foreach (var (xml, _) in Written(invoice))
+        {
             var report = Validator().Validate(xml);
             Assert.True(report.IsValid, report.ToString());
             Assert.Empty(report.Findings);

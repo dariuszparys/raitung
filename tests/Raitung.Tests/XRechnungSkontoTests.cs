@@ -32,10 +32,11 @@ public sealed class XRechnungSkontoTests
         Assert.Equal(expected, XRechnungSkonto.Format([Discount(14, 2m)], text));
 
     [Fact]
-    public void Format_without_discounts_returns_the_text()
+    public void Format_without_discounts_returns_the_text_or_null()
     {
         Assert.Equal("30 Tage netto", XRechnungSkonto.Format([], "30 Tage netto"));
-        Assert.Equal("", XRechnungSkonto.Format([]));
+        Assert.Null(XRechnungSkonto.Format([]));
+        Assert.Null(XRechnungSkonto.Format([], ""));
     }
 
     [Theory]

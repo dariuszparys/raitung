@@ -63,14 +63,14 @@ public enum XRechnungSkontoProblemKind
     Malformed,
 
     /// <summary>
-    /// A cash discount in the last line has no line break after it. The discount is read, but BR-DE-18 rejects the
-    /// payment terms.
+    /// A cash discount in the last line has no line break after it. The discount is read unless
+    /// <see cref="ValueOutOfRange"/> is reported for the line too, but BR-DE-18 rejects the payment terms.
     /// </summary>
     MissingLineBreak,
 
     /// <summary>
-    /// A cash discount has white space before or after it. The discount is read. The specification rules the white space
-    /// out, but the published BR-DE-18 ignores it.
+    /// A cash discount has white space before or after it. The discount is read unless <see cref="ValueOutOfRange"/> is
+    /// reported for the line too. The specification rules the white space out, but the published BR-DE-18 ignores it.
     /// </summary>
     SurroundingWhiteSpace,
 

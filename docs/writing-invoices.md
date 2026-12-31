@@ -178,6 +178,23 @@ when the file names of two attachments differ only in upper and lower case.
 `LeitwegId.IsValid` and `LeitwegId.Check` test a Leitweg-ID on its own.
 Use [the validator with CEN rules](validation.md#cen-rules) for the XRechnung verdict.
 
+For services outside the scope of VAT (category O), select the XRechnung profile before
+calling `InvoiceCalculator.Calculate`. Leave `InvoiceLine.VatRate` (BT-152) unset. The calculator
+supplies zero for the VAT breakdown rate (BT-119) required by BR-DE-14.
+
+To [embed an XRechnung in a PDF](hybrid-pdf.md#embed-an-existing-invoice-xml-file), pass the CII
+to `HybridPdf.Create`. It takes the profile from BT-24 and names the attachment `xrechnung.xml`.
+
+For an **XRechnung extension** invoice, call `XRechnungInvoice.PrepareExtension(invoice)` and
+write it with `UblWriter.ToBytes`. Each invoice line can have ordered `SubLines`, and each
+`SubInvoiceLine` can have children of its own. The reader preserves missing quantities and prices
+on sub-lines, as found in the official test suite.
+`Invoice.ThirdPartyPayments` holds payment type, amount and description. The invoice calculator
+includes those amounts in the amount due and counts only top-level lines in document and VAT totals.
+Reading and rewriting an extension invoice preserves these terms and embedded XML attachments.
+The CII and UBL CreditNote writers reject a model with sub-lines or third party payments because
+the XRechnung 3.0.2 binding for those groups is specific to UBL Invoice.
+
 ### Offer cash discounts (Skonto)
 
 XRechnung 3.0 carries discounts for early payment as lines such as `#SKONTO#TAGE=14#PROZENT=2.00#` in the
@@ -197,7 +214,7 @@ var withSkonto = xrechnung with
 XRechnungSkontoResult skonto = XRechnungSkonto.Parse(withSkonto.PaymentTerms);
 foreach (XRechnungCashDiscount discount in skonto.Discounts)
 {
-    Console.WriteLine($"{discount.Percentage} % within {discount.Days} days");
+    Console.WriteLine($"{discount.Percentage:0.##} % within {discount.Days} days");
 }
 ```
 
@@ -209,24 +226,7 @@ foreach (XRechnungCashDiscount discount in skonto.Discounts)
 - Both only work on the text. The amount due stays the same, and nothing is calculated.
 
 This is the form of XRechnung 3.0. Factur-X EXTENDED has XML fields of its own for discounts, which Raitung doesn't
-write. When it reads such an invoice, [the import report](invoice-fidelity.md) names them.
-
-For services outside the scope of VAT (category O), select the XRechnung profile before
-calling `InvoiceCalculator.Calculate`. Leave `InvoiceLine.VatRate` (BT-152) unset. The calculator
-supplies zero for the VAT breakdown rate (BT-119) required by BR-DE-14.
-
-To [embed an XRechnung in a PDF](hybrid-pdf.md#embed-an-existing-invoice-xml-file), pass the CII
-to `HybridPdf.Create`. It takes the profile from BT-24 and names the attachment `xrechnung.xml`.
-
-For an **XRechnung extension** invoice, call `XRechnungInvoice.PrepareExtension(invoice)` and
-write it with `UblWriter.ToBytes`. Each invoice line can have ordered `SubLines`, and each
-`SubInvoiceLine` can have children of its own. The reader preserves missing quantities and prices
-on sub-lines, as found in the official test suite.
-`Invoice.ThirdPartyPayments` holds payment type, amount and description. The invoice calculator
-includes those amounts in the amount due and counts only top-level lines in document and VAT totals.
-Reading and rewriting an extension invoice preserves these terms and embedded XML attachments.
-The CII and UBL CreditNote writers reject a model with sub-lines or third party payments because
-the XRechnung 3.0.2 binding for those groups is specific to UBL Invoice.
+write. When it reads such an invoice, [the import report](invoice-fidelity.md#review-a-read-against-the-suppliers-xml) names them.
 
 ## Model and format details
 
