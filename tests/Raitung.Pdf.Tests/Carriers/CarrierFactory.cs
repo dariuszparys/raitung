@@ -224,7 +224,7 @@ internal static partial class CarrierFactory
     internal static byte[] Encrypt(byte[] pdf, string userPassword) => Encrypt(pdf, operation =>
         operation.Encrypt(new DocumentOperation.Encryption256Bit { OwnerPassword = "owner", UserPassword = userPassword }));
 
-    /// <summary>Encrypted so that it opens without a password, with RC4 (40 or 128 bits) or AES-256.</summary>
+    /// <summary>Encrypted so that it opens without a password, with RC4 (40 bits), AES-128 or AES-256.</summary>
     internal static byte[] EncryptWithoutPassword(byte[] pdf, int bits, bool allowCopying = true) => Encrypt(pdf, operation => bits switch
     {
         40 => operation.Encrypt(new DocumentOperation.Encryption40Bit

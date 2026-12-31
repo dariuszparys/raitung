@@ -46,6 +46,24 @@ internal static partial class CarrierFactory
         throw new InvalidDataException("QuestPDF's font archive has no Lato-Bold.ttf.");
     }
 
+    /// <summary>One line in a font whose character names are the only source of its text, on a page box with indirect numbers.</summary>
+    public static byte[] NamedCharacters()
+    {
+        const string content = "BT /F0 12 Tf 72 720 Td (Soci\\001t\\001 Exemple, remise de 20 \\002) Tj ET";
+        return ClassicPdf(
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 6 0 R 7 0 R] /Resources << /Font << /F0 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 1 /LastChar 126 "
+                + $"/Widths [{string.Join(' ', Enumerable.Repeat(556, 126))}] "
+                + "/Encoding << /BaseEncoding /WinAnsiEncoding /Differences [1 /eacute /percent] >> >>",
+            FormattableString.Invariant($"<< /Length {content.Length} >>\nstream\n{content}\nendstream"),
+            "595",
+            "842",
+        ]);
+    }
+
     /// <summary>A placeholder page followed by one visible A per face, as in issue #71.</summary>
     public static byte[] TrueTypePair(string regular = "Lato", string bold = "Lato,Bold", double boldWidth = 694.5,
         string? differences = null, string? boldDescriptorName = null)

@@ -138,7 +138,7 @@ internal static class ExtractionAdapter
             : new PdfProblem(PdfProblemKind.Unreadable, $"The PDF cannot be read ({exception.Code}): {exception.Message}")],
         exception);
 
-    /// <summary>Tells a PDF that needs a password from one that no password opens.</summary>
+    /// <summary>Tells a PDF that needs a password from one with unsupported encryption.</summary>
     internal static PdfProblem Protected(PdfException exception) => new(PdfProblemKind.Encrypted, exception.ProtectionReason switch
     {
         PdfProtectionReason.IncorrectPassword => "The PDF is encrypted and needs a password to open.",

@@ -12,21 +12,25 @@ the message that they need a password.
 
 | PDF that opens without a password | Raitung 1.x | From 2.0.0 |
 | --- | --- | --- |
-| AES-256, copying allowed | Read | Read |
+| AES-256 (revision 6), copying allowed | Read | Read |
 | RC4 (40 or 128 bits) or AES-128 | Refused | Read |
 | Any of these, copying forbidden | Refused | Invoice and labels read, page text not compared |
+| AES-256 as written by Acrobat 9 (revision 5), or another security handler | Refused | Refused |
 
 - `InvoiceReader`, `HybridPdf.Extract`, `CheckMetadata` and `ValidatePdf` read the invoice in all of these cases.
 - `HybridPdf.CheckConsistency` reports `NotCheckable` with the new reason `TextExtractionNotPermitted`
   if the PDF forbids copying its text. Handle this value where you switch over `PdfConsistencyNotCheckableReason`.
 - A PDF that needs a password is still refused with `PdfProblemKind.Encrypted`. Raitung takes no password.
-  Encryption that no password opens, such as with a certificate, has the same kind and its own message.
+  Encryption that Raitung does not support, such as with a certificate, has the same kind and its own message.
 - An encrypted PDF is still rejected as a carrier, because PDF/A forbids encryption.
 
-Two changes concern carriers and damaged files:
+Other changes also concern PDFs without encryption:
 
 - With a `FontResolver`, a TrueType font with a `/Differences` array is now embedded if every name in the array
   is a known character. It was refused as `UnsupportedFontEncoding` before.
+- `HybridPdf.CheckConsistency` reads more text, so a PDF that was `NotCheckable` before can become `Consistent` or
+  `Inconsistent`. Glyph names such as `/eacute` and `/percent` in a font without `/ToUnicode` are now understood, and a
+  page box may hold indirect numbers.
 - A PDF whose only cross-reference stream leaves out object zero and its own entry now opens.
 
 ## What was compared

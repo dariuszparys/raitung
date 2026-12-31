@@ -128,9 +128,9 @@ without an exception, call `HybridPdf.ExtractWithXmp(hybrid)`: `Invoice` is then
 `CompetingFileNames` lists one filename per candidate. Raitung 1.x preferred `factur-x.xml` in
 `Extract`, `ValidatePdf` and `CheckConsistency` and ignored the XMP there.
 
-An encrypted PDF is read if it opens without a password. If it needs one, every method refuses it with the
-problem `Encrypted`. If it forbids copying its text, the invoice is still read, but `CheckConsistency` reports
-`NotCheckable` with `TextExtractionNotPermitted`. See [the supported kinds of encryption](blattkern-0.12.0.md).
+An encrypted PDF is read if it opens without a password and uses RC4, AES-128 or AES-256 (revision 6). Otherwise
+every method refuses it with the problem `Encrypted`. If it forbids copying its text, the invoice is still read, but `CheckConsistency` reports
+`NotCheckable` with `TextExtractionNotPermitted`. See [what changed for encrypted invoices](blattkern-0.12.0.md).
 
 `HybridPdf.Create` also takes the XML as bytes or streams. By default, BT-24 selects the
 profile. The profile determines the file name (`factur-x.xml` or `xrechnung.xml`) and

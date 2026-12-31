@@ -797,8 +797,8 @@ questions of its implementation plan (issue #13).
   damaged page is detected was not checked, so the limit stays), but a blank page, text converted to outlines,
   all-invisible text and a page turned by `/Rotate` look the same, and the reader cannot tell them apart. They are compared like any other page, so a value printed only there
   is reported as not found; this is a documented limit. (user)
-- **When several reasons apply, the invoice reasons come first: `NoInvoice`, `InvoiceNotReadable`, then
-  `PageNotReadable`, `NoText`, `UnreliableText` (in the order of "page text"), then the image-only rule.** Without
+- **When several reasons apply, the invoice reasons come first: `NoInvoice`, `AmbiguousInvoice`, `InvoiceNotReadable`, then
+  `TextExtractionNotPermitted`, `PageNotReadable`, `NoText`, `UnreliableText` (in the order of "page text"), then the image-only rule.** Without
   an invoice the PDF is not a hybrid invoice, whatever its text; the text is then not read at all. (user)
 - **BT-84 is one check over all IBANs of the credit transfers; its `XmlValue` lists them, separated by `", "`.** One
   check per field keeps the report's order; with one IBAN, the usual case, it is the IBAN itself. (user)
