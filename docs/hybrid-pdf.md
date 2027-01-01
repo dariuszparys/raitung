@@ -209,7 +209,7 @@ new PDF, then reopens that file to read the invoice number and issue date. It al
 extracted XML matches the input byte for byte.
 
 ```csharp
-#:package Raitung.Pdf@2.0.0
+#:package Raitung.Pdf@2.1.0
 
 using Raitung.Pdf;
 
