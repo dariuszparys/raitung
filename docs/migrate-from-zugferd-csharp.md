@@ -15,7 +15,7 @@ also valid under ZUGFeRD 2.6 / Factur-X 1.10, which applies from 4 January 2027.
 | ZUGFeRD 1.0 | Can't be read or written. [Keep the old library for these files](#old-zugferd-10-files). |
 | The EXTENDED profile | Only [part of its fields](#fields-without-a-counterpart). Test with your own invoices first. |
 | Your existing code to compile | Every call changes. The model has other names and can't be modified in place. |
-| A source PDF that needs a password | Not supported. |
+| To embed into an encrypted or signed PDF | Not supported, even if the PDF opens without a password. |
 
 If one of the first three rules Raitung out, you can stay on 18.0.1 without further fixes. Its author also offers a
 commercial successor, [FactoorSharp](https://www.factoorsharp.de/en/Home/Migration), which keeps a similar API.
@@ -152,7 +152,11 @@ What works differently:
 - **Codes are strings.** Constants such as `UnitCodes.Hour` cover common codes. For others, write the code itself.
 - **The invoice is immutable.** Change a copy with `invoice with { … }` and call `Calculate` again.
 - **`Calculate` replaces your totals.** If the amounts come from your ERP system, don't call it. Set `NetAmount` on each
-  line, `VatBreakdown` and `Totals` yourself, and let `TotalsVerifier.Verify(invoice)` report what doesn't add up.
+  line, `VatBreakdown` and `Totals` yourself, and let `TotalsVerifier.Verify(invoice)` report what doesn't add up. For
+  EXTENDED invoices with logistics charges, use `FacturXPricing.VerifyLineAndChargeTotals`, which counts them.
+- **You choose the Factur-X release.** `CiiWriter` writes 1.09.2 by default, and the validator checks with 1.10. An
+  ordinary invoice is valid in both. Pass `FacturXRelease.V110` to the writer
+  [if you need fields that only 1.10 has](writing-invoices.md#choose-the-factur-x-release).
 - **Invalid XML characters throw an `ArgumentException`.** There is no counterpart to
   `AutomaticallyCleanInvalidCharacters`, so clean such text before you build the invoice.
 
@@ -177,7 +181,8 @@ foreach (var finding in read.Findings)
 }
 ```
 
-Store the original bytes in `document.Xml`. Don't replace a received invoice with one that you wrote again.
+Store the file as you received it. For a PDF that is the PDF itself, because `document.Xml` holds only the embedded
+invoice. Don't replace a received invoice with one that you wrote again.
 
 Raitung also opens the PDFs that you created with ZUGFeRD.PDF-csharp, tested with 17.4.0 and 18.0.1. It can't
 [compare the visible text with the XML](hybrid-pdf.md#consistency-of-a-hybrid-pdf) in files from 17.4.0, because their
@@ -197,11 +202,14 @@ Support for reading ZUGFeRD 1.0 is an [open issue](https://github.com/dariuszpar
 
 ```csharp
 // ZUGFeRD.PDF-csharp
-InvoicePdfProcessor.SaveToPdf("hybrid.pdf", ZUGFeRDVersion.Version23, Profile.Comfort, ZUGFeRDFormats.CII, "page.pdf", desc);
+InvoicePdfProcessor.SaveToPdf("hybrid.pdf", ZUGFeRDVersion.Version23, Profile.XRechnung, ZUGFeRDFormats.CII, "page.pdf", desc);
 
 // Raitung.Pdf
 File.WriteAllBytes("hybrid.pdf", HybridPdf.Create(File.ReadAllBytes("page.pdf"), invoice));
 ```
+
+The specification identifier of the invoice decides the profile and the file name in the PDF, here `xrechnung.xml`. For a
+ZUGFeRD PDF with `factur-x.xml`, leave out `XRechnungInvoice.Prepare`.
 
 Raitung refuses a source PDF if it finds something that PDF/A-3 doesn't allow, for example a font that isn't embedded.
 `HybridPdfException.Problems` says what it is. ZUGFeRD.PDF-csharp writes the file anyway. So a PDF that worked
@@ -214,6 +222,7 @@ the XML for EN 16931 invoices and credit notes.
 ## Validate before you send
 
 ```csharp
+using Raitung.Cii;
 using Raitung.Validation;
 
 var validator = new InvoiceValidator(new InvoiceValidatorOptions
@@ -295,7 +304,8 @@ This table comes from a test. We set each value with ZUGFeRD-csharp, wrote the X
 | `receiver` of the buyer | `Buyer.Address.Line1`, and the street moves to `Line2` |
 | `AddSellerTaxRegistration` with `VA` | `Seller.VatIdentifier` |
 | `AddSellerTaxRegistration` with `FC` | `Seller.TaxRegistrationIdentifier` |
-| `SetSellerContact` with `orgunit` | `Seller.Contact.DepartmentName`. There is no fax number. |
+| `AddBuyerTaxRegistration` with `VA` | `Buyer.VatIdentifier`, needed for reverse charge |
+| `SetSellerContact` with `orgunit` | `Seller.Contact.DepartmentName`. The seller and the buyer have no fax number. |
 | `SellerTaxRepresentative` | `TaxRepresentative` |
 | `Payee` | `Payee` |
 | `ActualDeliveryDate`, `ShipTo` | `Delivery` |
@@ -366,10 +376,11 @@ drops them. `ReadWithReport` names them on import.
 - **Document:** the name (`Name`), the test flag (`IsTest`), and the dates of order, contract, despatch advice and
   receiving advice.
 - **Delivery:** delivery notes, ship-from party, ultimate recipient, Incoterms and transport mode.
-- **Parties:** the issuing party (`Invoicer`) and fax numbers.
+- **Parties:** the issuing party (`Invoicer`) and the fax numbers of seller and buyer.
 - **Payment:** Skonto in the XML fields of EXTENDED ([open issue](https://github.com/dariuszparys/raitung/issues/112)).
-- **Lines:** package and free quantities, brand, model, batch ID, and the delivery date, delivery address, delivery note
-  and contract of a single line.
+- **Lines:** package and free quantities, brand, model, and the delivery date, delivery address, delivery note and contract of a
+  single line. `BatchID` has no direct counterpart either. Raitung writes batches as `Item.Instances` with a `BatchId`,
+  which is another EXTENDED field.
 
 Tell us in the [issue on EXTENDED](https://github.com/dariuszparys/raitung/issues/291) which of them you need.
 
@@ -379,7 +390,7 @@ Tell us in the [issue on EXTENDED](https://github.com/dariuszparys/raitung/issue
    typical invoices. Include a credit note, an allowance and Skonto if you use them.
 2. Run `HybridPdf.Check` on the PDFs that your application creates.
 3. Switch the writing code, and [validate](#validate-before-you-send) each invoice before you send it.
-4. Switch the reading code. Store the original XML.
+4. Switch the reading code. Store the files as you received them.
 5. Remove the old packages, unless you still need them for ZUGFeRD 1.0.
 
 Is a call missing here, or does the comparison show a difference that you can't explain?
