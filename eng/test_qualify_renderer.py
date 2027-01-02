@@ -1,4 +1,4 @@
-"""The packed renderer and every restore target must agree on one exact PDF engine."""
+"""The packed renderer and every restore target must agree on one tested PDF engine."""
 import base64
 import hashlib
 import json
@@ -11,12 +11,12 @@ from zipfile import ZipFile
 from qualify_renderer import ROOT, renderer_requirements, select_framework, verify_pdf_engine, verify_runtime
 
 
-def target(engine="1.2.3"):
+def target(engine="1.2.3", accepted="[1.2.3, 1.3.0)"):
     return {
         f"Blattkern/{engine}": {"type": "package"},
         "Raitung/2.0.0": {"type": "package"},
-        "Raitung.Pdf/2.0.0": {"type": "package", "dependencies": {"Blattkern": f"[{engine}]"}},
-        "Raitung.Pdf.Rendering/2.0.0": {"type": "package", "dependencies": {"Blattkern": f"[{engine}]"}},
+        "Raitung.Pdf/2.0.0": {"type": "package", "dependencies": {"Blattkern": accepted}},
+        "Raitung.Pdf.Rendering/2.0.0": {"type": "package", "dependencies": {"Blattkern": accepted}},
     }
 
 
@@ -59,7 +59,7 @@ class RendererRestoreTests(unittest.TestCase):
             archive.writestr("Raitung.Pdf.Rendering.nuspec", """
                 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                   <metadata><version>2.0.0</version><dependencies><group>
-                    <dependency id="Blattkern" version="[1.2.3]" />
+                    <dependency id="Blattkern" version="[1.2.3, 1.3.0)" />
                   </group></dependencies></metadata>
                 </package>""")
         self.requirements = renderer_requirements(self.root)
@@ -104,18 +104,21 @@ class RendererRestoreTests(unittest.TestCase):
     def test_jit_and_native_restores_use_the_supplied_release(self):
         self.verify({"net10.0": target()})
         self.verify({"net10.0": target(), "net10.0/linux-x64": target()})
-        # Both packages and the resolved engine agree with each other, but differ from the archive.
+        # The packages accept a later patch, but the checks cover the one that NuGet restores by default.
         with self.assertRaisesRegex(SystemExit, "linux-x64"):
             self.verify({"net10.0": target(), "net10.0/linux-x64": target("1.2.4")})
+        # Both packages and the resolved engine agree with each other, but differ from the archive.
+        with self.assertRaisesRegex(SystemExit, "linux-x64"):
+            self.verify({"net10.0": target(), "net10.0/linux-x64": target("1.2.4", "[1.2.4, 1.3.0)")})
         with self.assertRaisesRegex(SystemExit, "no targets"):
             self.verify({})
 
-    def test_each_consumer_must_declare_the_exact_pin(self):
+    def test_each_consumer_must_declare_the_same_range(self):
         for package in ("Raitung.Pdf/2.0.0", "Raitung.Pdf.Rendering/2.0.0"):
-            for pin in (None, "1.2.3", "[1.2.3,2.0.0)", "[1.2.4]"):
-                with self.subTest(package=package, pin=pin), self.assertRaises(SystemExit):
+            for accepted in (None, "1.2.3", "[1.2.3]", "[1.2.3, 2.0.0)", "[1.2.4, 1.3.0)"):
+                with self.subTest(package=package, accepted=accepted), self.assertRaises(SystemExit):
                     libraries = target()
-                    libraries[package]["dependencies"] = {"Blattkern": pin} if pin else {}
+                    libraries[package]["dependencies"] = {"Blattkern": accepted} if accepted else {}
                     self.verify({"net10.0": libraries})
 
     def test_each_dependency_must_be_a_restored_package(self):

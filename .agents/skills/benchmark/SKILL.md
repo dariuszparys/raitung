@@ -7,7 +7,7 @@ Verify correctness first. Use benchmarks/README.md. In separate clean checkouts 
 candidate, on the same quiet host, run `just stress`, then `just benchmark`, one at a time. Run the
 benchmark at least twice per checkout and alternate the order: baseline, candidate, candidate, baseline.
 A slow drift of the host then affects both. Record each SHA, SDK/runtime, CPU, OS, GC, rule versions and
-engine pin. Save artifacts/benchmarks/samples.csv from each run before repeating. The tracked
+engine version. Save artifacts/benchmarks/samples.csv from each run before repeating. The tracked
 benchmarks/samples.csv records a historical environment.
 
 Group by operation and line count. Compare median elapsed_ns/documents and allocated_bytes/documents

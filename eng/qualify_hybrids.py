@@ -15,7 +15,7 @@ from conformance_summary import mustang_report, summarize_mustang, verapdf_resul
 from hybrid_pages import PRICING, RENDERED, check_page, supplied_text
 from qualify_documents import dual_invoice, verify_restore
 from qualify_renderer import configure_feed
-from test_packages import expected_versions, pinned_blattkern
+from test_packages import blattkern_range, expected_versions
 
 
 PROFILES = ("minimum", "basic-wl", "basic", "en16931", "extended")
@@ -68,7 +68,7 @@ def consume(packages, work, inputs, engine=None):
     shutil.copy(ROOT / "global.json", project)
     shutil.copy(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
     versions = expected_versions(ET.parse(ROOT / "Directory.Build.props"))
-    pin = pinned_blattkern(ROOT)
+    accepted = blattkern_range(ROOT)
     configure_feed(project, packages, engine)
     env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
     for mode in ("jit", "native"):
@@ -76,7 +76,7 @@ def consume(packages, work, inputs, engine=None):
         command = ["publish", "-p:PublishAot=true", "-p:PublishTrimmed=true"] if mode == "native" else ["build"]
         subprocess.run(["dotnet", *command, "-c", "Release", "--disable-build-servers", "-warnaserror",
                         "-p:PdfVersion=" + versions["Raitung.Pdf"], "-o", binary], cwd=project, check=True, env=env)
-        verify_restore(project, packages, versions, pin, renderer=True, engine=engine)
+        verify_restore(project, packages, versions, accepted, renderer=True, engine=engine)
         offline(binary, inputs, work / (mode + "-files"), mode == "native")
     return work / "jit-files", work / "native-files"
 

@@ -58,7 +58,7 @@ rendered="${1:-}"
 if [ -z "$rendered" ]; then
   rendered="$out/rendered"
   dotnet pack "$root/Raitung.slnx" -c Release -o "$out/packages"
-  python3 -I "$root/eng/qualify_renderer.py" "$out/packages" "$rendered"
+  python3 -I -B "$root/eng/qualify_renderer.py" "$out/packages" "$rendered"
 fi
 for name in rendered-invoice-de.pdf rendered-invoice-de-long.pdf rendered-credit-note-en.pdf rendered-credit-note-en-short.pdf; do
   cp "$rendered/$name" "$files/$name"

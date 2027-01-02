@@ -99,9 +99,9 @@ class IntegrationTests(unittest.TestCase):
             configure_feed(self.root, self.root / "packages")
             self.assertEqual(mappings(), [])
 
-    def test_prerelease_engine_only_changes_the_pdf_suffix_and_engine_pin(self):
+    def test_prerelease_engine_only_changes_the_pdf_suffix_and_engine_version(self):
         packages = self.root / "Directory.Packages.props"
-        packages.write_text('<Project><PackageVersion Include="Blattkern" Version="[1.0.0]"/></Project>')
+        packages.write_text('<Project><PackageVersion Include="Blattkern" Version="[1.0.0, 1.1.0)"/></Project>')
         build = self.root / "Directory.Build.props"
         build.write_text("<Project><PdfVersionSuffix/><VersionPrefix>2.0.0</VersionPrefix></Project>")
         select_engine(self.root, "1.2.3-preview")

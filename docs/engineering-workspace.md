@@ -30,8 +30,8 @@ In a new joint chat start with this instruction.
 > skills for its files. Run an engine comparison only for a stated dependency need.
 
 Use an Ubuntu 24.04 x64 worker with Bash, Git, Python 3.10+, just (tested with 1.57.0), curl, unzip, SHA-256 tools,
-clang, zlib1g-dev, qpdf, poppler-utils, fontconfig (for Blattkern's `fc-match` check) and a working
-Docker daemon. Use trusted OS packages.
+clang, zlib1g-dev, qpdf, poppler-utils, fontconfig (for Blattkern's `fc-match` check),
+Node.js (for the WebAssembly checks, tested with 22) and a working Docker daemon. Use trusted OS packages.
 Install the SDK pinned by Blattkern's CI (10.0.403 at this writing) using a verified
 [Microsoft distribution](https://learn.microsoft.com/dotnet/core/install/linux-scripted-manual).
 Make that SDK active in both checkouts. Raitung's [global.json](../global.json) selects the
@@ -83,9 +83,9 @@ package hashes, including transitive Raitung dependencies. It leaves validator r
 `artifacts/integration/` when available. Capture the console log as well. Temporary pins, packages,
 clones and caches are discarded. Do not copy their configuration into either repository.
 
-Use ordinary verification with the central pin to check the published dependency. For an adoption
+Use ordinary verification with the central version range to check the published dependency. For an adoption
 decision, requalify the published artifact in a clean environment with only the intended NuGet source,
-record the downloaded archive digest and verify the resolved pin. A source build or rebuilt tag
+record the downloaded archive digest and verify the resolved version. A source build or rebuilt tag
 cannot attest to the bytes published by NuGet.
 
 ## Review and merge evidence

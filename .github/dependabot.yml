@@ -20,7 +20,7 @@ updates:
     groups:
       nuget:
         patterns: ['*']
-        # Keep the exact PDF pins out of grouped updates. A stable PdfPig gets its own PR.
+        # Keep the PDF libraries out of grouped updates. A stable PdfPig gets its own PR.
         exclude-patterns: ['Blattkern', 'PdfPig']
 
   - package-ecosystem: github-actions

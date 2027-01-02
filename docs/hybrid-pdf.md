@@ -3,8 +3,8 @@
 Use `Raitung.Pdf.Rendering` to generate both the visible pages and the embedded XML
 from one invoice. With an existing PDF, use `Raitung.Pdf` to
 [embed an invoice or extract its XML](#use-an-existing-pdf).
-Both packages support Native AOT. If you also reference Blattkern, use the exact
-[version required by the PDF packages](blattkern-0.12.1.md#changes-for-existing-callers).
+Both packages support Native AOT and [WebAssembly](#create-pdfs-in-the-browser). If you also reference Blattkern,
+see [which versions the PDF packages accept](versioning.md#choose-the-blattkern-version).
 
 ## Choose the Factur-X release
 
@@ -104,7 +104,16 @@ The metadata timestamp defaults to midnight UTC on the issue date. Set `Timestam
 A field the template cannot display raises `InvoicePdfRenderException` with its source and reason.
 For unsupported text, the diagnostic includes the Unicode code point. The page writer supports
 printable ASCII, precomposed Latin-1 letters and selected punctuation and symbols.
-[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.12.1/docs/PAGE-WRITING.md)
+[Blattkern character repertoire and limits](https://github.com/dariuszparys/blattkern/blob/v0.12.2/docs/PAGE-WRITING.md)
+
+### Create PDFs in the browser
+
+Rendering, embedding, reading and validation also work in WebAssembly, for example in a Blazor app, and create the
+same bytes as on a server. [What was tested](blattkern-0.12.2.md#what-was-compared)
+
+.NET has no AES and no MD5 in the browser, so encrypted PDFs cannot be read there, even if they open without a
+password. `HybridPdf` and `InvoiceReader` then throw `PlatformNotSupportedException` or `CryptographicException`.
+Send such a file to a server, or tell the user that it is encrypted.
 
 ## Use an existing PDF
 
@@ -163,7 +172,8 @@ Pass the same options to `HybridPdf.Check(carrier, options)` to run pre-flight o
 
 The incremental PDF/A-3b update preserves the original PDF bytes. Raitung merges
 XMP metadata, adds an sRGB output intent when needed and associates the embedded CII
-file with the document. With a fixed timestamp, the same input produces the same output.
+file with the document. With a fixed timestamp and the same version of Blattkern, the same
+input produces the same output.
 
 `HybridPdf.Extract` searches embedded and associated files for `factur-x.xml`,
 `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and `xrechnung.xml`, ignoring case.
@@ -396,7 +406,7 @@ The report lists each repair with the first known one-based page number, or `nul
 with no known page. Removing an action can produce several entries, including the retired action
 object. The output starts with the original carrier bytes, including historical action data,
 and preserves its page content streams.
-The same carrier, XML, options and timestamp produce identical bytes.
+The same carrier, XML, options, timestamp and Blattkern version produce identical bytes.
 
 `HybridPdf.Check(carrier, options)` returns an empty list when the carrier passes with the selected
 repairs. If a problem remains, pre-flight and `HybridPdfException.Problems` include all original

@@ -79,12 +79,12 @@ class PackageTests(unittest.TestCase):
             archive.write_bytes(name.encode())
             digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
             self.assets["libraries"][f"{name}/2.0.0"] = {"sha512": digest}
-            refs = {dep: "[1.2.3]" if dep == "Blattkern" else "2.0.0" for dep in dependencies}
+            refs = {dep: "[1.2.3, 1.3.0)" if dep == "Blattkern" else "2.0.0" for dep in dependencies}
             self.target[f"{name}/2.0.0"] = {"type": "package", "dependencies": refs}
 
     def verify(self, *, renderer=False):
         (self.root / "obj/project.assets.json").write_text(json.dumps(self.assets), encoding="utf-8")
-        verify_restore(self.root, self.root, self.versions, "[1.2.3]", renderer=renderer)
+        verify_restore(self.root, self.root, self.versions, "[1.2.3, 1.3.0)", renderer=renderer)
 
     def test_packed_hybrid_consumer_requires_the_renderer_with_the_same_engine_and_hash(self):
         key = "Raitung.Pdf.Rendering/2.0.0"
@@ -94,15 +94,15 @@ class PackageTests(unittest.TestCase):
         archive.write_bytes(b"renderer")
         digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
         self.assets["libraries"][key] = {"sha512": digest}
-        refs = {"Blattkern": "[1.2.3]", "Raitung.Pdf": "2.0.0"}
+        refs = {"Blattkern": "[1.2.3, 1.3.0)", "Raitung.Pdf": "2.0.0"}
         self.target[key] = {"type": "package", "dependencies": refs}
         self.verify(renderer=True)
         archive.write_bytes(b"other")
         with self.assertRaisesRegex(SystemExit, "differs"):
             self.verify(renderer=True)
         archive.write_bytes(b"renderer")
-        refs["Blattkern"] = "[1.2.4]"
-        with self.assertRaisesRegex(SystemExit, "wrong PDF engine pin"):
+        refs["Blattkern"] = "[1.2.4, 1.3.0)"
+        with self.assertRaisesRegex(SystemExit, "wrong PDF engine range"):
             self.verify(renderer=True)
 
     def test_same_version_from_another_source_is_detected(self):
@@ -116,9 +116,9 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "unexpected dependencies"):
             self.verify()
 
-    def test_wrong_engine_pin_is_rejected(self):
+    def test_wrong_engine_range_is_rejected(self):
         self.target["Raitung.Pdf/2.0.0"]["dependencies"]["Blattkern"] = "1.2.3"
-        with self.assertRaisesRegex(SystemExit, "wrong PDF engine pin"):
+        with self.assertRaisesRegex(SystemExit, "wrong PDF engine range"):
             self.verify()
 
     def test_native_target_must_use_the_packed_reader(self):

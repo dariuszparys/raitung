@@ -1,5 +1,6 @@
 """Verify the assembled NuGet packages before publication."""
 from pathlib import Path
+import re
 import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
@@ -36,17 +37,31 @@ def is_prerelease(version):
     return any('-' in bound for bound in version.strip('[]()').split(','))
 
 
-def pinned_blattkern(root):
-    """The Blattkern version range of Directory.Packages.props, which must name one exact version, like [1.2.3]."""
+def tested_engine(accepted):
+    """The lowest version of a range like [1.2.3, 1.3.0) or [1.2.3]. NuGet restores it by default, so the checks use it."""
+    assert accepted.startswith('['), f'The range must include its lowest version: {accepted}'
+    return accepted[1:].split(',')[0].rstrip(']')
+
+
+def blattkern_range(root):
+    """The Blattkern versions of Directory.Packages.props: the tested one and its later patches, like [1.2.3, 1.3.0).
+
+    eng/verify_integration.py replaces the range with one exact version, like [1.2.3-preview].
+    """
     packages = ET.parse(root / 'Directory.Packages.props')
-    pin = packages.find(".//PackageVersion[@Include='Blattkern']").get('Version')
-    assert pin.startswith('[') and pin.endswith(']') and ',' not in pin, f'Blattkern must be pinned to one exact version, not {pin}'
-    return pin
+    accepted = packages.find(".//PackageVersion[@Include='Blattkern']").get('Version')
+    version = tested_engine(accepted)
+    numbers = re.match(r'(\d+)\.(\d+)\.\d+', version)
+    assert numbers, f'Blattkern needs a complete version, not {accepted}'
+    # Blattkern keeps its API and limits within a minor version.
+    patches = f'[{version}, {numbers[1]}.{int(numbers[2]) + 1}.0)'
+    assert accepted in (patches, f'[{version}]'), f'Blattkern must accept {patches} or one exact version, not {accepted}'
+    return accepted
 
 
 def verify(folder):
     root = Path(__file__).resolve().parents[1]
-    blattkern = pinned_blattkern(root)
+    blattkern = blattkern_range(root)
     props = ET.parse(root / 'Directory.Build.props')
     versions = expected_versions(props)
     repository_url = props.findtext('.//RepositoryUrl')
@@ -81,7 +96,7 @@ def verify(folder):
                 # nuget.org refuses a stable package with a prerelease dependency.
                 assert is_prerelease(version) or not is_prerelease(dependency.get('version')), (package, dependency.attrib)
             if package in ('Raitung.Pdf', 'Raitung.Pdf.Rendering'):
-                # A consumer's restore must not pick another Blattkern than the one this package was tested with.
+                # A consumer's restore must pick the tested Blattkern unless the consumer asks for a later patch.
                 declared = [d.get('version') for d in dependencies if d.get('id') == 'Blattkern']
                 assert declared == [blattkern], (package, declared)
             if package == 'Raitung.Pdf.Rendering':

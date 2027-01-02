@@ -7,7 +7,7 @@ Read CONTRIBUTING.md, docs/versioning.md and .github/workflows/release.yml. Reco
 dirty state and proposed tag. Verify the evaluated core Version, both suffixes, the previous stable tag
 in the same major and src/Directory.Build.props. Review changes for existing callers and required notices.
 In a fresh checkout with test inputs run the source checks in .agents/skills/verify/SKILL.md once,
-then the CI Release build and test commands. Use the same checkout and normal pin for the following checks.
+then the CI Release build and test commands. Use the same checkout and the tested Blattkern version for the following checks.
 
 ```bash
 (
@@ -17,7 +17,7 @@ then the CI Release build and test commands. Use the same checkout and normal pi
     just pack
     python3 -I -B eng/qualify_documents.py artifacts/packages --isolated
     python3 -I -B eng/qualify_hybrids.py artifacts/packages
-    python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered --aot
+    python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered --aot --browser
     just publish-sample
     test -x samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot
     mkdir -p eng/.tools

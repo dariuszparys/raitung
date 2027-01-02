@@ -19,7 +19,7 @@ import hybrid_samples
 from oracle import refresh
 from qualify_renderer import (configure_feed, select_framework, verify_engine_archive, verify_package_hash,
                               verify_runtime)
-from test_packages import EXPECTED_DEPENDENCIES, expected_versions, pinned_blattkern
+from test_packages import EXPECTED_DEPENDENCIES, blattkern_range, expected_versions, tested_engine
 
 
 def input_paths():
@@ -109,7 +109,7 @@ def prepare_probes(folder):
     shutil.copyfile(ROOT / "samples/Raitung.Samples.Aot/carrier.pdf", folder / "missing.pdf")
 
 
-def verify_restore(project, packages, versions, pin, *, renderer=False, engine=None):
+def verify_restore(project, packages, versions, accepted, *, renderer=False, engine=None):
     """Verify every target against the local archives even when the version already exists on NuGet."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
     if engine is not None:
@@ -117,7 +117,7 @@ def verify_restore(project, packages, versions, pin, *, renderer=False, engine=N
     if not assets.get("targets"):
         sys.exit("The consumer restore contains no targets.")
     required = {name: version for name, version in versions.items() if renderer or name != "Raitung.Pdf.Rendering"}
-    required["Blattkern"] = pin[1:-1]
+    required["Blattkern"] = tested_engine(accepted)
     expected = {f"{name}/{version}" for name, version in required.items()}
     for target, libraries in assets["targets"].items():
         resolved = {key for key in libraries if key.startswith(("Raitung", "Blattkern/"))}
@@ -132,8 +132,8 @@ def verify_restore(project, packages, versions, pin, *, renderer=False, engine=N
             dependencies = libraries[key].get("dependencies", {})
             if set(dependencies) != EXPECTED_DEPENDENCIES[name]:
                 sys.exit(f"{target}: unexpected dependencies for {key}: {dependencies}")
-            if "Blattkern" in dependencies and dependencies["Blattkern"] != pin:
-                sys.exit(f"{target}: wrong PDF engine pin in {key}")
+            if "Blattkern" in dependencies and dependencies["Blattkern"] != accepted:
+                sys.exit(f"{target}: wrong PDF engine range in {key}")
             archive = packages / (key.replace("/", ".") + ".nupkg")
             verify_package_hash(assets, target, key, archive)
 
@@ -202,7 +202,7 @@ def offline_command(native, manifest):
 def qualify(packages, isolated, engine=None, framework="net10.0"):
     fixtures = input_paths()
     versions = expected_versions(ET.parse(ROOT / "Directory.Build.props"))
-    pin = pinned_blattkern(ROOT)
+    accepted = blattkern_range(ROOT)
     with tempfile.TemporaryDirectory(prefix="raitung-documents-") as directory:
         work = Path(directory)
         probes = work / "probes"
@@ -219,13 +219,13 @@ def qualify(packages, isolated, engine=None, framework="net10.0"):
                   f"-p:DocumentsVersion={versions['Raitung.Documents']}"]
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
-        verify_restore(project, packages, versions, pin, engine=engine)
+        verify_restore(project, packages, versions, accepted, engine=engine)
         verify_runtime(jit, "DocumentConsumer", framework)
         baseline = run(["dotnet", str(jit / "DocumentConsumer.dll"), str(ROOT), str(manifest)], fixtures)
         native = work / "native"
         subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                         "-o", str(native)], check=True, cwd=project, env=env)
-        verify_restore(project, packages, versions, pin, engine=engine)
+        verify_restore(project, packages, versions, accepted, engine=engine)
         suffix = ".exe" if os.name == "nt" else ""
         command = [str(native / f"DocumentConsumer{suffix}"), str(ROOT), str(manifest)]
         rows = run(offline_command(native, manifest) if isolated else command, fixtures)

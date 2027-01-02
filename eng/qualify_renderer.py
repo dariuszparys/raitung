@@ -14,6 +14,8 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "eng"))
+from test_packages import tested_engine
 PDFS = ("rendered-invoice-de.pdf", "rendered-invoice-de-long.pdf",
         "rendered-credit-note-en.pdf", "rendered-credit-note-en-short.pdf")
 
@@ -76,10 +78,10 @@ def renderer_requirements(packages):
         sys.exit(f"Expected one packed renderer in {packages}, found {len(archives)}.")
     with ZipFile(archives[0]) as archive:
         metadata = ET.fromstring(archive.read("Raitung.Pdf.Rendering.nuspec"))
-    pins = [d.get("version") for d in metadata.findall(".//{*}dependency") if d.get("id") == "Blattkern"]
-    if len(pins) != 1 or not pins[0]:
-        sys.exit(f"Expected one Blattkern dependency in {archives[0]}, found {pins}")
-    return metadata.findtext("{*}metadata/{*}version"), pins[0]
+    ranges = [d.get("version") for d in metadata.findall(".//{*}dependency") if d.get("id") == "Blattkern"]
+    if len(ranges) != 1 or not ranges[0]:
+        sys.exit(f"Expected one Blattkern dependency in {archives[0]}, found {ranges}")
+    return metadata.findtext("{*}metadata/{*}version"), ranges[0]
 
 
 def verify_package_hash(assets, target, key, archive):
@@ -115,8 +117,8 @@ def verify_engine_archive(assets, engine):
         print(f"{target}: verified {keys[0]} SHA-512 {digest}", flush=True)
 
 
-def verify_pdf_engine(project, packages, version, expected_pin, engine_package=None):
-    """Check every JIT and Native AOT target against a single, independently read package pin."""
+def verify_pdf_engine(project, packages, version, accepted, engine_package=None):
+    """Check every JIT and Native AOT target against a single, independently read range of engine versions."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
     if engine_package is not None:
         verify_engine_archive(assets, engine_package)
@@ -127,15 +129,15 @@ def verify_pdf_engine(project, packages, version, expected_pin, engine_package=N
         if len(resolved) != 1 or libraries[resolved[0]].get("type") != "package":
             sys.exit(f"{target}: expected one Blattkern package, found {resolved}")
         engine = resolved[0].split("/")[1]
-        if f"[{engine}]" != expected_pin:
-            sys.exit(f"{target}: packed renderer declares Blattkern {expected_pin}, resolved {engine}")
+        if engine != tested_engine(accepted):
+            sys.exit(f"{target}: packed renderer declares Blattkern {accepted}, resolved {engine}")
         for package in ("Raitung.Pdf", "Raitung.Pdf.Rendering"):
             library = libraries.get(f"{package}/{version}", {})
             if library.get("type") != "package":
                 sys.exit(f"{target}: expected the packed {package} {version}")
-            pin = library.get("dependencies", {}).get("Blattkern")
-            if pin != expected_pin:
-                sys.exit(f"{target}: {package} declares Blattkern {pin}, expected {expected_pin}")
+            declared = library.get("dependencies", {}).get("Blattkern")
+            if declared != accepted:
+                sys.exit(f"{target}: {package} declares Blattkern {declared}, expected {accepted}")
         for key, library in libraries.items():
             if key.startswith(("Raitung/", "Raitung.")):
                 if library["type"] != "package":
@@ -181,7 +183,25 @@ def fontless_run(binary, output):
     ], check=True)
 
 
-def qualify(packages, output, aot, fontless, baseline, engine=None, framework="net10.0"):
+def browser_run(packages, work, first, common, requirements, engine, framework):
+    """Run the same consumer in WebAssembly, where .NET has no MD5, and require the same bytes."""
+    project = work / "browser"
+    shutil.copytree(ROOT / "eng/renderer-browser", project)
+    select_framework(project, framework)
+    for source in ("eng/renderer-consumer/Program.cs", "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs"):
+        shutil.copy2(ROOT / source, project)
+    configure_feed(project, packages, engine)
+    env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
+    published = work / "browser-app"
+    subprocess.run(["dotnet", "publish", *common, "-o", str(published)], check=True, cwd=project, env=env)
+    verify_pdf_engine(project, packages, *requirements, engine)
+    result = work / "browser-result"
+    subprocess.run(["node", str(published / "wwwroot/main.mjs"), str(result)], check=True)
+    compare_outputs(first, result)
+    print("WebAssembly created the same bytes.")
+
+
+def qualify(packages, output, aot, fontless, baseline, engine=None, framework="net10.0", browser=False):
     with tempfile.TemporaryDirectory(prefix="raitung-renderer-") as directory:
         work = Path(directory)
         project = work / "consumer"
@@ -190,13 +210,13 @@ def qualify(packages, output, aot, fontless, baseline, engine=None, framework="n
         shutil.copy2(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
         configure_feed(project, packages, engine)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
-        version, engine_pin = renderer_requirements(packages)
+        version, accepted = renderer_requirements(packages)
         common = ["-c", "Release", "--disable-build-servers",
                   f"-p:RendererVersion={version}", "-p:NuGetAudit=false"]
 
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
-        verify_pdf_engine(project, packages, version, engine_pin, engine)
+        verify_pdf_engine(project, packages, version, accepted, engine)
         verify_runtime(jit, "RendererConsumer", framework)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
@@ -210,7 +230,7 @@ def qualify(packages, output, aot, fontless, baseline, engine=None, framework="n
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                             "-o", str(native)], cwd=project, env=env, check=True)
-            verify_pdf_engine(project, packages, version, engine_pin, engine)
+            verify_pdf_engine(project, packages, version, accepted, engine)
             suffix = ".exe" if os.name == "nt" else ""
             for attempt in ("native-first", "native-second"):
                 result = work / attempt
@@ -219,6 +239,8 @@ def qualify(packages, output, aot, fontless, baseline, engine=None, framework="n
                 else:
                     subprocess.run([str(native / f"RendererConsumer{suffix}"), str(result)], check=True, env=env)
                 compare_outputs(first, result)
+        if browser:
+            browser_run(packages, work, first, common, (version, accepted), engine, framework)
         output.mkdir(parents=True, exist_ok=True)
         hashes = []
         for name in PDFS:
@@ -236,10 +258,11 @@ if __name__ == "__main__":
     parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
     parser.add_argument("--compare-with", type=Path, help="compare against a previous output directory using Poppler")
     parser.add_argument("--fontless", action="store_true", help="run Native AOT in a Linux Docker container without fonts")
+    parser.add_argument("--browser", action="store_true", help="also run the consumer in WebAssembly with Node.js")
     parser.add_argument("--framework", choices=("net10.0", "net11.0"), default="net10.0",
                         help="target framework of the consumer; its SDK must be installed next to the .NET 10 SDK")
     args = parser.parse_args()
     if args.fontless and (not args.aot or not sys.platform.startswith("linux")):
         parser.error("--fontless requires --aot on Linux")
     qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with, args.blattkern,
-            args.framework)
+            args.framework, args.browser)

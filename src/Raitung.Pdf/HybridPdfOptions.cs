@@ -64,7 +64,8 @@ public sealed record HybridPdfOptions
 
     /// <summary>
     /// The time recorded as the attachment's modification date and as the XMP metadata date. <see langword="null"/>
-    /// (the default) takes the current time; set it to get byte-identical output for the same input.
+    /// (the default) takes the current time; set it to get byte-identical output for the same input
+    /// and the same version of Blattkern.
     /// </summary>
     public DateTimeOffset? Timestamp { get; init; }
 }

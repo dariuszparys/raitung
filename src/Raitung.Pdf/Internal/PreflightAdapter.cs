@@ -69,7 +69,7 @@ internal static class PreflightAdapter
         || (repairs.HasFlag(PdfCarrierRepairs.AnnotationPrintFlag) && problems.Exists(p => p.Kind == PdfProblemKind.ForbiddenAnnotation))
         || (repairs.HasFlag(PdfCarrierRepairs.EmbedTrueTypeFonts) && problems.Exists(p => p.Kind == PdfProblemKind.FontNotEmbedded));
 
-    private static PdfProblem FontProblem(PdfFontEmbeddingResult font)
+    internal static PdfProblem FontProblem(PdfFontEmbeddingResult font)
     {
         var (kind, reason) = font.Status switch
         {
@@ -80,7 +80,8 @@ internal static class PreflightAdapter
             PdfFontEmbeddingStatus.UnsupportedEncoding => (PdfProblemKind.UnsupportedFontEncoding, "expected WinAnsi or MacRoman encoding, optionally with /Differences that name known characters"),
             PdfFontEmbeddingStatus.IncompatibleMapping => (PdfProblemKind.IncompatibleFontMapping, "a used character code has no matching character or glyph"),
             PdfFontEmbeddingStatus.IncompatibleMetrics => (PdfProblemKind.IncompatibleFontMetrics, "the glyph widths are missing or incompatible"),
-            _ => throw new ArgumentOutOfRangeException(nameof(font)),
+            // A later Blattkern patch can report a status that this version does not know.
+            _ => (PdfProblemKind.UnsupportedFont, $"the PDF engine reported {font.Status}"),
         };
         return new PdfProblem(kind, $"Cannot embed '{font.BaseFont}' (object {font.ObjectNumber} {font.Generation}, page {font.Page}): {reason}.")
         {
@@ -153,15 +154,21 @@ internal static class PreflightAdapter
 
         CheckInvoiceNames(document, problems);
         CheckXmp(document, problems);
-        // Each finding kind other than Encrypted has a PdfProblemKind of the same name, including DigitallySigned.
         foreach (var finding in inspection.Findings)
         {
             if (finding.Kind != PdfA3FindingKind.Encrypted)
             {
-                problems.Add(new PdfProblem(Enum.Parse<PdfProblemKind>(finding.Kind.ToString()), finding.Message));
+                problems.Add(new PdfProblem(KindOf(finding.Kind.ToString()), finding.Message));
             }
         }
     }
+
+    /// <summary>
+    /// Each finding kind other than Encrypted has a <see cref="PdfProblemKind"/> of the same name, including DigitallySigned.
+    /// A later Blattkern patch can add kinds, which still stop the update.
+    /// </summary>
+    internal static PdfProblemKind KindOf(string finding) =>
+        Enum.GetNames<PdfProblemKind>().Contains(finding) ? Enum.Parse<PdfProblemKind>(finding) : PdfProblemKind.Unreadable;
 
     private static void CheckInvoiceNames(PdfDocument document, List<PdfProblem> problems)
     {
