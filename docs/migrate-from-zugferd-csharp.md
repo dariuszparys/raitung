@@ -46,8 +46,8 @@ commercial successor, [FactoorSharp](https://www.factoorsharp.de/en/Home/Migrati
 | None | `Raitung.Validation` to validate, `Raitung.Pdf.Rendering` to create the visible pages |
 
 ```sh
-dotnet add package Raitung.Documents --version 2.1.0    # brings in Raitung, Raitung.Ubl and Raitung.Pdf
-dotnet add package Raitung.Validation --version 2.1.0
+dotnet add package Raitung.Documents --version 2.1.1    # brings in Raitung, Raitung.Ubl and Raitung.Pdf
+dotnet add package Raitung.Validation --version 2.1.1
 ```
 
 Keep the old package in a test project until you have [compared the output](#compare-old-and-new-output).
