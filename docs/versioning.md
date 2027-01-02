@@ -21,6 +21,15 @@ Read the [release notes](https://github.com/dariuszparys/raitung/releases) befor
 For releases after 1.5.0, **Changes for existing callers** lists changes that can affect your
 results or states that there are none.
 
+## How often does Raitung release?
+
+- **Patch:** whenever a bug or security fix is ready. A patch contains no new features.
+- **Minor:** at most about once a month. Finished features wait on `main` and ship together.
+- **Major:** only when the maintainer explicitly decides on one. Until then, new APIs are added next to the old
+  ones, which are marked `[Obsolete]` and keep working. Changes that can't be made this way wait for the next major version.
+
+This means that a new feature can take a few weeks to reach NuGet.
+
 ## Reproduce an invoice or a verdict
 
 Pin the Raitung packages you use to the same exact version. Within that version, `CiiWriter`,
