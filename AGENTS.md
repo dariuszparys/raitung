@@ -145,6 +145,19 @@ The tests use xUnit v3 on Microsoft.Testing.Platform. Don't add `Microsoft.NET.T
 - In the roadmap, link to the milestones and releases pages. Omit individual issue links, version-by-version
   plans and summaries of past releases.
 
+## Release pace
+
+The maintainer wants version numbers to grow slowly. Follow these rules when you plan, propose or prepare a release:
+
+- **Major:** never propose or prepare one unless the maintainer has explicitly decided on it. Add the new API next to
+  the old one and mark the old one `[Obsolete]`. If a change can't be made compatibly, record it in an issue for the next
+  major version and keep it off `main`.
+- **Minor:** at most about once a month. A finished feature waits on `main` for the next one and is no reason to release.
+- **Patch:** only for bug and security fixes, whenever they are needed. If `main` already holds unreleased features,
+  branch from the latest stable tag and release only the fix.
+
+[Versioning and support](docs/versioning.md#how-often-does-raitung-release) tells users the same.
+
 ## Issues
 
 - Attach a working document for an issue (a gap list, a plan, research notes) as an issue artifact, not as a long

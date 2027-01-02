@@ -915,6 +915,9 @@ questions of its implementation plan (issue #13).
   breaks in existing calls that tests compiled against the new APIs can miss. See
   [Versioning and support](versioning.md).
 
+- **Release a major version only on the maintainer's explicit decision, a minor at most about once a month and a patch
+  only for fixes.** Raitung went from 1.0.0 to 2.0.0 in about three weeks, often with one release per feature, and
+  that was too fast. The cost: new features reach NuGet later. (user)
 - **Raitung 1.5.2 pins both PDF packages to Blattkern `[0.6.4]`.** This keeps the producer compatibility fixes
   and [rejects padding incompatible with an incremental PDF/A-3 update](blattkern-0.6.4.md).
 - **Check Mustang's PDF and XML verdicts separately.** Mustang 2.26.0 can report overall success for an invalid PDF.
