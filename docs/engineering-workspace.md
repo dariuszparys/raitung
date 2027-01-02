@@ -31,7 +31,7 @@ In a new joint chat start with this instruction.
 
 Use an Ubuntu 24.04 x64 worker with Bash, Git, Python 3.10+, just (tested with 1.57.0), curl, unzip, SHA-256 tools,
 clang, zlib1g-dev, qpdf, poppler-utils, fontconfig (for Blattkern's `fc-match` check),
-Node.js 22 (for the WebAssembly checks) and a working Docker daemon. Use trusted OS packages.
+Node.js (for the WebAssembly checks, tested with 22) and a working Docker daemon. Use trusted OS packages.
 Install the SDK pinned by Blattkern's CI (10.0.403 at this writing) using a verified
 [Microsoft distribution](https://learn.microsoft.com/dotnet/core/install/linux-scripted-manual).
 Make that SDK active in both checkouts. Raitung's [global.json](../global.json) selects the

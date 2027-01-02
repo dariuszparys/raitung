@@ -166,9 +166,9 @@ def compare(work, source, sha, quick):
     run(candidate, "just", "pack")
     rendered = work / "rendered"
     run(candidate, *renderer, rendered, "--compare-with", work / "reference", "--blattkern", engine,
-        *([] if quick else ["--aot"]))
+        *([] if quick else ["--aot", "--browser"]))
     if quick:
-        print("JIT comparison only. Native AOT, packed documents, hybrids and conformance skipped.")
+        print("JIT comparison only. Native AOT, WebAssembly, packed documents, hybrids and conformance skipped.")
         if failed_tests:
             sys.exit("Local package comparison failed the candidate test suite.")
         return

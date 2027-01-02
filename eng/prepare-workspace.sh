@@ -8,7 +8,7 @@ if [[ $# != 1 || ! -f "$1/Blattkern.slnx" ]]; then
 fi
 blattkern=$(cd "$1" && pwd -P)
 raitung=$(cd "$(dirname "$0")/.." && pwd -P)
-for tool in git dotnet just python3 curl unzip qpdf pdfdetach pdftoppm pdftotext pdffonts fc-match clang; do
+for tool in git dotnet just python3 curl unzip qpdf pdfdetach pdftoppm pdftotext pdffonts fc-match clang node; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 # Run the checkout's actual recipes. MSBuild treats environment property names case-insensitively.

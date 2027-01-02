@@ -14,8 +14,9 @@ internal static class PreflightAdapter
     internal static CarrierPreflight Prepare(byte[] bytes, PdfOpenOptions? options, PdfCarrierRepairOptions? repairs)
     {
         var (original, cause) = Check(bytes, options);
-        if (repairs is null || original.Any(p => p.Kind is PdfProblemKind.Encrypted
-            or PdfProblemKind.DigitallySigned or PdfProblemKind.Damaged or PdfProblemKind.Unreadable)
+        // A cause means that the PDF is damaged or unreadable. A finding of a later Blattkern patch has none.
+        if (repairs is null || cause is not null
+            || original.Any(p => p.Kind is PdfProblemKind.Encrypted or PdfProblemKind.DigitallySigned)
             || !HasRepairCandidate(original, repairs.Repairs))
         {
             return new(bytes, original, [], cause);

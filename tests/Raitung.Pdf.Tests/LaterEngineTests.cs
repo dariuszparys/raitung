@@ -15,6 +15,19 @@ public sealed class LaterEngineTests
         }
     }
 
+    [Fact]
+    public void Every_known_font_status_has_a_reason_of_its_own()
+    {
+        // Raitung doesn't ask for width corrections, so it never gets their status.
+        var statuses = Enum.GetValues<PdfFontEmbeddingStatus>()
+            .Except([PdfFontEmbeddingStatus.Embedded, PdfFontEmbeddingStatus.UnsupportedWidthCorrection]);
+        foreach (var status in statuses)
+        {
+            var problem = PreflightAdapter.FontProblem(new PdfFontEmbeddingResult("Example", 7, 0, 2, status));
+            Assert.DoesNotContain("the PDF engine reported", problem.Message, StringComparison.Ordinal);
+        }
+    }
+
     [Theory]
     [InlineData("ForbiddenTransparency")]
     [InlineData("11")]

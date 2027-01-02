@@ -172,7 +172,8 @@ Pass the same options to `HybridPdf.Check(carrier, options)` to run pre-flight o
 
 The incremental PDF/A-3b update preserves the original PDF bytes. Raitung merges
 XMP metadata, adds an sRGB output intent when needed and associates the embedded CII
-file with the document. With a fixed timestamp, the same input produces the same output.
+file with the document. With a fixed timestamp and the same version of Blattkern, the same
+input produces the same output.
 
 `HybridPdf.Extract` searches embedded and associated files for `factur-x.xml`,
 `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and `xrechnung.xml`, ignoring case.

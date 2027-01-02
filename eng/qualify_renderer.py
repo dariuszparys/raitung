@@ -258,7 +258,7 @@ if __name__ == "__main__":
     parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
     parser.add_argument("--compare-with", type=Path, help="compare against a previous output directory using Poppler")
     parser.add_argument("--fontless", action="store_true", help="run Native AOT in a Linux Docker container without fonts")
-    parser.add_argument("--browser", action="store_true", help="also run the consumer in WebAssembly with Node.js 22")
+    parser.add_argument("--browser", action="store_true", help="also run the consumer in WebAssembly with Node.js")
     parser.add_argument("--framework", choices=("net10.0", "net11.0"), default="net10.0",
                         help="target framework of the consumer; its SDK must be installed next to the .NET 10 SDK")
     args = parser.parse_args()
