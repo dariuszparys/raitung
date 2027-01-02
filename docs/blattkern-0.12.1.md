@@ -2,8 +2,8 @@
 
 ## Changes for existing callers
 
-From Raitung 2.0.0, `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern `[0.12.1]`.
-Align any direct reference with that exact version. Raitung 1.6.0 to 1.9.0 used
+In Raitung 2.0.0 and 2.1.0, `Raitung.Pdf` and `Raitung.Pdf.Rendering` both require Blattkern `[0.12.1]`.
+Align any direct reference with that exact version. Later releases [accept a range](blattkern-0.12.2.md). Raitung 1.6.0 to 1.9.0 used
 [`[0.8.1]`](blattkern-0.8.1.md).
 
 Many senders encrypt a PDF to restrict printing or copying, and it still opens without a password.

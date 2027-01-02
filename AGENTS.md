@@ -50,9 +50,10 @@ XML into PDF/A-3 (ZUGFeRD / Factur-X hybrid invoices), and validates invoices wi
 
 - Raitung and Blattkern ship independently. A new Blattkern version alone is no reason to recommend an
   upgrade, change the version range, run cross-repository tests or schedule a Raitung release.
-- Start with the tested version, the lowest one in `Directory.Packages.props`. Reproduce the problem with a synthetic input. Raitung owns invoice selection,
-  profile and XMP decisions, layout and consistency verdicts. If the PDF operation itself fails, isolate it
-  without invoice logic before attributing the defect to Blattkern. Keep changes in the requested repository.
+- Start with the tested version, the lowest one in `Directory.Packages.props`. Reproduce the problem with a
+  synthetic input. Raitung owns invoice selection, profile and XMP decisions, layout and consistency
+  verdicts. If the PDF operation itself fails, isolate it without invoice logic before attributing the defect to
+  Blattkern. Keep changes in the requested repository.
 - Consider a different engine version for a demonstrated impact on supported invoices, a security fix,
   a required capability or an explicit request. Explain the impact and follow the
   [upgrade checks](docs/versioning.md#pdf-engine-upgrades). Keep ordinary Raitung checks on the tested version.

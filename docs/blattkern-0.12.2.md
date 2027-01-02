@@ -19,6 +19,7 @@ and 2.1.0 required exactly [`[0.12.1]`](blattkern-0.12.1.md).
 - One program ran on Linux and in Chromium 159, both on .NET 10. It rendered an invoice in German and in English,
   embedded the XML into the sample's blank page and into a page printed by Chromium, extracted it again, validated all
   four PDFs and compared their text with the XML. It also opened two PDFs written by ZUGFeRD-csharp. The results and
-  the bytes of the four PDFs were the same. Firefox and WebKit were not tested.
+  the bytes of the four PDFs were the same. Firefox and WebKit were not tested. CI repeats the rendering part in
+  Node.js with the [packed renderer](../eng/renderer-browser).
 - A project that references only the packed `Raitung.Pdf.Rendering` restored `0.12.2`, although later versions
   were available. With a direct reference to a later patch it restored that patch without a warning.

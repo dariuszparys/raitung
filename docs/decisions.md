@@ -174,8 +174,8 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   public API without warning, and the hybrid writer depends on its parser and token writer, so every PdfPig change
   is a deliberate, tested step: Dependabot proposes it as a pull request of its own, the conformance job in CI
   checks it with veraPDF and Mustang, and `eng/test_packages.py` checks the packed range. The cost: consumers get a
-  PdfPig fix only through a Raitung release. (user) *Superseded by the switch to Blattkern: the same exact pin now
-  applies to Blattkern. PdfPig keeps its exact pin as test tooling.*
+  PdfPig fix only through a Raitung release. (user) *Superseded by the switch to Blattkern, whose later patches are
+  accepted after Raitung 2.1.0. PdfPig keeps its exact pin as test tooling.*
 - **Dependabot skips PdfPig nightlies and proposes the stable 0.1.17.** Nightlies have no release notes and only the
   tests use PdfPig, so following them costs reviews without a benefit. (user)
 - **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add

@@ -405,7 +405,7 @@ The report lists each repair with the first known one-based page number, or `nul
 with no known page. Removing an action can produce several entries, including the retired action
 object. The output starts with the original carrier bytes, including historical action data,
 and preserves its page content streams.
-The same carrier, XML, options and timestamp produce identical bytes.
+The same carrier, XML, options, timestamp and Blattkern version produce identical bytes.
 
 `HybridPdf.Check(carrier, options)` returns an empty list when the carrier passes with the selected
 repairs. If a problem remains, pre-flight and `HybridPdfException.Problems` include all original

@@ -17,7 +17,7 @@ then the CI Release build and test commands. Use the same checkout and the teste
     just pack
     python3 -I -B eng/qualify_documents.py artifacts/packages --isolated
     python3 -I -B eng/qualify_hybrids.py artifacts/packages
-    python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered --aot
+    python3 -I -B eng/qualify_renderer.py artifacts/packages artifacts/rendered --aot --browser
     just publish-sample
     test -x samples/Raitung.Samples.Aot/bin/publish/Raitung.Samples.Aot
     mkdir -p eng/.tools

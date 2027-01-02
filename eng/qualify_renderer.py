@@ -12,10 +12,10 @@ import tempfile
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
-from test_packages import tested_engine
-
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "eng"))
+from test_packages import tested_engine
 PDFS = ("rendered-invoice-de.pdf", "rendered-invoice-de-long.pdf",
         "rendered-credit-note-en.pdf", "rendered-credit-note-en-short.pdf")
 
@@ -183,7 +183,25 @@ def fontless_run(binary, output):
     ], check=True)
 
 
-def qualify(packages, output, aot, fontless, baseline, engine=None, framework="net10.0"):
+def browser_run(packages, work, first, common, requirements, engine, framework):
+    """Run the same consumer in WebAssembly, where .NET has no MD5, and require the same bytes."""
+    project = work / "browser"
+    shutil.copytree(ROOT / "eng/renderer-browser", project)
+    select_framework(project, framework)
+    for source in ("eng/renderer-consumer/Program.cs", "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs"):
+        shutil.copy2(ROOT / source, project)
+    configure_feed(project, packages, engine)
+    env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
+    published = work / "browser-app"
+    subprocess.run(["dotnet", "publish", *common, "-o", str(published)], check=True, cwd=project, env=env)
+    verify_pdf_engine(project, packages, *requirements, engine)
+    result = work / "browser-result"
+    subprocess.run(["node", str(published / "wwwroot/main.mjs"), str(result)], check=True)
+    compare_outputs(first, result)
+    print("WebAssembly created the same bytes.")
+
+
+def qualify(packages, output, aot, fontless, baseline, engine=None, framework="net10.0", browser=False):
     with tempfile.TemporaryDirectory(prefix="raitung-renderer-") as directory:
         work = Path(directory)
         project = work / "consumer"
@@ -221,6 +239,8 @@ def qualify(packages, output, aot, fontless, baseline, engine=None, framework="n
                 else:
                     subprocess.run([str(native / f"RendererConsumer{suffix}"), str(result)], check=True, env=env)
                 compare_outputs(first, result)
+        if browser:
+            browser_run(packages, work, first, common, (version, accepted), engine, framework)
         output.mkdir(parents=True, exist_ok=True)
         hashes = []
         for name in PDFS:
@@ -238,10 +258,11 @@ if __name__ == "__main__":
     parser.add_argument("--blattkern", type=Path, help="restore and verify this exact local engine archive")
     parser.add_argument("--compare-with", type=Path, help="compare against a previous output directory using Poppler")
     parser.add_argument("--fontless", action="store_true", help="run Native AOT in a Linux Docker container without fonts")
+    parser.add_argument("--browser", action="store_true", help="also run the consumer in WebAssembly with Node.js 22")
     parser.add_argument("--framework", choices=("net10.0", "net11.0"), default="net10.0",
                         help="target framework of the consumer; its SDK must be installed next to the .NET 10 SDK")
     args = parser.parse_args()
     if args.fontless and (not args.aot or not sys.platform.startswith("linux")):
         parser.error("--fontless requires --aot on Linux")
     qualify(args.packages.resolve(), args.output.resolve(), args.aot, args.fontless, args.compare_with, args.blattkern,
-            args.framework)
+            args.framework, args.browser)

@@ -39,7 +39,7 @@ NuGet restores the tested version unless you ask for another:
 | --- | --- |
 | None | The tested version |
 | A later patch | That patch, without a warning. Raitung's checks have not run with it, and PDF bytes or diagnostics can differ. |
-| The next minor version or later | That version with warning NU1608. This combination is not supported. |
+| The next minor version or later | That version with warning NU1608, or without a warning if it is a preview of the next minor version. This combination is not supported. |
 | A version before the tested one | The restore fails with NU1605. |
 
 Reference a later patch when you need a fix before the next Raitung release. To keep the tested
@@ -70,7 +70,8 @@ have separate repository settings. Qualify a security fix before changing the ve
 1. Record the affected case and the result with the current version. Use a synthetic document
    or a redistributable fixture. For security reports follow [SECURITY.md](../SECURITY.md).
 2. In an isolated checkout, change the central version range for both PDF packages together. It starts
-   at the version you test and ends before the next minor version. Verify the resolved version in the packed consumer and compare the same inputs against the baseline.
+   at the version you test and ends before the next minor version. Verify the resolved version in the
+   packed consumer and compare the same inputs against the baseline.
    Running a released Raitung on a PDF produced by another engine tests file compatibility only.
 3. Before adopting the change, run the [package and conformance checks](../AGENTS.md#commands),
    including pack, Native AOT and the hybrid gate. Check exact XML recovery, repeatable output,

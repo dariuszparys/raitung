@@ -18,7 +18,8 @@ namespace Raitung.Pdf;
 /// <para>
 /// A pre-flight check rejects carriers whose content breaks PDF/A-3b. Callers can opt into dictionary repairs with
 /// <see cref="HybridPdfOptions.Repairs"/> and supply missing TrueType programs with <see cref="HybridPdfOptions.FontResolver"/>.
-/// With <see cref="HybridPdfOptions.Timestamp"/> set, the same input and supplied fonts give the same bytes.
+/// With <see cref="HybridPdfOptions.Timestamp"/> set, the same input and supplied fonts give the same bytes
+/// with the same version of Blattkern.
 /// </para>
 /// <para>
 /// <see cref="CheckConsistency(byte[])"/> compares the visible text of a hybrid invoice with its embedded XML and

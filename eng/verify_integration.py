@@ -143,7 +143,7 @@ def compare(work, source, sha, quick):
 
     checkout(ROOT, revision, candidate)
     # Allow testing changes to the qualification harness before committing them. Product sources stay at HEAD.
-    for script in ("qualify_renderer.py", "qualify_documents.py", "qualify_hybrids.py"):
+    for script in ("test_packages.py", "qualify_renderer.py", "qualify_documents.py", "qualify_hybrids.py"):
         current = ROOT / "eng" / script
         dest = candidate / "eng" / script
         if current.read_bytes() != dest.read_bytes():

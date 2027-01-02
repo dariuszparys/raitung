@@ -1,5 +1,7 @@
-"""The PDF packages accept the tested Blattkern and its later patches, but no other minor version."""
+"""The PDF packages accept the tested Blattkern and its later patches, but no release of another minor version."""
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -27,6 +29,15 @@ class BlattkernRangeTests(unittest.TestCase):
     def test_the_checks_use_the_lowest_version(self):
         self.assertEqual(tested_engine("[1.2.3, 1.3.0)"), "1.2.3")
         self.assertEqual(tested_engine("[1.2.3]"), "1.2.3")
+
+
+class IsolatedModeTests(unittest.TestCase):
+    def test_every_script_finds_its_helpers(self):
+        eng = Path(__file__).resolve().parent
+        for name in ("qualify_renderer.py", "qualify_documents.py", "qualify_hybrids.py", "verify_integration.py"):
+            with self.subTest(name=name):
+                result = subprocess.run([sys.executable, "-I", "-B", str(eng / name), "--help"], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
