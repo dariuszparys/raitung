@@ -17,7 +17,8 @@ code outside the temporary checkouts. Look for validator reports under ignored a
 The command tests committed product sources. It uses Raitung HEAD plus the current
 qualification scripts, logging any overlay. It ignores uncommitted product edits. It builds and checks
 Blattkern first, then compares a packed renderer using the published version with one using the exact candidate.
-It verifies NuGet hashes, runs Release tests, trimmed AOT, packed documents and hybrids and the external gate.
+It verifies NuGet hashes, runs Release tests, trimmed AOT, packed documents and hybrids, the external gate
+and the renderer in WebAssembly, which needs Node.js.
 `--quick` stops after the JIT comparison and cannot establish full compatibility.
 
 Check the logged commits, archive SHA-256, SHA-512 restore evidence, skips and all verdicts. A test failure

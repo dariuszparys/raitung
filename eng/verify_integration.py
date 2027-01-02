@@ -143,7 +143,9 @@ def compare(work, source, sha, quick):
 
     checkout(ROOT, revision, candidate)
     # Allow testing changes to the qualification harness before committing them. Product sources stay at HEAD.
-    for script in ("test_packages.py", "qualify_renderer.py", "qualify_documents.py", "qualify_hybrids.py"):
+    for script in ("test_packages.py", "qualify_renderer.py", "qualify_documents.py", "qualify_hybrids.py",
+                   "renderer-browser/RendererConsumer.csproj", "renderer-browser/BrowserFiles.cs",
+                   "renderer-browser/wwwroot/main.mjs", "renderer-browser/wwwroot/package.json"):
         current = ROOT / "eng" / script
         dest = candidate / "eng" / script
         if current.read_bytes() != dest.read_bytes():
@@ -166,7 +168,7 @@ def compare(work, source, sha, quick):
     run(candidate, "just", "pack")
     rendered = work / "rendered"
     run(candidate, *renderer, rendered, "--compare-with", work / "reference", "--blattkern", engine,
-        *([] if quick else ["--aot", "--browser"]))
+        *([] if quick else ["--aot"]))
     if quick:
         print("JIT comparison only. Native AOT, WebAssembly, packed documents, hybrids and conformance skipped.")
         if failed_tests:
@@ -182,6 +184,8 @@ def compare(work, source, sha, quick):
     shutil.copyfile(candidate / ".tools/oracle/mustang/Mustang-CLI-2.26.0.jar",
                     candidate / "eng/.tools/Mustang-CLI-2.26.0.jar")
     run(candidate, "bash", "eng/conformance-gate.sh", rendered)
+    # Last, so that a failure in WebAssembly leaves the results above.
+    run(candidate, *renderer, work / "rendered-browser", "--blattkern", engine, "--browser")
     if failed_tests:
         sys.exit("Local package comparison failed the candidate test suite.")
     print("Local package comparison passed. The published dependency is unchanged.")
@@ -195,6 +199,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{40}", args.commit):
         parser.error("Pass a full lowercase commit SHA, not a branch or tag.")
+    if not args.quick and not shutil.which("node"):
+        sys.exit("Install Node.js for the WebAssembly check, or use --quick.")
     isolate_environment()
     with tempfile.TemporaryDirectory(prefix="raitung-integration-") as directory:
         work = Path(directory).resolve()

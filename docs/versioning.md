@@ -37,7 +37,7 @@ NuGet restores the tested version unless you ask for another:
 
 | Your direct reference to Blattkern | Result |
 | --- | --- |
-| None | The tested version, unless another package needs a later patch. `Blattkern.TrustedLists` needs at least its own version of Blattkern. |
+| None | The tested version, unless another package needs a later patch. `Blattkern.TrustedLists` needs at least its own version of Blattkern, so choose one from the accepted range. |
 | A later patch | That patch, without a warning. Raitung's checks have not run with it, and PDF bytes or diagnostics can differ. |
 | The next minor version or later | That version with warning NU1608, or without a warning if it is a preview of the next minor version. This combination is not supported. |
 | A version before the tested one | The restore fails with NU1605. |
