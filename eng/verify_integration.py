@@ -1,4 +1,4 @@
-"""Compare Raitung HEAD on its published pin and a local package from a specific Blattkern commit."""
+"""Compare Raitung HEAD on the published Blattkern and a local package from a specific Blattkern commit."""
 import argparse
 import hashlib
 import json
@@ -15,7 +15,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "eng"))
 from qualify_renderer import verify_engine_archive
-from test_packages import pinned_blattkern
+from test_packages import blattkern_range, tested_engine
 
 
 def isolate_environment():
@@ -136,7 +136,7 @@ def compare(work, source, sha, quick):
     baseline, candidate = work / "baseline", work / "candidate"
     checkout(ROOT, revision, baseline)
     configure_sources(baseline)
-    print(f"Published pin {pinned_blattkern(baseline)} vs local [{version}]", flush=True)
+    print(f"Published {tested_engine(blattkern_range(baseline))} vs local {version}", flush=True)
     run(baseline, "just", "pack")
     renderer = [sys.executable, "-I", "-B", "eng/qualify_renderer.py", "artifacts/packages"]
     run(baseline, *renderer, work / "reference")

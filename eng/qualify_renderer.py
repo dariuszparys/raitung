@@ -12,6 +12,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+from test_packages import tested_engine
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PDFS = ("rendered-invoice-de.pdf", "rendered-invoice-de-long.pdf",
@@ -76,10 +78,10 @@ def renderer_requirements(packages):
         sys.exit(f"Expected one packed renderer in {packages}, found {len(archives)}.")
     with ZipFile(archives[0]) as archive:
         metadata = ET.fromstring(archive.read("Raitung.Pdf.Rendering.nuspec"))
-    pins = [d.get("version") for d in metadata.findall(".//{*}dependency") if d.get("id") == "Blattkern"]
-    if len(pins) != 1 or not pins[0]:
-        sys.exit(f"Expected one Blattkern dependency in {archives[0]}, found {pins}")
-    return metadata.findtext("{*}metadata/{*}version"), pins[0]
+    ranges = [d.get("version") for d in metadata.findall(".//{*}dependency") if d.get("id") == "Blattkern"]
+    if len(ranges) != 1 or not ranges[0]:
+        sys.exit(f"Expected one Blattkern dependency in {archives[0]}, found {ranges}")
+    return metadata.findtext("{*}metadata/{*}version"), ranges[0]
 
 
 def verify_package_hash(assets, target, key, archive):
@@ -115,8 +117,8 @@ def verify_engine_archive(assets, engine):
         print(f"{target}: verified {keys[0]} SHA-512 {digest}", flush=True)
 
 
-def verify_pdf_engine(project, packages, version, expected_pin, engine_package=None):
-    """Check every JIT and Native AOT target against a single, independently read package pin."""
+def verify_pdf_engine(project, packages, version, accepted, engine_package=None):
+    """Check every JIT and Native AOT target against a single, independently read range of engine versions."""
     assets = json.loads((project / "obj/project.assets.json").read_bytes())
     if engine_package is not None:
         verify_engine_archive(assets, engine_package)
@@ -127,15 +129,15 @@ def verify_pdf_engine(project, packages, version, expected_pin, engine_package=N
         if len(resolved) != 1 or libraries[resolved[0]].get("type") != "package":
             sys.exit(f"{target}: expected one Blattkern package, found {resolved}")
         engine = resolved[0].split("/")[1]
-        if f"[{engine}]" != expected_pin:
-            sys.exit(f"{target}: packed renderer declares Blattkern {expected_pin}, resolved {engine}")
+        if engine != tested_engine(accepted):
+            sys.exit(f"{target}: packed renderer declares Blattkern {accepted}, resolved {engine}")
         for package in ("Raitung.Pdf", "Raitung.Pdf.Rendering"):
             library = libraries.get(f"{package}/{version}", {})
             if library.get("type") != "package":
                 sys.exit(f"{target}: expected the packed {package} {version}")
-            pin = library.get("dependencies", {}).get("Blattkern")
-            if pin != expected_pin:
-                sys.exit(f"{target}: {package} declares Blattkern {pin}, expected {expected_pin}")
+            declared = library.get("dependencies", {}).get("Blattkern")
+            if declared != accepted:
+                sys.exit(f"{target}: {package} declares Blattkern {declared}, expected {accepted}")
         for key, library in libraries.items():
             if key.startswith(("Raitung/", "Raitung.")):
                 if library["type"] != "package":
@@ -190,13 +192,13 @@ def qualify(packages, output, aot, fontless, baseline, engine=None, framework="n
         shutil.copy2(ROOT / "tests/Raitung.Pdf.Rendering.Tests/RendererFixtures.cs", project)
         configure_feed(project, packages, engine)
         env = dict(os.environ, NUGET_PACKAGES=str(work / "packages"))
-        version, engine_pin = renderer_requirements(packages)
+        version, accepted = renderer_requirements(packages)
         common = ["-c", "Release", "--disable-build-servers",
                   f"-p:RendererVersion={version}", "-p:NuGetAudit=false"]
 
         jit = work / "jit"
         subprocess.run(["dotnet", "build", *common, "-o", str(jit)], check=True, cwd=project, env=env)
-        verify_pdf_engine(project, packages, version, engine_pin, engine)
+        verify_pdf_engine(project, packages, version, accepted, engine)
         verify_runtime(jit, "RendererConsumer", framework)
         jit_command = ["dotnet", str(jit / "RendererConsumer.dll")]
         first = work / "jit-first"
@@ -210,7 +212,7 @@ def qualify(packages, output, aot, fontless, baseline, engine=None, framework="n
             native = work / "native"
             subprocess.run(["dotnet", "publish", *common, "-p:PublishAot=true", "-p:PublishTrimmed=true",
                             "-o", str(native)], cwd=project, env=env, check=True)
-            verify_pdf_engine(project, packages, version, engine_pin, engine)
+            verify_pdf_engine(project, packages, version, accepted, engine)
             suffix = ".exe" if os.name == "nt" else ""
             for attempt in ("native-first", "native-second"):
                 result = work / attempt

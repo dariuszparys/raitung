@@ -837,6 +837,8 @@ questions of its implementation plan (issue #13).
 ### PDF backend: Blattkern
 
 - **Qualify Blattkern upgrades independently of upstream releases.** Keeping the tested pin until Raitung needs a change preserves reproducible output and lets both projects ship independently.
+- **Accept later Blattkern patches, from the tested version up to the next minor.** Blattkern's patch releases keep its API and limits, so callers can take a fix without waiting for a Raitung release. NuGet still restores the tested version by default. This replaces the exact pins below. (user)
+- **Require at least [Blattkern 0.12.2](blattkern-0.12.2.md) after Raitung 2.1.0.** Creating a hybrid PDF failed in the browser, because .NET has no MD5 there.
 - **Pin both PDF packages to [Blattkern 0.12.1](blattkern-0.12.1.md) from Raitung 2.0.0.** Senders often restrict an invoice PDF without a password to open it, and the older pin read only one kind of that encryption. It also opens PDFs from ZUGFeRD-csharp, which leaves out the checksum after the compressed invoice. (user)
 - **A PDF that forbids copying its text is not checkable instead of an error.** Its invoice stays readable, and the caller still gets the name of the attachment.
 - **Raitung takes no password for a PDF.** No caller has asked for it, and it would need a new parameter on every reading method.

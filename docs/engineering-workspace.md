@@ -83,9 +83,9 @@ package hashes, including transitive Raitung dependencies. It leaves validator r
 `artifacts/integration/` when available. Capture the console log as well. Temporary pins, packages,
 clones and caches are discarded. Do not copy their configuration into either repository.
 
-Use ordinary verification with the central pin to check the published dependency. For an adoption
+Use ordinary verification with the central version range to check the published dependency. For an adoption
 decision, requalify the published artifact in a clean environment with only the intended NuGet source,
-record the downloaded archive digest and verify the resolved pin. A source build or rebuilt tag
+record the downloaded archive digest and verify the resolved version. A source build or rebuilt tag
 cannot attest to the bytes published by NuGet.
 
 ## Review and merge evidence

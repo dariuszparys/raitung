@@ -23,14 +23,29 @@ results or states that there are none.
 
 ## Reproduce an invoice or a verdict
 
-Pin the Raitung packages you use to the same exact version. Within that version, `CiiWriter`,
-`UblWriter` and `HybridPdf` produce the same bytes for the same inputs and options. For hybrid
+Pin the Raitung packages you use to the same exact version. Within that version, `CiiWriter`
+and `UblWriter` produce the same bytes for the same inputs and options. `HybridPdf` and
+`InvoicePdfRenderer` do so too with the same version of Blattkern. For hybrid
 PDFs, set `HybridPdfOptions.Timestamp` to a fixed value. It defaults to the current time.
 Output bytes can change across releases, including patches.
 
-The PDF packages pin an exact version of Blattkern, which has its own release cycle. Even a
-minor or patch update of Raitung can change that pin and affect PDF output or diagnostics.
-If you also reference Blattkern directly, align your reference with the version in the release notes.
+### Choose the Blattkern version
+
+The PDF packages use Blattkern, which has its own release cycle. Each Raitung release is tested with
+one Blattkern version and accepts that one and its later patches, for example `[0.12.2, 0.13.0)`.
+NuGet restores the tested version unless you ask for another:
+
+| Your direct reference to Blattkern | Result |
+| --- | --- |
+| None | The tested version |
+| A later patch | That patch, without a warning. Raitung's checks have not run with it, and PDF bytes or diagnostics can differ. |
+| The next minor version or later | That version with warning NU1608. This combination is not supported. |
+| A version before the tested one | The restore fails with NU1605. |
+
+Reference a later patch when you need a fix before the next Raitung release. To keep the tested
+version in every restore, use a [lock file](https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files#locking-dependencies).
+Even a patch update of Raitung can move the tested version. The release notes name it.
+Raitung 2.1.0 and earlier accept only one exact version.
 
 For validation, keep the same scenario, rule release and any rule files you supply.
 For example, [the same invoice passes Peppol 3.0.22 and fails 3.1.0](standards-compatibility.md#what-changes-with-peppol-bis-billing-310).
@@ -42,26 +57,27 @@ so compare the status, rule and location of a finding instead of its text.
 
 ## PDF engine upgrades
 
-Blattkern releases do not trigger Raitung releases. We can skip upstream versions. Consider
+Blattkern releases do not trigger Raitung releases. We can skip upstream versions, and callers who
+need a later patch can [reference it directly](#choose-the-blattkern-version). Consider
 an upgrade when a supported invoice is affected, a security fix applies, a feature needs it
 or a maintainer requests an evaluation.
 
 The [weekly NuGet job](../.github/dependabot.yml) skips routine Blattkern updates. Its explicit
 [`target-branch`](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#target-branch)
 keeps the filter scoped to version updates. Vulnerability alerts and automatic security fixes
-have separate repository settings. Qualify a security fix before changing the pin.
+have separate repository settings. Qualify a security fix before changing the version.
 
-1. Record the affected case and the result with the current pin. Use a synthetic document
+1. Record the affected case and the result with the current version. Use a synthetic document
    or a redistributable fixture. For security reports follow [SECURITY.md](../SECURITY.md).
-2. In an isolated checkout, change the central pin for both PDF packages together. Verify the
-   resolved version in the packed consumer and compare the same inputs against the baseline.
+2. In an isolated checkout, change the central version range for both PDF packages together. It starts
+   at the version you test and ends before the next minor version. Verify the resolved version in the packed consumer and compare the same inputs against the baseline.
    Running a released Raitung on a PDF produced by another engine tests file compatibility only.
 3. Before adopting the change, run the [package and conformance checks](../AGENTS.md#commands),
    including pack, Native AOT and the hybrid gate. Check exact XML recovery, repeatable output,
    consistency verdicts and rendered pages. Review veraPDF and Mustang results separately.
    [The 1.5.2 qualification](blattkern-0.6.4.md) shows one comparison.
 
-An experiment leaves the released dependency unchanged. Adopt the new pin in a dedicated
+An experiment leaves the released dependency unchanged. Adopt the new version in a dedicated
 Raitung change and describe the effects for existing callers in the release notes.
 
 For a reproducible local evaluation, follow [the package comparison](../.agents/skills/verify-integration/SKILL.md).
