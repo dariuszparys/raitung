@@ -2,7 +2,7 @@
 
 ## Changes for existing callers
 
-After Raitung 2.1.0, `Raitung.Pdf` and `Raitung.Pdf.Rendering` require Blattkern `[0.12.2, 0.13.0)`. Raitung 2.0.0
+From Raitung 2.1.1, `Raitung.Pdf` and `Raitung.Pdf.Rendering` require Blattkern `[0.12.2, 0.13.0)`. Raitung 2.0.0
 and 2.1.0 required exactly [`[0.12.1]`](blattkern-0.12.1.md).
 
 - `InvoicePdfRenderer.Render` and `HybridPdf.Create` now work in WebAssembly, for example in Blazor. They failed with

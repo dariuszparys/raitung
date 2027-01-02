@@ -175,7 +175,7 @@ marked "(user)"; everything else was decided while planning or implementing a mi
   is a deliberate, tested step: Dependabot proposes it as a pull request of its own, the conformance job in CI
   checks it with veraPDF and Mustang, and `eng/test_packages.py` checks the packed range. The cost: consumers get a
   PdfPig fix only through a Raitung release. (user) *Superseded by the switch to Blattkern, whose later patches are
-  accepted after Raitung 2.1.0. PdfPig keeps its exact pin as test tooling.*
+  accepted from Raitung 2.1.1. PdfPig keeps its exact pin as test tooling.*
 - **Dependabot skips PdfPig nightlies and proposes the stable 0.1.17.** Nightlies have no release notes and only the
   tests use PdfPig, so following them costs reviews without a benefit. (user)
 - **The sRGB profile is the 456-byte CC0 `sRGB-v2-micro.icc`** (Compact ICC Profiles); a full sRGB profile would add
@@ -839,7 +839,7 @@ questions of its implementation plan (issue #13).
 - **Qualify Blattkern upgrades independently of upstream releases.** Keeping the tested pin until Raitung needs a change preserves reproducible output and lets both projects ship independently.
 - **Accept later Blattkern patches, from the tested version up to the next minor.** Blattkern's patch releases keep its API and limits, so callers can take a fix without waiting for a Raitung release. NuGet still restores the tested version by default. This replaces the exact pins below. (user)
 - **Report findings and font statuses of a later Blattkern patch as `Unreadable` and `UnsupportedFont`.** Patches can add values, and a carrier with an unknown problem must be refused with a reason instead of an `ArgumentException`. Repairs are not tried on it, because nobody has checked them against that problem.
-- **Require at least [Blattkern 0.12.2](blattkern-0.12.2.md) after Raitung 2.1.0.** Creating a hybrid PDF failed in the browser, because .NET has no MD5 there.
+- **Require at least [Blattkern 0.12.2](blattkern-0.12.2.md) from Raitung 2.1.1.** Creating a hybrid PDF failed in the browser, because .NET has no MD5 there.
 - **Pin both PDF packages to [Blattkern 0.12.1](blattkern-0.12.1.md) from Raitung 2.0.0.** Senders often restrict an invoice PDF without a password to open it, and the older pin read only one kind of that encryption. It also opens PDFs from ZUGFeRD-csharp, which leaves out the checksum after the compressed invoice. (user)
 - **A PDF that forbids copying its text is not checkable instead of an error.** Its invoice stays readable, and the caller still gets the name of the attachment.
 - **Raitung takes no password for a PDF.** No caller has asked for it, and it would need a new parameter on every reading method.
